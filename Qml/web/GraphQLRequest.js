@@ -215,6 +215,10 @@ var GqlObject = function(objectId){
 					throw new Error("Invalid array value of the field '" + object.getJSONKeyForProperty(key) + "'")
 				}
 
+				if (object.isUnsetEnum && object.isUnsetEnum(key)){
+					continue
+				}
+
 				this.InsertField(object.getJSONKeyForProperty(key), value === undefined ? null : value)
 			}
 		},

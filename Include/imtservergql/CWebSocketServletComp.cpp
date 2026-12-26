@@ -362,10 +362,8 @@ imthttp::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imth
 				webSocketRequestPtr->RegisterRequestEventHandler(const_cast<CWebSocketServletComp*>(this));
 			}
 
-			// Only the dialect of the ImtCore clients (no subprotocol) confirms a start: graphql-ws and graphql-transport-ws answer only a refusal
-			const QString subprotocol = webSocketRequest->GetSubprotocol();
-			const bool isStandardDialect = subprotocol == QStringLiteral("graphql-ws") || subprotocol == QStringLiteral("graphql-transport-ws");
-			if (webSocketRequest->GetMethodType() == imthttp::CWebSocketRequest::MT_START && !isStandardDialect){
+			// A channel forwarded to another server confirms the start itself, when that server knows the subscription
+			if (webSocketRequest->IsStartConfirmationExpected() && !subscriberControllerPtr->IsStartConfirmedLater(gqlRequest)){
 				return CreateDataResponse(QStringLiteral(R"({"type": "start_ack","id": "%1"})").arg(QString::fromUtf8(subscriptionId)).toUtf8(), request);
 			}
 
@@ -414,12 +412,12 @@ imthttp::ConstResponsePtr CWebSocketServletComp::UnregisterSubscription(const im
 		}
 	}
 
-	SendWarningMessage(
-		0,
+	// Usual for a subscription this server has ended itself: its client may stop it too
+	SendVerboseMessage(
 		QStringLiteral("Unregister requested for subscription '%1', which is not registered.").arg(subscriptionId),
 		QStringLiteral("CWebSocketServletComp"));
 
-QJsonObject completeObject;
+	QJsonObject completeObject;
 	completeObject.insert(QStringLiteral("type"), QStringLiteral("complete"));
 	completeObject.insert(QStringLiteral("id"), QString(subscriptionId));
 	const QByteArray data = QJsonDocument(completeObject).toJson(QJsonDocument::Compact);
@@ -449,7 +447,8 @@ imthttp::ConstResponsePtr CWebSocketServletComp::CreateErrorResponse(
 			const QByteArray& errorMessage,
 			const imthttp::IRequest& request,
 			bool logMessage,
-			const QByteArray& reasonCode) const
+			const QByteArray& reasonCode,
+			bool isEnded) const
 {
 	QByteArray requestBody = request.GetBody();
 	QJsonDocument document = QJsonDocument::fromJson(requestBody);
@@ -472,6 +471,9 @@ imthttp::ConstResponsePtr CWebSocketServletComp::CreateErrorResponse(
 	extensionsObj.insert(QStringLiteral("type"), QStringLiteral("Warning"));
 	if (!reasonCode.isEmpty()){
 		extensionsObj.insert(QStringLiteral("code"), QString::fromUtf8(reasonCode));
+	}
+	if (isEnded){
+		extensionsObj.insert(QStringLiteral("ended"), true);
 	}
 	errorObj.insert(QStringLiteral("extensions"), extensionsObj);
 
@@ -549,25 +551,34 @@ void CWebSocketServletComp::OnComponentDestroyed()
 
 // reimplemented (imod::CMultiModelObserverBase)
 
-void CWebSocketServletComp::OnUpdate(imod::IModel* /*modelPtr*/, const istd::IChangeable::ChangeSet& changeSet)
+void CWebSocketServletComp::OnUpdate(imod::IModel* modelPtr, const istd::IChangeable::ChangeSet& changeSet)
 {
 	QMutexLocker locker(&m_tokenSubscriptionsMutex);
 
 	++m_accessChangeGeneration;
 
-	// The changed data of a subscribed user concern its subscriptions only; any other change may concern everybody
-	const QByteArray objectId = changeSet.GetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED).toByteArray();
+	// The changed data of a subscribed user concern its subscriptions only, a changed organization the subscriptions in it:
+	// the access outside of organizations comes from the memberships. Any other change may concern everybody
+	const QSet<QByteArray> changedIds = GetChangedElementIds(changeSet);
+	const bool isNamed = !changedIds.isEmpty() && modelPtr != nullptr;
+	const bool isOrganizationChange = isNamed && modelPtr == m_organizationModelCompPtr.GetPtr();
 	const qint64 nowMs = m_clock.elapsed();
-	bool isUserChange = false;
-	if (!objectId.isEmpty()){
+	// A user without subscriptions concerns nobody; of another model it is known only that a found ID is one of a user
+	bool isUserChange = isNamed && modelPtr == m_userModelCompPtr.GetPtr();
+	if (!changedIds.isEmpty()){
 		for (auto it = m_tokenSubscriptions.cbegin(); it != m_tokenSubscriptions.cend(); ++it){
-			if (!it->isEmpty() && it->first().registeredAccess.userId == objectId){
+			if (it->isEmpty()){
+				continue;
+			}
+
+			const AuthorizationData& access = it->first().registeredAccess;
+			if (changedIds.contains(isOrganizationChange ? access.tenantId : access.userId)){
 				m_checkSchedule.OnAccessChanged(nowMs, it.key());
-				isUserChange = true;
+				isUserChange = isUserChange || !isOrganizationChange;
 			}
 		}
 	}
-	if (!isUserChange){
+	if (!isUserChange && !isOrganizationChange){
 		m_checkSchedule.OnAccessChanged(nowMs);
 	}
 
@@ -576,6 +587,25 @@ void CWebSocketServletComp::OnUpdate(imod::IModel* /*modelPtr*/, const istd::ICh
 
 
 // private methods
+
+QSet<QByteArray> CWebSocketServletComp::GetChangedElementIds(const istd::IChangeable::ChangeSet& changeSet)
+{
+	QSet<QByteArray> retVal;
+	for (const QByteArray& key : {QByteArray(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED), QByteArray(imtbase::ICollectionInfo::CN_ELEMENT_INSERTED)}){
+		const QByteArray objectId = changeSet.GetChangeInfo(key).toByteArray();
+		if (!objectId.isEmpty()){
+			retVal.insert(objectId);
+		}
+	}
+
+	const auto removeInfo = changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ELEMENTS_REMOVED).value<imtbase::ICollectionInfo::ElementsRemoveInfo>();
+	for (const QByteArray& objectId : removeInfo.elementIds){
+		retVal.insert(objectId);
+	}
+
+	return retVal;
+}
+
 
 imtgql::IGqlContextUniquePtr CWebSocketServletComp::CreateCurrentContext(
 			const imtgql::IGqlContext::Headers& headers,
@@ -646,7 +676,7 @@ QByteArray CWebSocketServletComp::GetRefusalCode(const imtgql::IGqlContextCreato
 	case imtgql::IGqlContextCreator::CCS_UNAUTHORIZED:
 		return s_subscriptionUnauthorizedCode;
 	case imtgql::IGqlContextCreator::CCS_FORBIDDEN:
-		return s_subscriptionForbiddenCode;
+		return s_subscriptionSessionForbiddenCode;
 	default:
 		return s_subscriptionAuthorizationUnavailableCode;
 	}
@@ -806,10 +836,11 @@ void CWebSocketServletComp::CheckCredentials(const QByteArray& credentialKey, qi
 			return;
 		}
 		QList<TokenSubscription>& subscriptions = *found;
+		QList<TokenSubscription> endedSubscriptions;
 		for (int index = subscriptions.size() - 1; index >= 0; --index){
 			TokenSubscription& subscription = subscriptions[index];
 			if (!IsServedBy(subscription.registeredAccess, subscription.isRecipientChannel, currentAccess)){
-				DropTokenSubscriptionLocked(subscriptions.takeAt(index), s_subscriptionPermissionsChangedCode, QStringLiteral("The permissions have changed"));
+				endedSubscriptions.prepend(subscriptions.takeAt(index));
 				continue;
 			}
 
@@ -820,6 +851,7 @@ void CWebSocketServletComp::CheckCredentials(const QByteArray& credentialKey, qi
 				subscription.registeredAccess = currentAccess;
 			}
 		}
+		DropTokenSubscriptionsLocked(endedSubscriptions, s_subscriptionPermissionsChangedCode, QStringLiteral("The permissions have changed"));
 
 		if (!subscriptions.isEmpty()){
 			m_checkSchedule.OnChecked(credentialKey, CSubscriptionCheckSchedule::CR_CONFIRMED, nowMs, ToScheduleTime(sessionExpiresAt, nowMs));
@@ -841,28 +873,37 @@ void CWebSocketServletComp::CheckCredentials(const QByteArray& credentialKey, qi
 }
 
 
-void CWebSocketServletComp::DropTokenSubscriptionLocked(const TokenSubscription& subscription, const QByteArray& reasonCode, const QString& reason) const
+void CWebSocketServletComp::DropTokenSubscriptionsLocked(const QList<TokenSubscription>& subscriptions, const QByteArray& reasonCode, const QString& reason) const
 {
-	// Under the lock the request is alive: its destructor waits for it in OnRequestDestroyed
-	subscription.controllerPtr->UnregisterSubscription(subscription.connectionId, subscription.subscriptionId);
+	QStringList commandIds;
+	for (auto it = subscriptions.crbegin(); it != subscriptions.crend(); ++it){
+		const TokenSubscription& subscription = *it;
 
-	SendWarningMessage(0, QStringLiteral("Subscription '%1' dropped: %2").arg(QString::fromUtf8(subscription.requestPtr->GetCommandId()), reason), QStringLiteral("CWebSocketServletComp"));
+		// Under the lock the request is alive: its destructor waits for it in OnRequestDestroyed
+		subscription.controllerPtr->UnregisterSubscription(subscription.connectionId, subscription.subscriptionId);
+		commandIds << QString::fromUtf8(subscription.requestPtr->GetCommandId());
 
-	if (m_requestManagerCompPtr.IsValid()){
-		imthttp::ConstResponsePtr responsePtr = CreateErrorResponse(QStringLiteral("Forbidden: %1").arg(reason).toUtf8(), *subscription.requestPtr, false, reasonCode);
-		if (responsePtr.IsValid()){
-			m_requestManagerCompPtr->SendResponse(subscription.requestPtr->GetRequestId(), responsePtr);
+		if (m_requestManagerCompPtr.IsValid()){
+			imthttp::ConstResponsePtr responsePtr = CreateErrorResponse(QStringLiteral("Forbidden: %1").arg(reason).toUtf8(), *subscription.requestPtr, false, reasonCode, true);
+			if (responsePtr.IsValid()){
+				m_requestManagerCompPtr->SendResponse(subscription.requestPtr->GetRequestId(), responsePtr);
+			}
 		}
+	}
+
+	// One message for all of them: a change of the access can end the subscriptions of many sessions at once
+	if (!commandIds.isEmpty()){
+		SendWarningMessage(
+					0,
+					QStringLiteral("%1 subscriptions dropped (%2): %3").arg(QString::number(commandIds.size()), commandIds.join(QStringLiteral(", ")), reason),
+					QStringLiteral("CWebSocketServletComp"));
 	}
 }
 
 
 void CWebSocketServletComp::DropCredentialsLocked(const QByteArray& credentialKey, const QByteArray& reasonCode, const QString& reason) const
 {
-	const QList<TokenSubscription> subscriptions = m_tokenSubscriptions.take(credentialKey);
-	for (auto it = subscriptions.crbegin(); it != subscriptions.crend(); ++it){
-		DropTokenSubscriptionLocked(*it, reasonCode, reason);
-	}
+	DropTokenSubscriptionsLocked(m_tokenSubscriptions.take(credentialKey), reasonCode, reason);
 
 	m_checkSchedule.Remove(credentialKey);
 }

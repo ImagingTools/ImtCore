@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtauth/imtauth.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/IUserInfoProvider.h>
 #include <imtauthgql/imtauthgql.h>
 
@@ -43,7 +44,7 @@ void CAssignmentCollector::CollectGroup(const imtauth::IUserGroupInfo& group, co
 	m_names.insert(groupId, group.GetName());
 
 	const imtauth::IUserInfoProvider* userProviderPtr = group.GetUserProvider();
-	const QByteArrayList userIds = collectUsers ? group.GetUsers() : QByteArrayList();
+	const QByteArrayList userIds = collectUsers ? imtauth::CUserGroupInfo::GetOwnUsers(group) : QByteArrayList();
 	for (const QByteArray& userId : userIds){
 		QString userName;
 		if (userProviderPtr != nullptr){
@@ -432,8 +433,10 @@ void CAssignmentCollector::AddRole(
 	}
 
 	chain << roleId;
-	for (const QByteArray& parentRoleId : rolePtr->GetIncludedRoles()){
-		if (IsInTenantScope(QByteArrayLiteral("Roles"), parentRoleId)){
+	const QByteArrayList includedRoleIds = rolePtr->GetIncludedRoles();
+	const QSet<QByteArray> visibleRoleIds = SelectInTenantScope(QByteArrayLiteral("Roles"), includedRoleIds);
+	for (const QByteArray& parentRoleId : includedRoleIds){
+		if (visibleRoleIds.contains(parentRoleId)){
 			AddRole(parentProviderPtr, parentRoleId, SK_PARENT_ROLE, rolePath, chain);
 		}
 	}
@@ -490,8 +493,10 @@ void CAssignmentCollector::AddGroupContents(
 	}
 
 	for (const QByteArray& product : std::as_const(products)){
-		for (const QByteArray& roleId : group.GetRoles(product)){
-			if (IsInTenantScope(QByteArrayLiteral("Roles"), roleId)){
+		const QByteArrayList roleIds = group.GetRoles(product);
+		const QSet<QByteArray> visibleRoleIds = SelectInTenantScope(QByteArrayLiteral("Roles"), roleIds);
+		for (const QByteArray& roleId : roleIds){
+			if (visibleRoleIds.contains(roleId)){
 				AddRole(group.GetRoleProvider(), roleId, SK_ROLE, groupPath, QByteArrayList());
 			}
 		}
@@ -502,17 +507,19 @@ void CAssignmentCollector::AddGroupContents(
 		parentProviderPtr = fallbackGroupProviderPtr;
 	}
 
-	for (const QByteArray& parentGroupId : group.GetParentGroups()){
-		if (IsInTenantScope(QByteArrayLiteral("UserGroups"), parentGroupId)){
+	const QByteArrayList parentGroupIds = group.GetParentGroups();
+	const QSet<QByteArray> visibleGroupIds = SelectInTenantScope(QByteArrayLiteral("UserGroups"), parentGroupIds);
+	for (const QByteArray& parentGroupId : parentGroupIds){
+		if (visibleGroupIds.contains(parentGroupId)){
 			AddGroup(parentProviderPtr, parentGroupId, SK_PARENT_GROUP, productId, groupPath, chain);
 		}
 	}
 }
 
 
-bool CAssignmentCollector::IsInTenantScope(const QByteArray& entityType, const QByteArray& entityId) const
+QSet<QByteArray> CAssignmentCollector::SelectInTenantScope(const QByteArray& entityType, const QByteArrayList& entityIds) const
 {
-	return m_tenantId.isEmpty() || ShouldKeepEntityForTenant(m_bindingManagerPtr, m_tenantId, entityType, entityId);
+	return SelectEditableInTenant(m_bindingManagerPtr, m_tenantId, entityType, entityIds);
 }
 
 

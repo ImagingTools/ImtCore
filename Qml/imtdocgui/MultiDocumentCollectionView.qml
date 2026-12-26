@@ -200,9 +200,10 @@ Item {
 			}
 		}
 
+		let name = workspaceView.documentManager.getDocumentName(documentId)
 		ModalDialogManager.showConfirmationDialog(
 					qsTr("Save document"),
-					qsTr("Save all changes ?"),
+					name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes ?"),
 					dialogCallback)
 	}
 
@@ -332,7 +333,7 @@ Item {
 
 		function onUpdateRepresentationFailed(documentId, message){
 			tabView.setTabLoading(documentId, false)
-			if(message !==""){
+			if (message !== "" && !workspaceView.documentManager.isLoadErrorShown(documentId)){
 				PopupManager.addErrorMessage(message, true)
 			}
 			if (!workspaceView.documentManager.documentIsLoading(documentId)){

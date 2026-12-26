@@ -7,6 +7,8 @@
 
 // ImtCore includes
 #include <imtauthgql/CProfileControllerComp.h>
+#include <imtauthgql/imtauthgql.h>
+#include <imtgql/CGqlContext.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Profile.h>
 
 
@@ -118,6 +120,37 @@ void CProfileControllerTest::testSelectOrganizations_WithoutACountAllToTheEnd()
 	list = SomeOrganizations();
 	QCOMPARE(imtauthgql::CProfileControllerComp::SelectOrganizations(list, QString(), QByteArray(), 2, -1), 5);
 	QCOMPARE(Ids(list), QByteArrayList({"delta", "epsilon", "gamma"}));
+}
+
+
+void CProfileControllerTest::testKeepHeldPermissions()
+{
+	const QByteArrayList roles({"/ViewOrder", "/ChangeOrder"});
+	const auto Kept = [&roles](const imtgql::CGqlContext& gqlContext){
+		QByteArrayList permissions = roles;
+		imtauthgql::KeepHeldPermissions(gqlContext, permissions);
+
+		return permissions;
+	};
+
+	imtgql::CGqlContext gqlContext;
+	QCOMPARE(Kept(gqlContext), roles);
+
+	// A personal token
+	gqlContext.SetPermissionBoundary({"/ViewOrder"});
+	QCOMPARE(Kept(gqlContext), QByteArrayList({"/ViewOrder"}));
+
+	// The token of a server holds none of the permissions of its product
+	gqlContext.SetPermissionBoundary({"/ResetUserPassword"});
+	gqlContext.SetGrantingAuthority(false, roles);
+	QCOMPARE(Kept(gqlContext), roles);
+
+	// A personal token through that server
+	gqlContext.SetGrantingAuthority(false, {"/ViewOrder"});
+	QCOMPARE(Kept(gqlContext), QByteArrayList({"/ViewOrder"}));
+
+	gqlContext.SetGrantingAuthority(true, QByteArrayList());
+	QCOMPARE(Kept(gqlContext), roles);
 }
 
 

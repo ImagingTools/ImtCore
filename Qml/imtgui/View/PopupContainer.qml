@@ -40,7 +40,7 @@ Item {
 			// Options of the message: a second line, an icon instead of the one of the type, text shown as it is, a click
 			property string messageDetails: ""
 			property string messageIcon: ""
-			property bool plainText: false
+			property bool plainText: true
 			property bool clickable: false
 
 			readonly property string accentColor: messageType === "error" ? Style.popupErrorAccentColor
@@ -66,7 +66,7 @@ Item {
 					: ""
 
 			width: parent ? parent.width : Style.sizeHintS
-			// A VS Code notification: a neutral widget card; only the icon carries the message type.
+			// A neutral card: the icon and the colored rail on the left carry the message type.
 			height: Math.max(Style.controlHeightL + Style.marginM, contentRow.height + 2 * Style.marginM)
 			radius: Style.radiusM
 			color: Style.baseColor
@@ -119,8 +119,8 @@ Item {
 				anchors.left: parent.left
 				anchors.top: parent.top
 				anchors.bottom: parent.bottom
-				width: 0
-				visible: false
+				width: Style.marginXS
+				radius: parent.radius
 				color: defaultDelegateRoot.accentColor
 			}
 

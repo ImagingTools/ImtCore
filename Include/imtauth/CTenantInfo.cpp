@@ -316,6 +316,12 @@ bool CTenantInfo::Serialize(iser::IArchive& archive)
 
 // reimplemented (istd::IChangeable)
 
+int CTenantInfo::GetSupportedOperations() const
+{
+	return SO_COPY | SO_CLONE | SO_COMPARE | SO_RESET;
+}
+
+
 bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 {
 	const CTenantInfo* sourcePtr = dynamic_cast<const CTenantInfo*>(&object);
@@ -352,6 +358,24 @@ istd::IChangeableUniquePtr CTenantInfo::CloneMe(CompatibilityMode mode) const
 	}
 
 	return nullptr;
+}
+
+
+bool CTenantInfo::IsEqual(const IChangeable& object) const
+{
+	const CTenantInfo* sourcePtr = dynamic_cast<const CTenantInfo*>(&object);
+
+	return sourcePtr != nullptr
+				&& m_tenantId == sourcePtr->m_tenantId
+				&& m_name == sourcePtr->m_name
+				&& m_description == sourcePtr->m_description
+				&& m_ownerId == sourcePtr->m_ownerId
+				&& m_creatorId == sourcePtr->m_creatorId
+				&& m_isActive == sourcePtr->m_isActive
+				&& m_tenantPermissions == sourcePtr->m_tenantPermissions
+				&& m_parentTenantId == sourcePtr->m_parentTenantId
+				&& m_depth == sourcePtr->m_depth
+				&& m_materializedPath == sourcePtr->m_materializedPath;
 }
 
 

@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tickets"
     "InstalledProductId" TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Status" ON "${TableScheme}"."Tickets" ("Status");
+CREATE INDEX IF NOT EXISTS "IX_Tickets_ReporterId" ON "${TableScheme}"."Tickets" ("ReporterId");
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Priority" ON "${TableScheme}"."Tickets" ("Priority");
 CREATE INDEX IF NOT EXISTS "IX_Tickets_CreatedAt" ON "${TableScheme}"."Tickets" ("CreatedAt");
 CREATE INDEX IF NOT EXISTS "IX_Tickets_Number" ON "${TableScheme}"."Tickets" ("Number");

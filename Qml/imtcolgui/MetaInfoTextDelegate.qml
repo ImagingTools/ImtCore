@@ -14,6 +14,7 @@ MetaInfoViewDelegateBase {
 		wrapMode: Text.WordWrap
 		color: Style.textColor
 		elide: Text.ElideRight
+		textFormat: Text.PlainText
 		text: root.viewData
 	}
 }

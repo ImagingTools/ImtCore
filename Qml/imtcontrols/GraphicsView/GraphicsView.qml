@@ -371,11 +371,14 @@ Rectangle {
 			return
 		}
 
-		let key = bufferRevision + ":" + canvas.scaleCoeff + ":" + canvas.deltaX + ":" + canvas.deltaY + ":" + canvas.width + ":" + canvas.height
-		if(key !== bufferCanvas.paintedKey){
-			bufferCanvas.paintedKey = key
+		if(getDrawBufferKey() !== bufferCanvas.paintedKey){
 			bufferCanvas.requestPaint()
 		}
+	}
+
+	// The state the draw buffer is painted with
+	function getDrawBufferKey(){
+		return bufferRevision + ":" + canvas.scaleCoeff + ":" + canvas.deltaX + ":" + canvas.deltaY + ":" + canvas.width + ":" + canvas.height
 	}
 
 	onIsDrawBufferEnabledChanged: {
@@ -1864,6 +1867,10 @@ for (let i = 0; i < interactiveShapes.length; i++){
 					bufferCanvas.paintedKey = "" // cleared, to be painted again by updateDrawBuffer()
 					return
 				}
+
+				// The view can have changed since the paint was requested
+				canvas.setViewMatrixParams()
+				bufferCanvas.paintedKey = graphicsView.getDrawBufferKey()
 
 				for(let i = 0; i < graphicsView.layerModel.length; i++){
 					let layer = graphicsView.layerModel[i];

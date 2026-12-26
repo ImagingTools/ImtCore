@@ -315,6 +315,7 @@ Item {
 			font.pixelSize: comboBoxContainerGql.textSize;
 			visible: comboBoxContainerGql.backVisible;
 
+			textFormat: Text.PlainText;
 			text: comboBoxContainerGql.currentText;
 		}
 

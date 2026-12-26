@@ -4,6 +4,7 @@
         <file alias="CreateTicketActionsTable.sql">Resources/SQL/Postgres/CreateTicketActionsTable.sql</file>
         <file alias="CreateEntityReferencesTable.sql">Resources/SQL/Postgres/CreateEntityReferencesTable.sql</file>
         <file alias="CreateTicketEntityReferencesTable.sql">Resources/SQL/Postgres/CreateTicketEntityReferencesTable.sql</file>
+        <file alias="CreateTicketAssigneesTable.sql">Resources/SQL/Postgres/CreateTicketAssigneesTable.sql</file>
         <file alias="CreateTasksTable.sql">Resources/SQL/Postgres/CreateTasksTable.sql</file>
         <file alias="CreateTaskWatchersTable.sql">Resources/SQL/Postgres/CreateTaskWatchersTable.sql</file>
     </qresource>
@@ -12,6 +13,7 @@
         <file alias="CreateTicketActionsTable.sql">Resources/SQL/SQLite/CreateTicketActionsTable.sql</file>
         <file alias="CreateEntityReferencesTable.sql">Resources/SQL/SQLite/CreateEntityReferencesTable.sql</file>
         <file alias="CreateTicketEntityReferencesTable.sql">Resources/SQL/SQLite/CreateTicketEntityReferencesTable.sql</file>
+        <file alias="CreateTicketAssigneesTable.sql">Resources/SQL/SQLite/CreateTicketAssigneesTable.sql</file>
         <file alias="CreateTasksTable.sql">Resources/SQL/SQLite/CreateTasksTable.sql</file>
         <file alias="CreateTaskWatchersTable.sql">Resources/SQL/SQLite/CreateTaskWatchersTable.sql</file>
     </qresource>

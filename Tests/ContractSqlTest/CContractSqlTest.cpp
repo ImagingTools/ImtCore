@@ -64,7 +64,11 @@
 #include <imtauthdb/CUserDatabaseDelegateComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/COperationContext.h>
+#include <imtauth/CTenantEntityBindingComp.h>
+#include <imtauth/CTenantEntityBindingManagerComp.h>
+#include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
+#include <imttagdb/CTagAssignmentDbDelegateComp.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtdb/imtdb.h>
@@ -5068,6 +5072,167 @@ void CContractSqlTest::testEndingContracts_PortionsAfterACursor()
 
 	QCOMPARE(portionCount, 3);
 	QCOMPARE(read, expected);
+}
+
+
+/**
+	The contracts announced when only the time changes them, as CContractManagerComp::AnnounceTimeChanges selects them.
+*/
+void CContractSqlTest::testTimeChanges_StartsEndsAndAllocations()
+{
+	const QDateTime from = s_start.addDays(10);
+	const QDateTime to = from.addSecs(15);
+	auto insert = [&](const QByteArray& contractId, const QDateTime& start, const QDateTime& end, const QDateTime& allocationEnd){
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+
+		contract.SetParties(parties);
+		contract.SetSignedAt(s_start);
+		contract.SetEffectiveFrom(start);
+		contract.SetValidUntil(end);
+		imtauth::IContractInfo::Allocation allocation = MakeAllocation(contractId + "-a", "A", "B");
+		allocation.validUntil = allocationEnd;
+		contract.SetAllocations({allocation});
+
+		return Insert(contract);
+	};
+
+	const QDateTime later = s_start.addDays(100);
+	QVERIFY(insert("allocation", s_start, later, from.addSecs(5)));
+	QVERIFY(insert("ends", s_start, to, QDateTime()));
+	QVERIFY(insert("endedBefore", s_start, from, QDateTime()));
+	QVERIFY(insert("endsAfter", s_start, to.addMSecs(1), QDateTime()));
+	QVERIFY(insert("starts", from.addMSecs(1), later, QDateTime()));
+	QVERIFY(insert("unchanged", s_start, later, later));
+
+	QStringList selected = SelectIds(CFilter().Set("TimeChangesWithin", from.toString(Qt::ISODateWithMs) + QLatin1Char('/') + to.toString(Qt::ISODateWithMs)), 0, -1, false);
+	selected.sort();
+	QCOMPARE(selected, QStringList({"allocation", "ends", "starts"}));
+}
+
+
+void CContractSqlTest::testFrameworkIds_SelectTheContractsUnderIt()
+{
+	auto insert = [&](const QByteArray& contractId, imtauth::IContractInfo::ReferenceType type, const QByteArray& referencedId){
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		imtauth::IContractInfo::Reference reference;
+		reference.contractId = referencedId;
+		reference.type = type;
+		contract.SetReferences({reference});
+
+		return Insert(contract);
+	};
+
+	QVERIFY(insert("childA", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkA"));
+	QVERIFY(insert("childB", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkB"));
+	QVERIFY(insert("childC", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkC"));
+	QVERIFY(insert("related", imtauth::IContractInfo::RT_RELATED, "frameworkA"));
+
+	QStringList selected = SelectIds(CFilter().Set("FrameworkIds", QStringLiteral("frameworkA,frameworkB")), 0, -1, false);
+	selected.sort();
+	QCOMPARE(selected, QStringList({"childA", "childB"}));
+	QCOMPARE(SelectIds(CFilter().Set("FrameworkIds", QString()), 0, -1, false), QStringList());
+
+	// The ends of a framework contract that the contracts under it do not have yet
+	QCOMPARE(SelectIds(CFilter().Set("PendingEndsOnly", QStringLiteral("1")), 0, -1, false), QStringList());
+	imtauth::CIdentifiableContractInfo waiting;
+	FillContract(waiting, "waiting", {"A", "B"});
+	waiting.SetPendingEndTenantIds({"A"});
+	QVERIFY(Insert(waiting));
+	QCOMPARE(SelectIds(CFilter().Set("PendingEndsOnly", QStringLiteral("1")), 0, -1, false), QStringList({"waiting"}));
+}
+
+
+void CContractSqlTest::testBindings_FoundForManyEntitiesAtOnce()
+{
+	MemberProviderPtr provider;
+	QVERIFY(SeedMembers(provider));
+	auto insert = [](int id, const QByteArray& tenantId, int tenantType, const QByteArray& entityType, const QByteArray& entityId){
+		return Exec(QStringLiteral(R"(INSERT INTO "TenantEntityBindings" ("Id", "TenantId", "TenantType", "EntityType", "EntityId", "CreatedAt") VALUES ('b%1', '%2', %3, '%4', '%5', '2026-01-01'))")
+					.arg(QString::number(id), QString::fromUtf8(tenantId), QString::number(tenantType), QString::fromUtf8(entityType), QString::fromUtf8(entityId)));
+	};
+	QVERIFY(insert(1, TenantId(1), int(imtbase::TT_ORGANIZATION), "Roles", UserId(1)));
+	QVERIFY(insert(2, TenantId(2), int(imtbase::TT_ORGANIZATION), "Roles", UserId(2)));
+	QVERIFY(insert(3, UserId(9), int(imtbase::TT_USER), "Roles", UserId(3)));
+	QVERIFY(insert(4, TenantId(1), int(imtbase::TT_ORGANIZATION), "UserGroups", UserId(4)));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantEntityBindingComp> bindingFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantEntityBindingDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("BindingFactory", &bindingFactory);
+	delegate->SetIdAttr("TableName", "TenantEntityBindings");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->InitComponent();
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", delegate);
+	collection->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauth::CTenantEntityBindingManagerComp> manager;
+	manager->SetRef("BindingsCollection", collection);
+	manager->InitComponent();
+
+	// More entities than one query takes
+	QByteArrayList entityIds = {QByteArray(), UserId(1), UserId(1), UserId(2), UserId(3), UserId(4)};
+	for (int i = 0; i < 600; ++i){
+		entityIds.insert(3, QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
+	}
+
+	QSet<QByteArray> boundIds;
+	QVERIFY(manager->FindBoundEntityIds(TenantId(1), "Roles", entityIds, boundIds));
+	QCOMPARE(boundIds, QSet<QByteArray>({UserId(1)}));
+
+	// Any organization: a binding to a user is none
+	QVERIFY(manager->FindBoundEntityIds(QByteArray(), "Roles", entityIds, boundIds));
+	QCOMPARE(boundIds, QSet<QByteArray>({UserId(1), UserId(2)}));
+	QVERIFY(manager->FindBoundEntityIds(TenantId(3), "Roles", entityIds, boundIds));
+	QVERIFY(boundIds.isEmpty());
+
+	// The same as one by one
+	for (const QByteArray& entityId : {UserId(1), UserId(2), UserId(3), UserId(4)}){
+		QCOMPARE(manager->HasBinding(TenantId(1), "Roles", entityId), entityId == UserId(1));
+	}
+
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantEntityBindings")")));
+	QVERIFY(!manager->FindBoundEntityIds(TenantId(1), "Roles", entityIds, boundIds));
+	QVERIFY(boundIds.isEmpty());
+}
+
+
+void CContractSqlTest::testTagUsages_CountedForAllTagsAtOnce()
+{
+	MemberProviderPtr provider;
+	QVERIFY(SeedMembers(provider));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TagAssignments")")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "TagAssignments" ("Id" TEXT PRIMARY KEY, "TagId" TEXT NOT NULL, "EntityType" TEXT NOT NULL, "EntityId" TEXT NOT NULL))")));
+	const QList<QStringList> assignments = {{"t1", "e1"}, {"t1", "e2"}, {"t1", "e3"}, {"t2", "e3"}, {"t4", "e1"}};
+	for (const QStringList& assignment : assignments){
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TagAssignments" VALUES ('%1%2', '%1', 'Orders', '%2'))").arg(assignment[0], assignment[1])));
+	}
+	for (const QString& entityId : {QStringLiteral("e1"), QStringLiteral("e2")}){
+		QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TenantEntityBindings" ("Id", "TenantId", "EntityType", "EntityId", "CreatedAt") VALUES ('%1', '%2', 'Orders', '%1', '2026-01-01'))")
+					.arg(entityId, QString::fromUtf8(TenantId(1)))));
+	}
+
+	icomp::TSimSharedComponentPtr<imttagdb::CTagAssignmentDbDelegateComp> counter;
+	counter->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	counter->SetIdAttr("TableName", "TagAssignments");
+	counter->InitComponent();
+
+	QMap<QByteArray, int> counts;
+	QVERIFY(counter->CountTagUsages({"t1", "t2", "t3"}, QByteArray(), counts));
+	QCOMPARE(counts, (QMap<QByteArray, int>({{"t1", 3}, {"t2", 1}})));
+	QVERIFY(counter->CountTagUsages({"t1", "t2", "t3"}, TenantId(1), counts));
+	QCOMPARE(counts, (QMap<QByteArray, int>({{"t1", 2}})));
+	QVERIFY(counter->CountTagUsages({}, TenantId(1), counts));
+	QVERIFY(counts.isEmpty());
+
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TagAssignments")")));
+	QVERIFY(!counter->CountTagUsages({"t1"}, QByteArray(), counts));
 }
 
 

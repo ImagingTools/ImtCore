@@ -320,6 +320,41 @@
         <source>Server</source>
         <translation>Server</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1 är inte auktoriserad hos %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Den här servern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>auktoriseringsservern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från %1. En administratör för %1 måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från auktoriseringsservern. Dess administratör måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Väntar på auktorisering...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Dina behörigheter har ändrats. Sidor och kommandon är uppdaterade.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -7382,8 +7417,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>En kod skickades till det nya kontots e-postadress. Kontot skapas när du anger den.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Koden är på väg till %1. Kontot skapas när du anger den. Om inget mejl kommer inom några minuter, kontrollera adressen, skicka koden igen eller kontakta administratören.</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -8828,8 +8863,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+6"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>En roll med ID &apos;%1&apos; finns redan</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>En roll med ID &apos;%1&apos; finns redan. Välj ett annat rollnamn.</translation>
     </message>
     <message>
         <location line="+42"/>
@@ -10014,8 +10049,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+9"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>%1 filter begränsar listan.</translation>
+        <source>Active filters: %1</source>
+        <translation>Aktiva filter: %1</translation>
     </message>
     <message>
         <location line="+1"/>

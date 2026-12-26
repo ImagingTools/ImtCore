@@ -354,6 +354,41 @@
         <source>Server</source>
         <translation>Сервер</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1: %2 ішінде авторизацияланбаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Бұл сервер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>авторизация сервері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар %1 қолданбасынан келеді. %1 әкімшісі бұл серверді сондағы «Серверлер» бетінде авторизациялауы керек. Ашық беттер өзгеріссіз қалады; содан кейін қолданба жұмысын өзі жалғастырады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар авторизация серверінен келеді. Оның әкімшісі бұл серверді сондағы «Серверлер» бетінде авторизациялауы керек. Ашық беттер өзгеріссіз қалады; содан кейін қолданба жұмысын өзі жалғастырады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Авторизация күтілуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Рұқсаттарыңыз өзгертілді. Беттер мен командалар жаңартылды.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -3911,8 +3946,8 @@
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>Жаңа тіркелгінің электрондық поштасына код жіберілді. Тіркелгі сіз кодты енгізгеннен кейін жасалады.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Код %1 мекенжайына жіберілуде. Тіркелгі сіз кодты енгізгеннен кейін жасалады. Хат бірнеше минут ішінде келмесе, мекенжайды тексеріңіз, кодты қайта жіберіңіз немесе әкімшіге хабарласыңыз.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
@@ -23306,8 +23341,8 @@ Input-ID: </source>
         <translation>Role-ID бос болмауы керек!</translation>
     </message>
     <message>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>&apos;%1&apos; ID-і бар рөл бұрыннан бар</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>&apos;%1&apos; ID-і бар рөл бұрыннан бар. Басқа рөл атауын таңдаңыз.</translation>
     </message>
     <message>
         <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>

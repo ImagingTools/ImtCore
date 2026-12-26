@@ -118,6 +118,8 @@ private:
 		QByteArray tenantId;
 	};
 
+	/// Whether the document shows a user not saved yet
+	bool IsNewDocument(const QByteArray& documentId) const;
 	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;
 
 	mutable QMutex m_pendingTenantIdsMutex;

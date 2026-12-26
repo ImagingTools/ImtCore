@@ -8,6 +8,7 @@
 
 // ImtCore includes
 #include <imttag/ITag.h>
+#include <imttaggql/imttaggql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FilterableSelect.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtBaseTypes.h>
 
@@ -45,7 +46,10 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CTagSelectControllerComp::OnGetSe
 		}
 	}
 
-	const QMap<QByteArray, int> usageCounts = m_assignmentManagerCompPtr->GetUsageCounts(tagIds);
+	// The superuser removes a system tag from the entities of every tenant, the others are told only about their own
+	imtbase::COperationContext operationContext;
+	InitOperationContext(gqlRequest, QStringLiteral("GetUsageCounts"), operationContext);
+	const QMap<QByteArray, int> usageCounts = m_assignmentManagerCompPtr->GetUsageCounts(tagIds, IsSuperuserRequest(gqlRequest) ? nullptr : &operationContext);
 	for (istd::TNullableValue<sdl::V1_0::imtbase::CSelectableItemData>& item: *response.items){
 		if (item && item->id){
 			AddTextParameter(*item, s_usageCountParamId, QString::number(usageCounts.value(*item->id, 0)));

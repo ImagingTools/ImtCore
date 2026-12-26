@@ -79,8 +79,9 @@ QDateTime EarlierOf(const QDateTime& first, const QDateTime& second)
 
 bool HasPartyLeftBy(const IContractInfo::Party& party, const QDateTime& time)
 {
-	return (party.state == IContractInfo::PS_WITHDRAWN || party.state == IContractInfo::PS_NOTICE_GIVEN)
-				&& party.withdrawAt.isValid() && party.withdrawAt <= time;
+	const QDateTime leaveTime = GetPartyLeaveTime(party);
+
+	return leaveTime.isValid() && leaveTime <= time;
 }
 
 
@@ -138,8 +139,9 @@ QDateTime GetBreakupTime(const IContractInfo& contract)
 {
 	QList<QDateTime> leaveTimes;
 	for (const IContractInfo::Party& party : contract.GetParties()){
-		if ((party.state == IContractInfo::PS_WITHDRAWN || party.state == IContractInfo::PS_NOTICE_GIVEN) && party.withdrawAt.isValid()){
-			leaveTimes.append(party.withdrawAt);
+		const QDateTime leaveTime = GetPartyLeaveTime(party);
+		if (leaveTime.isValid()){
+			leaveTimes.append(leaveTime);
 		}
 	}
 
@@ -602,6 +604,26 @@ QDateTime GetContractPeriodEnd(const IContractInfo& contract, const QDateTime& n
 }
 
 
+QByteArray GetFrameworkId(const IContractInfo& contract)
+{
+	for (const IContractInfo::Reference& reference : contract.GetReferences()){
+		if (reference.type == IContractInfo::RT_FRAMEWORK){
+			return reference.contractId;
+		}
+	}
+
+	return QByteArray();
+}
+
+
+QDateTime GetPartyLeaveTime(const IContractInfo::Party& party)
+{
+	const bool hasOwnTime = party.state == IContractInfo::PS_WITHDRAWN || party.state == IContractInfo::PS_NOTICE_GIVEN;
+
+	return EarlierOf(party.frameworkEndAt, hasOwnTime ? party.withdrawAt : QDateTime());
+}
+
+
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time)
 {
 	if (!contract.GetSignedAt().isValid()){
@@ -613,6 +635,25 @@ bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& p
 	}
 
 	return !HasPartyLeftBy(party, time);
+}
+
+
+QHash<QByteArray, QDateTime> GetPartyEnds(const IContractInfo& contract, const QDateTime& now)
+{
+	QDateTime contractEnd;
+	const bool isRenewing = IsContractRenewing(contract);
+	for (const ContractEnd& end : GetContractEnds(contract, now)){
+		if (end.state != CS_SUPERSEDED && (end.state != CS_EXPIRED || !isRenewing)){
+			contractEnd = EarlierOf(contractEnd, end.time);
+		}
+	}
+
+	QHash<QByteArray, QDateTime> retVal;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		retVal.insert(party.tenantId, EarlierOf(GetPartyLeaveTime(party), contractEnd));
+	}
+
+	return retVal;
 }
 
 
@@ -671,9 +712,9 @@ ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDat
 	// What ends the contract later: its termination, or a party leaving when the others no longer hold it
 	QDateTime endsAt = contract.GetTerminatedAt();
 	for (const IContractInfo::Party& party : parties){
-		if (party.state == IContractInfo::PS_NOTICE_GIVEN && party.withdrawAt.isValid() && party.withdrawAt > now
-					&& !IsViableAt(contract, party.withdrawAt)){
-			endsAt = EarlierOf(endsAt, party.withdrawAt);
+		const QDateTime leaveTime = GetPartyLeaveTime(party);
+		if (leaveTime.isValid() && leaveTime > now && !IsViableAt(contract, leaveTime)){
+			endsAt = EarlierOf(endsAt, leaveTime);
 		}
 	}
 
@@ -799,9 +840,7 @@ bool GetAllocationWindow(const IContractInfo& contract, const IContractInfo::All
 			return false;
 		}
 
-		if ((party.state == IContractInfo::PS_WITHDRAWN || party.state == IContractInfo::PS_NOTICE_GIVEN) && party.withdrawAt.isValid()){
-			validUntil = EarlierOf(validUntil, party.withdrawAt);
-		}
+		validUntil = EarlierOf(validUntil, GetPartyLeaveTime(party));
 	}
 
 	return true;
@@ -818,7 +857,8 @@ bool CanPartyGiveAllocations(const IContractInfo& contract, const QByteArray& te
 	const IContractInfo::Parties parties = contract.GetParties();
 	const int partyIndex = FindContractParty(parties, tenantId);
 
-	return partyIndex >= 0 && parties[partyIndex].state != IContractInfo::PS_DECLINED && parties[partyIndex].state != IContractInfo::PS_WITHDRAWN;
+	return partyIndex >= 0 && parties[partyIndex].state != IContractInfo::PS_DECLINED && parties[partyIndex].state != IContractInfo::PS_WITHDRAWN
+				&& !HasPartyLeftBy(parties[partyIndex], now);
 }
 
 
@@ -840,7 +880,7 @@ bool GetLinkPeriod(const IContractInfo& contract, const IContractInfo::Link& lin
 
 	for (const IContractInfo::Party& party : contract.GetParties()){
 		if ((party.tenantId == link.tenantAId || party.tenantId == link.tenantBId) && HasPartyLeftBy(party, now)){
-			end = EarlierOf(end, party.withdrawAt);
+			end = EarlierOf(end, GetPartyLeaveTime(party));
 		}
 	}
 

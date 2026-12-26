@@ -13,15 +13,54 @@ Item {
 	property var __chosenSpace: null
 
 	function switchOrganization(tenantId, fromMenu) {
-		if (tenantId === AuthorizationController.currentTenantId)
+		if (tenantId === AuthorizationController.currentTenantId || !userPanel.__canLeaveSpace())
 			return
-		if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
-			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching spaces."), true)
-			return
-		}
 		if (fromMenu)
 			userPanel.__chosenSpace = tenantId
 		AuthorizationController.selectTenant(tenantId)
+	}
+
+	// The edited documents belong to the current space
+	function __canLeaveSpace() {
+		if (AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists()))
+			return true
+		PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching spaces."), true)
+		return false
+	}
+
+	function __logout() {
+		if (!MainDocumentService.dirtyDocumentsExists()) {
+			userPanel.__endSession()
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Logout"),
+			qsTr("There are documents with unsaved changes. Log out and lose these changes?"),
+			function(result) {
+				if (result === Enums.yes)
+					userPanel.__endSession()
+			}, true)
+	}
+
+	function __endSession() {
+		// The messages of this user are not for the next one
+		PopupManager.closeAllMessages()
+		AuthorizationController.logout()
+	}
+
+	// Nobody works in an inactive organization: its owner or creator activates it and works in it at once
+	function __askToActivate(tenantId, tenantName) {
+		if (!userPanel.__canLeaveSpace())
+			return
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Activate organization"),
+			qsTr("\"%1\" is inactive. Activate it and switch to it?").arg(tenantName),
+			function(result) {
+				if (result !== Enums.yes)
+					return
+				userPanel.__chosenSpace = tenantId
+				AuthorizationController.activateTenant(tenantId)
+			}, true)
 	}
 
 	property string permissionPath: ""
@@ -43,12 +82,15 @@ Item {
 	// and the menu keeps the account alone
 	property bool spacesInMenu: true;
 
+	// The WorkspaceSwitcher that shows the spaces, if there is one: a list opened by a link hangs under it too
+	property Item spacesSwitcher: null;
+
 	// The space the user works in, as a WorkspaceSwitcher shows it
 	readonly property bool personalSpace: userPanel.isPersonalSpace();
 	readonly property string currentSpaceName: userPanel.personalSpace ? qsTr("Personal space")
 		: (AuthorizationController.currentTenantName || qsTr("Organization"));
 	readonly property string currentSpaceRole: userPanel.personalSpace ? qsTr("My documents and contracts")
-		: userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
+		: userPanel.__currentOrganization ? userPanel.__roleText(userPanel.__currentOrganization.scope) : "";
 	// An invitation to answer, or something waiting in the personal space, wherever the user works
 	readonly property bool somethingWaits: AuthorizationController.tenantsEnabled && (AuthorizationController.pendingInvitationsCount > 0
 		|| userPanel.personalPendingCount > 0);
@@ -67,6 +109,7 @@ Item {
 	// The links of the notifications open the editor of the organization on the page they name:
 	// "Tenants/Contracts", "Tenants/Contract/<id>", "Tenants/Role/<id>" in the current organization,
 	// "Tenants/Contract/<organization>/<id>" and "Tenants/Tenant/<organization>" in any of the user's, switching to it first.
+	// "Tenants/Tenant/<organization>" of an organization that waits for the answer of the user opens the invitations.
 	// "Tenants/MyContract/<id>" opens a contract of the user to answer, where the user works;
 	// "Tenants/MyProposals/<id>" and "Tenants/MyConnections/<id>" open the personal space on its proposals or organizations
 	NavigableItem {
@@ -215,7 +258,7 @@ Item {
 
 	function openMenu(){
 		if (userPanel.isExitButton){
-			AuthorizationController.logout();
+			userPanel.__logout();
 			return;
 		}
 
@@ -245,9 +288,18 @@ Item {
 	property var __menu: null
 
 	function openSpaces(anchor, menu){
+		userPanel.__openSpacesList(anchor, menu, false);
+	}
+
+	// The invitations to answer, where the spaces are shown
+	function openInvitations(){
+		userPanel.__openSpacesList(userPanel.spacesSwitcher, null, true);
+	}
+
+	function __openSpacesList(anchor, menu, showInvitations){
 		if (userPanel.spacesOpen || AuthorizationController.tenantSwitchInProgress || !AuthorizationController.tenantsEnabled)
 			return;
-		spacesMenuModel.showInvitations = false;
+		spacesMenuModel.showInvitations = showInvitations;
 		userPanel.__spacesAnchor = anchor;
 		userPanel.__menu = menu;
 		// The list opens on the first organizations, not on the last search
@@ -279,7 +331,10 @@ Item {
 		}
 		else if (commandId.indexOf("Organization:") === 0){
 			var tenantId = commandId.substring("Organization:".length);
-			if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId)
+			var organization = userPanel.__findOrganization(tenantId);
+			if (organization && !organization.isActive)
+				userPanel.__askToActivate(tenantId, organization.name);
+			else if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId)
 				userPanel.switchOrganization(tenantId, true);
 		}
 	}
@@ -497,7 +552,6 @@ Item {
 		ModalDialogManager.openDialog(organizationEditorDialogComp, {
 			"tenantId": AuthorizationController.currentTenantId,
 			"tenantName": AuthorizationController.currentTenantName,
-			"relationScope": userPanel.currentRelationScope(),
 			"openContractsPage": section === "Contracts",
 			"contractToOpenId": section === "Contract" ? objectId : "",
 			"proposalToOpenId": section === "ContractProposal" ? objectId : "",
@@ -538,6 +592,11 @@ Item {
 		if (restPath.length > 3 || (section === "Tenant" && restPath.length !== 2))
 			return;
 
+		if (section === "Tenant" && userPanel.__isInvitedTo(otherTenantId)){
+			userPanel.openInvitations();
+			return;
+		}
+
 		if (otherTenantId !== "" && otherTenantId !== tenantId){
 			userPanel.__pathAfterSwitch = {"tenantId": otherTenantId, "section": section, "objectId": objectId};
 			userPanel.switchOrganization(otherTenantId);
@@ -545,6 +604,15 @@ Item {
 		}
 
 		userPanel.__openOrganizationSection(section, objectId);
+	}
+
+	function __isInvitedTo(tenantId){
+		let invitations = AuthorizationController.pendingInvitations;
+		for (let i = 0; i < invitations.length; i++){
+			if (invitations[i].tenantId === tenantId)
+				return true;
+		}
+		return false;
 	}
 
 	// A page of the personal space, switching to it first
@@ -592,6 +660,8 @@ Item {
 
 		OrganizationEditorDialog {
 			permissionPath: userPanel.permissionPath
+			// The ownership passed on or received while the dialog is open changes its commands
+			relationScope: userPanel.currentRelationScope()
 
 			onOrganizationCreated: {
 				userPanel.__organizationCreated(tenantId, tenantName, isActive);
@@ -637,6 +707,14 @@ Item {
 		userPanel.__sendOrganizationsRequest()
 	}
 
+	function __findOrganization(tenantId){
+		for (var i = 0; i < userPanel.__organizationsList.length; i++){
+			if (userPanel.__organizationsList[i].id === tenantId)
+				return userPanel.__organizationsList[i];
+		}
+		return null;
+	}
+
 	function fillOrganizationsModel(){
 		var currentTenantId = AuthorizationController.currentTenantId || "";
 
@@ -659,7 +737,7 @@ Item {
 				"isEnabled": !isCurrent,
 				"checked": isCurrent,
 				"badge": false,
-				"detail": orgData.role
+				"detail": orgData.isActive ? userPanel.__roleText(orgData.scope) : qsTr("Inactive")
 			});
 		}
 	}
@@ -668,13 +746,13 @@ Item {
 		id: organizationsModel;
 	}
 
-	// The server names the relation in English: Owner, Creator, Member, Delegated Member
-	function __roleText(role, isDelegated){
-		if (isDelegated)
+	// The scope of an organization in English: Owner, Creator, Member, Delegated. Asked when it is shown, so it follows the language
+	function __roleText(scope){
+		if (scope === "Delegated")
 			return qsTr("Delegated")
-		if (role === "Owner")
+		if (scope === "Owner")
 			return qsTr("Owner")
-		if (role === "Creator")
+		if (scope === "Creator")
 			return qsTr("Creator")
 		return qsTr("Member")
 	}
@@ -705,7 +783,7 @@ Item {
 					if (orgs) {
 						for (var i = 0; i < orgs.count; i++) {
 							var org = orgs.get(i).item
-							if (org && org.m_isActive) {
+							if (org) {
 								if (String(org.m_id) === AuthorizationController.currentTenantId && org.m_name) {
 									AuthorizationController.updateCurrentTenantName(String(org.m_name))
 								}
@@ -713,9 +791,9 @@ Item {
 								list.push({
 									id: org.m_id || "",
 									name: org.m_name || org.m_id || "",
-									role: userPanel.__roleText(String(org.m_role || ""), isDelegated),
 									scope: isDelegated ? "Delegated" : String(org.m_role || ""),
-									isDelegated: isDelegated
+									isDelegated: isDelegated,
+									isActive: org.m_isActive === true
 								})
 								if (String(org.m_id) === AuthorizationController.currentTenantId)
 									current = list[list.length - 1]
@@ -826,15 +904,14 @@ Item {
 
 	}
 
-	MouseArea {
+	ClickArea {
 		id: accountArea;
 		objectName: "UserPanelButton";
 
 		anchors.fill: marker;
+		radius: marker.radius;
 
 		enabled: userPanel.enabled;
-		hoverEnabled: true;
-		cursorShape: containsMouse ? Qt.PointingHandCursor : Qt.ArrowCursor;
 
 		onClicked: {
 			userPanel.openMenu();
@@ -945,7 +1022,7 @@ Item {
 				contextMenuModel.appendRow("space", "SwitchSpace",
 					isPersonal ? qsTr("Personal space") : (AuthorizationController.currentTenantName || qsTr("Organization")),
 					"", true, false, !isPersonal && userPanel.personalPendingCount > 0,
-					!isPersonal && current ? current.role : "");
+					!isPersonal && current ? userPanel.__roleText(current.scope) : "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 
 				if (userPanel.canEditCurrentOrganization()){
@@ -1122,14 +1199,18 @@ Item {
 				popupMenuDialog.placeNextToPanel();
 			}
 
-			// Only enabled actions can be reached with the keyboard, the shown organizations among them -
-			// headers, separators and captions are passed over.
+			// Only enabled actions can be reached with the keyboard, the shown organizations and the answers to the
+			// invitations among them - headers, separators and captions are passed over.
 			function selectableIds(){
 				var ids = [];
 				for (var i = 0; i < popupMenuDialog.model.count; i++){
 					var row = popupMenuDialog.model.get(i);
 					if ((row.itemType === "action" || row.itemType === "space") && row.isEnabled){
 						ids.push(String(row.id));
+					}
+
+					if (row.itemType === "invitation"){
+						ids.push("Accept:" + row.id, "Reject:" + row.id);
 					}
 
 					if (row.itemType === "organizations"){
@@ -1178,6 +1259,9 @@ Item {
 				for (var i = 0; i < popupMenuDialog.model.count; i++){
 					var row = popupMenuDialog.model.get(i);
 					var isSelectedRow = isOrganization ? row.itemType === "organizations" : String(row.id) === popupMenuDialog.selectedId;
+					if (row.itemType === "invitation"){
+						isSelectedRow = popupMenuDialog.selectedId === "Accept:" + row.id || popupMenuDialog.selectedId === "Reject:" + row.id;
+					}
 					if (isSelectedRow){
 						popupMenuDialog.decorator_.repeater.positionViewAtIndex(i, ListView.Contain);
 						return;
@@ -1212,6 +1296,17 @@ Item {
 
 				if (commandId === "SwitchSpace"){
 					userPanel.openSpaces(popupMenuDialog, popupMenuDialog);
+					return;
+				}
+
+				// The menu stays open for the next invitation
+				if (commandId.indexOf("Accept:") === 0){
+					userPanel.profileApiClient.acceptInvitation(commandId.substring("Accept:".length));
+					return;
+				}
+
+				if (commandId.indexOf("Reject:") === 0){
+					userPanel.profileApiClient.rejectInvitation(commandId.substring("Reject:".length));
 					return;
 				}
 
@@ -1426,17 +1521,20 @@ Item {
 									font.pixelSize: Style.fontSizeS;
 								}
 
-								MouseArea {
+								ClickArea {
 									id: acceptArea;
 
 									anchors.fill: parent;
 
-									hoverEnabled: true;
-									cursorShape: Qt.PointingHandCursor;
-
 									onClicked: {
-										userPanel.profileApiClient.acceptInvitation(model.id);
+										popupMenuDialog.choose("Accept:" + model.id, -1);
 									}
+								}
+
+								// Around the button: the frame has the color of the button
+								FocusRing {
+									anchors.margins: -2 * Style.focusRingWidth;
+									visible: popupMenuDialog.selectedId === "Accept:" + model.id;
 								}
 							}
 
@@ -1459,17 +1557,19 @@ Item {
 									font.pixelSize: Style.fontSizeS;
 								}
 
-								MouseArea {
+								ClickArea {
 									id: rejectArea;
 
 									anchors.fill: parent;
 
-									hoverEnabled: true;
-									cursorShape: Qt.PointingHandCursor;
-
 									onClicked: {
-										userPanel.profileApiClient.rejectInvitation(model.id);
+										popupMenuDialog.choose("Reject:" + model.id, -1);
 									}
+								}
+
+								FocusRing {
+									anchors.margins: -2 * Style.focusRingWidth;
+									visible: popupMenuDialog.selectedId === "Reject:" + model.id;
 								}
 							}
 						}
@@ -1654,7 +1754,7 @@ Item {
 					}
 				}
 				else if (commandId == "Logout"){
-					AuthorizationController.logout();
+					userPanel.__logout();
 				}
 				else if (commandId == "Profile"){
 					userPanel.openProfile("");

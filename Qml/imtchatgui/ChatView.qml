@@ -45,6 +45,7 @@ Rectangle {
 
 					Text {
 						anchors.centerIn: parent
+						textFormat: Text.PlainText
 						text: chatViewContainer.conversationName.charAt(0).toUpperCase()
 						font.pixelSize: Style.fontSizeS
 						color: Style.highlightedTextColor
@@ -53,6 +54,7 @@ Rectangle {
 				}
 
 				Text {
+					textFormat: Text.PlainText
 					text: chatViewContainer.conversationName
 					font.pixelSize: Style.fontSizeM
 					font.bold: true

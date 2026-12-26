@@ -43,6 +43,13 @@ CollectionViewCommandsDelegateBase {
 		}
 	}
 
+	ObjectAccessFollower {
+		id: objectAccessFollower
+		collectionView: collectionViewCommandsDelegateBase.collectionView
+		collectionId: collectionViewCommandsDelegateBase.collectionId
+		documentManager: collectionViewCommandsDelegateBase.documentManager
+	}
+
 	Connections {
 		target: collectionViewCommandsDelegateBase.collectionView && collectionViewCommandsDelegateBase.collectionView.dataController ? collectionViewCommandsDelegateBase.collectionView.dataController : undefined
 		function onElementsRemoved(elementIds){
@@ -143,11 +150,7 @@ CollectionViewCommandsDelegateBase {
 				let itemId = elementsModel.getData("id", index);
 				let typeId = elementsModel.getData("typeId", index);
 				let documentName = ""
-				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
-				let isSystem = elementsModel.containsKey("isSystem", index) ? elementsModel.getData("isSystem", index) === true : false
-				if (collectionViewCommandsDelegateBase.documentManager){
-					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
-				}
+				objectAccessFollower.applyRow(elementsModel, index)
 
 				if (elementsModel.containsKey(nameFieldId, index))
 					documentName = elementsModel.getData(nameFieldId, index)

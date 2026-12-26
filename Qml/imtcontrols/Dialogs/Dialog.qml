@@ -17,7 +17,7 @@ ControlBase {
 	property string title;
 	property string bodySource;
 	property string topPanelSource;
-	property bool forceFocus: false;
+	property bool forceFocus: true;
 
 	property bool centered: true;
 	property bool pinned: false;
@@ -211,7 +211,8 @@ ControlBase {
 				if(dialogContainer.selfComp){
 					dialogContainer.root.closeByComp(dialogContainer.selfComp, dialogContainer.parentWindow);
 				}
-				else {
+				// Itself, also when another dialog stands above it
+				else if (dialogContainer.parentWindow || !dialogContainer.root.closeByUuid(dialogContainer.uuid)){
 					dialogContainer.root.closeDialog(undefined, dialogContainer.parentWindow);
 				}
 			}

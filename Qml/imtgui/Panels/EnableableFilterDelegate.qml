@@ -7,14 +7,16 @@ import imtbaseComplexCollectionFilterSdl 1.0
 Item {
 	id: filterDelegate
 
-	width: switchControl.width
-	implicitWidth: switchControl.width
+	// The margin keeps the text apart from the switch of the next filter
+	width: switchControl.width + Style.marginL
+	implicitWidth: width
 	height: Style.controlHeightM
 	objectName: filterId
 
 	property string filterId
 	property string name
-	property bool isActive: switchControl.checked
+	// Set before the filter is told as changed: those who count the active filters ask then
+	property bool isActive: false
 	property bool readOnly: false
 	property FilterMenu filterMenu: null
 	property CollectionFilter collectionFilter: null
@@ -55,6 +57,8 @@ Item {
 	QtObject {
 		id: internal
 		property bool beQuiet: false
+		// The filter added by this switch: another switch can filter the same field
+		property var fieldFilter: null
 	}
 
 	onClearFilter: {
@@ -72,6 +76,7 @@ Item {
 		readOnly: filterDelegate.readOnly
 
 		onCheckedChanged: {
+			filterDelegate.isActive = checked
 			if (!filterDelegate.collectionFilter){
 				return
 			}
@@ -83,9 +88,13 @@ Item {
 				var filter = filterDelegate.defaultFieldFilter.copyMe()
 				filter.m_filterValue = filterDelegate.filterValue
 				filterDelegate.collectionFilter.addFieldFilter(filter)
+				internal.fieldFilter = filter
 			}
 			else{
-				filterDelegate.collectionFilter.removeFilterByFieldId(filterDelegate.defaultFieldFilter.m_fieldId)
+				if (internal.fieldFilter){
+					filterDelegate.collectionFilter.removeFieldFilter(internal.fieldFilter)
+					internal.fieldFilter = null
+				}
 			}
 
 			if (!internal.beQuiet){

@@ -173,7 +173,7 @@ Item {
 		}
 
 		onFailed: {
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 

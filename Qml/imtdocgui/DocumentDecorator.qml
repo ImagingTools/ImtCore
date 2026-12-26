@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import imtcontrols 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
 
 QtObject {
@@ -46,6 +47,10 @@ QtObject {
 			let registeredView = view
 			let connection = {
 				"pendingUpdates": 0,
+				"isRead": false,
+				"reload": function(){
+					root.updateRepresentation(root.registeredViews.indexOf(registeredView))
+				},
 				"updateError": "",
 				"updateStarted": function(updatedDocumentId){
 					if (updatedDocumentId === root.documentId && representationController.waitForUpdatesBeforeSave){
@@ -69,6 +74,9 @@ QtObject {
 				}
 			}
 			representationController.updateRepresentationFailed.connect(connection.representationFailed)
+			if (view.reloadRequested){
+				view.reloadRequested.connect(connection.reload)
+			}
 			representationController.startUpdateDocument.connect(connection.updateStarted)
 			representationController.documentUpdated.connect(connection.updateFinished)
 			representationController.updateDocumentFailed.connect(connection.updateFailed)
@@ -210,6 +218,9 @@ QtObject {
 				registeredViews[i].setBlockingUpdateModel(true)
 				_internal.updateCounters[i] = _internal.updateCounters[i] + 1
 				_internal.failedViews[i] = false
+				if (registeredViews[i].loadError){
+					registeredViews[i].showSkeleton()
+				}
 				break
 			}
 		}
@@ -224,6 +235,7 @@ QtObject {
 
 		for (let i = 0; i < registeredViews.length; ++i){
 			if (registeredViews[i].model === representation){
+				_internal.viewConnections[i].isRead = true
 				_internal.updateCounters[i] = _internal.updateCounters[i] - 1
 				if (_internal.updateCounters[i] <= 0){
 					_internal.updateCounters[i] = 0
@@ -238,6 +250,11 @@ QtObject {
 		documentManager.documentRepresentationUpdated(documentId, representation)
 	}
 
+	// True if a view says itself why its content could not be read: no message beside it
+	function isLoadErrorShown(){
+		return registeredViews.some(function(view){ return view && view.loadError !== undefined && view.loadError !== "" })
+	}
+
 	function onUpdateRepresentationFailed(view, documentId, message){
 		if (root.documentId !== documentId){
 			return
@@ -247,6 +264,14 @@ QtObject {
 		if (index >= 0){
 			_internal.updateCounters[index] = 0
 			_internal.failedViews[index] = true
+
+			// Nothing was read yet: the empty view must not be taken for the document or be sent to the server
+			if (!_internal.viewConnections[index].isRead && message !== "" && typeof view.showLoadError === "function"){
+				view.showLoadError(message)
+				documentManager.updateRepresentationFailed(documentId, message)
+				return
+			}
+
 			view.setBlockingUpdateModel(false)
 			if (typeof view.showContent === "function"){
 				view.showContent()
@@ -287,6 +312,28 @@ QtObject {
 			saveTimeout.restart()
 	}
 
+	// Undo and Redo take the text still being typed into account: the document gets it first.
+	function sendAfterUpdates(sendCommand){
+		if (_internal.pendingHistoryCommand)
+			return
+
+		Events.sendEvent("CommitInput")
+		if (hasPendingDocumentUpdates())
+			_internal.pendingHistoryCommand = sendCommand
+		else
+			sendCommand()
+	}
+
+	function flushPendingHistoryCommand(error){
+		if (!_internal.pendingHistoryCommand || hasPendingDocumentUpdates())
+			return
+
+		let sendCommand = _internal.pendingHistoryCommand
+		_internal.pendingHistoryCommand = null
+		if (error === "")
+			sendCommand()
+	}
+
 	function hasPendingDocumentUpdates(){
 		for (let connection of _internal.viewConnections){
 			if (connection.pendingUpdates > 0)
@@ -302,6 +349,7 @@ QtObject {
 		connection.pendingUpdates--
 		if (error !== "")
 			connection.updateError = error
+		flushPendingHistoryCommand(error)
 		flushPendingSave()
 	}
 
@@ -466,6 +514,9 @@ QtObject {
 		view.guiUpdated.disconnect(onGuiUpdated)
 		view.guiVisibleChanged.disconnect(onGuiVisibleChanged)
 		view.Component.destruction.disconnect(connection.viewDestroyed)
+		if (view.reloadRequested){
+			view.reloadRequested.disconnect(connection.reload)
+		}
 
 		representationController.representationUpdated.disconnect(onRepresentationUpdated)
 		representationController.startUpdateRepresentation.disconnect(onStartUpdateRepresentation)
@@ -483,6 +534,7 @@ QtObject {
 		_internal.failedViews.splice(index, 1)
 		_internal.ownSourceIds.splice(index, 1)
 		_internal.viewConnections.splice(index, 1)
+		flushPendingHistoryCommand("")
 
 		let requestIndex = _internal.requestUpdateViews.indexOf(view)
 		if (requestIndex >= 0){
@@ -510,7 +562,9 @@ QtObject {
 			return
 		}
 
-		documentManager.doUndo(documentId, 1)
+		sendAfterUpdates(function(){
+			documentManager.doUndo(documentId, 1)
+		})
 	}
 
 	function onRedo(){
@@ -523,7 +577,9 @@ QtObject {
 			return
 		}
 
-		documentManager.doRedo(documentId, 1)
+		sendAfterUpdates(function(){
+			documentManager.doRedo(documentId, 1)
+		})
 	}
 
 	function onSave(){
@@ -636,6 +692,7 @@ QtObject {
 		property var requestUpdateViews: []
 		property bool saveRequested: false
 		property var pendingSave: null
+		property var pendingHistoryCommand: null
 		property var updateCounters: []
 		property var failedViews: []
 		property var viewConnections: []

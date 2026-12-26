@@ -14,6 +14,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserGroupFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -42,33 +43,6 @@ QString DateToSqlOrNull(const QString& isoValue)
 
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
-
-QByteArray CTaskDbDelegateComp::GetSelectionQuery(
-			const QByteArray& objectId,
-			int offset,
-			int count,
-			const iprm::IParamsSet* paramsPtr) const
-{
-	const QByteArray baseQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
-	if (baseQuery.isEmpty()){
-		return baseQuery;
-	}
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
-	if (!groupFilterParamPtr.IsValid()){
-		return baseQuery;
-	}
-
-	// A filter that cannot be built selects nothing: visibility fails closed.
-	QString visibilityCondition = CreateVisibilityCondition(groupFilterParamPtr->GetUserId());
-	if (visibilityCondition.isEmpty()){
-		visibilityCondition = QStringLiteral("1=0");
-	}
-
-	return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTasks" WHERE %2)")
-				.arg(QString::fromUtf8(baseQuery), visibilityCondition).toUtf8();
-}
-
 
 istd::IChangeableUniquePtr CTaskDbDelegateComp::CreateObjectFromRecord(
 			const QSqlRecord& record,
@@ -299,6 +273,42 @@ QString CTaskDbDelegateComp::GetCreationTimeColumn() const
 }
 
 
+bool CTaskDbDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	// The tables created before the index
+	if (m_databaseEngineCompPtr.IsValid() && TableExists(QStringLiteral("Tasks"))){
+		QSqlError indexError;
+		m_databaseEngineCompPtr->ExecSqlQuery(R"(CREATE INDEX IF NOT EXISTS "IX_Tasks_CreatorId" ON "Tasks" ("CreatorId");)", &indexError);
+		if (indexError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("Tasks index could not be created: %1").arg(indexError.text()));
+		}
+	}
+
+	return true;
+}
+
+
+bool CTaskDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
+	}
+
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, "GroupFilter", false);
+	if (groupFilterParamPtr.IsValid()){
+		// A filter that cannot be built selects nothing: visibility fails closed.
+		const QString visibilityCondition = CreateVisibilityCondition(groupFilterParamPtr->GetUserId());
+		conditions << (visibilityCondition.isEmpty() ? QStringLiteral("1=0") : visibilityCondition);
+	}
+
+	return true;
+}
+
+
 // private methods
 
 bool CTaskDbDelegateComp::IdToSql(const QByteArray& id, QString& sqlValue) const
@@ -386,9 +396,10 @@ QString CTaskDbDelegateComp::CreateVisibilityCondition(const QByteArray& userId)
 		return QString();
 	}
 
+	// A UNION, not an OR: every part is selected by its own index
 	return QStringLiteral(
-				R"(("AssigneeId"=%1 OR "CreatorId"=%1 )"
-				R"(OR EXISTS (SELECT 1 FROM "TaskWatchers" WHERE "TaskWatchers"."TaskId"="FilteredTasks"."Id" AND "TaskWatchers"."UserId"=%1)))")
+				R"("Id" IN (SELECT "Id" FROM "Tasks" WHERE "AssigneeId"=%1 UNION SELECT "Id" FROM "Tasks" WHERE "CreatorId"=%1 )"
+				R"(UNION SELECT "TaskId" FROM "TaskWatchers" WHERE "UserId"=%1))")
 				.arg(userIdSql);
 }
 

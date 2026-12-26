@@ -9,6 +9,7 @@ class GqlRequest extends QtObject {
         return post(this, query, headers, (status, text) => {
             // Known before the state changes, like CGqlRequest::replyFinished: several requests may be on their way at once
             this.replyRequestId = requestId
+            this.httpStatus = status
             this.state = 'Loading'
             if(status === 401) this.state = 'Unauthorized'
             else if(status === 403) this.state = 'Forbidden'
@@ -32,6 +33,7 @@ defineType(GqlRequest, {
         state: 'string',
         json: 'string',
         replyRequestId: 'string',
+        httpStatus: 'int',
     },
 })
 

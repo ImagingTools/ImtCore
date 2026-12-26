@@ -59,22 +59,21 @@ TestCase {
 		waitForRendering(field)
 		verify(!field.acceptableInput, "The empty field is not valid")
 		verify(!field.errorShown, "Not before an edit or a save")
-		let error = errorOf(field)
-		verify(error !== null, "The row of the error is kept")
-		compare(error.opacity, 0)
+		compare(errorOf(field), null, "No empty row under a field without an error")
 		let height = field.height
 
-		// A save shows what is missing; the form does not move
+		// A save shows what is missing
 		field.revealError()
 		verify(field.errorShown)
-		compare(error.opacity, 1)
-		compare(field.height, height)
+		verify(errorOf(field) !== null)
+		tryVerify(function(){ return field.height > height })
 
+		// A corrected field gives the row of the error back
 		field.text = "Anna"
 		tryVerify(function(){ return field.acceptableInput })
 		verify(!field.errorShown)
-		compare(error.opacity, 0)
-		compare(field.height, height)
+		tryVerify(function(){ return errorOf(field) === null })
+		tryCompare(field, "height", height)
 	}
 
 	function test_anEditRevealsTheError(){
@@ -89,7 +88,7 @@ TestCase {
 		waitForRendering(field)
 		verify(!field.deferErrorUntilEdited)
 		verify(field.errorShown)
-		compare(errorOf(field).opacity, 1)
+		verify(errorOf(field) !== null)
 	}
 
 	function test_aFieldWithoutACheckHasNoErrorRow(){

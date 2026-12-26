@@ -35,6 +35,7 @@ protected:
 				QString& errorMessage) const;
 
 	// reimplemented (sdl::V1_0::imtlic::CFeatureCollectionControllerCompBase)
+	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual void OnAfterRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& gqlRequest) const override;
 
 	virtual bool CreateRepresentationFromObject(
@@ -58,8 +59,24 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	void SynchronizeProducts(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
-	void SynchronizeLicenses(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
+	/**
+		Get the names of the products of the organization of the request that contain one of the features.
+		\return	False if the products could not be read.
+	*/
+	bool GetProductsWithFeatures(const QByteArrayList& featureUuids, const imtgql::CGqlRequest& gqlRequest, QStringList& productNames) const;
+
+	/**
+		Get the names of the features of the organization of the request that require one of the feature paths.
+		\param	excludedUuids	Features that are not looked at: those that are removed or changed themselves.
+		\return	False if the features could not be read.
+	*/
+	bool GetFeaturesWithRequirements(
+				const QSet<QByteArray>& featurePaths,
+				const QByteArrayList& excludedUuids,
+				const imtgql::CGqlRequest& gqlRequest,
+				QStringList& featureNames) const;
+	void SynchronizeProducts(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
+	void SynchronizeLicenses(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
 
 private:
 	I_FACT(imtlic::IFeatureInfo, m_featureInfoFactCompPtr);

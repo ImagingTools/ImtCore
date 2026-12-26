@@ -12,6 +12,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/imtbase.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
@@ -219,24 +220,20 @@ QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::Tenan
 }
 
 
-bool AreObjectsInSharingScope(
-			const imtbase::IObjectCollection& collection,
+namespace
+{
+
+
+/**
+	The parameters that select the objects of the sharing scope among the given ones.
+*/
+bool SetSharingScopeParams(
+			iprm::CParamsSet& filterParams,
 			const imtauth::ITenantFilterParam& tenantFilter,
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel)
 {
-	QByteArrayList uniqueIds;
-	for (const QByteArray& objectId : objectIds){
-		if (!objectId.isEmpty() && !uniqueIds.contains(objectId)){
-			uniqueIds.append(objectId);
-		}
-	}
-
-	if (uniqueIds.isEmpty()){
-		return true;
-	}
-
 	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(new imtauth::CTenantFilterParam);
 	if (!tenantFilterPtr->CopyFrom(tenantFilter)){
 		return false;
@@ -246,12 +243,73 @@ bool AreObjectsInSharingScope(
 	tenantFilterPtr->SetMinimumAccessLevel(accessLevel);
 
 	istd::TDelPtr<imtcol::CObjectIdFilter> objectIdFilterPtr(new imtcol::CObjectIdFilter);
-	objectIdFilterPtr->SetObjectIds(uniqueIds);
+	objectIdFilterPtr->SetObjectIds(objectIds);
 	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
-	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr.PopPtr(), true);
 	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr.PopPtr(), true);
+
+	return true;
+}
+
+
+QByteArrayList GetFilledUniqueIds(const QByteArrayList& objectIds)
+{
+	QByteArrayList retVal = imtbase::UniqueIds(objectIds);
+	retVal.removeAll(QByteArray());
+
+	return retVal;
+}
+
+
+} // namespace
+
+
+QSet<QByteArray> SelectObjectsInSharingScope(
+			const imtbase::IObjectCollection& collection,
+			const imtauth::ITenantFilterParam& tenantFilter,
+			const QByteArrayList& objectIds,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			bool* isReadPtr)
+{
+	const QByteArrayList uniqueIds = GetFilledUniqueIds(objectIds);
+	if (uniqueIds.isEmpty()){
+		return QSet<QByteArray>();
+	}
+
+	iprm::CParamsSet filterParams;
+	ilog::CMessageContainer readErrors;
+	QByteArrayList selectedIds;
+	const bool isFilterSet = SetSharingScopeParams(filterParams, tenantFilter, uniqueIds, sharingScope, accessLevel);
+	if (isFilterSet){
+		selectedIds = collection.GetElementIds(0, -1, &filterParams, &readErrors);
+	}
+
+	if (isReadPtr != nullptr && (!isFilterSet || readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR)){
+		*isReadPtr = false;
+	}
+
+	return QSet<QByteArray>(uniqueIds.cbegin(), uniqueIds.cend()) & QSet<QByteArray>(selectedIds.cbegin(), selectedIds.cend());
+}
+
+
+bool AreObjectsInSharingScope(
+			const imtbase::IObjectCollection& collection,
+			const imtauth::ITenantFilterParam& tenantFilter,
+			const QByteArrayList& objectIds,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel)
+{
+	const QByteArrayList uniqueIds = GetFilledUniqueIds(objectIds);
+	if (uniqueIds.isEmpty()){
+		return true;
+	}
+
+	iprm::CParamsSet filterParams;
+	if (!SetSharingScopeParams(filterParams, tenantFilter, uniqueIds, sharingScope, accessLevel)){
+		return false;
+	}
 
 	// The count is never cached, so a revoked share takes effect immediately
 	return collection.GetElementsCount(&filterParams) == uniqueIds.size();

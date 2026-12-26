@@ -156,6 +156,11 @@ public:
 	{
 		return true;
 	}
+
+	imtclientgql::IGqlSubscriptionClient::SubscriptionStatus GetSubscriptionStatus(const QByteArray& /*subscriptionId*/) const override
+	{
+		return imtclientgql::IGqlSubscriptionClient::SS_REGISTERED;
+	}
 };
 
 

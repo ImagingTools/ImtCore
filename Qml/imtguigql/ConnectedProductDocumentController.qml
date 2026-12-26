@@ -13,6 +13,7 @@ import imtguigql 1.0
 DocumentRepresentationController {
 	id: productController
 
+	waitForUpdatesBeforeSave: true
 	representationModel: ConnectedProductData {
 		m_id: UuidGenerator.generateUUID()
 	}

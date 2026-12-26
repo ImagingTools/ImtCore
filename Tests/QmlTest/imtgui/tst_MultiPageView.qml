@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import com.imtcore.imtqml 1.0
+import imtcontrols 1.0
 import imtgui 1.0
 
 TestCase {
@@ -25,10 +27,52 @@ TestCase {
 	}
 
 	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			anchors.fill: parent
+		}
+	}
+
+	Component {
 		id: requirementComp
 
 		PageRequirement {
 		}
+	}
+
+	function test_removedPageKeepsTheCurrentOne(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		view.addPage("A", "A", pageComp, "")
+		view.addPage("B", "B", pageComp, "")
+		view.addPage("C", "C", pageComp, "")
+		view.activatePage(2)
+
+		view.removePage("A")
+		compare(view.pagesModel.get(view.currentIndex).id, "C")
+
+		view.removePage("C")
+		compare(view.pagesModel.get(view.currentIndex).id, "B")
+		verify(view.getPageById("B") !== null)
+
+		view.removePage("B")
+		compare(view.currentIndex, -1)
+	}
+
+	function test_availablePageIsAddedOnce(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		view.addPage("A", "A", pageComp, "")
+		view.activatePage(0)
+
+		view.setPageAvailable(true, "History", "History", pageComp, "")
+		view.setPageAvailable(true, "History", "History", pageComp, "")
+		compare(view.pagesModel.count, 2)
+		compare(view.currentIndex, 0)
+
+		view.setPageAvailable(false, "History", "History", pageComp, "")
+		view.setPageAvailable(false, "History", "History", pageComp, "")
+		compare(view.pagesModel.count, 1)
+		compare(view.currentIndex, 0)
 	}
 
 	function requiredMarkOf(view, pageId){
@@ -127,6 +171,26 @@ TestCase {
 		other.destroy()
 		tryCompare(view.pagesModel.get(2), "missingFields", "")
 		verify(!requiredMarkOf(view, "Page2"), "a filled page loses the mark")
+	}
+
+	// The tooltip of the mark goes with the mark, although the pointer has not moved
+	function test_theTooltipGoesWithTheMark(){
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		view.addPage("Page0", "Page 0", pageComp, "")
+		let requirement = createTemporaryObject(requirementComp, testCase, {"pageView": view, "pageId": "Page0", "name": "Name", "isMissing": true})
+		let row = findItem(view, function(item){ return item.objectName === "Page_Page0" })
+		waitForRendering(view)
+		mouseMove(row, 20, 10)
+		tryVerify(function(){ return ModalDialogManager.count === 1 }, 3000, "the mark is explained")
+
+		requirement.isMissing = false
+		tryVerify(function(){ return ModalDialogManager.count === 0 }, 3000, "nothing is missing any more")
+
+		requirement.isMissing = true
+		tryVerify(function(){ return ModalDialogManager.count === 1 }, 3000)
+		view.clear()
+		tryVerify(function(){ return ModalDialogManager.count === 0 }, 3000, "the page is gone")
 	}
 
 	function test_aRequirementDeclaredBeforeItsPageMarksItWhenItIsAdded(){

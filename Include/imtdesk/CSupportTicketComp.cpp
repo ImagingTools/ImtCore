@@ -640,6 +640,12 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 
 // reimplemented (istd::IChangeable)
 
+int CSupportTicketComp::GetSupportedOperations() const
+{
+	return SO_COPY | SO_CLONE | SO_COMPARE | SO_RESET;
+}
+
+
 bool CSupportTicketComp::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 {
 	const ISupportTicket* srcPtr = dynamic_cast<const ISupportTicket*>(&object);

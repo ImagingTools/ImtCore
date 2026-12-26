@@ -26,7 +26,9 @@ Item {
 	property string filterId
 	property string name
 	property string mainButtonText: name
-	property int valueTextFormat: Text.AutoText
+	property int valueTextFormat: Text.PlainText
+	// A longer value is cut on the chip
+	property int maximumValueWidth: Style.sizeHintXXXS
 	property bool isActive: false
 	property bool readOnly: false
 	property FilterMenu filterMenu: null
@@ -192,7 +194,7 @@ Item {
 				anchors.verticalCenter: parent.verticalCenter
 
 				visible: filterDelegateBase.valueText !== ""
-				width: valueLabel.visible ? Math.min(valueMetrics.width, Style.sizeHintXXXS) : 0
+				width: valueLabel.visible ? Math.min(valueMetrics.width, filterDelegateBase.maximumValueWidth) : 0
 				text: filterDelegateBase.valueText
 				textFormat: filterDelegateBase.valueTextFormat
 				font.family: Style.fontFamilyBold
@@ -235,7 +237,7 @@ Item {
 			font.pixelSize: valueLabel.font.pixelSize
 		}
 
-		MouseArea {
+		ClickArea {
 			id: chipArea
 
 			anchors.left: parent.left
@@ -243,9 +245,8 @@ Item {
 			anchors.bottom: parent.bottom
 			anchors.right: clearArea.visible ? clearArea.left : parent.right
 
-			hoverEnabled: true
+			radius: chip.radius
 			enabled: !filterDelegateBase.readOnly
-			cursorShape: Qt.PointingHandCursor
 
 			onClicked: {
 				filterDelegateBase.openFilter()
@@ -286,16 +287,19 @@ Item {
 					: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 			}
 
-			MouseArea {
+			ClickArea {
 				id: clearMouse
 
 				anchors.fill: parent
 
-				hoverEnabled: true
+				radius: chip.radius
 				enabled: !filterDelegateBase.readOnly
-				cursorShape: Qt.PointingHandCursor
 
 				onClicked: {
+					// The button goes away with the value: the focus stays on the filter
+					if (clearMouse.activeFocus){
+						chipArea.forceActiveFocus()
+					}
 					filterDelegateBase.clearFilter(false)
 				}
 			}

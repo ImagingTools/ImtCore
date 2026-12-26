@@ -37,6 +37,14 @@ IUserGroupInfo::UserIds CUserGroupInfo::GetOwnUsers() const
 }
 
 
+IUserGroupInfo::UserIds CUserGroupInfo::GetOwnUsers(const IUserGroupInfo& groupInfo)
+{
+	const CUserGroupInfo* groupImplPtr = dynamic_cast<const CUserGroupInfo*>(&groupInfo);
+
+	return groupImplPtr != nullptr ? groupImplPtr->GetOwnUsers() : groupInfo.GetUsers();
+}
+
+
 QRecursiveMutex& CUserGroupInfo::GetUpdateMutex()
 {
 	static QRecursiveMutex s_updateMutex;
@@ -52,13 +60,16 @@ IUserGroupInfo::UserIds CUserGroupInfo::GetUsers() const
 	QByteArrayList retVal = m_userIds;
 
 	if (m_userGroupInfoProviderPtr != nullptr){
+		QSet<QByteArray> userIds(retVal.cbegin(), retVal.cend());
+
 		// Only the own users of each ancestor: GetUsers() of a parent would recurse forever on a cycle.
 		for (const QByteArray& parentGroupId : GetAncestorGroups(m_parentGroupIds)){
 			imtauth::IUserGroupInfoSharedPtr parentGroupPtr = m_userGroupInfoProviderPtr->GetUserGroup(parentGroupId);
 			const CUserGroupInfo* parentInfoPtr = dynamic_cast<const CUserGroupInfo*>(parentGroupPtr.GetPtr());
 			if (parentInfoPtr != nullptr){
 				for (const QByteArray& userId : parentInfoPtr->m_userIds){
-					if (!retVal.contains(userId)){
+					if (!userIds.contains(userId)){
+						userIds.insert(userId);
 						retVal << userId;
 					}
 				}

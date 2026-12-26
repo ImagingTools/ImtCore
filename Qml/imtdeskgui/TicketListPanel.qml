@@ -158,6 +158,7 @@ Rectangle {
 						}
 
 						Text {
+							textFormat: Text.PlainText
 							text: model.title || ""
 							font.pixelSize: Style.fontSizeS
 							font.bold: true

@@ -43,6 +43,8 @@ namespace
 
 static const QByteArray s_groupEntityType = QByteArrayLiteral("UserGroups");
 static const QByteArray s_partyFilterParamId = QByteArrayLiteral("PartyTenantId");
+static const QByteArray s_frameworkFilterParamId = QByteArrayLiteral("FrameworkIds");
+static const QByteArray s_pendingEndsFilterParamId = QByteArrayLiteral("PendingEndsOnly");
 static const QByteArray s_statesFilterParamId = QByteArrayLiteral("ContractStates");
 static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTenantIds");
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
@@ -53,6 +55,7 @@ static const QByteArray s_initiatorsFilterParamId = QByteArrayLiteral("Initiator
 static const QByteArray s_partiesFilterParamId = QByteArrayLiteral("PartyTenantIds");
 static const QByteArray s_lastNumberFilterParamId = QByteArrayLiteral("LastNumberPrefix");
 static const QByteArray s_endingFilterParamId = QByteArrayLiteral("EndingWithinDays");
+static const QByteArray s_timeChangesFilterParamId = QByteArrayLiteral("TimeChangesWithin");
 static const QByteArray s_endedOffersFilterParamId = QByteArrayLiteral("EndedOffersOnly");
 
 
@@ -65,6 +68,85 @@ QByteArray CreateId()
 QByteArray GetPrivateInfoKey(const QByteArray& contractId, const QByteArray& tenantId)
 {
 	return contractId + '.' + tenantId;
+}
+
+
+/// Contracts under a framework contract changed at once: other changes of contracts wait meanwhile
+constexpr int s_frameworkPortionSize = 50;
+/// Seconds until a framework contract is tried again after a contract under it could not be changed; doubled with each failure
+constexpr int s_firstFrameworkRetryInterval = 60;
+constexpr int s_maxFrameworkRetryInterval = 6 * 60 * 60;
+
+
+QString FormatDate(const QDateTime& time)
+{
+	return time.toLocalTime().date().toString(QStringLiteral("dd.MM.yyyy"));
+}
+
+
+/**
+	Whether the time alone changes the contract after its last change and not later than \c to. What the last change
+	brought itself, the start of a contract in force at once for example, was announced with it.
+*/
+bool IsChangedByTimeUntil(const IContractInfo& contract, const QDateTime& from, const QDateTime& to)
+{
+	const QDateTime after = qMax(from, contract.GetUpdatedAt());
+	const auto isWithin = [&](const QDateTime& time){
+		return time.isValid() && time > after && time <= to;
+	};
+
+	const ContractStateSchedule schedule = GetContractStateSchedule(contract, after);
+	if (isWithin(schedule.startsAt) || isWithin(schedule.endsAt)){
+		return true;
+	}
+
+	const IContractInfo::Allocations allocations = contract.GetAllocations();
+
+	return std::any_of(allocations.cbegin(), allocations.cend(), [&](const IContractInfo::Allocation& allocation){
+		QDateTime validFrom;
+		QDateTime validUntil;
+
+		return GetAllocationWindow(contract, allocation, validFrom, validUntil) && (isWithin(validFrom) || isWithin(validUntil));
+	});
+}
+
+
+/**
+	Whether the framework ends for the party before the contract under it does. Both ending on the same later day is no
+	reason for a notice: the framework is signed a moment earlier.
+*/
+bool IsFrameworkEndEarlier(const QDateTime& frameworkEnd, const QDateTime& partyEnd, const QDateTime& now)
+{
+	if (!frameworkEnd.isValid()){
+		return false;
+	}
+
+	if (!partyEnd.isValid()){
+		return true;
+	}
+
+	return (frameworkEnd <= now) ? (frameworkEnd < partyEnd) : (frameworkEnd.date() < partyEnd.date());
+}
+
+
+/// The end of the contract itself, without its framework contract and the notices of the parties
+QDateTime GetOwnEnd(const IContractInfo& contract, const QDateTime& now)
+{
+	const QDateTime terminatedAt = contract.GetTerminatedAt();
+	const QDateTime periodEnd = IsContractRenewing(contract) ? QDateTime() : GetContractPeriodEnd(contract, now);
+
+	return (!terminatedAt.isValid() || (periodEnd.isValid() && periodEnd < terminatedAt)) ? periodEnd : terminatedAt;
+}
+
+
+/**
+	Set the end that the framework contract has now for the party; without an end before the one of the contract itself
+	the party stays. An own notice of the party is not touched: the earlier of both counts.
+	\param ownEnd	GetOwnEnd of the contract
+*/
+void SetFrameworkEnd(IContractInfo::Party& party, const QDateTime& frameworkEnd, const QDateTime& ownEnd, const QDateTime& now)
+{
+	party.frameworkEndAt = IsFrameworkEndEarlier(frameworkEnd, ownEnd, now) ? frameworkEnd : QDateTime();
 }
 
 
@@ -1130,13 +1212,13 @@ bool CContractManagerComp::UpdateContract(const ContractActor& actor, const ICon
 {
 	return ChangeContract(actor, draft.GetContractId(), [&](IContractInfo& contract, ChangeRecord& record, QString& error){
 		if (actor.tenantId != contract.GetInitiatorTenantId()){
-			error = QStringLiteral("Only the initiator changes the terms");
+			error = QStringLiteral("Only the organization that started the contract can change its terms");
 
 			return false;
 		}
 
 		if (contract.GetSignedAt().isValid() || contract.GetCancelledAt().isValid()){
-			error = QStringLiteral("The terms of a concluded or cancelled contract stay; a new contract supersedes it");
+			error = QStringLiteral("The terms of a concluded or cancelled contract can no longer be changed. Replace it with a new contract");
 
 			return false;
 		}
@@ -1204,13 +1286,13 @@ bool CContractManagerComp::AddPartyByCode(
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
 		if (actor.tenantId != contract.GetInitiatorTenantId()){
-			error = QStringLiteral("Only the initiator adds parties");
+			error = QStringLiteral("Only the organization that started the contract can add parties");
 
 			return false;
 		}
 
 		if (contract.GetSignedAt().isValid() || contract.GetCancelledAt().isValid()){
-			error = QStringLiteral("A concluded or cancelled contract gets no new parties; a new contract supersedes it");
+			error = QStringLiteral("No parties can be added to a concluded or cancelled contract. Replace it with a new contract");
 
 			return false;
 		}
@@ -1307,7 +1389,7 @@ bool CContractManagerComp::RemoveContract(const ContractActor& actor, const QByt
 	}
 
 	if (actor.tenantId != contractPtr->GetInitiatorTenantId() || contractPtr->GetSubmittedAt().isValid()){
-		errorMessage = QStringLiteral("Only the initiator removes a draft that was never sent");
+		errorMessage = QStringLiteral("A draft can be removed only by its organization and before it is sent");
 
 		return false;
 	}
@@ -1368,7 +1450,7 @@ bool CContractManagerComp::CancelContract(const ContractActor& actor, const QByt
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
 		if (actor.tenantId != contract.GetInitiatorTenantId() || !contract.GetSubmittedAt().isValid()
 					|| contract.GetSignedAt().isValid() || contract.GetCancelledAt().isValid()){
-			error = QStringLiteral("Only the initiator withdraws a sent offer before all parties signed");
+			error = QStringLiteral("The offer can be withdrawn only by the organization that started the contract, before all parties signed");
 
 			return false;
 		}
@@ -1387,13 +1469,13 @@ bool CContractManagerComp::RequestChanges(const ContractActor& actor, const QByt
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
 		if (!IsNegotiatedState(ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state)){
-			error = QStringLiteral("Changes are asked for while the contract is negotiated");
+			error = QStringLiteral("Changes can be requested only while the contract is negotiated");
 
 			return false;
 		}
 
 		if (actor.tenantId == contract.GetInitiatorTenantId() || comment.trimmed().isEmpty()){
-			error = QStringLiteral("A party other than the initiator asks for changes, and says which");
+			error = QStringLiteral("Describe the changes you want. Only a party that did not start the contract can request them");
 
 			return false;
 		}
@@ -1424,7 +1506,7 @@ bool CContractManagerComp::ApproveContract(const ContractActor& actor, const QBy
 		IContractInfo::Parties parties = contract.GetParties();
 		IContractInfo::Party& party = parties[FindContractParty(parties, actor.tenantId)];
 		if (!IsNegotiatedState(ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state) || party.state != IContractInfo::PS_REVIEWING){
-			error = QStringLiteral("A party approves the terms it reviews");
+			error = QStringLiteral("Your organization has answered these terms already, or the offer is no longer open");
 
 			return false;
 		}
@@ -1462,7 +1544,7 @@ bool CContractManagerComp::DeclineContract(const ContractActor& actor, const QBy
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
 		if (!IsNegotiatedState(ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state) || actor.tenantId == contract.GetInitiatorTenantId()){
-			error = QStringLiteral("A party other than the initiator declines a contract while it is negotiated");
+			error = QStringLiteral("The contract can be declined only while it is negotiated, by a party that did not start it");
 
 			return false;
 		}
@@ -1529,7 +1611,7 @@ bool CContractManagerComp::AnswerContract(
 	}
 
 	if (!IsConcludedState(ComputeContractState(*contractPtr, now).state)){
-		errorMessage = QStringLiteral("A user answers a contract its organization concluded, while it is in force");
+		errorMessage = QStringLiteral("The contract can be answered only while it is in force");
 
 		return false;
 	}
@@ -1649,7 +1731,7 @@ bool CContractManagerComp::RemindContractMembers(const ContractActor& actor, con
 	}
 
 	if (!IsInternalContract(*contractPtr) || actor.tenantId != contractPtr->GetInitiatorTenantId()){
-		errorMessage = QStringLiteral("An organization reminds the users of the groups of its internal contract");
+		errorMessage = QStringLiteral("Only the organization of an internal contract can remind its users");
 
 		return false;
 	}
@@ -1657,7 +1739,7 @@ bool CContractManagerComp::RemindContractMembers(const ContractActor& actor, con
 	// The users of a list can need the acceptance by their entries, the contract not
 	if ((!contractPtr->IsPersonalAcceptanceRequired() && FindAudienceParty(*contractPtr) < 0)
 				|| !IsConcludedState(ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state)){
-		errorMessage = QStringLiteral("The users answer a concluded contract that needs the personal acceptance");
+		errorMessage = QStringLiteral("The users can be reminded only of a contract in force that needs their personal acceptance");
 
 		return false;
 	}
@@ -1942,14 +2024,14 @@ bool CContractManagerComp::GiveNotice(const ContractActor& actor, const QByteArr
 		const QDateTime now = QDateTime::currentDateTimeUtc();
 		IContractInfo::Parties parties = contract.GetParties();
 		IContractInfo::Party& party = parties[FindContractParty(parties, actor.tenantId)];
-		if (!IsConcludedState(ComputeContractState(contract, now).state) || party.state != IContractInfo::PS_SIGNED){
-			error = QStringLiteral("A party bound by a concluded contract leaves it");
+		if (!IsConcludedState(ComputeContractState(contract, now).state) || party.state != IContractInfo::PS_SIGNED || !IsPartyBoundAt(contract, party, now)){
+			error = QStringLiteral("Your organization cannot leave: the contract is not in force, or your organization has left it already");
 
 			return false;
 		}
 
 		if (isImmediate && reason.trimmed().isEmpty()){
-			error = QStringLiteral("Leaving at once gives the breach as the reason");
+			error = QStringLiteral("Enter the breach that is the reason for leaving at once");
 
 			return false;
 		}
@@ -1986,7 +2068,7 @@ bool CContractManagerComp::RevokeNotice(const ContractActor& actor, const QByteA
 		IContractInfo::Parties parties = contract.GetParties();
 		IContractInfo::Party& party = parties[FindContractParty(parties, actor.tenantId)];
 		if (party.state != IContractInfo::PS_NOTICE_GIVEN || party.withdrawAt <= now || !IsConcludedState(ComputeContractState(contract, now).state)){
-			error = QStringLiteral("A notice is revoked before the party left");
+			error = QStringLiteral("There is no notice that can still be revoked");
 
 			return false;
 		}
@@ -2012,7 +2094,7 @@ bool CContractManagerComp::GiveNonRenewalNotice(const ContractActor& actor, cons
 		IContractInfo::Parties parties = contract.GetParties();
 		IContractInfo::Party& party = parties[FindContractParty(parties, actor.tenantId)];
 		if (!contract.IsAutoRenew() || !IsConcludedState(ComputeContractState(contract, now).state) || !IsPartyBoundAt(contract, party, now)){
-			error = QStringLiteral("A party bound by a renewing contract stops its renewal");
+			error = QStringLiteral("The contract is not renewed automatically, or your organization is no longer bound by it");
 
 			return false;
 		}
@@ -2323,7 +2405,7 @@ bool CContractManagerComp::WithdrawAllocation(const ContractActor& actor, const 
 		IContractInfo::Allocations allocations = contract.GetAllocations();
 		const int allocationIndex = FindContractAllocation(allocations, allocationId);
 		if (allocationIndex < 0 || allocations[allocationIndex].grantorTenantId != actor.tenantId){
-			error = QStringLiteral("An organization takes back only the permissions it gave");
+			error = QStringLiteral("Only the organization that gave the permissions can take them back");
 
 			return false;
 		}
@@ -2352,7 +2434,7 @@ bool CContractManagerComp::AddAttachment(
 			QString& errorMessage)
 {
 	if (attachment.attachmentId.isEmpty() || attachment.fileName.isEmpty()){
-		errorMessage = QStringLiteral("An attachment is a stored file with a name");
+		errorMessage = QStringLiteral("The file could not be attached: it has no name or was not stored");
 
 		return false;
 	}
@@ -2412,13 +2494,13 @@ bool CContractManagerComp::AddAttachment(
 		// Before the contract is concluded its files are terms the parties sign, after it they are not
 		const bool isTermsPart = !contract.GetSignedAt().isValid();
 		if (contract.GetCancelledAt().isValid() || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_SUPERSEDED){
-			error = QStringLiteral("An ended contract gets no attachments");
+			error = QStringLiteral("The contract has ended: no files can be attached");
 
 			return false;
 		}
 
 		if (isTermsPart && actor.tenantId != contract.GetInitiatorTenantId()){
-			error = QStringLiteral("The initiator attaches the files of the terms");
+			error = QStringLiteral("Files of the terms can be attached only by the organization that started the contract");
 
 			return false;
 		}
@@ -2427,13 +2509,13 @@ bool CContractManagerComp::AddAttachment(
 		if (!newAttachment.replacesAttachmentId.isEmpty()){
 			const int replacedIndex = FindContractAttachment(attachments, newAttachment.replacesAttachmentId);
 			if (replacedIndex < 0 || attachments[replacedIndex].isReplaced || IsTermsAttachment(contract, attachments[replacedIndex]) != isTermsPart){
-				error = QStringLiteral("A new version replaces the current version of a file; the signed files stay");
+				error = QStringLiteral("A new version can be attached only to the current version of a file. Signed files cannot be replaced");
 
 				return false;
 			}
 
 			if (attachments[replacedIndex].addedByTenantId != actor.tenantId){
-				error = QStringLiteral("A new version of a document is attached by the organization that attached it");
+				error = QStringLiteral("Only the organization that attached the file can attach its new version");
 
 				return false;
 			}
@@ -2978,6 +3060,74 @@ bool CContractManagerComp::RecordReminder(const QByteArray& contractId, const QB
 }
 
 
+bool CContractManagerComp::AnnounceTimeChanges(const QDateTime& from, const QDateTime& to)
+{
+	iprm::CTextParam timesParam;
+	timesParam.SetText(from.toUTC().toString(Qt::ISODateWithMs) + QLatin1Char('/') + to.toUTC().toString(Qt::ISODateWithMs));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_timeChangesFilterParamId, &timesParam);
+
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList contractIds = m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	for (qsizetype offset = 0; offset < contractIds.size(); offset += s_contractPortionSize){
+		const QByteArrayList portionIds = contractIds.mid(offset, s_contractPortionSize);
+		bool isRead = true;
+		const std::vector<IContractInfoUniquePtr> contracts = ReadContracts(portionIds, isRead);
+		QList<QVariantMap> events;
+		for (qsizetype index = 0; index < portionIds.size(); ++index){
+			const IContractInfoUniquePtr& contractPtr = contracts[size_t(index)];
+			if (contractPtr.IsValid()){
+				if (IsChangedByTimeUntil(*contractPtr, from, to)){
+					events.append(CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
+				}
+			}
+			else{
+				// Not tried again: one broken contract would announce all the others of the same time again and again
+				SendErrorMessage(0, QStringLiteral("The contract '%1' started or ended, but it could not be read: its parties are not told").arg(QString::fromUtf8(portionIds[index])), "CContractManagerComp");
+			}
+		}
+
+		// At once: the servers of the products drop the access they keep with each announcement
+		TenantEvent::PublishAll(this, events);
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::ChangeNextContractsUnderFrameworks()
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	if (m_frameworkPass.frameworkId.isEmpty()){
+		m_frameworkPass.frameworkId = FindFrameworkToPassOn();
+		if (m_frameworkPass.frameworkId.isEmpty()){
+			return false;
+		}
+	}
+
+	if (!ChangePortionUnder(m_frameworkPass)){
+		return true;
+	}
+
+	if (m_frameworkPass.isFailed){
+		FrameworkRetry& retry = m_frameworkRetries[m_frameworkPass.frameworkId];
+		retry.intervalSecs = qBound(s_firstFrameworkRetryInterval, retry.intervalSecs * 2, s_maxFrameworkRetryInterval);
+		retry.time = QDateTime::currentDateTimeUtc().addSecs(retry.intervalSecs);
+	}
+	else{
+		m_frameworkRetries.remove(m_frameworkPass.frameworkId);
+	}
+	m_frameworkPass = FrameworkPass();
+
+	return true;
+}
+
+
 // protected methods
 
 // reimplemented (icomp::CComponentBase)
@@ -3061,7 +3211,7 @@ IContractInfoUniquePtr CContractManagerComp::PrepareDraft(
 bool CContractManagerComp::PrepareSubmission(const ContractActor& actor, IContractInfo& contract, int expectedRevision, ChangeRecord& record, QString& error)
 {
 	if (actor.tenantId != contract.GetInitiatorTenantId() || contract.GetSubmittedAt().isValid()){
-		error = QStringLiteral("Only the initiator sends its draft, once");
+		error = QStringLiteral("The contract can be sent only by the organization that started it, and only while it is a draft");
 
 		return false;
 	}
@@ -3121,7 +3271,7 @@ bool CContractManagerComp::ApplySignature(
 	}
 	const IContractInfo::PartyState partyState = parties[partyIndex].state;
 	if (!IsNegotiatedState(ComputeContractState(contract, now).state) || (partyState != IContractInfo::PS_REVIEWING && partyState != IContractInfo::PS_APPROVED)){
-		error = QStringLiteral("A party signs the terms it reviews, while the offer stands");
+		error = QStringLiteral("Your organization cannot sign: it has signed already, or the offer is no longer open");
 
 		return false;
 	}
@@ -3205,6 +3355,13 @@ bool CContractManagerComp::ChangeContract(const ContractActor& actor, const QByt
 	contractPtr->SetContentHash(ComputeContractContentHash(*contractPtr));
 	contractPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
 
+	// Stored together with the change, so the contracts under it get their new end also after a failure or a restart
+	if (!NotePendingEnds(*previousContractPtr, *contractPtr, record.isConcluded)){
+		errorMessage = QStringLiteral("A contract that this one replaces could not be read. Please try again.");
+
+		return false;
+	}
+
 	if (!StoreContract(*contractPtr, false)){
 		errorMessage = QStringLiteral("The contract could not be stored");
 
@@ -3218,6 +3375,16 @@ bool CContractManagerComp::ChangeContract(const ContractActor& actor, const QByt
 	}
 
 	Announce(*contractPtr, record);
+
+	// A few contracts under it end at once; the others and a failed one follow in the background
+	if (!contractPtr->GetPendingEndTenantIds().isEmpty()){
+		// The pause after an earlier failure does not hold back a new change
+		m_frameworkRetries.remove(contractId);
+
+		FrameworkPass pass;
+		pass.frameworkId = contractId;
+		ChangePortionUnder(pass);
+	}
 
 	return true;
 }
@@ -3468,6 +3635,12 @@ bool CContractManagerComp::StorePrivateInfo(const IContractPartyPrivateInfo& pri
 
 void CContractManagerComp::Announce(const IContractInfo& contract, const ChangeRecord& record)
 {
+	TenantEvent::PublishAll(this, WriteJournal(contract, record));
+}
+
+
+QList<QVariantMap> CContractManagerComp::WriteJournal(const IContractInfo& contract, const ChangeRecord& record) const
+{
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const JournalEntry& entry : record.journal){
 		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
@@ -3493,9 +3666,7 @@ void CContractManagerComp::Announce(const IContractInfo& contract, const ChangeR
 		}
 	}
 
-	for (const QVariantMap& event : record.events){
-		TenantEvent::Publish(this, event);
-	}
+	QList<QVariantMap> retVal = record.events;
 
 	// Who changed the contract; a change of the private data of a party is told to that party only
 	JournalEntry actor;
@@ -3526,7 +3697,9 @@ void CContractManagerComp::Announce(const IContractInfo& contract, const ChangeR
 				recipients);
 	changed.insert(TenantEvent::s_userId, actor.userId);
 	changed.insert(TenantEvent::s_userName, actor.userName);
-	TenantEvent::Publish(this, changed);
+	retVal.append(changed);
+
+	return retVal;
 }
 
 
@@ -3822,19 +3995,26 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString& errorMessage) const
 {
 	if (contract.GetTermDays() < 0 || contract.GetRenewalPeriodDays() < 0 || contract.GetRenewalNoticeDays() < 0 || contract.GetTerminationNoticeDays() < 0){
-		errorMessage = QStringLiteral("The periods of a contract are not negative");
+		errorMessage = QStringLiteral("The periods of a contract cannot be negative");
 
 		return false;
 	}
 
 	if (contract.GetValidUntil().isValid() && contract.GetEffectiveFrom().isValid() && contract.GetValidUntil() <= contract.GetEffectiveFrom()){
-		errorMessage = QStringLiteral("The contract ends after it starts");
+		errorMessage = QStringLiteral("The last day of the contract must be after the day it comes into force");
+
+		return false;
+	}
+
+	// The renewal of a shorter period could never be stopped in time
+	if (contract.IsAutoRenew() && contract.GetRenewalPeriodDays() > 0 && contract.GetRenewalNoticeDays() >= contract.GetRenewalPeriodDays()){
+		errorMessage = QStringLiteral("The renewal must be stopped fewer days before the end than the contract is renewed for (%1 days)").arg(contract.GetRenewalPeriodDays());
 
 		return false;
 	}
 
 	if (contract.GetTransitionPeriodDays() < 0){
-		errorMessage = QStringLiteral("The periods of a contract are not negative");
+		errorMessage = QStringLiteral("The periods of a contract cannot be negative");
 
 		return false;
 	}
@@ -3864,14 +4044,14 @@ bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString
 
 		for (int j = 0; j < i; ++j){
 			if (links[j].Connects(link.tenantAId, link.tenantBId)){
-				errorMessage = QStringLiteral("Two parties have one link");
+				errorMessage = QStringLiteral("The two parties are linked already");
 
 				return false;
 			}
 		}
 
 		if (link.validFrom.isValid() && link.validUntil.isValid() && link.validUntil <= link.validFrom){
-			errorMessage = QStringLiteral("A link ends after it starts");
+			errorMessage = QStringLiteral("The end of a link must be after its start");
 
 			return false;
 		}
@@ -3881,7 +4061,7 @@ bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString
 	int frameworkCount = 0;
 	for (const IContractInfo::Reference& reference : contract.GetReferences()){
 		if (reference.contractId == contract.GetContractId() || referencedIds.contains(reference.contractId)){
-			errorMessage = QStringLiteral("A contract references another contract once");
+			errorMessage = QStringLiteral("The contract refers to this contract already");
 
 			return false;
 		}
@@ -3893,7 +4073,7 @@ bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString
 	}
 
 	if (frameworkCount > 1){
-		errorMessage = QStringLiteral("A contract is concluded under one framework contract");
+		errorMessage = QStringLiteral("The contract has a framework contract already, it can have only one");
 
 		return false;
 	}
@@ -3905,14 +4085,26 @@ bool CContractManagerComp::CheckStructure(const IContractInfo& contract, QString
 bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString& errorMessage) const
 {
 	if (contract.GetName().isEmpty()){
-		errorMessage = QStringLiteral("A contract needs a name");
+		errorMessage = QStringLiteral("Enter the name of the contract");
+
+		return false;
+	}
+
+	// Only a renewed contract goes on after its first end
+	QDateTime firstEnd = contract.GetValidUntil();
+	if (!firstEnd.isValid() && contract.GetEffectiveFrom().isValid() && contract.GetTermDays() > 0){
+		firstEnd = contract.GetEffectiveFrom().addDays(contract.GetTermDays());
+	}
+
+	if (!contract.IsAutoRenew() && firstEnd.isValid() && firstEnd <= QDateTime::currentDateTimeUtc()){
+		errorMessage = QStringLiteral("The last day of the contract has passed. The organization that offers the contract must choose a later one");
 
 		return false;
 	}
 
 	const IContractInfo::Parties parties = contract.GetParties();
 	if (parties.size() < 2){
-		errorMessage = QStringLiteral("A contract has at least two parties");
+		errorMessage = QStringLiteral("Add at least one more party");
 
 		return false;
 	}
@@ -3933,7 +4125,7 @@ bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString&
 		}
 
 		if (contract.IsAutoRenew() && (contract.GetRenewalPeriodDays() <= 0 || (contract.GetTermDays() <= 0 && !contract.GetValidUntil().isValid()))){
-			errorMessage = QStringLiteral("A renewing contract has an end and the length of a renewal");
+			errorMessage = QStringLiteral("A contract that is renewed automatically needs an end and a renewal period");
 
 			return false;
 		}
@@ -3944,7 +4136,7 @@ bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString&
 	const IContractInfo::Links links = contract.GetLinks();
 	for (const IContractInfo::Party& party : parties){
 		if (party.roleId.isEmpty()){
-			errorMessage = QStringLiteral("Every party has a role");
+			errorMessage = QStringLiteral("Choose a role for every party");
 
 			return false;
 		}
@@ -3991,7 +4183,7 @@ bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString&
 	}
 
 	if (contract.IsAutoRenew() && (contract.GetRenewalPeriodDays() <= 0 || (contract.GetTermDays() <= 0 && !contract.GetValidUntil().isValid()))){
-		errorMessage = QStringLiteral("A renewing contract has an end and the length of a renewal");
+		errorMessage = QStringLiteral("A contract that is renewed automatically needs an end and a renewal period");
 
 		return false;
 	}
@@ -4022,7 +4214,7 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 		const ContractState referencedState = ComputeContractState(*referencedPtr, now).state;
 		if (reference.type == IContractInfo::RT_SUPERSEDES){
 			if (!IsConcludedState(referencedState) || !referencedPtr->GetSupersededBy().isEmpty()){
-				errorMessage = QStringLiteral("Only a concluded contract that was not replaced is superseded");
+				errorMessage = QStringLiteral("The contract \"%1\" cannot be replaced: it is not in force or was replaced already").arg(referencedPtr->GetName());
 
 				return false;
 			}
@@ -4030,7 +4222,7 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 			// The replacement ends the old contract for all its parties: each of them agrees to it by being a party
 			for (const IContractInfo::Party& party : referencedPtr->GetParties()){
 				if (IsPartyBoundAt(*referencedPtr, party, now) && FindContractParty(parties, party.tenantId) < 0){
-					errorMessage = QStringLiteral("The parties of the replaced contract are parties of the new one");
+					errorMessage = QStringLiteral("\"%1\" is a party of the replaced contract and must be a party of the new one as well").arg(party.tenantName);
 
 					return false;
 				}
@@ -4038,7 +4230,7 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 		}
 		else if (reference.type == IContractInfo::RT_FRAMEWORK){
 			if (!IsConcludedState(referencedState)){
-				errorMessage = QStringLiteral("A contract is concluded under a concluded framework contract");
+				errorMessage = QStringLiteral("The framework contract \"%1\" is not in force").arg(referencedPtr->GetName());
 
 				return false;
 			}
@@ -4046,17 +4238,30 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 			const IContractInfo::Parties frameworkParties = referencedPtr->GetParties();
 			for (const IContractInfo::Party& party : parties){
 				if (FindContractParty(frameworkParties, party.tenantId) < 0){
-					errorMessage = QStringLiteral("The parties of a contract are parties of its framework contract");
+					errorMessage = QStringLiteral("\"%1\" is not a party of the framework contract. Remove the party or the reference to the framework contract").arg(party.tenantName);
 
 					return false;
 				}
 			}
 
-			const QDateTime frameworkEnd = GetContractPeriodEnd(*referencedPtr, now);
-			if (frameworkEnd.isValid() && contract.GetValidUntil().isValid() && contract.GetValidUntil() > frameworkEnd){
-				errorMessage = QStringLiteral("A contract ends with its framework contract at the latest");
+			// A renewed framework has no end yet: the contracts under it end with it once it has one
+			const QDateTime frameworkEnd = IsContractRenewing(*referencedPtr) ? QDateTime() : GetContractPeriodEnd(*referencedPtr, now);
+			if (frameworkEnd.isValid()){
+				QDateTime plannedEnd = contract.GetValidUntil();
+				if (!plannedEnd.isValid() && contract.GetTermDays() > 0){
+					QDateTime plannedStart = contract.GetEffectiveFrom();
+					if (!plannedStart.isValid()){
+						plannedStart = contract.GetSubmittedAt().isValid() ? contract.GetSubmittedAt() : now;
+					}
 
-				return false;
+					plannedEnd = plannedStart.addDays(contract.GetTermDays());
+				}
+
+				if (!plannedEnd.isValid() || plannedEnd.date() > frameworkEnd.date()){
+					errorMessage = QStringLiteral("The contract must not end later than its framework contract \"%1\" (%2)").arg(referencedPtr->GetName(), FormatDate(frameworkEnd));
+
+					return false;
+				}
 			}
 		}
 	}
@@ -4071,7 +4276,7 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 	while (!pendingIds.isEmpty()){
 		const QByteArray contractId = pendingIds.takeFirst();
 		if (contractId == contract.GetContractId()){
-			errorMessage = QStringLiteral("The references of the contracts form a cycle");
+			errorMessage = QStringLiteral("The contracts refer to each other in a circle. Remove one of the references");
 
 			return false;
 		}
@@ -4578,12 +4783,12 @@ bool CContractManagerComp::CanPartyChangeAllocations(const IContractInfo& contra
 
 	const ContractState state = ComputeContractState(contract, now).state;
 	if (state == CS_CANCELLED || state == CS_EXPIRED || state == CS_TERMINATED || state == CS_SUPERSEDED){
-		errorMessage = QStringLiteral("The permissions of an ended contract stay as they were");
+		errorMessage = QStringLiteral("The contract has ended: its permissions can no longer be changed");
 
 		return false;
 	}
 
-	errorMessage = QStringLiteral("A party that declined or left the contract gives no permissions");
+	errorMessage = QStringLiteral("Your organization has declined or left the contract and can no longer give permissions");
 
 	return false;
 }
@@ -4672,7 +4877,7 @@ bool CContractManagerComp::PrepareAllocation(const ContractActor& actor, const I
 	}
 
 	if (prepared.validFrom.isValid() && prepared.validUntil.isValid() && prepared.validUntil <= prepared.validFrom){
-		errorMessage = QStringLiteral("The permissions end after they start");
+		errorMessage = QStringLiteral("The permissions must end after they start");
 
 		return false;
 	}
@@ -4844,6 +5049,9 @@ bool CContractManagerComp::Conclude(IContractInfo& contract, ChangeRecord& recor
 	}
 
 	contract.SetSignedAt(QDateTime::currentDateTimeUtc());
+	if (!ApplyFrameworkEnd(contract, errorMessage)){
+		return false;
+	}
 
 	JournalEntry concluded;
 	concluded.type = IContractEventInfo::ET_CONCLUDED;
@@ -4930,6 +5138,341 @@ void CContractManagerComp::CompleteConclusion(const IContractInfo& contract)
 			SendWarningMessage(0, QStringLiteral("The organizations of a link of the contract '%1' could not be connected").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
 		}
 	}
+}
+
+
+bool CContractManagerComp::ReadFrameworkEnds(const IContractInfo& contract, const QDateTime& now, QHash<QByteArray, QDateTime>& ends, QString& frameworkName) const
+{
+	for (const IContractInfo::Reference& reference : contract.GetReferences()){
+		if (reference.type != IContractInfo::RT_FRAMEWORK){
+			continue;
+		}
+
+		IContractInfoUniquePtr frameworkPtr = ReadContract(reference.contractId);
+		while (frameworkPtr.IsValid() && !frameworkPtr->GetSupersededBy().isEmpty()){
+			frameworkPtr = ReadContract(frameworkPtr->GetSupersededBy());
+		}
+
+		if (frameworkPtr.IsValid()){
+			frameworkName = frameworkPtr->GetName();
+			ends = GetPartyEnds(*frameworkPtr, now);
+
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+bool CContractManagerComp::ApplyFrameworkEnd(IContractInfo& contract, QString& errorMessage) const
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	const QDateTime ownEnd = GetOwnEnd(contract, now);
+	QString frameworkName;
+	QHash<QByteArray, QDateTime> frameworkEnds;
+	const bool hasFramework = ReadFrameworkEnds(contract, now, frameworkEnds, frameworkName);
+
+	IContractInfo::Parties parties = contract.GetParties();
+	for (IContractInfo::Party& party : parties){
+		// A party missing in the replacement of the framework had left before
+		const QDateTime frameworkEnd = hasFramework ? frameworkEnds.value(party.tenantId, now) : QDateTime();
+		if (frameworkEnd.isValid() && frameworkEnd <= now){
+			errorMessage = QStringLiteral("The framework contract \"%1\" is not in force").arg(frameworkName);
+
+			return false;
+		}
+
+		SetFrameworkEnd(party, frameworkEnd, ownEnd, now);
+	}
+
+	contract.SetParties(parties);
+
+	return true;
+}
+
+
+bool CContractManagerComp::NotePendingEnds(const IContractInfo& previous, IContractInfo& contract, bool isConcluded) const
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	const QHash<QByteArray, QDateTime> ends = GetPartyEnds(contract, now);
+	const QByteArrayList formerPendingIds = contract.GetPendingEndTenantIds();
+	QByteArrayList pendingIds = formerPendingIds;
+	const auto compareEnds = [&](const IContractInfo& formerContract){
+		if (!formerContract.GetSignedAt().isValid()){
+			return;
+		}
+
+		const QHash<QByteArray, QDateTime> formerEnds = GetPartyEnds(formerContract, now);
+		for (auto it = ends.cbegin(); it != ends.cend(); ++it){
+			const auto formerIt = formerEnds.constFind(it.key());
+			if (formerIt != formerEnds.cend() && *formerIt != *it && !pendingIds.contains(it.key())){
+				pendingIds.append(it.key());
+			}
+		}
+	};
+
+	compareEnds(previous);
+
+	// The contracts under the ones that the concluded contract replaces are under it from now on
+	if (isConcluded){
+		for (const IContractInfo::Reference& reference : contract.GetReferences()){
+			if (reference.type != IContractInfo::RT_SUPERSEDES){
+				continue;
+			}
+
+			const IContractInfoUniquePtr supersededPtr = ReadContract(reference.contractId);
+			if (!supersededPtr.IsValid()){
+				return false;
+			}
+
+			// What still waited there is carried from here
+			for (const QByteArray& tenantId : supersededPtr->GetPendingEndTenantIds()){
+				if (ends.contains(tenantId) && !pendingIds.contains(tenantId)){
+					pendingIds.append(tenantId);
+				}
+			}
+
+			compareEnds(*supersededPtr);
+		}
+	}
+
+	if (pendingIds != formerPendingIds && HasContractsUnder(contract)){
+		contract.SetPendingEndTenantIds(pendingIds);
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::GetFrameworkIds(const IContractInfo& framework, QByteArrayList& frameworkIds) const
+{
+	frameworkIds = {framework.GetContractId()};
+	const auto addReplaced = [&](const IContractInfo& contract){
+		for (const IContractInfo::Reference& reference : contract.GetReferences()){
+			if (reference.type == IContractInfo::RT_SUPERSEDES && !frameworkIds.contains(reference.contractId)){
+				frameworkIds.append(reference.contractId);
+			}
+		}
+	};
+
+	addReplaced(framework);
+	for (qsizetype index = 1; index < frameworkIds.size(); ++index){
+		const IContractInfoUniquePtr contractPtr = ReadContract(frameworkIds[index]);
+		if (!contractPtr.IsValid()){
+			return false;
+		}
+
+		addReplaced(*contractPtr);
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::HasContractsUnder(const IContractInfo& framework) const
+{
+	QByteArrayList frameworkIds;
+	if (!GetFrameworkIds(framework, frameworkIds)){
+		return true;
+	}
+
+	iprm::CTextParam frameworkParam;
+	frameworkParam.SetText(QString::fromUtf8(frameworkIds.join(',')));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_frameworkFilterParamId, &frameworkParam);
+
+	// Not known after a failed read: the pass over them finds out
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList contractIds = m_contractCollectionCompPtr->GetElementIds(0, 1, &filterParams, &readErrors);
+
+	return !contractIds.isEmpty() || readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR;
+}
+
+
+QByteArray CContractManagerComp::FindFrameworkToPassOn() const
+{
+	iprm::CTextParam pendingParam;
+	pendingParam.SetText(QStringLiteral("1"));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_pendingEndsFilterParamId, &pendingParam);
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const QByteArray& contractId : m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams)){
+		if (m_frameworkRetries.contains(contractId) && m_frameworkRetries.value(contractId).time > now){
+			continue;
+		}
+
+		// A collection may ignore the filter
+		const IContractInfoUniquePtr contractPtr = ReadContract(contractId);
+		if (contractPtr.IsValid() && !contractPtr->GetPendingEndTenantIds().isEmpty()){
+			return contractId;
+		}
+	}
+
+	return QByteArray();
+}
+
+
+bool CContractManagerComp::ChangePortionUnder(FrameworkPass& pass)
+{
+	const IContractInfoUniquePtr frameworkPtr = ReadContract(pass.frameworkId);
+	QByteArrayList frameworkIds;
+	if (!frameworkPtr.IsValid() || !GetFrameworkIds(*frameworkPtr, frameworkIds)){
+		pass.isFailed = true;
+		SendErrorMessage(0, QStringLiteral("The framework contract '%1' or one it replaced could not be read").arg(QString::fromUtf8(pass.frameworkId)), "CContractManagerComp");
+
+		return true;
+	}
+
+	const QByteArrayList pendingIds = frameworkPtr->GetPendingEndTenantIds();
+	if (pendingIds.isEmpty()){
+		return true;
+	}
+
+	// Changed again since the pass began: the contracts changed before have the former end
+	if (pass.updatedAt != frameworkPtr->GetUpdatedAt()){
+		pass.updatedAt = frameworkPtr->GetUpdatedAt();
+		pass.cursor.clear();
+		pass.isFailed = false;
+	}
+
+	// The contracts under a replaced one follow its replacement
+	if (!frameworkPtr->GetSupersededBy().isEmpty()){
+		pass.isFailed = !ClearPendingEnds(*frameworkPtr);
+
+		return true;
+	}
+
+	const QHash<QByteArray, QDateTime> ends = GetPartyEnds(*frameworkPtr, QDateTime::currentDateTimeUtc());
+	QHash<QByteArray, QDateTime> changedEnds;
+	for (const QByteArray& tenantId : pendingIds){
+		if (ends.contains(tenantId)){
+			changedEnds.insert(tenantId, ends.value(tenantId));
+		}
+	}
+
+	iprm::CTextParam frameworkParam;
+	frameworkParam.SetText(QString::fromUtf8(frameworkIds.join(',')));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_frameworkFilterParamId, &frameworkParam);
+
+	bool isRead = false;
+	// A revoked end may have passed while this portion was waiting, terminating the child by its old framework end.
+	const ContractInfoList contracts = ReadContractsInStates({CS_SIGNED, CS_ACTIVE, CS_TERMINATED}, filterParams, &isRead, &pass.cursor, s_frameworkPortionSize);
+	pass.isFailed = pass.isFailed || !isRead;
+
+	// A contract that cannot be changed does not hold the others back
+	QList<QVariantMap> events;
+	for (const IContractInfoSharedPtr& contractPtr : contracts){
+		if (frameworkIds.contains(GetFrameworkId(*contractPtr)) && !ChangeEndsUnderFramework(*contractPtr, changedEnds, frameworkPtr->GetName(), events)){
+			pass.isFailed = true;
+		}
+	}
+	TenantEvent::PublishAll(this, events);
+
+	if (!pass.cursor.isEmpty()){
+		return false;
+	}
+
+	pass.isFailed = pass.isFailed || !ClearPendingEnds(*frameworkPtr);
+	if (pass.isFailed){
+		SendErrorMessage(0, QStringLiteral("Not every contract under the framework contract '%1' got its new end: it is tried again").arg(QString::fromUtf8(pass.frameworkId)), "CContractManagerComp");
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::ClearPendingEnds(const IContractInfo& framework)
+{
+	IContractInfoUniquePtr contractPtr = CopyContract(framework);
+	if (!contractPtr.IsValid()){
+		return false;
+	}
+
+	contractPtr->SetPendingEndTenantIds(QByteArrayList());
+
+	return StoreContract(*contractPtr, false);
+}
+
+
+bool CContractManagerComp::ChangeEndsUnderFramework(
+			const IContractInfo& contract,
+			const QHash<QByteArray, QDateTime>& frameworkEnds,
+			const QString& frameworkName,
+			QList<QVariantMap>& events)
+{
+	IContractInfoUniquePtr changedPtr = CopyContract(contract);
+	if (!changedPtr.IsValid()){
+		return false;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	IContractInfo::Parties parties = contract.GetParties();
+	// Only revisit a terminated contract if the obsolete framework dates caused its termination.
+	// An independent termination, withdrawal, expiry or replacement still counts.
+	if (!IsConcludedState(ComputeContractState(contract, now).state)){
+		IContractInfo::Parties ownParties = parties;
+		for (IContractInfo::Party& party : ownParties){
+			if (frameworkEnds.contains(party.tenantId)){
+				party.frameworkEndAt = QDateTime();
+			}
+		}
+
+		changedPtr->SetParties(ownParties);
+		if (!IsConcludedState(ComputeContractState(*changedPtr, now).state)){
+			return true;
+		}
+	}
+
+	const QDateTime ownEnd = GetOwnEnd(contract, now);
+	ChangeRecord record;
+	for (IContractInfo::Party& party : parties){
+		const QDateTime previousEnd = party.frameworkEndAt;
+		if (!frameworkEnds.contains(party.tenantId)){
+			continue;
+		}
+
+		// Check the party's own notice independently of the framework end we are replacing.
+		IContractInfo::Party ownParty = party;
+		ownParty.frameworkEndAt = QDateTime();
+		if (!IsPartyBoundAt(contract, ownParty, now)){
+			continue;
+		}
+
+		SetFrameworkEnd(party, frameworkEnds.value(party.tenantId), ownEnd, now);
+		if (party.frameworkEndAt == previousEnd){
+			continue;
+		}
+
+		JournalEntry entry;
+		entry.type = IContractEventInfo::ET_FRAMEWORK_END_CHANGED;
+		entry.tenantId = party.tenantId;
+		entry.comment = party.frameworkEndAt.isValid()
+					? QStringLiteral("The framework contract \"%1\" ends on %2").arg(frameworkName, FormatDate(party.frameworkEndAt))
+					: QStringLiteral("The framework contract \"%1\" goes on").arg(frameworkName);
+		record.journal.append(entry);
+	}
+
+	if (record.journal.isEmpty()){
+		return true;
+	}
+
+	changedPtr->SetParties(parties);
+	changedPtr->SetUpdatedAt(now);
+
+	// It may be the framework of others: they follow with its own pass
+	if (!NotePendingEnds(contract, *changedPtr, false) || !StoreContract(*changedPtr, false)){
+		SendErrorMessage(0, QStringLiteral("The end of the contract '%1' under a framework contract could not be stored").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
+
+		return false;
+	}
+
+	m_frameworkRetries.remove(contract.GetContractId());
+	events += WriteJournal(*changedPtr, record);
+
+	return true;
 }
 
 
@@ -5123,7 +5666,7 @@ QString CContractManagerComp::CreateNumber(const IContractInfo& contract) const
 bool CContractManagerComp::CheckRevision(const IContractInfo& contract, int expectedRevision, QString& errorMessage)
 {
 	if (contract.GetRevision() != expectedRevision){
-		errorMessage = QStringLiteral("The contract was changed meanwhile; read it again");
+		errorMessage = QStringLiteral("The contract was changed meanwhile. Check the changed terms and repeat the step.");
 
 		return false;
 	}

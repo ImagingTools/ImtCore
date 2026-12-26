@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtcontrols 1.0
 
 // Undo history for a document model.
 //
@@ -72,8 +73,9 @@ Item {
 
 		// Anything still waiting is a step of its own, and it has to land before
 		// this one is taken back - otherwise the edit being undone was never
-		// recorded and undo would jump past it.
-		flushSnapshot()
+		// recorded and undo would jump past it. That holds for text still being
+		// typed as well.
+		commitPendingEdits()
 
 		if (internal.m_undoStack.length === 0){
 			return
@@ -102,7 +104,7 @@ Item {
 			return
 		}
 
-		flushSnapshot()
+		commitPendingEdits()
 
 		if (internal.m_redoStack.length === 0){
 			return
@@ -267,6 +269,13 @@ Item {
 	}
 
 
+	function commitPendingEdits()
+	{
+		Events.sendEvent("CommitInput")
+		flushSnapshot()
+	}
+
+
 	// Records the step the pending edits belong to, if there is one waiting.
 	function flushSnapshot()
 	{
@@ -282,9 +291,83 @@ Item {
 			return
 		}
 
+		// An editor that is left without an edit writes its empty fields into a new document: no step to take back
+		if (internal.m_undoStack.length === 0){
+			let state = internal.m_observedModel.toJson()
+			if (hasSameContent(internal.m_beginStateModel, state)){
+				if (internal.m_standardStateModel === internal.m_beginStateModel){
+					internal.m_standardStateModel = state
+				}
+				internal.m_beginStateModel = state
+
+				return
+			}
+		}
+
 		makeChanges()
 
 		internal.m_beginStateModel = internal.m_observedModel.toJson()
+	}
+
+
+	// True if two states differ at most in values that are empty in one of them and missing in the other
+	function hasSameContent(stateJson, otherStateJson)
+	{
+		if (stateJson === otherStateJson){
+			return true
+		}
+
+		if (stateJson === "" || otherStateJson === ""){
+			return false
+		}
+
+		return getComparedState(stateJson) === getComparedState(otherStateJson)
+	}
+
+
+	// The state without its empty values. The one of the saved state is kept: it is compared after every edit
+	function getComparedState(stateJson)
+	{
+		let isStandard = stateJson === internal.m_standardStateModel
+		if (isStandard && internal.m_comparedStandardSource === stateJson){
+			return internal.m_comparedStandardState
+		}
+
+		let content = JSON.stringify(getContent(JSON.parse(stateJson)))
+		let state = content === undefined ? "" : content
+		if (isStandard){
+			internal.m_comparedStandardSource = stateJson
+			internal.m_comparedStandardState = state
+		}
+
+		return state
+	}
+
+
+	function getContent(value)
+	{
+		if (Array.isArray(value)){
+			// The place of an item counts, an empty one too
+			let items = value.map(function(item){
+				let content = getContent(item)
+				return content === undefined ? null : content
+			})
+			return items.length > 0 ? items : undefined
+		}
+
+		if (value && typeof value === "object"){
+			let content = {}
+			let keys = Object.keys(value).sort()
+			for (let i = 0; i < keys.length; i++){
+				let itemContent = getContent(value[keys[i]])
+				if (itemContent !== undefined){
+					content[keys[i]] = itemContent
+				}
+			}
+			return Object.keys(content).length > 0 ? content : undefined
+		}
+
+		return value === null || value === "" ? undefined : value
 	}
 
 
@@ -329,7 +412,7 @@ Item {
 			return false
 		}
 
-		return model.toJson() !== internal.m_standardStateModel
+		return !hasSameContent(model.toJson(), internal.m_standardStateModel)
 	}
 
 
@@ -348,6 +431,8 @@ Item {
 		property var m_observedModel: null
 		property string m_beginStateModel
 		property string m_standardStateModel
+		property string m_comparedStandardSource
+		property string m_comparedStandardState
 
 		property bool m_pendingSnapshot: false
 
@@ -383,7 +468,7 @@ Item {
 		sequence: "Ctrl+Z"
 		enabled: true
 		onActivated: {
-			undoRedoManager.flushSnapshot()
+			undoRedoManager.commitPendingEdits()
 
 			if (undoRedoManager.getAvailableUndoSteps() > 0){
 				undoRedoManager.commandHandle("Undo")
@@ -395,7 +480,7 @@ Item {
 		sequence: "Ctrl+Shift+Z"
 		enabled: true
 		onActivated: {
-			undoRedoManager.flushSnapshot()
+			undoRedoManager.commitPendingEdits()
 
 			if (undoRedoManager.getAvailableRedoSteps() > 0){
 				undoRedoManager.commandHandle("Redo")

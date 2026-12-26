@@ -2,6 +2,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
+import imtcontrols 1.0
 
 Item {
 	id: root;
@@ -216,11 +217,11 @@ Item {
 			id: bodyRepeater;
 			anchors.fill: parent;
 			model: root.tabModel;
-			delegate: Loader {
+			delegate: PageLoader {
 				id: bodyLoader;
 				anchors.fill: parent;
 				sourceComponent: model.sourceComponent;
-				visible: tabPanel.selectedIndex == model.index;
+				current: tabPanel.selectedIndex == model.index;
 
 				onLoaded: {
 					root.tabLoaded(model.index, model.id, item);

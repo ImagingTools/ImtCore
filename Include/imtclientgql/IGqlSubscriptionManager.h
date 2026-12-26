@@ -62,6 +62,14 @@ public:
 	virtual bool UnregisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtclientgql::IGqlSubscriptionClient& subscriptionClient) = 0;
+
+	/**
+		Get the current status of a subscription. A registration that joins a subscription under way may get no callback
+		about it: who has to know where the subscription stands asks after RegisterSubscription().
+
+		\return SS_UNKNOWN if there is no such subscription.
+	*/
+	virtual IGqlSubscriptionClient::SubscriptionStatus GetSubscriptionStatus(const QByteArray& subscriptionId) const = 0;
 };
 
 

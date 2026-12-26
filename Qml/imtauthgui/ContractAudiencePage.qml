@@ -32,6 +32,9 @@ Item {
 	readonly property string scopeKey: audiencePage.canRead && audiencePage.tenantKey !== "" && audiencePage.contractKey !== ""
 		? JSON.stringify([audiencePage.tenantKey, audiencePage.contractKey]) : ""
 	readonly property bool __isAcceptanceRequired: audiencePage.__contract !== null && audiencePage.__contract.personalAcceptanceRequired === true
+	// A refusal is an answer too
+	readonly property bool __canRemind: audiencePage.canChange && audiencePage.editor.isConcluded === true
+		&& audiencePage.__audienceCount > audiencePage.__acceptedCount + audiencePage.__declinedCount
 
 	property var userRows: []
 	// The users the search and the answer select, of every page
@@ -164,10 +167,11 @@ Item {
 		for (var i = 0; i < users.length; i++) {
 			var user = users[i]
 			var hasOwnAcceptance = user.acceptanceRequired === true || user.acceptanceRequired === false
+			var isAnswerNeeded = hasOwnAcceptance ? user.acceptanceRequired : audiencePage.__isAcceptanceRequired
 			rows.push({"id": user.userId,
 					   "user": user.userName || user.userId,
 					   "acceptance": ContractTexts.audienceAcceptanceText(hasOwnAcceptance ? user.acceptanceRequired : null, audiencePage.__isAcceptanceRequired),
-					   "state": ContractTexts.memberStateText(user.state),
+					   "state": user.state === "Pending" && !isAnswerNeeded ? qsTr("Not needed") : ContractTexts.memberStateText(user.state),
 					   "answer": user.state || "",
 					   "answered": ContractTexts.dateText(user.answeredAt),
 					   "comment": user.comment || "",
@@ -413,6 +417,17 @@ Item {
 					searchTimer.restart()
 				}
 			}
+
+			Button {
+				objectName: "ContractAudienceRemind"
+				visible: audiencePage.__canRemind
+				enabled: audiencePage.editor ? !audiencePage.editor.isBusy : false
+				text: qsTr("Remind")
+				tooltipText: qsTr("The users who must accept the terms and have not answered are reminded")
+				onClicked: {
+					audiencePage.editor.run("RemindContractMembers", "")
+				}
+			}
 		}
 	}
 
@@ -646,7 +661,7 @@ Item {
 						BaseText {
 							width: parent.width
 							wrapMode: Text.WordWrap
-							text: qsTr("The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization and the users it created are added.")
+							text: qsTr("The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization, the users it created and the users connected to it are added.")
 							font.pixelSize: Style.fontSizeS
 							color: Style.inactiveTextColor
 						}

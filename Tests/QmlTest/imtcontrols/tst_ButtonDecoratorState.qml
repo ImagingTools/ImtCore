@@ -37,6 +37,84 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: renamedButtonComp
+
+		Item {
+			width: 300
+			height: 100
+
+			property alias button: button
+
+			Button {
+				id: button
+				text: "Close"
+				widthFromDecorator: true
+				decorator: Component {
+					ButtonDecorator {
+						widthDefault: 70
+					}
+				}
+			}
+		}
+	}
+
+	Component {
+		id: segmentDecoratorComp
+
+		ButtonDecorator {
+			widthDefault: 60
+		}
+	}
+
+	Component {
+		id: segmentedComp
+
+		SegmentedButton {
+			height: 32
+			isExclusive: true
+			selectedIndex: 0
+			firstSegmentDecorator: segmentDecoratorComp
+			middleSegmentDecorator: segmentDecoratorComp
+			lastSegmentdecorator: segmentDecoratorComp
+
+			Button {
+				text: "Software"
+			}
+
+			Button {
+				text: "Hardware"
+			}
+		}
+	}
+
+	// A segmented button gives its buttons other decorators when they are ready: they stayed at zero width
+	function test_aReplacedDecoratorKeepsTheSize(){
+		let segmented = createTemporaryObject(segmentedComp, testCase)
+		tryCompare(segmented, "isSet", true)
+
+		let buttons = segmented.rowAlias.children
+		compare(buttons.length, 2)
+		for (let i = 0; i < buttons.length; i++){
+			verify(buttons[i].width > 0, "button " + i + " has a width")
+			verify(buttons[i].height > 0, "button " + i + " has a height")
+			compare(buttons[i].width, buttons[i].decorator_.width)
+		}
+		// The row places its buttons in the next frame
+		tryVerify(function(){ return segmented.width > 0 })
+	}
+
+	// A dialog renames its buttons: the text was cut at the width of the first one
+	function test_theWidthFollowsTheText(){
+		let button = createTemporaryObject(renamedButtonComp, testCase).button
+		let width = button.width
+		button.text = "Continue to sign in"
+		tryVerify(function(){ return button.width > width })
+		compare(button.width, button.decorator_.width)
+		button.text = "Close"
+		tryCompare(button, "width", width)
+	}
+
 	function init(){
 		testCase.isAllowed = false
 	}

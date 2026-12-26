@@ -13,6 +13,7 @@
         <Element ComponentName="Log" X="550" Y="700" Note=""/>
         <Element ComponentName="LogCleanup" X="1025" Y="700" Note=""/>
         <Element ComponentName="LogCleanupParams" X="1025" Y="950" Note=""/>
+        <Element ComponentName="LogConnectionConfigurator" X="1300" Y="325" Note=""/>
         <Element ComponentName="LogDatabase" X="575" Y="525" Note=""/>
         <Element ComponentName="LogDurationConstraints" X="50" Y="975" Note=""/>
         <Element ComponentName="LogDurationParam" X="300" Y="975" Note=""/>

@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
@@ -29,7 +30,7 @@ namespace imtclientgql
 	At its first start the server generates its instance ID and a secret and keeps them in its secret store. It registers
 	itself at the remote server and asks again until an administrator there authorizes it, then it gets its token and keeps
 	it in the store too. Only the server that knows the secret gets the token. A rejected or removed server drops its token
-	and waits for a new authorization. The administrator compares the verification code this server logs with the one shown there.
+	and waits for a new authorization, for which it asks more often. The administrator compares the verification code this server logs with the one shown there.
 	A new, loaded or dropped token is announced to the model observers; register the component with icomp::TModelCompWrap.
 */
 class CEnrollingServerCredentialProviderComp:
@@ -54,6 +55,8 @@ public:
 
 	// reimplemented (imtclientgql::IServerCredentialProvider)
 	virtual QByteArray GetServerToken() const override;
+	virtual AuthorizationStatus GetAuthorizationStatus() const override;
+	virtual void CheckAuthorization() override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)
@@ -75,6 +78,7 @@ private:
 	*/
 	bool SetToken(const QByteArray& token);
 	void ScheduleRequest();
+	void CheckNow();
 
 private:
 	I_ATTR(QByteArray, m_serverProductIdAttrPtr);
@@ -94,7 +98,9 @@ private:
 	QString m_lastError;
 	QByteArrayList m_scopes;
 	bool m_areScopesKnown = false;
+	AuthorizationStatus m_authorizationStatus = AS_UNKNOWN;
 	QTimer m_requestTimer;
+	QElapsedTimer m_lastRequestClock;
 };
 
 

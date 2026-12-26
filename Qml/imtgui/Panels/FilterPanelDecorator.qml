@@ -434,18 +434,22 @@ DecoratorBase {
 				}
 			}
 
-			MouseArea {
+			ClickArea {
 				id: overflowArea
 
 				anchors.fill: parent
-
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				radius: overflowButton.radius
 
 				onClicked: filterPanelDecorator.openOverflow()
 
-				onPositionChanged: overflowTooltip.show(overflowArea.mouseX, overflowArea.mouseY)
-				onExited: overflowTooltip.hide()
+				onContainsMouseChanged: {
+					if (overflowArea.containsMouse){
+						overflowTooltip.show(overflowArea.width / 2, overflowArea.height)
+					}
+					else{
+						overflowTooltip.hide()
+					}
+				}
 			}
 
 			CustomTooltip {

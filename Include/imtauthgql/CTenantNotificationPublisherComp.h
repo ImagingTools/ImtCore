@@ -35,7 +35,7 @@ namespace imtauthgql
 	The observed managers name each change they make (imtauth::TenantEvent),
 	and each one is announced to the users it concerns:
 	- InvitationReceived: the invited user (also when the invitation is resent)
-	- InvitationAccepted, InvitationRejected: the user who sent the invitation
+	- InvitationAccepted, InvitationRejected: the user who sent the invitation and the sessions of the invited user
 	- InvitationRevoked: the invited user
 	- MembershipRoleChanged: the member whose organization permissions changed
 	- MembershipRemoved: the removed member and the owner of the organization
@@ -45,7 +45,8 @@ namespace imtauthgql
 	matches the target userId.
 
 	Any of the changes above and a new membership are also announced by OnOrganizationMembersChanged
-	to every subscriber whose session is in the organization.
+	to every subscriber whose session is in the organization. A new name of the organization goes the same way,
+	named in the message: the sessions show it without asking the server.
 
 	The subscription endpoint name is configurable via the \c CommandId
 	attribute and defaults to "OnMembershipNotification".
@@ -122,7 +123,7 @@ private:
 		Keep the notification in the inbox of its user; an invitation that is answered or revoked is withdrawn.
 	*/
 	void SendToNotificationCenter(const Notification& notification) const;
-	void PublishMembersChanged(const QByteArray& tenantId) const;
+	void PublishMembersChanged(const QByteArray& tenantId, const QString& newTenantName = QString()) const;
 
 	QString FindTenantName(const QByteArray& tenantId) const;
 	imtnotify::ObjectLinkInfo GetUserLink(const QByteArray& userId) const;

@@ -97,16 +97,28 @@ Item {
 		ModalDialogManager.openDialog(groupsPopupComp, values)
 	}
 
-	// The names of the permissions; the ones given by a role of the parties are counted, with the role
+	// The name of a single permission, the count of several ones: a click shows them all. With the role of the parties giving them
 	function __permissionsText(allocation, catalog) {
-		var names = ContractTexts.permissionNames(allocation.permissionIds || [], catalog)
-		if (!allocation.templateRoleId || allocation.templateRoleId === "")
-			return names
+		if (!allocation.templateRoleId || allocation.templateRoleId === "") {
+			var ids = allocation.permissionIds || []
+			return ids.length > 1 ? qsTr("%1 permissions").arg(ids.length) : ContractTexts.permissionNames(ids, catalog)
+		}
 		var roleName = allocation.templateRoleName || allocation.templateRoleId
 		var count = (allocation.permissionIds || []).length
 		if (count === 1)
 			return qsTr("1 permission (role %1)").arg(roleName)
 		return count > 0 ? qsTr("%1 permissions (role %2)").arg(count).arg(roleName) : qsTr("Nothing for now (role %1)").arg(roleName)
+	}
+
+	// The whole list: a party reads what is given before it signs
+	function __showPermissions(row) {
+		var texts = [qsTr("%1 gives to %2").arg(row.grantor).arg(row.grantee)]
+		if (row.validUntil !== "")
+			texts.push(qsTr("until %1").arg(row.validUntil))
+		if (row.comment !== "")
+			texts.push(row.comment)
+		ModalDialogManager.openDialog(detailsDialogComp, {"description": texts.join(" · "), "catalog": permissionsPage.__catalog,
+									  "permissionIds": permissionsPage.__allocations[row.index].permissionIds || []})
 	}
 
 	function __stateText(allocation) {
@@ -339,23 +351,52 @@ Item {
 			addHeader("groups", qsTr("Groups"), false, false)
 			addHeader("state", qsTr("State"), false, false)
 			addHeader("actions", "", false, false)
+			allocationsTable.setColumnContentById("permissions", permissionsLinkComp)
 			allocationsTable.setColumnContentById("actions", allocationActionsComp)
 			allocationsTable.headers = allocationsHeaders
 
-			// The permissions get the widest column (they name the role of the parties), the buttons their own width only
+			// The permissions and the state get the widest columns (they name the role of the parties), the buttons their own width only
 			allocationsTable.setWidth()
 			let permissionsIndex = allocationsTable.getHeaderIndex("permissions")
 			let actionsIndex = allocationsTable.getHeaderIndex("actions")
 			let groupsIndex = allocationsTable.getHeaderIndex("groups")
-			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0
-					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex)){
-				allocationsTable.widthDecorator.setData("WidthPercent", 24, permissionsIndex)
+			let stateIndex = allocationsTable.getHeaderIndex("state")
+			let untilIndex = allocationsTable.getHeaderIndex("validUntil")
+			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0 && stateIndex >= 0 && untilIndex >= 0
+					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex, stateIndex, untilIndex)){
+				allocationsTable.widthDecorator.setData("WidthPercent", 20, permissionsIndex)
+				allocationsTable.widthDecorator.setData("WidthPercent", 18, stateIndex)
 				// The groups name where the choice comes from
 				allocationsTable.widthDecorator.setData("WidthPercent", 20, groupsIndex)
+				// A date is never shortened
+				allocationsTable.widthDecorator.setData("WidthPercent", 11, untilIndex)
 				allocationsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				allocationsTable.setWidth()
 			}
+		}
+	}
+
+	Component {
+		id: permissionsLinkComp
+
+		TextLinkCellDelegate {
+			id: permissionsLink
+
+			readonly property var rowData: permissionsLink.getRowData()
+
+			text: permissionsLink.rowData ? permissionsLink.rowData.permissions : ""
+
+			onLinkActivated: {
+				permissionsPage.__showPermissions(permissionsLink.rowData)
+			}
+		}
+	}
+
+	Component {
+		id: detailsDialogComp
+
+		ContractAllocationDetailsDialog {
 		}
 	}
 
@@ -399,7 +440,7 @@ Item {
 																  function(result) {
 																	  if (result === Enums.yes)
 																		  permissionsPage.editor.withdrawPermissions(allocationId)
-																  })
+																  }, true)
 					}
 				}
 			}

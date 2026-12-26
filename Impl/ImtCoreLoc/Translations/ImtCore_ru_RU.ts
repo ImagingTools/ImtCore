@@ -320,6 +320,41 @@
         <source>Server</source>
         <translation>Сервер</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1: нет авторизации в %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Этот сервер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>сервер авторизации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Вход, пользователи и права предоставляются приложением %1. Администратор %1 должен авторизовать этот сервер там на странице «Серверы». Открытые страницы останутся без изменений; после этого приложение продолжит работу само.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Вход, пользователи и права предоставляются сервером авторизации. Его администратор должен авторизовать этот сервер там на странице «Серверы». Открытые страницы останутся без изменений; после этого приложение продолжит работу само.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Ожидание авторизации...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Ваши права изменены. Страницы и команды обновлены.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -7518,8 +7553,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>На e-mail новой учётной записи отправлен код. Учётная запись будет создана после его ввода.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Код отправляется на %1. Учётная запись будет создана после его ввода. Если письмо не придёт в течение нескольких минут, проверьте адрес, отправьте код ещё раз или обратитесь к администратору.</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -8968,8 +9003,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+132"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Роль с ID &apos;%1&apos; уже существует</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>Роль с ID &apos;%1&apos; уже существует. Выберите другое имя роли.</translation>
     </message>
     <message>
         <location line="-78"/>
@@ -10180,8 +10215,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+12"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>Список ограничен активными фильтрами: %1.</translation>
+        <source>Active filters: %1</source>
+        <translation>Активных фильтров: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -24156,7 +24191,7 @@ ID входных данных: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation>Кто из наших участников получает права, которые партнёры выдают по контрактам. Контракт или отдельная выдача могут выбрать свои группы в карточке контракта, вкладка «Права». Пока группы не выбраны, права никто не получает.</translation>
     </message>
     <message>

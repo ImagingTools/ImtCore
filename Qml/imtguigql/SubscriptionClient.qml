@@ -15,6 +15,10 @@ GqlModel {
 	// should only be registered after an external trigger (e.g. login).
 	property bool autoSubscribe: true
 
+	// The channel is open to everybody and is registered without the access token: a session that ends or cannot be checked
+	// does not end it, e.g. for the state of the server that checks the sessions
+	property bool isAnonymous: false
+
 	property bool ok: subscriptionId !== "" && gqlCommandId !== "";
 
 	property BaseClass sdlInputObject: null
@@ -33,6 +37,8 @@ GqlModel {
 	// Messages are delivered only while true, e.g. bound to the visibility of the GUI they update.
 	// Messages arriving meanwhile are dropped; refreshRequired() follows once delivery is enabled again.
 	property bool deliveryEnabled: true
+	// A message was dropped because the delivery is disabled; data is null when messages were missed without knowing them
+	signal messageSkipped(var data)
 	property bool __missedMessages: false
 
 	onDeliveryEnabledChanged: {
@@ -49,6 +55,7 @@ GqlModel {
 		}
 		else{
 			__missedMessages = true
+			messageSkipped(null)
 		}
 	}
 
@@ -88,18 +95,24 @@ GqlModel {
 	function deliverReady(){
 		if (!container.deliveryEnabled){
 			container.__missedMessages = true
+			container.messageSkipped(container.__messageData())
 			return
 		}
 
-		if (container.containsKey("data")){
-			let dataModelLocal = container.getData("data")
-
-			if (dataModelLocal.containsKey(gqlCommandId)){
-				dataModelLocal = dataModelLocal.getData(gqlCommandId)
-			}
-
-			container.messageReceived(dataModelLocal);
+		let data = container.__messageData()
+		if (data){
+			container.messageReceived(data);
 		}
+	}
+
+	function __messageData(){
+		if (!container.containsKey("data")){
+			return null
+		}
+
+		let dataModelLocal = container.getData("data")
+
+		return dataModelLocal.containsKey(gqlCommandId) ? dataModelLocal.getData(gqlCommandId) : dataModelLocal
 	}
 
 	function getGqlQuery(){

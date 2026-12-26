@@ -225,7 +225,8 @@ function pluralCategory(number, languageId){
 
 function __formatValue(argument){
 	if (argument.kind === "DateTime"){
-		return new Date(argument.value).toLocaleString()
+		// As the lists show a time: Locale.ShortFormat, which a library cannot name
+		return new Date(argument.value).toLocaleString(Qt.locale(), 1)
 	}
 
 	if (argument.kind === "Number"){

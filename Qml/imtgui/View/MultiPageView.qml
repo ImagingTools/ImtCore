@@ -156,7 +156,10 @@ Item {
         }
     }
 
+    // The current page stays the same; when it is the removed one, the first page is shown
     function removePage(pageId){
+        let currentId = root.currentIndex >= 0 && root.currentIndex < pagesModel.count ? pagesModel.get(root.currentIndex).id : ""
+
         for (var i = pagesModel.count - 1; i >= 0; i--) {
             if (pagesModel.get(i).parentId === pageId) {
                 pagesModel.remove(i)
@@ -166,6 +169,32 @@ Item {
         var index = getIndexById(pageId);
         if (index >= 0){
             pagesModel.remove(index);
+        }
+
+        if (currentId === ""){
+            return
+        }
+
+        let currentIndex = getIndexById(currentId)
+        if (currentIndex >= 0){
+            root.currentIndex = currentIndex
+        }
+        else if (pagesModel.count > 0){
+            activatePage(0)
+        }
+        else {
+            root.currentIndex = -1
+        }
+    }
+
+    // Shows or hides a page, e.g. for changed permissions; a page that is already there stays as it is
+    function setPageAvailable(available, pageId, pageName, pageComp, icon){
+        let exists = getIndexById(pageId) >= 0
+        if (available && !exists){
+            addPage(pageId, pageName, pageComp, icon)
+        }
+        else if (!available && exists){
+            removePage(pageId)
         }
     }
 
@@ -369,6 +398,28 @@ Item {
                             ? __missingFieldsText + ". " + qsTr("The changes are not saved")
                             : __hasUnsaved ? qsTr("The changes are not saved") : __missingFieldsText
 
+                        // In the compact mode the tooltip also tells the name of the page
+                        readonly property string __compactText: __marksText !== "" ? model.name + ". " + __marksText : model.name
+                        readonly property string tooltipText: root.compact ? __compactText : __marksText
+
+                        function updateTooltip() {
+                            if (navMouseArea.containsMouse && navDelegate.tooltipText !== "")
+                                root.showNavTooltip(navMouseArea, navDelegate.tooltipText)
+                            else
+                                navTooltip.hide()
+                        }
+
+                        // The mark may go or change under the pointer
+                        onTooltipTextChanged: {
+                            if (navMouseArea.containsMouse)
+                                navDelegate.updateTooltip()
+                        }
+
+                        Component.onDestruction: {
+                            if (navTooltip && navTooltip.targetItem === navMouseArea)
+                                navTooltip.hide()
+                        }
+
                         visible: !__isSubpage || __parentExpanded
                         width: sidebarColumn.width
                         height: visible ? Style.controlHeightM : 0
@@ -483,25 +534,12 @@ Item {
                                 color: navDelegate.__hasMissingFields ? Style.errorTextColor : Style.attentionColor
                             }
 
-                            MouseArea {
+                            ClickArea {
                                 id: navMouseArea
-                                objectName: "MouseArea";
 
                                 anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
 
-                                onContainsMouseChanged: {
-                                    if (navMouseArea.containsMouse && root.compact) {
-                                        root.showNavTooltip(navMouseArea, navDelegate.__marksText !== "" ? model.name + ". " + navDelegate.__marksText : model.name)
-                                    }
-                                    else if (navMouseArea.containsMouse && navDelegate.__marksText !== "") {
-                                        root.showNavTooltip(navMouseArea, navDelegate.__marksText)
-                                    }
-                                    else {
-                                        navTooltip.hide()
-                                    }
-                                }
+                                onContainsMouseChanged: navDelegate.updateTooltip()
 
                                 onClicked: {
                                     if (navDelegate.__isParentWithSubs) {
@@ -578,7 +616,7 @@ Item {
 
             model: root.pagesModel;
 
-            delegate: Loader {
+            delegate: PageLoader {
                 id: bodyLoader;
 
                 anchors.fill: parent;
@@ -586,7 +624,7 @@ Item {
                 active: model.loaded === true;
                 sourceComponent: model.SourceComponent;
 
-                visible: active && root.currentIndex === model.index;
+                current: active && root.currentIndex === model.index;
                 opacity: visible ? 1.0 : 0.0;
 
                 onLoaded: {

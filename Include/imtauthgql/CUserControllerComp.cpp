@@ -356,8 +356,6 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 	}
 
 	if (!m_userRepresentationController.FillUserInfoFromRepresentation(userData, *userInfoPtr, m_userCollectionCompPtr.GetPtr(), userId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to register user. Error: %1").arg(errorMessage);
-
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
@@ -373,13 +371,13 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::OnRegisterUser(
 	}
 
 	if (password.isEmpty()){
-		errorMessage = QStringLiteral("Unable to register user. Error: password cannot be empty");
+		errorMessage = QStringLiteral("The password cannot be empty");
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
 	if (!userData.username){
-		errorMessage = QStringLiteral("Unable to register user. Error: Invalid username");
+		errorMessage = QStringLiteral("The username cannot be empty");
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
@@ -457,7 +455,7 @@ sdl::V1_0::imtauth::CConfirmRegistrationPayload CUserControllerComp::OnConfirmRe
 		}
 	}
 
-	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Register again to get a new code.");
+	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Check it or send a new code.");
 
 	QVariant pendingValue;
 	if (registrationId.isEmpty() || !m_pendingRegistrationsPtr->Find(registrationId, pendingValue)){
@@ -496,7 +494,7 @@ sdl::V1_0::imtauth::CConfirmRegistrationPayload CUserControllerComp::OnConfirmRe
 	QString errorMessage;
 	if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, userInfoPtr->GetId(), identifiablePtr->GetObjectUuid(), errorMessage)
 				|| !imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, userInfoPtr->GetMail(), identifiablePtr->GetObjectUuid(), errorMessage)){
-		response.message = QStringLiteral("Unable to register user. Error: %1").arg(errorMessage);
+		response.message = errorMessage;
 
 		return response;
 	}
@@ -1086,8 +1084,8 @@ QByteArray CUserControllerComp::InsertRegisteredUser(
 
 	const QByteArray objectId = m_userCollectionCompPtr->InsertNewObject("User", userInfo.GetName(), "", &userInfo, userId);
 	if (objectId.isEmpty()){
-		errorMessage = QStringLiteral("Unable to register user. Error: Insert object to collection failed");
-		SendWarningMessage(0, errorMessage, "CUserControllerComp");
+		errorMessage = QStringLiteral("The account could not be created. Please try again later");
+		SendWarningMessage(0, QStringLiteral("Unable to register user. Error: Insert object to collection failed"), "CUserControllerComp");
 
 		return QByteArray();
 	}
@@ -1123,13 +1121,13 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::BeginRegistration(
 	const QString mail = userInfoPtr->GetMail();
 	const QString mailKey = imtauth::UserIdentifiers::CreateMailKey(mail);
 	if (mailKey.isEmpty() || !mail.contains('@') || mail.contains(QRegularExpression(QStringLiteral("\\s")))){
-		errorMessage = QStringLiteral("Unable to register user. Error: A valid e-mail is required to confirm the account");
+		errorMessage = QStringLiteral("Please enter a valid e-mail address. It is needed to confirm the account");
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
 	}
 
 	if (!m_userVerificationControllerCompPtr.IsValid() || !m_registrationCodeSenderCompPtr.IsValid()){
-		errorMessage = QStringLiteral("Unable to register user. Error: The e-mail cannot be confirmed on this server");
+		errorMessage = QStringLiteral("This server cannot send confirmation e-mails, so new accounts cannot be registered. Please contact the administrator");
 		SendErrorMessage(0, QStringLiteral("Self-registration needs 'UserVerificationController' and 'RegistrationCodeSender'"), "CUserControllerComp");
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();
@@ -1168,7 +1166,7 @@ sdl::V1_0::imtauth::CRegisterUserPayload CUserControllerComp::BeginRegistration(
 		}
 	}
 	else if (!m_registrationCodeSenderCompPtr->SendCode(*userInfoPtr, verification.GetVerificationCode())){
-		errorMessage = QStringLiteral("Unable to register user. Error: The code could not be sent to the e-mail");
+		errorMessage = QStringLiteral("The confirmation code could not be sent. Check the e-mail address or try again later");
 		SendErrorMessage(0, errorMessage, "CUserControllerComp");
 
 		return sdl::V1_0::imtauth::CRegisterUserPayload();

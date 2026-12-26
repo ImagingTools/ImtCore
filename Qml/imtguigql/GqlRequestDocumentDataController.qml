@@ -27,6 +27,10 @@ QtObject {
 	property string addPermissionPath: "";
 	property string updatePermissionPath: "";
 
+	// The answer to the insertion was lost: until an insertion succeeds it is not known whether the server has stored the
+	// new document. The server refuses to insert it twice
+	property bool isInsertUnanswered: false
+
 	property string subscriptionCommandId;
 
 	property var getRequestInputParam: Gql.GqlObject("input");
@@ -37,6 +41,7 @@ QtObject {
 	signal beforeInsertModel();
 
 	signal saved(string id, string name);
+	// Shown by the workspace of the document (DocumentService: documentOpeningFailed, documentSavingFailed)
 	signal error(string message, string type);
 	signal modelChanged();
 
@@ -74,10 +79,6 @@ QtObject {
 	
 	function getDocumentDescription(){
 		return documentDescription;
-	}
-
-	onError: {
-		PopupManager.addWarningMessage(message, true)
 	}
 
 	function parseGqlErrors(responseObj) {
@@ -138,6 +139,19 @@ QtObject {
 	}
 
 	function insertDocument(){
+		if (container.isInsertUnanswered){
+			storedRequest.ask()
+			return
+		}
+
+		container.sendInsert()
+	}
+
+	function saveDocument(){
+		container.sendUpdate()
+	}
+
+	function sendInsert(){
 		setupAddRequestInputData()
 		
 		beforeInsertModel();
@@ -149,7 +163,7 @@ QtObject {
 		gqlAddModel.save();
 	}
 
-	function saveDocument(){
+	function sendUpdate(){
 		setupUpdateRequestInputData()
 		
 		beforeSaveModel();
@@ -193,6 +207,50 @@ QtObject {
 		return headers
 	}
 
+	// Asks whether the insertion has reached the server
+	property GqlRequest storedRequest: GqlRequest {
+		function ask(){
+			container.setupGetRequestInputData()
+
+			let query = Gql.GqlRequest("query", container.gqlGetCommandId)
+			let queryFields = container.getBodyForGetModel()
+			query.AddField(queryFields ? queryFields : Gql.GqlObject("item"))
+			query.AddParam(container.getRequestInputParam)
+
+			this.setGqlQuery(query.GetQuery(), container.__requestHeaders(container.getPermissionPath))
+		}
+
+		// Refused as Unauthorized and not sent again: the session ended or was replaced
+		function onAuthorizationLost(){
+			container.__reportFailure("Forbidden")
+		}
+
+		onStateChanged: {
+			container.__reportFailure(state)
+			if (state === "Ready"){
+				let responseObj = JSON.parse(this.json)
+				let itemObject = responseObj && responseObj["data"] ? responseObj["data"][container.gqlGetCommandId] : null
+				let isFound = !container.parseGqlErrors(responseObj) && itemObject
+				if (isFound){
+					container.sendUpdate()
+				}
+				else{
+					container.sendInsert()
+				}
+			}
+		}
+	}
+
+	// The request ended without an answer to the command
+	function __reportFailure(state){
+		if (state === "Error"){
+			container.error(qsTr("The server could not be reached. Please try again."), "Critical");
+		}
+		else if (state === "Forbidden"){
+			container.error(qsTr("The server refused the request: the session of this page is no longer valid."), "Critical");
+		}
+	}
+
 	property SubscriptionClient subscriptionClient: SubscriptionClient {
 		onMessageReceived: {
 		}
@@ -213,11 +271,13 @@ QtObject {
 			this.setGqlQuery(gqlData, headers);
 		}
 
+		// Refused as Unauthorized and not sent again: the session ended or was replaced
+		function onAuthorizationLost(){
+			container.__reportFailure("Forbidden")
+		}
+
 		onStateChanged: {
-			let state = container.gqlUpdateModel.state;
-			if (state === "Error"){
-				container.error("Network error", "Critical");
-			}
+			container.__reportFailure(state)
 			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
 				if (!responseObj){
@@ -272,11 +332,14 @@ QtObject {
 			this.setGqlQuery(gqlData, headers);
 		}
 
+		// Refused as Unauthorized and not sent again: the session ended or was replaced
+		function onAuthorizationLost(){
+			container.__reportFailure("Forbidden")
+		}
+
 		onStateChanged: {
-			if (state === "Error"){
-				container.error("Network error", "Critical");
-			}
-			else if (state === "Ready"){
+			container.__reportFailure(state)
+			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
 				if (!responseObj){
 					console.error("Unable convert json ", json, " to object")
@@ -296,7 +359,7 @@ QtObject {
 					let objectData = container.documentModelComp.createObject(container);
 					if (objectData){
 						objectData.fromObject(itemObject);
-						
+
 						container.documentModel = objectData;
 					}
 				}
@@ -319,10 +382,16 @@ QtObject {
 			this.setGqlQuery(gqlData, headers);
 		}
 
+		// Refused as Unauthorized and not sent again: the session ended or was replaced
+		function onAuthorizationLost(){
+			container.__reportFailure("Forbidden")
+		}
+
 		onStateChanged: {
 			if (state === "Error"){
-				container.error("Network error", "Critical");
+				container.isInsertUnanswered = true
 			}
+			container.__reportFailure(state)
 			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
 				if (!responseObj){
@@ -349,6 +418,7 @@ QtObject {
 						documentId = dataObject["id"];
 					}
 
+					container.isInsertUnanswered = false
 					container.saved(documentId, "");
 				}
 			}

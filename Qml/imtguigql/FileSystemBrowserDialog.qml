@@ -45,7 +45,7 @@ Dialog {
 	property string permissionPath: ""
 	title: root.computeTitle()
 	width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, 1000))
-	height: Math.max(Style.sizeHintXL, Math.min(ModalDialogManager.activeView.height - 100, 800))
+	height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, 800))
 	modal: true
 	centered: true
 	backgroundColor: Style.baseColor

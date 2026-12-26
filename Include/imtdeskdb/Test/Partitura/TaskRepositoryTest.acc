@@ -7,7 +7,7 @@
             <Version Id="1023" Number="395264" Description="Qt Framework"/>
         </VersionInfos>
     </AcfHeader>
-    <Description>Test of the task repository on a SQLite database: the engine and the repository of the tasks. The path of the database file is the exported attribute, the test sets it before it gets the components</Description>
+    <Description>Test of the task repository on a SQLite database: the engine and the repositories of the tasks and the tickets. The path of the database file is the exported attribute, the test sets it before it gets the components</Description>
     <Keywords>Database SQLite Task Test Company='ImagingTools' Project='&quot;Core Framework&quot;'</Keywords>
     <ElementsList>
         <Element Id="DatabasePath" PackageId="FilePck" ComponentId="FileNameParam">
@@ -43,11 +43,21 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="Tickets" PackageId="ImtDeskVoce" ComponentId="TicketSqlRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="Engine"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces/>
     <ExportedComponents>
         <Component ExportedId="Engine" ComponentId="Engine"/>
         <Component ExportedId="Tasks" ComponentId="Tasks"/>
+        <Component ExportedId="Tickets" ComponentId="Tickets"/>
     </ExportedComponents>
 </Acf>

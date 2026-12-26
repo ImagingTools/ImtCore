@@ -18,6 +18,8 @@ class CGqlModel: public imtbase::CTreeItemModel
 {
 	Q_OBJECT
 	Q_PROPERTY(QVariant responseContext READ GetResponseContext NOTIFY responseContextChanged)
+	// The HTTP status of the last answer, set before the state; 0 without an answer
+	Q_PROPERTY(int httpStatus READ GetHttpStatus NOTIFY httpStatusChanged)
 
 public:
 	typedef imtbase::CTreeItemModel BaseClass;
@@ -41,9 +43,11 @@ public Q_SLOTS:
 	Q_INVOKABLE static QString GetProductId();
 
 	QVariant GetResponseContext() const;
+	int GetHttpStatus() const;
 
 Q_SIGNALS:
 	void responseContextChanged();
+	void httpStatusChanged();
 
 public:
 	static QString s_accessToken;
@@ -54,8 +58,10 @@ public:
 
 private:
 	void SetResponseContext(const QVariant& responseContext);
+	void SetHttpStatus(int httpStatus);
 
 	QVariant m_responseContext;
+	int m_httpStatus;
 };
 
 

@@ -130,7 +130,7 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 		pendingEnrollment = m_pendingEnrollments.value(userObjectId);
 		if (pendingEnrollment.secret.isEmpty() || pendingEnrollment.expiresAt < now){
 			m_pendingEnrollments.remove(userObjectId);
-			errorMessage = QStringLiteral("No enrollment is waiting for a confirmation; start it again");
+			errorMessage = QStringLiteral("The setup has expired. Please start it again.");
 			return ER_FAILED;
 		}
 	}
@@ -151,7 +151,7 @@ IMfaManager::EnrollmentResult CMfaManagerComp::CompleteEnrollment(
 
 	qint64 matchedStep = -1;
 	if (!imtcrypt::CTotp::VerifyCode(pendingEnrollment.secret, code, now, qBound(0, *m_timeWindowAttrPtr, 2), -1, matchedStep)){
-		errorMessage = QStringLiteral("The code is wrong");
+		errorMessage = QStringLiteral("The code is wrong. Enter the code the app shows now.");
 		return ER_REJECTED;
 	}
 

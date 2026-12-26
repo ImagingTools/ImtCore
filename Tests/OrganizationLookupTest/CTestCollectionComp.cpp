@@ -10,6 +10,7 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtauth/ContractState.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CContractInfo.h>
 #include <imtauth/CContractEventInfo.h>
@@ -120,6 +121,12 @@ void CTestCollectionComp::SetStoreFailing(bool isFailing)
 }
 
 
+void CTestCollectionComp::SetFailingStoreId(const QByteArray& objectId)
+{
+	m_failingStoreId = objectId;
+}
+
+
 void CTestCollectionComp::SetAfterLoadHook(const std::function<void()>& hook)
 {
 	m_afterLoadHook = hook;
@@ -186,7 +193,7 @@ bool CTestCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::I
 
 bool CTestCollectionComp::SetObjectData(const Id& objectId, const istd::IChangeable& object, CompatibilityMode mode, const imtbase::IOperationContext* operationContextPtr)
 {
-	if (m_isStoreFailing || !IsUnique(object, objectId)){
+	if (m_isStoreFailing || (!m_failingStoreId.isEmpty() && objectId == m_failingStoreId) || !IsUnique(object, objectId)){
 		return false;
 	}
 
@@ -325,6 +332,14 @@ bool CTestCollectionComp::IsSelected(const QByteArray& objectId, const iprm::IPa
 			for (const auto& party : contractPtr->GetParties()){ isParty = isParty || party.tenantId == partyPtr->GetText().toUtf8(); }
 		}
 		if (!isParty){ return false; }
+	}
+
+	iprm::TParamsPtr<iprm::ITextParam> frameworksPtr(&selectionParams, "FrameworkIds", false);
+	if (frameworksPtr.IsValid()){
+		const imtauth::IContractInfo* contractPtr = dynamic_cast<const imtauth::IContractInfo*>(dataPtr.GetPtr());
+		if (contractPtr == nullptr || !frameworksPtr->GetText().split(',').contains(QString::fromUtf8(imtauth::GetFrameworkId(*contractPtr)))){
+			return false;
+		}
 	}
 
 	iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(&selectionParams, "ParentTenantId", false);
@@ -536,6 +551,12 @@ void CTestRelationshipProviderComp::SetPartialRead(bool isPartial)
 }
 
 
+void CTestRelationshipProviderComp::SetNamesHidden(bool areHidden)
+{
+	m_areNamesHidden = areHidden;
+}
+
+
 void CTestRelationshipProviderComp::SetAudienceContract(const QByteArray& tenantId, const QByteArray& contractId, bool isInForce)
 {
 	AudienceContract& contract = m_audienceContracts[contractId];
@@ -608,6 +629,8 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 		if (partnerIndex < 0){
 			imtauth::RelatedTenantInfo relatedTenant;
 			relatedTenant.tenantId = partnerId;
+			relatedTenant.tenantName = m_areNamesHidden ? QString() : QString::fromUtf8(partnerId);
+			relatedTenant.isKnown = !m_areNamesHidden;
 			relatedTenant.relatedSince = relationship.relatedSince;
 			relatedTenant.isEffective = false;
 			retVal.append(relatedTenant);

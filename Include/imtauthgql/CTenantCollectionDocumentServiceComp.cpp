@@ -19,6 +19,7 @@
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/AuditLog.h>
+#include <imtauth/TenantEvents.h>
 #include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
@@ -615,6 +616,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	const QByteArray tenantId = tenantPtr->GetTenantId();
+	if (hasNameChange && m_tenantManagerCompPtr.IsValid()){
+		imtauth::TenantEvent::Publish(m_tenantManagerCompPtr.GetPtr(), {
+					{imtauth::TenantEvent::s_type, imtauth::TenantEvent::s_tenantRenamed},
+					{imtauth::TenantEvent::s_tenantId, tenantId},
+					{imtauth::TenantEvent::s_tenantName, tenantPtr->GetTenantName()}});
+	}
+
 	if (hasNameChange || hasDescriptionChange){
 		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
 	}

@@ -76,12 +76,16 @@ QtObject {
 	signal tenantInvitationRevoked(string tenantId, string invitationId);
 	// The members or invitations of the organization of the session changed, whoever changed them
 	signal tenantMembersChanged(string tenantId);
+	// The organization of the session has a new name, whoever changed it
+	signal tenantRenamed(string tenantId, string tenantName);
 	// Membership notifications were lost while the connection was down; membership views re-read their data.
 	signal membershipNotificationsResumed();
 	// The organizations the user may switch to changed: what shows them reads them again
 	signal organizationsChanged();
 	// The permissions of the session changed (granted or taken) and are read again: what shows them is rebuilt
 	signal accessChanged();
+	// The rights of the user to manage the organization changed: they belong to the membership, not to the session
+	signal organizationAccessChanged();
 
 	// Properties to store remember me state and credentials
 	property bool rememberMe: false
@@ -106,8 +110,9 @@ QtObject {
 	property bool __organizationRefused: false
 	// A kept session is being restored: the application opens when its permissions are known
 	property bool __restorePending: false
-	// The organization the user leaves or removes now (setOrganizationClosedByUser)
+	// The organization the user leaves, removes or deactivates now (setOrganizationClosedByUser)
 	property string organizationClosedByUser: ""
+	property string __closedByUserMessage: ""
 	property bool __tenantSwitchInProgress: false
 	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
@@ -131,6 +136,9 @@ QtObject {
 	property int __refusedRefreshChecks: 0
 	// Another tab replaced the session while this one has unsaved work: it is followed once the work is closed
 	property bool __followDeferred: false
+	readonly property string __followDeferredMessageId: "SessionReplacedInAnotherTab"
+	readonly property string __organizationClosedMessageId: "OrganizationClosed"
+	readonly property string __sessionEndedMessageId: "SessionEnded"
 	property var __pendingRetryQueue: []
 	// Part of the lifetime of an access token after which it is refreshed ahead
 	property real refreshAheadRatio: 0.8
@@ -285,6 +293,7 @@ QtObject {
 	}
 
 	onLoggedIn: {
+		PopupManager.closeMessage(root.__sessionEndedMessageId)
 		root.__clearPreparedLogins()
 		root.__startTenantTracking()
 		root.__accessSubscription.registerSubscription()
@@ -430,8 +439,17 @@ QtObject {
 		function getHeaders() { return {} }
 
 		onMessageReceived: {
-			if (data && data.containsKey("tenantId"))
-				root.tenantMembersChanged(data.getData("tenantId"))
+			if (!data || !data.containsKey("tenantId"))
+				return
+			let tenantId = data.getData("tenantId")
+			let newName = data.containsKey("tenantName") ? data.getData("tenantName") : ""
+			if (!newName){
+				root.tenantMembersChanged(tenantId)
+				return
+			}
+			if (tenantId === root.currentTenantId)
+				root.updateCurrentTenantName(newName)
+			root.tenantRenamed(tenantId, newName)
 		}
 
 		onRefreshRequired: {
@@ -882,8 +900,13 @@ QtObject {
 		root.__dropPendingRequests()
 		if (!root.__followDeferred) {
 			root.__followDeferred = true
-			PopupManager.addWarningMessage(qsTr("Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page."), true)
+			PopupManager.addWarningMessage(qsTr("Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page."), false, root.__followDeferredMessageId)
 		}
+	}
+
+	function __endDeferral() {
+		root.__followDeferred = false
+		PopupManager.closeMessage(root.__followDeferredMessageId)
 	}
 
 	// Another tab refreshed the session: its tokens are taken over, a second refresh is not needed
@@ -1429,7 +1452,7 @@ QtObject {
 		root.__refreshRetryTimer.stop()
 		root.__refusedRefreshTimer.stop()
 		root.__refusedRefreshChecks = 0
-		root.__followDeferred = false
+		root.__endDeferral()
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
 		root.__organizationRefused = false
@@ -1511,8 +1534,12 @@ QtObject {
 		let ownsBrowserStorage = ownsSession && root.__browserSessionStored
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
+		PopupManager.closeMessage(root.__organizationClosedMessageId)
+		// Stays until the next sign-in: the session may end while nobody looks at the screen
 		if (reasonMessage && reasonMessage !== ""){
-			PopupManager.addWarningMessage(reasonMessage, true)
+			let message = root.canSwitchTenantImplicitly(false) ? reasonMessage
+					: reasonMessage + " " + qsTr("Changes that were not saved may be lost.")
+			PopupManager.addWarningMessage(message, false, root.__sessionEndedMessageId)
 		}
 
 		userTokenProvider.login = ""
@@ -1593,13 +1620,15 @@ QtObject {
 
 		// Left or removed by the user: where they did it says so
 		let message = tenantId === root.organizationClosedByUser ? ""
-				: qsTr("You are no longer a member of the current organization. Switching to no organization.")
+				: qsTr("You are no longer a member of \"%1\". You work in your personal space now.").arg(root.currentTenantName)
 		root.leaveClosedOrganization(tenantId, message)
 	}
 
-	// The user leaves or removes the organization (empty: no longer): its notification is not told again
-	function setOrganizationClosedByUser(tenantId) {
+	// The user leaves, removes or deactivates the organization (empty: no longer): its notification is not told again.
+	// message: told once the session goes on without it, whatever told of its end first; empty when it is told where the user did it.
+	function setOrganizationClosedByUser(tenantId, message) {
 		root.organizationClosedByUser = tenantId || ""
+		root.__closedByUserMessage = message || ""
 	}
 
 	// The organization of the session was removed or left: the session goes on without an organization.
@@ -1611,8 +1640,9 @@ QtObject {
 
 		root.__tenantRemovalSwitchInProgress = true
 		root.__removalRefreshSent = false
-		if (message)
-			PopupManager.addInfoMessage(message, true)
+		// The notification of the ended membership says the same as the session: it does not pop up as well
+		Events.sendEvent("NotificationTold", {"typeId": "imtauth.MembershipEnded", "subjectId": tenantId})
+		root.__tellClosedOrganization(message)
 		// A refresh under way is answered first: still in the organization, the refresh is asked again
 		if (!root.__refreshInProgress)
 			root.__sendRemovalRefresh()
@@ -1645,22 +1675,39 @@ QtObject {
 		root.__startRefresh()
 	}
 
+	// What the user is told when the session goes on without its organization, empty when it is told already
+	function __getClosedOrganizationMessage() {
+		if (root.currentTenantId === root.organizationClosedByUser)
+			return root.__closedByUserMessage
+		if (root.__tenantRemovalSwitchInProgress && !root.__organizationRefused)
+			return ""
+		return qsTr("The organization \"%1\" is no longer open to you. You work in your personal space now.").arg(root.currentTenantName)
+	}
+
+	// The documents of the organization close with it: unsaved work is lost, and this is told until the user has read it
+	function __tellClosedOrganization(message) {
+		if (!message)
+			return
+		if (root.canSwitchTenantImplicitly(false))
+			PopupManager.addInfoMessage(message, true, root.__organizationClosedMessageId, {"plainText": true})
+		else
+			PopupManager.addWarningMessage(message + " " + qsTr("The changes you had not saved there are lost."), false,
+					root.__organizationClosedMessageId, {"plainText": true})
+	}
+
 	// The server continued the session without its organization: removed, deactivated or left meanwhile
 	function __continueWithoutOrganization(userSession) {
-		let isTold = root.__tenantRemovalSwitchInProgress && !root.__organizationRefused
-		let tenantName = root.currentTenantName
+		root.__tellClosedOrganization(root.__getClosedOrganizationMessage())
 		root.__refreshInProgress = false
 		root.__tenantSwitchInProgress = true
 		root.__adoptTenantSession(userSession)
-		if (!isTold)
-			PopupManager.addInfoMessage(qsTr("The organization \"%1\" is no longer open to you. You work without an organization now.").arg(tenantName), true)
 	}
 
 	// The session of another organization (or of none) replaces the current one; the work of the previous one is dropped
 	// isStored: another tab stored the session, it is not written again
 	function __adoptTenantSession(userSession, isStored) {
 		root.__refusedRefreshChecks = 0
-		root.__followDeferred = false
+		root.__endDeferral()
 		root.__sessionGeneration++
 		root.__permissionsRefreshCallbacks = []
 		root.__permissionsInFlight = false
@@ -1897,6 +1944,7 @@ QtObject {
 		id: logoutSender
 		permissionPath: root.permissionPath
 		requestType: 1;
+		reportMissingAnswer: false
 		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_logout;
 		// Without a refresh fallback, no reply can change the session.
 		readonly property var sessionOwner: logoutSender
@@ -1929,6 +1977,7 @@ QtObject {
 	property GqlSdlRequestSender logoutRefreshGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		requestType: 1;
+		reportMissingAnswer: false
 		gqlCommandId: ImtauthSessionsSdlCommandIds.s_refreshToken;
 
 		property string refreshToken: ""

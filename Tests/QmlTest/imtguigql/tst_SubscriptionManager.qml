@@ -78,6 +78,12 @@ TestCase {
 				"payload": [{"message": "Refused", "extensions": {"type": "Warning", "code": code}}]}))
 		}
 
+		// The server ends an accepted subscription
+		function sendEnd(subscriptionId, code){
+			server.connection.sendTextMessage(JSON.stringify({"type": "error", "id": subscriptionId,
+				"payload": [{"message": "Ended", "extensions": {"type": "Warning", "code": code, "ended": true}}]}))
+		}
+
 		function startCount(){
 			let count = 0
 			for (let i = 0; i < server.receivedTypes.length; ++i){
@@ -117,12 +123,17 @@ TestCase {
 		}
 	}
 
-	// Plays the AuthorizationController: counts the requests for a new access token, and refreshes when asked to
+	// Plays the AuthorizationController: counts the requests for a new access token or session, and refreshes when asked to
 	QtObject {
 		id: authorization
 
 		property int unauthorizedCount: 0
+		property int forbiddenCount: 0
 		property var manager: null
+
+		function onForbidden(parameters){
+			authorization.forbiddenCount++
+		}
 
 		function onUnauthorized(parameters){
 			authorization.unauthorizedCount++
@@ -141,12 +152,15 @@ TestCase {
 		server.startTokens = []
 		server.holdStarts = false
 		authorization.unauthorizedCount = 0
+		authorization.forbiddenCount = 0
 		authorization.manager = null
 		Events.subscribeEvent("AccessTokenUnauthorized", authorization.onUnauthorized)
+		Events.subscribeEvent("AccessTokenForbidden", authorization.onForbidden)
 	}
 
 	function cleanup(){
 		Events.unSubscribeEvent("AccessTokenUnauthorized", authorization.onUnauthorized)
+		Events.unSubscribeEvent("AccessTokenForbidden", authorization.onForbidden)
 		tokenModel.SetGlobalAccessToken("")
 	}
 
@@ -303,6 +317,25 @@ TestCase {
 		compare(server.startCount(), 4, "Not asked again once the server stays silent after a start")
 	}
 
+	// The server behind the server is back: nobody waits for the next retry, and the missed messages are read
+	function test_restoredConnectionStartsRefusedSubscriptionsAgain_data(){
+		return [
+			{"tag": "refused by the server behind", "code": "Forbidden"},
+			{"tag": "not confirmed meanwhile", "code": "AuthorizationUnavailable"}
+		]
+	}
+
+	function test_restoredConnectionStartsRefusedSubscriptionsAgain(data){
+		let context = connect()
+		server.sendError(context.client.subscriptionId, data.code)
+		tryCompare(context.client, "state", "Error", 5000)
+
+		Events.sendEvent("ServerConnectionRestored")
+		waitStarted(context, 2)
+		compare(context.client.refreshCount, 1)
+		compare(server.stoppedIds.length, 1, "Not registered twice")
+	}
+
 	function test_changedPermissionsSubscribeAgainAtOnce(){
 		let context = connect()
 
@@ -385,6 +418,16 @@ TestCase {
 		compare(authorization.unauthorizedCount, 0, "The current token was not refused")
 	}
 
+	// The channel is open to everybody: the state of the session does not touch it
+	function test_anonymousSubscriptionIsStartedWithoutTheToken(){
+		tokenModel.SetGlobalAccessToken("token")
+		let manager = createTemporaryObject(managerComp, testCase, {"url": server.url})
+		let client = createTemporaryObject(clientComp, testCase, {"isAnonymous": true})
+		client.registerSubscription()
+		waitStarted({"manager": manager, "client": client}, 1)
+		compare(server.startTokens[0], undefined)
+	}
+
 	// The refusal of a start sent with the old token arrives after the start with the new one was sent
 	function test_unauthorizedOfAnEarlierStartIsIgnored(){
 		tokenModel.SetGlobalAccessToken("old-token")
@@ -421,6 +464,60 @@ TestCase {
 
 		wait(300)
 		compare(authorization.unauthorizedCount, 0)
+		compare(authorization.forbiddenCount, 0, "The session is open")
+	}
+
+	// The organization of the session was closed or the user disabled: the page is told at once, not with its next request
+	function test_aRefusedSessionIsTold(){
+		tokenModel.SetGlobalAccessToken("closed-token")
+		let context = connect()
+
+		server.sendError(context.client.subscriptionId, "SessionForbidden")
+		tryCompare(authorization, "forbiddenCount", 1, 5000)
+		compare(authorization.unauthorizedCount, 0)
+		wait(300)
+		compare(server.startCount(), 1, "Not started again with the refused session")
+
+		// Another session took over meanwhile: the late refusal of the former one tells nothing about it
+		tokenModel.SetGlobalAccessToken("new-token")
+		context.manager.onAccessTokenRefreshed({})
+		waitStarted(context, 2)
+		tokenModel.SetGlobalAccessToken("newer-token")
+		server.sendError(context.client.subscriptionId, "SessionForbidden")
+		waitStarted(context, 3)
+		compare(server.startTokens[2], "newer-token")
+		compare(authorization.forbiddenCount, 1)
+	}
+
+	// The end of the former registration arrives after the start with the new session: that session is not the refused one
+	function test_theLateEndOfTheFormerSessionIsNotTold(){
+		tokenModel.SetGlobalAccessToken("closed-token")
+		let context = connect()
+
+		tokenModel.SetGlobalAccessToken("new-token")
+		context.manager.onAccessTokenRefreshed({})
+		server.sendEnd(context.client.subscriptionId, "SessionForbidden")
+		waitStarted(context, 2)
+
+		wait(300)
+		compare(authorization.forbiddenCount, 0)
+		compare(server.startCount(), 2)
+		verify(context.client.isRegistered)
+	}
+
+	// The server ends the running subscription of a closed session
+	function test_theEndOfTheCurrentSessionIsTold(){
+		tokenModel.SetGlobalAccessToken("closed-token")
+		let context = connect()
+
+		server.sendEnd(context.client.subscriptionId, "SessionForbidden")
+		tryCompare(authorization, "forbiddenCount", 1, 5000)
+		verify(!context.client.isRegistered)
+
+		// Nothing is left to stop at the server
+		context.manager.clear()
+		wait(300)
+		compare(server.stoppedIds, [])
 	}
 
 	// A sign-out clears the manager; the connection stays open for the next user, the subscriptions of this one must not

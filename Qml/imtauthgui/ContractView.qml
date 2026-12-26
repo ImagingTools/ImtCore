@@ -51,6 +51,8 @@ ViewBase {
 	property bool __busy: false
 	property int __loadGeneration: 0
 	property bool __resyncAfterReconnect: false
+	// Why the contract could not be read, empty while it is read
+	property string __readError: ""
 
 	// The working copy differs from the contract it was filled from
 	property bool isDirty: false
@@ -78,11 +80,13 @@ ViewBase {
 	readonly property string myPartyState: contractView.myParty ? (contractView.myParty.state || "") : ""
 	readonly property bool myPartyBound: contractView.myParty ? contractView.myParty.isBound === true : false
 
-	readonly property bool canEdit: contractView.__can("canEditContracts")
-	readonly property bool canApprove: contractView.__can("canApproveContracts")
-	readonly property bool canSign: contractView.__can("canSignContracts")
-	readonly property bool canGive: contractView.__can("canGiveContractPermissions")
-	readonly property bool canDistribute: contractView.__can("canDistributeContractPermissions")
+	// Each right is read by its name: a right read by a variable name is not followed when it changes
+	readonly property bool __canAct: !contractView.isMemberView && !!contractView.stateManager && !(contractView.contract && contractView.contract.isReadOnly)
+	readonly property bool canEdit: contractView.__canAct && contractView.stateManager.canEditContracts === true
+	readonly property bool canApprove: contractView.__canAct && contractView.stateManager.canApproveContracts === true
+	readonly property bool canSign: contractView.__canAct && contractView.stateManager.canSignContracts === true
+	readonly property bool canGive: contractView.__canAct && contractView.stateManager.canGiveContractPermissions === true
+	readonly property bool canDistribute: contractView.__canAct && contractView.stateManager.canDistributeContractPermissions === true
 	readonly property string responsibleUserId: contractView.privateInfo ? (contractView.privateInfo.responsibleUserId || "") : ""
 
 	// A contract of the organization with its own groups or a list of users: the server links them, the users accept its terms
@@ -109,11 +113,6 @@ ViewBase {
 		&& (contractView.isNew || contractView.isDirty)
 
 	signal closeRequested()
-
-	function __can(flag) {
-		return !contractView.isMemberView && !(contractView.contract && contractView.contract.isReadOnly)
-			&& !!contractView.stateManager && contractView.stateManager[flag] === true
-	}
 
 	function setResponsibleUser(userId) {
 		if (!contractView.privateInfo || !contractView.canEdit || contractView.__busy || userId === contractView.responsibleUserId)
@@ -231,6 +230,14 @@ ViewBase {
 		contractView.updateCommands()
 	}
 
+	// The server sends the commands of the present rights: the state of the contract decides which of them are shown
+	Connections {
+		target: contractView.commandsController
+		function onCommandsReceived(typeId, commands) {
+			commandsTimer.restart()
+		}
+	}
+
 	onDraftChanged: {
 		contractView.markChanged()
 	}
@@ -327,7 +334,7 @@ ViewBase {
 		view.__setCommand("Sign", view.canSign && view.isNegotiated && isAnswering)
 		view.__setCommand("RequestChanges", view.canEdit && !view.isInitiator && view.isNegotiated && isAnswering)
 		view.__setCommand("Decline", view.canSign && !view.isInitiator && view.isNegotiated && isAnswering)
-		view.__setCommand("GiveNotice", view.canSign && view.isConcluded && view.myPartyState === "Signed")
+		view.__setCommand("GiveNotice", view.canSign && view.isConcluded && view.myPartyBound && view.myPartyState === "Signed")
 		// A notice is revoked until the day the organization leaves
 		view.__setCommand("RevokeNotice", view.canSign && view.myPartyState === "NoticeGiven" && party !== null && !!party.withdrawAt
 						  && new Date(party.withdrawAt) > new Date())
@@ -352,7 +359,7 @@ ViewBase {
 			ModalDialogManager.showConfirmationDialog(qsTr("Remove draft"), qsTr("Remove the draft? It was never sent, so the parties do not see it."), function(result) {
 				if (result === Enums.yes)
 					contractView.run("RemoveContract", "")
-			})
+			}, true)
 		else if (commandId === "Withdraw")
 			contractView.askReason("CancelContract", qsTr("The parties are told the offer is withdrawn."), qsTr("Withdraw"), false)
 		else if (commandId === "Approve")
@@ -367,8 +374,13 @@ ViewBase {
 			ModalDialogManager.openDialog(noticeDialogComp, {"message": contractView.__noticeText(false), "immediateMessage": contractView.__noticeText(true)})
 		else if (commandId === "RevokeNotice")
 			contractView.run("RevokeContractNotice", "")
-		else if (commandId === "StopRenewal")
-			contractView.run("GiveContractNonRenewalNotice", "")
+		else if (commandId === "StopRenewal") {
+			ModalDialogManager.showConfirmationDialog(qsTr("Stop renewal"),
+				qsTr("Stop the renewal? The contract then ends on its last day for every party. This cannot be taken back."), function(result) {
+					if (result === Enums.yes)
+						contractView.run("GiveContractNonRenewalNotice", "")
+				}, true)
+		}
 	}
 
 	// A contract is sent once it has a party besides the organization
@@ -420,14 +432,24 @@ ViewBase {
 			return qsTr("The parties are reading the terms.")
 		}
 		if (view.isConcluded) {
+			if (ContractTexts.endsWithFramework(view.myParty)) {
+				return (new Date(view.myParty.frameworkEndAt) > new Date()
+						? qsTr("The framework contract ends for your organization on %1, and this contract with it.")
+						: qsTr("The framework contract ended for your organization on %1, and this contract with it."))
+					.arg(ContractTexts.dateText(view.myParty.frameworkEndAt))
+			}
 			if (view.myPartyState === "Withdrawn")
 				return qsTr("Your organization left the contract on %1. The other parties go on with it; for your organization it stays in the history.")
 					.arg(ContractTexts.dateText(view.myParty ? view.myParty.withdrawAt : ""))
 			if (view.myPartyState === "NoticeGiven" && view.myParty && view.myParty.withdrawAt)
 				return qsTr("Your organization gave notice and leaves the contract on %1. Until then the notice can be revoked.")
 					.arg(ContractTexts.dateText(view.myParty.withdrawAt))
-			if (view.contract.isTerminating && view.contract.endsAt)
-				return qsTr("A party gave notice: the contract ends on %1. It is in force until then.").arg(ContractTexts.dateText(view.contract.endsAt))
+			if (view.contract.isTerminating && view.contract.endsAt) {
+				return (view.parties.some(ContractTexts.endsWithFramework)
+						? qsTr("The contract ends with its framework contract on %1. It is in force until then.")
+						: qsTr("A party gave notice: the contract ends on %1. It is in force until then."))
+					.arg(ContractTexts.dateText(view.contract.endsAt))
+			}
 			if (view.contractState === "Signed")
 				return qsTr("The contract is signed. Its permissions take effect no earlier than the start date.")
 			if (view.hasAudience && !view.__hasPartyKind(view.parties, "Group"))
@@ -518,9 +540,11 @@ ViewBase {
 				if (!stillCurrent())
 					return
 				if (!data || !data.contract) {
-					PopupManager.addErrorMessage(errorText || qsTr("Could not load contract"), true)
+					contractView.__readError = errorText || qsTr("Could not load contract")
+					PopupManager.addErrorMessage(contractView.__readError, true)
 					return
 				}
+				contractView.__readError = ""
 				// A member waits for its own restricted result rather than reusing a management result.
 				if (data.contract.id !== contractId || (memberView && (data.privateInfo || data.contract.isReadOnly !== true)))
 					return
@@ -636,6 +660,12 @@ ViewBase {
 				termsPage.revealErrors()
 			PopupManager.addWarningMessage(isNamed ? qsTr("Correct the fields marked on the page Terms.") : qsTr("A contract needs a name."), true)
 			multiPageView.activatePage(multiPageView.getIndexById("Terms"))
+			return
+		}
+		var periodPage = multiPageView.getPageById("Period")
+		if (periodPage && !periodPage.isValid()) {
+			PopupManager.addWarningMessage(qsTr("The page Period has a date that does not exist or is missing. Enter it as dd.mm.yyyy."), true)
+			multiPageView.activatePage(multiPageView.getIndexById("Period"))
 			return
 		}
 		contractView.__busy = true
@@ -928,9 +958,11 @@ ViewBase {
 		return result
 	}
 
-	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it; to a group only with the right to change the groups
+	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it, also
+	// with the framework contract; to a group only with the right to change the groups
 	readonly property bool canChangeOwnPermissions: contractView.canGive && !contractView.isNew && contractView.contract !== null
 		&& contractView.myParty !== null && contractView.myPartyState !== "Declined" && contractView.myPartyState !== "Withdrawn"
+		&& (!contractView.isConcluded || contractView.myPartyBound)
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
 		&& (contractView.contract.isInternal !== true || (contractView.stateManager !== null && contractView.stateManager.canChangeOrganizationGroups === true))
 
@@ -1146,6 +1178,13 @@ ViewBase {
 			isLinkLeft = isLinkLeft || (boundOthers.indexOf(links[l].tenantAId) >= 0 && boundOthers.indexOf(links[l].tenantBId) >= 0)
 		var leaveDate = new Date()
 		leaveDate.setDate(leaveDate.getDate() + days)
+		// The end of the contract may come first
+		var contract = contractView.contract
+		var isRenewing = contract && contract.autoRenew === true && !contractView.__isRenewalStopped()
+		var end = contract ? (contract.endsAt || (isRenewing ? "" : contract.periodEnd) || "") : ""
+		if (!isImmediate && days > 0 && end !== "" && new Date(end) < leaveDate)
+			return qsTr("The contract ends on %1, before the notice period of %2 days is over. The other parties are told now that your organization leaves it.")
+				.arg(ContractTexts.dateText(end)).arg(days)
 		var text = isImmediate
 			? qsTr("Your organization leaves the contract at once, without the notice period. The breach is the reason.")
 			: days > 0
@@ -1199,14 +1238,16 @@ ViewBase {
 		// A party that leaves while the others keep the contract
 		var leaving = contract.parties || []
 		for (var p = 0; p < leaving.length; p++) {
-			if (!contract.isTerminating && leaving[p].state === "NoticeGiven" && leaving[p].withdrawAt && new Date(leaving[p].withdrawAt) > new Date())
-				parts.push(qsTr("%1 leaves on %2").arg(leaving[p].tenantName || leaving[p].tenantId).arg(ContractTexts.dateText(leaving[p].withdrawAt)))
+			var leaveTime = ContractTexts.endsWithFramework(leaving[p]) ? leaving[p].frameworkEndAt : leaving[p].state === "NoticeGiven" ? leaving[p].withdrawAt : ""
+			if (!contract.isTerminating && leaveTime && new Date(leaveTime) > new Date())
+				parts.push(qsTr("%1 leaves on %2").arg(leaving[p].tenantName || leaving[p].tenantId).arg(ContractTexts.dateText(leaveTime)))
 		}
 		if (contract.isChangesRequested && contractView.isNegotiated)
 			parts.push(qsTr("a party asked for changes"))
 		if (contract.supersededBy)
 			parts.push(qsTr("replaced by another contract on %1").arg(ContractTexts.dateText(contract.supersededAt)))
-		return parts.join(" · ")
+		var line = parts.join(" · ")
+		return line.charAt(0).toUpperCase() + line.slice(1)
 	}
 
 	function askReason(command, message, okText, isRequired) {
@@ -1299,10 +1340,10 @@ ViewBase {
 					contractView.__load()
 				return
 			}
-			// Another user changed it: the user is told who
+			// Another user changed it: a colleague working on the same draft is told here, a sent contract tells by its notifications
 			if (sourceUserId !== "" && sourceUserId !== AuthorizationController.getUserId()) {
 				contractView.lastChangedBy = sourceUserName !== "" ? sourceUserName : qsTr("Another user")
-				contractView.__changeNoticePending = true
+				contractView.__changeNoticePending = contractView.contractState === "Draft"
 			}
 			contractView.__load()
 		}
@@ -1350,7 +1391,7 @@ ViewBase {
 			wrapMode: Text.WordWrap
 			text: contractView.__periodLine(contractView.contract)
 			font.pixelSize: Style.fontSizeS
-			color: Style.inactiveTextColor
+			color: Style.subtitleColor
 		}
 
 		BaseText {
@@ -1609,6 +1650,8 @@ ViewBase {
 			id: groupPartiesPopup
 			dataProvider: contractView.tenantApiClient ? contractView.tenantApiClient.groupsMultiSelectDataProvider : null
 			title: qsTr("Groups bound by the contract")
+			// The draft is saved by the button Save of the card
+			acceptText: qsTr("Apply")
 
 			// The names of the groups ticked in the popup
 			property var groupNames: ({})
@@ -1744,7 +1787,7 @@ ViewBase {
 					width: parent.width
 					wrapMode: Text.WordWrap
 					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
+					color: Style.subtitleColor
 					text: qsTr("Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.")
 				}
 
@@ -1880,6 +1923,27 @@ ViewBase {
 		}
 	}
 
+	// The empty fields and the state of a new contract are not shown for one that is not read yet
+	Rectangle {
+		anchors.fill: parent
+		z: 1
+		visible: contractView.contractId !== "" && contractView.contract === null
+		color: Style.dialogBackgroundColor
+
+		Loading {
+			anchors.fill: parent
+			visible: contractView.__readError === ""
+		}
+
+		BaseText {
+			anchors.centerIn: parent
+			width: parent.width - 2 * Style.marginXL
+			horizontalAlignment: Text.AlignHCenter
+			wrapMode: Text.WordWrap
+			text: contractView.__readError
+		}
+	}
+
 	Component {
 		id: signDialogComp
 
@@ -1891,7 +1955,8 @@ ViewBase {
 				if (buttonId != Enums.ok || !content)
 					return
 				contractView.__busy = true
-				contractView.contractsApiClient.signContract(contractView.tenantId, contractView.__currentId, contractView.contract.revision || 0, content.position)
+				// The revision the user was shown, not the current one: terms changed meanwhile are refused by the server
+				contractView.contractsApiClient.signContract(contractView.tenantId, contractView.__currentId, signDialog.revision, content.position)
 			}
 		}
 	}

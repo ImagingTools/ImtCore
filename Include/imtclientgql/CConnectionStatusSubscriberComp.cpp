@@ -52,7 +52,7 @@ void CConnectionStatusSubscriberComp::OnResponseReceived(
 			if (status == "Connected"){
 				m_connectionStatus = imtcom::IConnectionStatusProvider::CS_CONNECTED;
 			}
-			else if (status == "Disconnected"){
+			else if (status == "Disconnected" || status == "NotAuthorized"){
 				m_connectionStatus = imtcom::IConnectionStatusProvider::CS_DISCONNECTED;
 			}
 			else{

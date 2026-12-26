@@ -34,7 +34,7 @@ DocumentViewBase {
 	// CommentOnly: same-group viewer — can view and comment only
 	// ViewOnly: pure read-only
 	readonly property string accessLevel: {
-		if (ticketEditor._removedFromAssignees) return "ViewOnly"
+		if (ticketEditor.accessLost) return "ViewOnly"
 		return isNewIssue ? "FullAccess" : (ticketData ? (ticketData.m_accessLevel || "ViewOnly") : "ViewOnly")
 	}
 	readonly property bool canEdit: accessLevel === "FullAccess" || accessLevel === "LimitedAccess"
@@ -85,6 +85,8 @@ DocumentViewBase {
 	property var __userNameCache: ({})
 	// Reply-to message context (null = not replying)
 	property var _replyToMessage: null
+	// The comment that is being saved: {id, text, attachments, replyTo}. A refused one goes back into the input
+	property var _sentComment: null
 	// Highlighted message (temporarily set when scrolling to a reply-to source)
 	property string _highlightedMessageId: ""
 	// ID of message currently being edited inline ("" = none)
@@ -107,21 +109,105 @@ DocumentViewBase {
 	readonly property int chatHintDurationMs: 2000
 	readonly property int chatHintHeightPx: 28
 	readonly property int minCommentInputHeightPx: Style.controlHeightM - 10
+	// Messages an author writes shortly one after another share the header with the name and the time
+	readonly property int groupedMessagesIntervalMs: 5 * 60 * 1000
 	
-	// Track assignee removal: when user is removed from assignees, switch to readOnly
-	property bool _removedFromAssignees: false
+	// The ticket is not open to the user any more: what was read before stays visible, nothing can be changed
+	// The ticket in front of the user, empty while it is hidden: its notifications are read at once and do not pop up
+	readonly property string shownTicketId: ticketEditor.visible && Qt.application.state === Qt.ApplicationActive && !ticketEditor.isNewIssue ? String(ticketEditor.ticketData.m_id) : ""
+	property string __toldTicketId: ""
+
+	onShownTicketIdChanged: ticketEditor.__tellShownTicket(ticketEditor.shownTicketId)
+	Component.onDestruction: ticketEditor.__tellShownTicket("")
+
+	function __tellShownTicket(ticketId) {
+		if (ticketEditor.__toldTicketId !== "") {
+			Events.sendEvent("NotificationSubjectShown", {"subjectTypeId": "SupportTicket", "subjectId": ticketEditor.__toldTicketId, "shown": false})
+		}
+		ticketEditor.__toldTicketId = ticketId
+		if (ticketId !== "") {
+			Events.sendEvent("NotificationSubjectShown", {"subjectTypeId": "SupportTicket", "subjectId": ticketId, "shown": true})
+		}
+	}
+
+	readonly property bool accessLost: !!ticketEditor.representationController && ticketEditor.representationController.accessLost === true
+	// The last ticket read named the user as an assignee
+	property bool __isAssigned: false
+	readonly property string __accessLostText: ticketEditor.__isAssigned
+			? qsTr("You are no longer assigned to this ticket, so it is not open to you any more.")
+			: qsTr("This ticket is no longer open to you.")
 	
 	signal commentSubmitted(string commentText)
+
+	// Every saved change of the ticket, own or of another user, may add entries to its history
+	Connections {
+		target: ticketEditor.representationController
+
+		function onUpdateDocumentFailed(documentId, message){
+			ticketEditor.__takeBackComment()
+		}
+
+		function onDocumentUpdated(documentId){
+			ticketEditor._sentComment = null
+			historyPanel.refresh()
+			ticketEditor.__checkAssignment(ticketEditor.ticketData)
+
+			// New tickets are not persisted until explicitly saved (see
+			// OnUpdateTicketFromRepresentation on the server), so "Saved" would
+			// be misleading here - only show it once the ticket actually exists.
+			if (!ticketEditor.isNewIssue) {
+				ticketEditor._propsSavedHint = qsTr("Saved")
+				propsSavedHintTimer.restart()
+			}
+		}
+
+		function onRepresentationUpdated(documentId, representation){
+			historyPanel.refresh()
+			ticketEditor.__checkAssignment(representation)
+		}
+	}
+
+	onAccessLostChanged: {
+		if (ticketEditor.accessLost) {
+			PopupManager.addWarningMessage(ticketEditor.__accessLostText, true)
+		}
+	}
+
+	// Tells an assignee who was removed that the ticket can only be read and commented now
+	function __checkAssignment(ticket) {
+		let assigneeIds = ticket.m_assigneeIds || []
+		let isAssigned = false
+		for (let i = 0; i < assigneeIds.length; ++i) {
+			if (ticketEditor.isSameUserId(assigneeIds[i], ticketEditor.currentUserId)) {
+				isAssigned = true
+			}
+		}
+
+		if (ticketEditor.__isAssigned && !isAssigned && !ticketEditor.canEdit) {
+			PopupManager.addInfoMessage(qsTr("You are no longer assigned to this ticket. You can still read it and comment on it."), true)
+		}
+		ticketEditor.__isAssigned = isAssigned
+	}
+
+	function __readOnlyNotice() {
+		if (ticketEditor.canComment) {
+			return qsTr("This ticket is locked. Comments cannot be added or changed.")
+		}
+		if (ticketEditor.accessLost) {
+			return ticketEditor.__accessLostText + " " + qsTr("You see it as it was before.")
+		}
+		return qsTr("You have read-only access to this ticket. Only the reporter, assignees, and administrators can edit.")
+	}
 
 	onTicketDataChanged: {
 		descriptionAutoSaveTimer.stop()
 		// Typing before updateGui must already be bound to the new ticket, else updateModel skips it.
 		editDescriptionInput.syncFromTicket()
 		try {
-			commentsFlick.scrollToBottom()
+			commentsFlick.showTicket(ticketData ? String(ticketData.m_id || "") : "")
 		}
 		catch (err) {
-			console.warn("TicketEditor: Failed to scroll to bottom after ticket refresh:", err)
+			console.warn("TicketEditor: Failed to place the comments after ticket refresh:", err)
 		}
 	}
 	
@@ -258,6 +344,44 @@ DocumentViewBase {
 	// contains soft-deleted items (deleteComment() only sets m_deleted, it
 	// never removes the element) - the header badge/label and the "no
 	// comments" placeholder need the count of comments actually shown.
+	// What a quote shows of a message: its text, or the names of its files if it has none
+	function __quotedText(message) {
+		if (message.m_content) return String(message.m_content)
+
+		let names = []
+		let count = message.m_attachments ? message.m_attachments.count : 0
+		for (let i = 0; i < count; ++i) {
+			names.push(message.m_attachments.get(i).item.m_fileName || qsTr("file"))
+		}
+		return names.join(", ")
+	}
+
+	function __replyQuote(message) {
+		if (message.m_replyToContent) return String(message.m_replyToContent)
+
+		for (let i = 0; i < ticketData.m_comments.count; ++i) {
+			let source = ticketData.m_comments.get(i).item
+			if (source.m_id === message.m_replyToId && source.m_deleted !== true) return ticketEditor.__quotedText(source)
+		}
+		return qsTr("The message was deleted")
+	}
+
+	// An edited message has a header of its own, it carries the mark
+	function isGroupedWithPrevious(messageIndex) {
+		if (!ticketData || !ticketData.m_comments) return false
+		let message = ticketData.m_comments.get(messageIndex).item
+		if (!message || message.m_edited === true) return false
+
+		for (let i = messageIndex - 1; i >= 0; --i) {
+			let previous = ticketData.m_comments.get(i).item
+			if (!previous || previous.m_deleted === true) continue
+
+			return ticketEditor.isSameUserId(previous.m_userId, message.m_userId)
+					&& new Date(message.m_timestamp) - new Date(previous.m_timestamp) < ticketEditor.groupedMessagesIntervalMs
+		}
+		return false
+	}
+
 	function visibleCommentsCount() {
 		if (!ticketData || !ticketData.m_comments) return 0
 		var n = 0
@@ -283,12 +407,36 @@ DocumentViewBase {
 		return out
 	}
 	
+	function __takeBackComment() {
+		let sent = ticketEditor._sentComment
+		ticketEditor._sentComment = null
+		if (!sent) return
+
+		setBlockingUpdateModel(true)
+		for (let i = 0; ticketData && ticketData.m_comments && i < ticketData.m_comments.count; ++i) {
+			let comment = ticketData.m_comments.get(i).item
+			if (comment.m_id === sent.id) {
+				comment.enableNotifications = false
+				comment.m_deleted = true
+				comment.enableNotifications = true
+			}
+		}
+		setBlockingUpdateModel(false)
+
+		if (commentInputField.text === "") {
+			commentInputField.text = sent.text
+		}
+		ticketEditor.pendingAttachments = sent.attachments.concat(ticketEditor.pendingAttachments)
+		ticketEditor._replyToMessage = sent.replyTo
+	}
+
 	function addComment(commentText, attachmentsList) {
 		if ((!commentText || commentText.length === 0) && (!attachmentsList || attachmentsList.length === 0))
 			return
 		if (!ticketData)
 			return
 		
+		commentsFlick.followsEnd = true
 		setBlockingUpdateModel(true)
 		var userId = AuthorizationController.getUserId()
 		var userName = AuthorizationController.userTokenProvider.login || ""
@@ -327,6 +475,9 @@ DocumentViewBase {
 			}
 		}
 		ticketData.m_comments.addElement(newItem)
+
+		let localId = "local-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+		ticketEditor._sentComment = {"id": localId, "text": commentText || "", "attachments": attachmentsList || [], "replyTo": ticketEditor._replyToMessage}
 		
 		setBlockingUpdateModel(false)
 		ticketData.modelChanged([])
@@ -339,7 +490,7 @@ DocumentViewBase {
 		// a second UpdateTicketFromRepresentation request.
 		setBlockingUpdateModel(true)
 		newItem.enableNotifications = false
-		newItem.m_id = "local-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+		newItem.m_id = localId
 		newItem.enableNotifications = true
 		setBlockingUpdateModel(false)
 		ticketEditor.commentSubmitted(commentText)
@@ -416,7 +567,29 @@ DocumentViewBase {
 	
 	// Upload attachment file to the server via HTTP POST.
 	// On success, adds {id, preview} to pendingAttachments.
+	// The types the attach dialog offers; a browser lets the user choose any other file too
+	readonly property var attachmentExtensions: ["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp"]
+
+	function canAttach(fileName) {
+		let extension = String(fileName).split(".").pop().toLowerCase()
+		return ticketEditor.attachmentExtensions.indexOf(extension) >= 0
+	}
+
+	function __attachmentRefused(fileName, status) {
+		console.error("Attachment upload failed: " + status)
+		if (status === 413) {
+			PopupManager.addErrorMessage(qsTr("\"%1\" is too large to be attached. Attach a smaller picture.").arg(fileName), true)
+		} else {
+			PopupManager.addErrorMessage(qsTr("\"%1\" could not be attached. Please try again.").arg(fileName), true)
+		}
+	}
+
 	function uploadAttachment(fileObj, fileName, localPreview) {
+		if (!ticketEditor.canAttach(fileName)) {
+			PopupManager.addWarningMessage(qsTr("\"%1\" cannot be attached. Only pictures can: PNG, JPG, GIF, BMP, SVG or WebP.").arg(fileName), true)
+			return
+		}
+
 		ticketEditor.uploadsInProgress++
 		
 		if (Qt.platform.os === "web") {
@@ -435,8 +608,7 @@ DocumentViewBase {
 							arr.push({id: attachmentId, fileName: fileName, preview: "../../files/" + attachmentId})
 							ticketEditor.pendingAttachments = arr
 						} else {
-							console.error("Attachment upload failed: " + xhr.status + " " + xhr.responseText)
-							PopupManager.addErrorMessage(qsTr("Failed to upload attachment: %1").arg(fileName), true)
+							ticketEditor.__attachmentRefused(fileName, xhr.status)
 						}
 					}
 				}
@@ -445,7 +617,7 @@ DocumentViewBase {
 			reader.onerror = function() {
 				ticketEditor.uploadsInProgress--
 				console.error("Failed to read attachment file: " + fileName)
-				PopupManager.addErrorMessage(qsTr("Failed to read attachment: %1").arg(fileName), true)
+				PopupManager.addErrorMessage(qsTr("\"%1\" could not be read.").arg(fileName), true)
 			}
 		} else {
 			// Native: read file with FileIO and POST binary data
@@ -462,8 +634,7 @@ DocumentViewBase {
 						arr.push({id: attachmentId, fileName: fileName, preview: "../../files/" + attachmentId})
 						ticketEditor.pendingAttachments = arr
 					} else {
-						console.error("Attachment upload failed: " + xhr.status + " " + xhr.responseText)
-						PopupManager.addErrorMessage(qsTr("Failed to upload attachment: %1").arg(fileName), true)
+						ticketEditor.__attachmentRefused(fileName, xhr.status)
 					}
 				}
 			}
@@ -533,9 +704,6 @@ DocumentViewBase {
 	}
 	
 	function updateGui() {
-		// Stop updating GUI if user was removed from assignees (readOnly, no new data)
-		if (ticketEditor._removedFromAssignees) return
-		
 		// Not while the title is being edited: updateGui runs on every model change, and
 		// assigning here mid-edit throws away what is being typed.
 		if (!ticketEditor._titleEditing){
@@ -597,18 +765,6 @@ DocumentViewBase {
 		ticketEditor.pendingEntityRefs = refs
 		ticketEditor._entityRefsChanged = true
 		
-		// Load assignees as array for multi-select
-		// First, check if current user was previously an assignee (for removal detection)
-		var wasAssignee = false
-		if (!ticketEditor.isNewIssue) {
-			for (var prev = 0; prev < ticketEditor.pendingAssignees.length; prev++) {
-				if (ticketEditor.isSameUserId(ticketEditor.pendingAssignees[prev].id, ticketEditor.currentUserId)) {
-					wasAssignee = true
-					break
-				}
-			}
-		}
-		
 		// Load assignees from ticket data (carrying id and name directly from server)
 		var assigns = []
 		if (ticketData.hasAssignees && ticketData.hasAssignees()) {
@@ -637,24 +793,6 @@ DocumentViewBase {
 		}
 		ticketEditor.pendingAssignees = assigns
 		ticketEditor._assigneesChanged = false
-		
-		// Detect assignee removal: if user was an assignee but no longer is, show notification and go readOnly
-		if (wasAssignee) {
-			var stillAssignee = false
-			for (var sa = 0; sa < assigns.length; sa++) {
-				if (ticketEditor.isSameUserId(assigns[sa].id, ticketEditor.currentUserId)) {
-					stillAssignee = true
-					break
-				}
-			}
-			if (!stillAssignee) {
-				ticketEditor._removedFromAssignees = true
-				PopupManager.addWarningMessage(
-					qsTr("You have been removed from the assignees of this ticket. The view is now read-only."),
-					true
-				)
-			}
-		}
 	}
 	
 	function updateModel() {
@@ -721,14 +859,6 @@ DocumentViewBase {
 				refItem.m_entityLink.m_url.m_path = String(ref.entityLinkPath || "")
 				ticketData.m_entityReferences.addElement(refItem)
 			}
-		}
-
-		// New tickets are not persisted until explicitly saved (see
-		// OnUpdateTicketFromRepresentation on the server), so "Saved" would
-		// be misleading here - only show it once the ticket actually exists.
-		if (!ticketEditor.isNewIssue) {
-			ticketEditor._propsSavedHint = qsTr("Saved")
-			propsSavedHintTimer.restart()
 		}
 	}
 	
@@ -841,21 +971,43 @@ DocumentViewBase {
 		readonly property string imageAttachmentBgColor: Style.alternateBaseColor
 		readonly property string fileAttachmentBgColor: Style.alternateBaseColor
 		readonly property string chatHintBgColor: editView.cardColor
+		// A long history or description pushes the comments down, they keep a usable height and the page scrolls
+		readonly property real commentsMinHeight: 320
 		// Fixed widths for top groups (left = Title/Desc/Context and Messages, right = Properties)
 		readonly property real detailsWidth: 700
 		readonly property real propertiesWidth: 320
 
 		// ==================== LEFT-ALIGNED CONTAINER ====================
+		CustomScrollbar {
+			id: pageScrollbar
+			z: parent.z + 1
+			anchors.right: parent.right
+			anchors.top: pageFlickable.top
+			anchors.bottom: pageFlickable.bottom
+			secondSize: Style.marginM
+			targetItem: pageFlickable
+		}
+
+		Flickable {
+			id: pageFlickable
+			anchors.fill: parent
+			contentWidth: width
+			contentHeight: panelsContainer.height + Style.marginXL * 2
+			flickableDirection: Flickable.VerticalFlick
+			boundsBehavior: Flickable.StopAtBounds
+			clip: true
+		}
+
 		Item {
 			id: panelsContainer
-			anchors.left: parent.left
-			anchors.leftMargin: Style.marginXL
-			anchors.right: parent.right
-			anchors.rightMargin: Style.marginXL
-			anchors.top: parent.top
-			anchors.topMargin: Style.marginXL
-			anchors.bottom: parent.bottom
-			anchors.bottomMargin: Style.marginXL
+			parent: pageFlickable.contentItem
+			readonly property real requiredHeight: ticketEditor.isNewIssue
+				? topRow.height
+				: Math.max(topRow.height + editView.columnGap + editView.commentsMinHeight, propertiesCard.height)
+			x: Style.marginXL
+			y: Style.marginXL
+			width: pageFlickable.width - Style.marginXL * 2
+			height: Math.max(pageFlickable.height - Style.marginXL * 2, requiredHeight)
 			
 			// ==================== TOP ROW: Title/Desc + Properties (independent heights) ====================
 			Item {
@@ -902,6 +1054,7 @@ DocumentViewBase {
 								spacing: Style.spacingS
 								
 								Text {
+									textFormat: Text.PlainText
 									text: ticketEditor.isNewIssue ? qsTr("New Ticket") : "#" + (ticketEditor.ticketData ? ticketEditor.ticketData.m_number : "") + "  " + editTitleInput.text
 									font.pixelSize: Style.fontSizeXXL
 									font.bold: true
@@ -929,35 +1082,20 @@ DocumentViewBase {
 									}
 								}
 								
-								Rectangle {
+								ToolButton {
 									id: titleEditBtn
+									objectName: "EditTitleButton"
 									visible: ticketEditor.canEditCoreTicketFields
 									width: visible ? 28 : 0
 									height: width
-									radius: width / 2
-									color: titleEditBtnMa.containsMouse ? Style.alternateBaseColor : "transparent"
 									anchors.verticalCenter: parent.verticalCenter
-									
-									Image {
-										anchors.centerIn: parent
-										width: Style.iconSizeS
-										height: width
-										source: "qrc:/" +Style.getIconPath("Icons/Edit", Icon.State.On, Icon.Mode.Normal)
-										sourceSize.width: width
-										sourceSize.height: height
-									}
-									
-									MouseArea {
-										id: titleEditBtnMa
-										anchors.fill: parent
-										hoverEnabled: true
-										cursorShape: Qt.PointingHandCursor
-										onClicked: {
-											editTitleInput.oldText = editTitleInput.text
-											ticketEditor.__titleEditOpening = true
-											ticketEditor._titleEditing = true
-											titleEditFocusTimer.start()
-										}
+									tooltipText: qsTr("Edit title")
+									iconSource: "qrc:/" + Style.getIconPath("Icons/Edit", Icon.State.On, Icon.Mode.Normal)
+									onClicked: {
+										editTitleInput.oldText = editTitleInput.text
+										ticketEditor.__titleEditOpening = true
+										ticketEditor._titleEditing = true
+										titleEditFocusTimer.start()
 									}
 
 									Timer {
@@ -985,7 +1123,7 @@ DocumentViewBase {
 									spacing: 4
 
 									Text {
-										text: qsTr("Title")
+										text: qsTr("Title") + " *"
 										font.pixelSize: Style.fontSizeM
 										font.bold: true
 										color: editView.sectionLabelColor
@@ -1004,18 +1142,16 @@ DocumentViewBase {
 											// discard an in-progress edit; that requires the explicit
 											// Close (x) or Confirm (✓) button below.
 											if (!activeFocus && ticketEditor._titleEditing && !ticketEditor.isNewIssue && !ticketEditor.__titleEditOpening
+													&& !titleCloseBtn.activeFocus && !titleConfirmBtn.activeFocus
 													&& editTitleInput.text === editTitleInput.oldText) {
 												ticketEditor._titleEditing = false
 											}
 										}
-										KeyNavigation.tab: editDescriptionInput
 										onAccepted: {
-											ticketEditor._titleEditing = false
+											editTitleInput.closeEditing()
 											ticketEditor.doUpdateModel()
 										}
-										onCancelled: {
-											ticketEditor._titleEditing = false
-										}
+										onCancelled: editTitleInput.closeEditing()
 										onEditingFinished: {
 											if (ticketEditor.isNewIssue){
 												ticketEditor.doUpdateModel()
@@ -1023,66 +1159,45 @@ DocumentViewBase {
 										}
 
 										property string oldText
+
+										// The title of a new ticket stays editable
+										function closeEditing() {
+											if (ticketEditor.isNewIssue) {
+												return
+											}
+											ticketEditor._titleEditing = false
+											titleEditBtn.forceActiveFocus()
+										}
 									}
 								}
 
-								Rectangle {
+								ToolButton {
 									id: titleCloseBtn
+									objectName: "CancelTitleButton"
 									visible: !ticketEditor.isNewIssue
 									width: visible ? 28 : 0
 									height: width
-									radius: width/2
-									color: titleCloseBtnMa.containsMouse ? Style.selectedColor : Style.alternateBaseColor
 									anchors.verticalCenter: parent.verticalCenter
-									
-									Image {
-										anchors.centerIn: parent
-										width: Style.iconSizeS
-										height: width
-										source: "qrc:/" +Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
-										sourceSize.width: width
-										sourceSize.height: height
-									}
-									
-									MouseArea {
-										id: titleCloseBtnMa
-										anchors.fill: parent
-										hoverEnabled: true
-										cursorShape: Qt.PointingHandCursor
-										onClicked: {
-											editTitleInput.text = ticketEditor.ticketData ? ticketEditor.ticketData.m_title : editTitleInput.oldText
-											editTitleInput.oldText = ""
-											editTitleInput.cancelled()
-										}
+									tooltipText: qsTr("Cancel")
+									iconSource: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
+									onClicked: {
+										editTitleInput.text = ticketEditor.ticketData ? ticketEditor.ticketData.m_title : editTitleInput.oldText
+										editTitleInput.oldText = ""
+										editTitleInput.cancelled()
 									}
 								}
 
-								Rectangle {
+								ToolButton {
 									id: titleConfirmBtn
+									objectName: "ConfirmTitleButton"
 									visible: !ticketEditor.isNewIssue
 									width: visible ? 28 : 0
 									height: width
-									radius: width/2
-									color: titleConfirmBtnMa.containsMouse ? Style.selectedColor : Style.alternateBaseColor
 									anchors.verticalCenter: parent.verticalCenter
-									
-									Image {
-										anchors.centerIn: parent
-										width: Style.iconSizeS
-										height: width
-										source: "qrc:/" +Style.getIconPath("Icons/Ok", Icon.State.On, Icon.Mode.Normal)
-										sourceSize.width: width
-										sourceSize.height: height
-									}
-									
-									MouseArea {
-										id: titleConfirmBtnMa
-										anchors.fill: parent
-										hoverEnabled: true
-										cursorShape: Qt.PointingHandCursor
-										onClicked: {
-											editTitleInput.accepted()
-										}
+									tooltipText: qsTr("Apply")
+									iconSource: "qrc:/" + Style.getIconPath("Icons/Ok", Icon.State.On, Icon.Mode.Normal)
+									onClicked: {
+										editTitleInput.accepted()
 									}
 								}
 							}
@@ -1125,6 +1240,7 @@ DocumentViewBase {
 									// TextInput lookup can resolve it (see editDescriptionInput's own
 									// "TextInput" objectName below). Inert.
 									objectName: "DescriptionInput"
+									id: descriptionBox
 									width: parent.width
 									height: Math.min(220, Math.max(50, editDescriptionInput.contentHeight)) + Style.paddingM * 2
 									radius: Style.textFieldRadius
@@ -1168,8 +1284,21 @@ DocumentViewBase {
 											textFormat: TextEdit.PlainText
 											readOnly: ticketEditor.readOnly || !ticketEditor.canEditCoreTicketFields
 											onEditingFinished: editDescriptionInput.saveDraft()
-											KeyNavigation.tab: editTypeCB
-											KeyNavigation.backtab: editTitleInput
+											activeFocusOnTab: !editDescriptionInput.readOnly
+											onActiveFocusChanged: {
+												if (editDescriptionInput.activeFocus) {
+													Functions.showInView(descriptionBox, Style.marginM)
+												}
+											}
+
+											// Tab leaves the text instead of typing a tab character
+											Keys.onTabPressed: {
+												let next = editDescriptionInput.nextItemInFocusChain(true)
+												if (next) {
+													event.accepted = true
+													next.forceActiveFocus()
+												}
+											}
 
 											property var loadedTicket: null
 											property string loadedText: ""
@@ -1388,8 +1517,6 @@ DocumentViewBase {
 										model: ticketTypeModel
 										changeable: ticketEditor.canEditCoreTicketFields
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: editPriorityCB
-										KeyNavigation.backtab: editDescriptionInput
 									}
 								}
 								
@@ -1412,8 +1539,6 @@ DocumentViewBase {
 										model: priorityModel
 										changeable: ticketEditor.canEditCoreTicketFields
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: editWorkflowStatusCB
-										KeyNavigation.backtab: editTypeCB
 									}
 								}
 
@@ -1460,8 +1585,6 @@ DocumentViewBase {
 										model: workflowStatusModel
 										changeable: ticketEditor.canEdit
 										onCurrentIndexChanged: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: editLockedCB
-										KeyNavigation.backtab: editPriorityCB
 									}
 								}
 
@@ -1613,40 +1736,30 @@ DocumentViewBase {
 										}
 									}
 									
-									Text {
+									LinkButton {
 										id: addAssigneeBtn
 										objectName: "AddAssigneeButton"
 										anchors.right: parent.right
 										anchors.verticalCenter: parent.verticalCenter
 										visible: ticketEditor.canEditCoreTicketFields
 										text: "+ " + qsTr("Add assignee")
-										font.pixelSize: Style.fontSizeM
-										font.underline: addAssigneeArea.containsMouse
-										color: editView.accentColor
-
-										MouseArea {
-											id: addAssigneeArea
-											objectName: "MouseArea"
-											anchors.fill: parent
-											hoverEnabled: true
-											cursorShape: Qt.PointingHandCursor
-											onClicked: {
-												var known = []
-												for (var j = 0; j < ticketEditor.pendingAssignees.length; j++) {
-													var assignee = ticketEditor.pendingAssignees[j]
-													known.push({ id: assignee.id, title: assignee.name || assignee.id })
-												}
-												var ids = []
-												for (var i = 0; i < ticketEditor.pendingAssignees.length; i++)
-													ids.push(ticketEditor.pendingAssignees[i].id)
-												var point = addAssigneeBtn.mapToItem(null, 0, addAssigneeBtn.height)
-												ModalDialogManager.openDialog(assigneeSelectComp, {
-													"x": point.x,
-													"y": point.y,
-													"knownItems": known,
-													"preselectedIds": ids
-												})
+										linkColor: editView.accentColor
+										onClicked: {
+											var known = []
+											for (var j = 0; j < ticketEditor.pendingAssignees.length; j++) {
+												var assignee = ticketEditor.pendingAssignees[j]
+												known.push({ id: assignee.id, title: assignee.name || assignee.id })
 											}
+											var ids = []
+											for (var i = 0; i < ticketEditor.pendingAssignees.length; i++)
+												ids.push(ticketEditor.pendingAssignees[i].id)
+											var point = addAssigneeBtn.mapToItem(null, 0, addAssigneeBtn.height)
+											ModalDialogManager.openDialog(assigneeSelectComp, {
+												"x": point.x,
+												"y": point.y,
+												"knownItems": known,
+												"preselectedIds": ids
+											})
 										}
 									}
 								}
@@ -1683,6 +1796,7 @@ DocumentViewBase {
 												anchors.right: assigneeChipRemove.visible ? assigneeChipRemove.left : parent.right
 												anchors.rightMargin: 2
 												anchors.verticalCenter: parent.verticalCenter
+												textFormat: Text.PlainText
 												text: modelData.name || modelData.id
 												font.pixelSize: Style.fontSizeM
 												color: Style.textColor
@@ -1843,32 +1957,22 @@ DocumentViewBase {
 										}
 									}
 									
-									Text {
+									LinkButton {
 										id: addContextBtn
 										objectName: "AddContextButton"
 										anchors.right: parent.right
 										anchors.verticalCenter: parent.verticalCenter
 										visible: ticketEditor.canEdit
 										text: "+ " + qsTr("Add context")
-										font.pixelSize: Style.fontSizeM
-										font.underline: addContextArea.containsMouse
-										color: editView.accentColor
-
-										MouseArea {
-											id: addContextArea
-											objectName: "MouseArea"
-											anchors.fill: parent
-											hoverEnabled: true
-											cursorShape: Qt.PointingHandCursor
-											onClicked: {
-												// Hangs under the link, right-aligned to it, so it does not cover the card.
-												var point = addContextBtn.mapToItem(null, addContextBtn.width, addContextBtn.height + Style.spacingXS)
-												var popupWidth = 320 + 2 * Style.marginL
-												ModalDialogManager.openDialog(contextPickerDialogComp, {
-													"x": Math.max(Style.marginS, point.x - popupWidth),
-													"y": point.y
-												})
-											}
+										linkColor: editView.accentColor
+										onClicked: {
+											// Hangs under the link, right-aligned to it, so it does not cover the card.
+											var point = addContextBtn.mapToItem(null, addContextBtn.width, addContextBtn.height + Style.spacingXS)
+											var popupWidth = 320 + 2 * Style.marginL
+											ModalDialogManager.openDialog(contextPickerDialogComp, {
+												"x": Math.max(Style.marginS, point.x - popupWidth),
+												"y": point.y
+											})
 										}
 									}
 								}
@@ -1893,36 +1997,22 @@ DocumentViewBase {
 										model: ticketEditor.pendingEntityRefs
 										delegate: Rectangle {
 											objectName: "ContextChip_" + index
-											width: Math.min(refLabelText.implicitWidth + refRemoveBtn.width + Style.paddingS * 3, contextFlow.chipMaxWidth)
+											readonly property int removeWidth: refRemoveBtn.visible ? refRemoveBtn.width + Style.paddingS : Style.spacingXS
+
+											width: refLabelText.width + removeWidth + Style.paddingS * 2
 											height: contextFlow.chipHeight
 											radius: Style.radiusM
 											color: editView.accentBgLight
 
-											Text {
+											LinkButton {
 												id: refLabelText
 												anchors.left: parent.left
 												anchors.leftMargin: Style.paddingS + 2
-												anchors.right: refRemoveBtn.visible ? refRemoveBtn.left : parent.right
-												anchors.rightMargin: 2
 												anchors.verticalCenter: parent.verticalCenter
+												enabled: !!modelData.entityLinkPath
+												maximumWidth: contextFlow.chipMaxWidth - refRemoveBtn.width - Style.paddingS * 3
 												text: (modelData.entityType ? ticketEditor.entityTypeName(modelData.entityType) + ": " : "") + (modelData.displayName || modelData.entityId || "")
-												font.pixelSize: Style.fontSizeM
-												color: modelData.entityLinkPath !== "" ? Style.linkColor : Style.textColor
-												font.underline: refLinkArea.containsMouse && modelData.entityLinkPath !== ""
-												elide: Text.ElideRight
-												maximumLineCount: 1
-
-												MouseArea {
-													id: refLinkArea
-													anchors.fill: parent
-													hoverEnabled: true
-													cursorShape: Qt.PointingHandCursor
-													onClicked: {
-														if (modelData.entityLinkPath) {
-															NavigationController.navigate(modelData.entityLinkPath)
-														}
-													}
-												}
+												onClicked: NavigationController.navigate(modelData.entityLinkPath)
 											}
 											
 											ToolButton {
@@ -2273,8 +2363,6 @@ DocumentViewBase {
 										}
 										ticketEditor.doUpdateModel()
 									}
-									KeyNavigation.tab: editLockedCB.checkState === Qt.Checked ? editLockReasonInput : commentInputField
-									KeyNavigation.backtab: editStateReasonCB
 								}
 
 								Component {
@@ -2313,8 +2401,6 @@ DocumentViewBase {
 										placeHolderText: qsTr("Reason for locking")
 										readOnly: !ticketEditor.canLock
 										onEditingFinished: ticketEditor.doUpdateModel()
-										KeyNavigation.tab: commentInputField
-										KeyNavigation.backtab: editLockedCB
 									}
 								}
 							}
@@ -2416,6 +2502,7 @@ DocumentViewBase {
 									
 									Text {
 										anchors.centerIn: parent
+										textFormat: Text.PlainText
 										text: modelData.name ? modelData.name.charAt(0).toUpperCase() : "?"
 										font.pixelSize: Style.fontSizeM - 1
 										font.bold: true
@@ -2428,6 +2515,7 @@ DocumentViewBase {
 						ToolButton {
 							id: exportChatBtn
 							anchors.verticalCenter: parent.verticalCenter
+							tooltipText: qsTr("Copy the discussion")
 							enabled: !ticketEditor._exportChatCopiedState
 							iconSource: ticketEditor._exportChatCopiedState
 										? "qrc:/" +Style.getIconPath("Icons/Ok", Icon.State.On, Icon.Mode.Normal)
@@ -2511,13 +2599,30 @@ DocumentViewBase {
 					boundsBehavior: Flickable.StopAtBounds
 					clip: true
 
-					function scrollToBottom() {
-						var maxY = contentHeight - height
-						if (maxY > 0) {
-							contentY = maxY
-						} else {
-							contentY = 0
+					// The newest message stays in view; a user who scrolled up to read keeps the place instead
+					property bool followsEnd: true
+					property real readingY: 0
+					property string placedTicketId: ""
+
+					// What keepPlace() did last: moves of the view that come from it or from a changed size are not the user's
+					property real placedY: -1
+					property real placedHeight: 0
+					property real placedContentHeight: 0
+
+					function showTicket(ticketId) {
+						if (ticketId !== placedTicketId) {
+							placedTicketId = ticketId
+							followsEnd = true
 						}
+						keepPlace()
+					}
+
+					function keepPlace() {
+						let end = Math.max(0, contentHeight - height)
+						placedHeight = height
+						placedContentHeight = contentHeight
+						placedY = followsEnd ? end : Math.min(readingY, end)
+						contentY = placedY
 					}
 					
 					function scrollToMessage(msgId) {
@@ -2542,8 +2647,16 @@ DocumentViewBase {
 						onTriggered: ticketEditor._highlightedMessageId = ""
 					}
 
-					onContentHeightChanged: {
-						scrollToBottom()
+					onHeightChanged: keepPlace()
+					onContentHeightChanged: keepPlace()
+					onContentYChanged: {
+						if (contentY === placedY || height !== placedHeight || contentHeight !== placedContentHeight) {
+							return
+						}
+
+						placedY = -1
+						readingY = contentY
+						followsEnd = contentY >= contentHeight - height - 1
 					}
 
 					Column {
@@ -2568,10 +2681,7 @@ DocumentViewBase {
 									
 									readonly property bool isMe: ticketEditor.isSameUserId(model.item.m_userId, ticketEditor.currentUserId)
 									readonly property var dataModel: model.item
-									readonly property string _prevUserId: index > 0 && commentsThread.itemAt(index - 1) ? commentsThread.itemAt(index - 1).dataModel.m_userId : ""
-									readonly property bool isGroupedWithPrev: index > 0
-																			  && _prevUserId.length > 0
-																			  && ticketEditor.isSameUserId(_prevUserId, model.item.m_userId)
+									readonly property bool isGroupedWithPrev: ticketEditor.isGroupedWithPrevious(index)
 									readonly property int topGap: index === 0 ? 0 : (isGroupedWithPrev ? 2 : Style.spacingS)
 									readonly property bool isEditingThis: ticketEditor._editingMessageId.length > 0
 																		  && String(model.item.m_id || "") === ticketEditor._editingMessageId
@@ -2629,6 +2739,7 @@ DocumentViewBase {
 														
 														Text {
 															anchors.centerIn: parent
+															textFormat: Text.PlainText
 															text: model.item.m_userName ? model.item.m_userName.charAt(0).toUpperCase() : "?"
 															font.pixelSize: Style.fontSizeM
 															font.bold: true
@@ -2646,6 +2757,7 @@ DocumentViewBase {
 														
 														Text {
 															width: parent.width
+															textFormat: Text.PlainText
 															text: commentDelegate.isMe ? qsTr("You") : (model.item.m_userName || qsTr("Unknown"))
 															font.pixelSize: Style.fontSizeM
 															font.bold: true
@@ -2709,6 +2821,7 @@ DocumentViewBase {
 																spacing: 1
 																
 																Text {
+																	textFormat: Text.PlainText
 																	text: model.item.m_replyToUserName || ""
 																	font.pixelSize: Style.fontSizeM - 1
 																	font.bold: true
@@ -2717,7 +2830,8 @@ DocumentViewBase {
 																}
 																
 																Text {
-																	text: model.item.m_replyToContent || ""
+																	textFormat: Text.PlainText
+																	text: replyIndicator.visible ? ticketEditor.__replyQuote(model.item) : ""
 																	font.pixelSize: Style.fontSizeM - 1
 																	color: Style.inactiveTextColor
 																	elide: Text.ElideRight
@@ -2751,8 +2865,9 @@ DocumentViewBase {
 														width: parent.width
 														height: Math.max(40, editMessageInput.contentHeight + Style.paddingS * 2)
 														radius: Style.radiusM
-												color: Style.baseColor
+														color: Style.baseColor
 														border.width: 1
+														border.color: editMessageInput.activeFocus ? Style.focusRingColor : Style.inputBorderColor
 
 														TextEdit {
 															id: editMessageInput
@@ -2762,10 +2877,24 @@ DocumentViewBase {
 															color: Style.textColor
 															wrapMode: TextEdit.Wrap
 															textFormat: TextEdit.PlainText
+															activeFocusOnTab: true
 															text: ticketEditor.__unescapeNewlines(model.item.m_content)
+
+															property string originalText: ""
+
+															// Tab leaves the text instead of typing a tab character
+															Keys.onTabPressed: {
+																let next = editMessageInput.nextItemInFocusChain(true)
+																if (next) {
+																	event.accepted = true
+																	next.forceActiveFocus()
+																}
+															}
+
 															onVisibleChanged: {
 																if (visible) {
 																	text = ticketEditor.__unescapeNewlines(model.item.m_content)
+																	originalText = text
 																	editMessageFocusTimer.start()
 																}
 															}
@@ -2782,13 +2911,17 @@ DocumentViewBase {
 																onTriggered: editMessageInput.forceActiveFocus()
 															}
 
-															// Cancel edit when focus leaves; short delay lets
-															// Save/Cancel click handlers fire first.
+															// Close an untouched edit when focus leaves; short delay lets
+															// Save/Cancel click handlers fire first. Typed text is never discarded silently.
 															Timer {
 																id: editCancelOnBlurTimer
 																interval: 50
 																repeat: false
 																onTriggered: {
+																	if (saveMessageButton.activeFocus || cancelMessageButton.activeFocus
+																			|| editMessageInput.text !== editMessageInput.originalText || ticketEditor._editPendingRemovedAttachmentIds.length > 0) {
+																		return
+																	}
 																	if (ticketEditor._editingMessageId.length > 0) {
 																		ticketEditor._editingMessageId = ""
 																		ticketEditor._editPendingRemovedAttachmentIds = []
@@ -2800,41 +2933,35 @@ DocumentViewBase {
 
 													Row {
 														spacing: Style.spacingS
-														Text {
+														LinkButton {
+															id: saveMessageButton
+															objectName: "SaveCommentButton"
 															text: qsTr("Save")
-															font.pixelSize: Style.fontSizeM
-															color: editView.accentColor
 															font.bold: true
-															MouseArea {
-																anchors.fill: parent
-																hoverEnabled: true
-																cursorShape: Qt.PointingHandCursor
-																onClicked: {
-																	editCancelOnBlurTimer.stop()
-																	var newText = ticketEditor.__escapeNewlines(editMessageInput.text)
-																	var msgId = model.item.m_id
-																	for (var i = 0; i < ticketEditor._editPendingRemovedAttachmentIds.length; i++) {
-																		ticketEditor.removeCommentAttachment(msgId, ticketEditor._editPendingRemovedAttachmentIds[i])
-																	}
-																	ticketEditor._editPendingRemovedAttachmentIds = []
-																	ticketEditor._editingMessageId = ""
-																	ticketEditor.editComment(msgId, newText)
+															linkColor: editView.accentColor
+															onClicked: {
+																editCancelOnBlurTimer.stop()
+																var newText = ticketEditor.__escapeNewlines(editMessageInput.text)
+																var msgId = model.item.m_id
+																for (var i = 0; i < ticketEditor._editPendingRemovedAttachmentIds.length; i++) {
+																	ticketEditor.removeCommentAttachment(msgId, ticketEditor._editPendingRemovedAttachmentIds[i])
 																}
+																ticketEditor._editPendingRemovedAttachmentIds = []
+																ticketEditor._editingMessageId = ""
+																ticketEditor.editComment(msgId, newText)
+																commentInputField.forceActiveFocus()
 															}
 														}
-														Text {
+														LinkButton {
+															id: cancelMessageButton
+															objectName: "CancelCommentButton"
 															text: qsTr("Cancel")
-															font.pixelSize: Style.fontSizeM
-															color: Style.inactiveTextColor
-															MouseArea {
-																anchors.fill: parent
-																hoverEnabled: true
-																cursorShape: Qt.PointingHandCursor
-																onClicked: {
-																	editCancelOnBlurTimer.stop()
-																	ticketEditor._editingMessageId = ""
-																	ticketEditor._editPendingRemovedAttachmentIds = []
-																}
+															linkColor: Style.inactiveTextColor
+															onClicked: {
+																editCancelOnBlurTimer.stop()
+																ticketEditor._editingMessageId = ""
+																ticketEditor._editPendingRemovedAttachmentIds = []
+																commentInputField.forceActiveFocus()
 															}
 														}
 													}
@@ -2855,39 +2982,23 @@ DocumentViewBase {
 															// the actual removal only happens on Save (see ticketEditor._editPendingRemovedAttachmentIds).
 															visible: ticketEditor._editPendingRemovedAttachmentIds.indexOf(String(model.item.m_id || "")) < 0
 
-															Text {
-																font.pixelSize: Style.fontSizeM
-																font.underline: attachmentDelegate.attachmentUrl.length > 0
-																elide: Text.ElideRight
-																color: attachmentDelegate.attachmentUrl.length > 0 ? editView.accentColor : Style.textColor
+															LinkButton {
 																text: model.item.m_fileName || qsTr("file")
-
-																MouseArea {
-																	anchors.fill: parent
-																	enabled:attachmentDelegate.attachmentUrl.length > 0
-																	hoverEnabled: enabled
-																	cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-																	onClicked: Qt.openUrlExternally(attachmentDelegate.attachmentUrl)
-																}
+																enabled: attachmentDelegate.attachmentUrl.length > 0
+																linkColor: editView.accentColor
+																onClicked: Qt.openUrlExternally(attachmentDelegate.attachmentUrl)
 															}
 
-															Text {
+															LinkButton {
 																visible: commentDelegate.isEditingThis
 																text: "\u2715"
-																font.pixelSize: Style.fontSizeM
-																color: Style.inactiveTextColor
-
-																MouseArea {
-																	anchors.fill: parent
-																	hoverEnabled: true
-																	cursorShape: Qt.PointingHandCursor
-																	onClicked: {
-																		var attId = String(model.item.m_id || "")
-																		if (attId && ticketEditor._editPendingRemovedAttachmentIds.indexOf(attId) < 0) {
-																			var arr = ticketEditor._editPendingRemovedAttachmentIds.slice()
-																			arr.push(attId)
-																			ticketEditor._editPendingRemovedAttachmentIds = arr
-																		}
+																linkColor: Style.inactiveTextColor
+																onClicked: {
+																	var attId = String(model.item.m_id || "")
+																	if (attId && ticketEditor._editPendingRemovedAttachmentIds.indexOf(attId) < 0) {
+																		var arr = ticketEditor._editPendingRemovedAttachmentIds.slice()
+																		arr.push(attId)
+																		ticketEditor._editPendingRemovedAttachmentIds = arr
 																	}
 																}
 															}
@@ -2899,69 +3010,46 @@ DocumentViewBase {
 													spacing: Style.spacingM
 													visible: !commentDelegate.isEditingThis
 
-													Text {
+													LinkButton {
+														objectName: "ReplyCommentButton"
 														visible: ticketEditor.canComment
 														text: qsTr("Reply")
-														font.pixelSize: Style.fontSizeM
-														color: Style.inactiveTextColor
-
-														MouseArea {
-															anchors.fill: parent
-															hoverEnabled: true
-															cursorShape: Qt.PointingHandCursor
-															onClicked: {
-																ticketEditor._replyToMessage = {
-																	id: model.item.m_id || "",
-																	userName: model.item.m_userName || qsTr("Unknown"),
-																	content: model.item.m_content || ""
-																}
-																commentInputField.forceActiveFocus()
+														linkColor: Style.inactiveTextColor
+														onClicked: {
+															ticketEditor._replyToMessage = {
+																id: model.item.m_id || "",
+																userName: model.item.m_userName || qsTr("Unknown"),
+																content: ticketEditor.__quotedText(model.item)
 															}
+															commentInputField.forceActiveFocus()
 														}
 													}
 
-													Text {
+													LinkButton {
+														objectName: "CopyCommentButton"
+														visible: commentBodyText.text.length > 0
 														text: qsTr("Copy")
-														font.pixelSize: Style.fontSizeM
-														color: Style.inactiveTextColor
-
-														MouseArea {
-															anchors.fill: parent
-															hoverEnabled: true
-															cursorShape: Qt.PointingHandCursor
-															onClicked: ticketEditor.copyTextToClipboard(model.item.m_content || "", qsTr("Message copied"))
-														}
+														linkColor: Style.inactiveTextColor
+														onClicked: ticketEditor.copyTextToClipboard(model.item.m_content || "", qsTr("Message copied"))
 													}
 
-													Text {
+													LinkButton {
+														objectName: "EditCommentButton"
 														visible: commentDelegate.canEditOrDelete
 														text: qsTr("Edit")
-														font.pixelSize: Style.fontSizeM
-														color: Style.inactiveTextColor
-
-														MouseArea {
-															anchors.fill: parent
-															hoverEnabled: true
-															cursorShape: Qt.PointingHandCursor
-															onClicked: {
-																ticketEditor._editPendingRemovedAttachmentIds = []
-																ticketEditor._editingMessageId = String(model.item.m_id || "")
-															}
+														linkColor: Style.inactiveTextColor
+														onClicked: {
+															ticketEditor._editPendingRemovedAttachmentIds = []
+															ticketEditor._editingMessageId = String(model.item.m_id || "")
 														}
 													}
 
-													Text {
+													LinkButton {
+														objectName: "DeleteCommentButton"
 														visible: commentDelegate.canEditOrDelete
 														text: qsTr("Delete")
-														font.pixelSize: Style.fontSizeM
-														color: Style.errorColor
-
-														MouseArea {
-															anchors.fill: parent
-															hoverEnabled: true
-															cursorShape: Qt.PointingHandCursor
-															onClicked: ModalDialogManager.openDialog(confirmDeleteCommentDialogComp, {"messageId": String(model.item.m_id || "")})
-														}
+														linkColor: Style.errorColor
+														onClicked: ModalDialogManager.openDialog(confirmDeleteCommentDialogComp, {"messageId": String(model.item.m_id || "")})
 													}
 												}
 											}
@@ -3091,6 +3179,7 @@ DocumentViewBase {
 									spacing: 1
 									
 									Text {
+										textFormat: Text.PlainText
 										text: ticketEditor._replyToMessage ? ticketEditor._replyToMessage.userName : ""
 										font.pixelSize: Style.fontSizeM
 										font.bold: true
@@ -3100,6 +3189,7 @@ DocumentViewBase {
 									}
 									
 									Text {
+										textFormat: Text.PlainText
 										text: ticketEditor._replyToMessage ? ticketEditor._replyToMessage.content : ""
 										font.pixelSize: Style.fontSizeM
 										color: Style.inactiveTextColor
@@ -3129,21 +3219,15 @@ DocumentViewBase {
 						Flow {
 							id: pendingAttachmentsFlow
 
-							// Rows counted out rather than read from implicitHeight - see assigneesFlow above.
-							readonly property int rowHeight: Style.controlHeightM
-							readonly property int rows: Math.max(1, ticketEditor.pendingAttachments.length)
-
 							width: parent.width
-							height: pendingAttachmentsFlow.visible
-								? pendingAttachmentsFlow.rows * pendingAttachmentsFlow.rowHeight + (pendingAttachmentsFlow.rows - 1) * spacing
-								: 0
+							height: pendingAttachmentsFlow.visible ? pendingAttachmentsFlow.implicitHeight : 0
 							spacing: Style.spacingS
-							visible: ticketEditor.pendingAttachments.length > 0 || ticketEditor.uploadsInProgress > 0
+							visible: ticketEditor.pendingAttachments.length > 0
 							
 							Repeater {
 								model: ticketEditor.pendingAttachments
 								delegate: Row {
-									height: pendingAttachmentsFlow.rowHeight
+									height: Style.controlHeightM
 									spacing: Style.spacingXS
 									
 									Image {
@@ -3155,20 +3239,11 @@ DocumentViewBase {
 										sourceSize.height: height
 									}
 									
-									Text {
+									LinkButton {
 										anchors.verticalCenter: parent.verticalCenter
 										text: modelData.fileName || qsTr("attachment")
-										font.pixelSize: Style.fontSizeM
-										color: Style.linkColor
-										font.underline: true
-										elide: Text.ElideMiddle
-										
-										MouseArea {
-											anchors.fill: parent
-											hoverEnabled: true
-											cursorShape: Qt.PointingHandCursor
-											onClicked: if (modelData.preview) Qt.openUrlExternally(modelData.preview)
-										}
+										enabled: !!modelData.preview
+										onClicked: Qt.openUrlExternally(modelData.preview)
 									}
 									
 									ToolButton {
@@ -3231,7 +3306,7 @@ DocumentViewBase {
 								id: inputFieldRect
 								objectName: "CommentInput"
 								property int maxInputHeight: 120
-								width: parent.width - sendBtnRect.width - Style.spacingS
+								width: parent.width - sendCommentButton.width - Style.spacingS
 								// Extra 4px accounts for the border width change on focus (1→2px on each side)
 								height: Math.min(maxInputHeight, Math.max(40, commentInputField.contentHeight + Style.paddingS * 2 + 4))
 								radius: Style.textFieldRadius
@@ -3265,7 +3340,6 @@ DocumentViewBase {
 										color: Style.textColor
 										wrapMode: TextEdit.Wrap
 										textFormat: TextEdit.PlainText
-										KeyNavigation.backtab: editLockReasonInput.visible ? editLockReasonInput : editLockedCB
 										activeFocusOnTab: true
 
 										// Tab leaves the comment instead of typing a tab character
@@ -3278,7 +3352,12 @@ DocumentViewBase {
 										}
 										
 										onCursorRectangleChanged: Qt.callLater(commentInputField.ensureCursorVisible)
-										onActiveFocusChanged: Qt.callLater(commentInputField.ensureCursorVisible)
+										onActiveFocusChanged: {
+											if (commentInputField.activeFocus) {
+												Functions.showInView(inputFieldRect, Style.marginM)
+											}
+											Qt.callLater(commentInputField.ensureCursorVisible)
+										}
 
 										function ensureCursorVisible() {
 											if (!commentInputField.activeFocus || commentInputFlick.height <= 0) {
@@ -3327,6 +3406,7 @@ DocumentViewBase {
 									anchors.rightMargin: 6
 									anchors.bottom: parent.bottom
 									anchors.bottomMargin: Math.max(0, (40 - height) / 2)
+									tooltipText: qsTr("Attach a file")
 									iconSource: "qrc:/" + Style.getIconPath("Icons/Attachment", Icon.State.On, Icon.Mode.Normal)
 									decorator: Component {
 										ToolButtonDecorator { color: "transparent" }
@@ -3335,46 +3415,21 @@ DocumentViewBase {
 								}
 							}
 							
-							Rectangle {
-								id: sendBtnRect
+							Button {
+								id: sendCommentButton
 								objectName: "SendCommentButton"
-								width: sendBtnText.contentWidth + 28
 								height: 40
-								radius: Style.buttonRadius
 								anchors.bottom: parent.bottom
-								color: commentButton.enabled
-									   ? (sendBtnMa.pressed ? Style.buttonPrimaryPressedColor
-															: sendBtnMa.containsMouse ? Style.buttonPrimaryHoverColor
-																					  : Style.buttonPrimaryColor)
-									   : Style.buttonInactiveColor
-								
-									Text {
-										id: sendBtnText
-										anchors.centerIn: parent
-										text: ticketEditor.uploadsInProgress > 0 ? qsTr("Uploading...") : qsTr("Send")
-										font.pixelSize: Style.fontSizeM
-										color: commentButton.enabled ? Style.highlightedTextColor : Style.buttonInactiveTextColor
-									}
-								// Hidden functional Button for enabled state
-								Button {
-									id: commentButton
-									visible: false
-									enabled: commentInputField.text.trim().length > 0 && ticketEditor.uploadsInProgress === 0
-								}
-								
-								MouseArea {
-									id: sendBtnMa
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: commentButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-									onClicked: {
-										if (!commentButton.enabled) return
-										ticketEditor.addComment(commentInputField.text.trim(), ticketEditor.pendingAttachments.slice())
-										commentInputField.text = ""
-										ticketEditor.pendingAttachments = []
-										ticketEditor._replyToMessage = null
-									}
+								widthFromDecorator: true
+								variant: "primary"
+								text: ticketEditor.uploadsInProgress > 0 ? qsTr("Uploading...") : qsTr("Send")
+								enabled: (commentInputField.text.trim().length > 0 || ticketEditor.pendingAttachments.length > 0) && ticketEditor.uploadsInProgress === 0
+								onClicked: {
+									ticketEditor.addComment(commentInputField.text.trim(), ticketEditor.pendingAttachments.slice())
+									commentInputField.text = ""
+									ticketEditor.pendingAttachments = []
+									ticketEditor._replyToMessage = null
+									commentInputField.forceActiveFocus()
 								}
 							}
 						}
@@ -3385,7 +3440,7 @@ DocumentViewBase {
 						id: attachImageDialog
 						title: qsTr("Attach image")
 						fileMode: QLP.FileDialog.OpenFile
-						nameFilters: [qsTr("Image files") + " (*.png *.jpg *.jpeg *.gif *.bmp *.svg *.webp)"]
+						nameFilters: [qsTr("Image files") + " (*." + ticketEditor.attachmentExtensions.join(" *.") + ")"]
 						
 						onAccepted: {
 							if (Qt.platform.os === "web") {
@@ -3435,9 +3490,7 @@ DocumentViewBase {
 					}
 					
 					Text {
-						text: ticketEditor.canComment
-							  ? qsTr("This conversation has been locked. Only collaborators can comment.")
-							  : qsTr("You have read-only access to this ticket. Only the reporter, assignees, and administrators can edit.")
+						text: ticketEditor.__readOnlyNotice()
 						font.pixelSize: Style.fontSizeM
 						color: Style.inactiveTextColor
 						wrapMode: Text.Wrap

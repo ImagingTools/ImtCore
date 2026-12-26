@@ -94,6 +94,17 @@ imtbase::IDocumentChangeGenerator* CDocumentRevisionControllerComp::FindDocument
 }
 
 
+const IObjectChangeChecker* CDocumentRevisionControllerComp::FindObjectChangeChecker(const QByteArray& collectionId) const
+{
+	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
+	if (index < 0 || index >= m_objectChangeCheckersCompPtr.GetCount()){
+		return nullptr;
+	}
+
+	return m_objectChangeCheckersCompPtr[index];
+}
+
+
 bool CDocumentRevisionControllerComp::CheckRevisionChange(
 			const ::imtgql::CGqlRequest& gqlRequest,
 			const QByteArray& collectionId,
@@ -102,8 +113,8 @@ bool CDocumentRevisionControllerComp::CheckRevisionChange(
 			int revision,
 			QString& errorMessage) const
 {
-	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
-	if (index < 0 || index >= m_objectChangeCheckersCompPtr.GetCount() || m_objectChangeCheckersCompPtr[index] == nullptr){
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr == nullptr){
 		return true;
 	}
 
@@ -117,7 +128,7 @@ bool CDocumentRevisionControllerComp::CheckRevisionChange(
 		return false;
 	}
 
-	return m_objectChangeCheckersCompPtr[index]->CheckObjectChange(gqlRequest, objectId, dataPtr.GetPtr(), errorMessage);
+	return checkerPtr->CheckObjectChange(gqlRequest, objectId, dataPtr.GetPtr(), errorMessage);
 }
 
 
@@ -216,6 +227,11 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 	}
 
 	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage)){
+		return sdl::V1_0::imtbase::CRevisionInfoList();
+	}
+
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr != nullptr && !checkerPtr->CheckObjectRead(gqlRequest, documentId, errorMessage)){
 		return sdl::V1_0::imtbase::CRevisionInfoList();
 	}
 
@@ -399,18 +415,6 @@ sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnD
 {
 	sdl::V1_0::imtbase::CDeleteRevisionResponse response;
 
-	const imtgql::IGqlContext* gqlContextPtr = deleteRevisionRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			if (!userInfoPtr->IsAdmin()){
-				errorMessage = QStringLiteral("Unable to delete revision. Error: Invalid permission for user '%1'").arg(userInfoPtr->GetName());
-
-				return {};
-			}
-		}
-	}
-	
 	sdl::V1_0::imtbase::DeleteRevisionRequestArguments arguments = deleteRevisionRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
 		errorMessage = QStringLiteral("Unable to delete revision. Error: Request invalid");
@@ -445,6 +449,11 @@ sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnD
 	}
 
 	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
+		return {};
+	}
+
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr != nullptr && !checkerPtr->CheckObjectChange(gqlRequest, documentId, nullptr, errorMessage)){
 		return {};
 	}
 

@@ -17,7 +17,8 @@ namespace imtqml
 
 
 CGqlRequest::CGqlRequest(QObject *parent)
-	:BaseClass(parent)
+	:BaseClass(parent),
+	m_httpStatus(0)
 {
 }
 
@@ -91,9 +92,11 @@ void CGqlRequest::replyFinished()
 			Q_EMIT replyRequestIdChanged(m_replyRequestId);
 		}
 
+		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		SetHttpStatus(statusCode);
+
 		// Concurrent replies can have the same outcome. Each must notify the sender.
 		SetState("Loading");
-		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		if (statusCode == 401){
 			SetState("Unauthorized");
 		}
@@ -184,6 +187,22 @@ void CGqlRequest::SetJson(const QString& json)
 QString CGqlRequest::GetReplyRequestId() const
 {
 	return m_replyRequestId;
+}
+
+
+int CGqlRequest::GetHttpStatus() const
+{
+	return m_httpStatus;
+}
+
+
+void CGqlRequest::SetHttpStatus(int httpStatus)
+{
+	if (m_httpStatus != httpStatus){
+		m_httpStatus = httpStatus;
+
+		Q_EMIT httpStatusChanged(m_httpStatus);
+	}
 }
 
 

@@ -22,7 +22,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Counterparties")
 	descriptionText: qsTr("The organizations you have contracts with. Open one to see the contracts with it.")
 	filterPlaceholder: qsTr("Name of the organization")
-	emptyText: counterpartiesPage.activeOnly ? qsTr("No contract in force binds you to another organization")
+	emptyText: counterpartiesPage.filterText !== "" ? qsTr("No organizations match the filter") : counterpartiesPage.activeOnly ? qsTr("No contract in force binds you to another organization")
 		: qsTr("No contract binds you to another organization yet")
 	showCreateButton: false
 	canOpenItems: true
@@ -51,16 +51,8 @@ SimpleCollectionPage {
 	columnIds: ["name", "kindText", "contractsText", "statusText", "sinceText", "addressBookText"]
 	columnNames: [qsTr("Name"), qsTr("Kind"), qsTr("Contracts"), qsTr("Status"), qsTr("Since"), qsTr("Address book")]
 
-	listOptionsComponent: activeOnlyFilterComponent
-	Component {
-		id: activeOnlyFilterComponent
-		CheckBox {
-			objectName: "CounterpartiesActiveOnlyFilter"
-			text: qsTr("Contracts in force only")
-			checkState: counterpartiesPage.activeOnly ? Qt.Checked : Qt.Unchecked
-			onCheckStateChanged: counterpartiesPage.activeOnly = checkState === Qt.Checked
-		}
-	}
+	// The numbers of the contracts are the longest text
+	columnWidthPercents: [20, 13, 30, 13, 12, 12]
 
 	headerButtonsComponent: counterpartyButtonsComp
 
@@ -76,20 +68,31 @@ SimpleCollectionPage {
 			width: Math.min(counterpartiesPage.commandsLineWidth(counterpartyButtons), counterpartiesPage.contentWidth)
 			spacing: Style.marginL
 
+			CheckBox {
+				id: activeOnlyFilter
+				objectName: "CounterpartiesActiveOnlyFilter"
+				text: qsTr("Contracts in force only")
+				checkState: counterpartiesPage.activeOnly ? Qt.Checked : Qt.Unchecked
+				onCheckStateChanged: counterpartiesPage.activeOnly = checkState === Qt.Checked
+			}
+
 			Text {
 				objectName: "CounterpartyContractsButton"
 				text: qsTr("Contracts")
 				width: Math.min(implicitWidth, counterpartiesPage.contentWidth)
+				// Stands in the middle of the filter beside it
+				height: Math.max(implicitHeight, activeOnlyFilter.height)
+				verticalAlignment: Text.AlignVCenter
 				elide: Text.ElideRight
 				font.pixelSize: Style.fontSizeM
 				font.bold: true
 				color: counterpartiesPage.__selectedItem ? Style.linkColor : Style.inactiveTextColor
 				opacity: counterpartiesPage.__selectedItem ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: counterpartiesPage.__selectedItem !== null
-					cursorShape: counterpartiesPage.__selectedItem ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						counterpartiesPage.openItem(counterpartiesPage.__selectedItem.id)
 					}

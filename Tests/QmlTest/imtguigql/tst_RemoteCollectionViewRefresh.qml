@@ -37,6 +37,20 @@ TestCase {
 		tryCompare(view, "refreshCount", 1)
 	}
 
+	// A refreshed list is up to date: the notice about remote changes goes with the refresh
+	function test_refreshClearsRemoteChangesNotice(){
+		let view = createTemporaryObject(viewComp, testCase)
+		verify(view)
+		view.refreshCount = 0
+		view.handleSubscription(null, {"valid": true, "isRemoteChange": true, "isLocalChange": false})
+		verify(view.hasRemoteChanges)
+		wait(50)
+		compare(view.refreshCount, 0)
+		view.handleSubscription(null, null)
+		tryCompare(view, "refreshCount", 1)
+		verify(!view.hasRemoteChanges)
+	}
+
 	function test_switchRefreshesWithNewSession(){
 		let view = createTemporaryObject(viewComp, testCase)
 		verify(view)

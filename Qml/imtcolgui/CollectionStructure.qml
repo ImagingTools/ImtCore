@@ -469,7 +469,7 @@ Item {
         Rectangle {
             anchors.fill: parent;
 
-            color: Style.selectedColor;
+            color: Style.popupInfoBackgroundColor;
 
             Component.onCompleted: {
                 Events.subscribeEvent("UpdateAllModels", updateButton.clicked);

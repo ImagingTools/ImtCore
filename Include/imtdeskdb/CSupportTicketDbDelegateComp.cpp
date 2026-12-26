@@ -16,6 +16,7 @@
 #include <iprm/IIdParam.h>
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/IUserInfo.h>
+#include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/IGqlContext.h>
 
@@ -131,7 +132,8 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_DueDate" ON "Tickets" ("DueDate");)"),
 		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_WorkflowStatus" ON "Tickets" ("WorkflowStatus");)"),
 		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_ProjectId" ON "Tickets" ("ProjectId");)"),
-		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_InstalledProductId" ON "Tickets" ("InstalledProductId");)")
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_InstalledProductId" ON "Tickets" ("InstalledProductId");)"),
+		QByteArrayLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_Tickets_ReporterId" ON "Tickets" ("ReporterId");)")
 	};
 	for (const QByteArray& indexQuery : indexQueries){
 		QSqlError indexError;
@@ -143,15 +145,75 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 }
 
 
-QString CSupportTicketDbDelegateComp::EscapeSqlLikePattern(const QString& value) const
+QStringList CSupportTicketDbDelegateComp::CreateAssigneeRows(const QString& ticketId, const QByteArrayList& assigneeIds)
 {
-	QString escaped = value;
-	escaped.replace("\\", "\\\\");
-	escaped.replace("%", "\\%");
-	escaped.replace("_", "\\_");
-	escaped.replace('\'', "''");
-	return escaped;
+	QStringList retVal;
+	for (const QByteArray& assigneeId : imtbase::UniqueIds(assigneeIds)){
+		const QString userId = QString::fromUtf8(assigneeId).trimmed();
+		if (imtbase::isValidUuid(userId.toUtf8())){
+			retVal << QLatin1Char('(') + imtdb::SqlLiteral(ticketId) + QStringLiteral(", ") + imtdb::SqlLiteral(userId) + QLatin1Char(')');
+		}
+	}
+
+	return retVal;
 }
+
+
+QString CSupportTicketDbDelegateComp::CreateAssigneeInsert(const QStringList& rows)
+{
+	return rows.isEmpty()
+				? QString()
+				: QStringLiteral("INSERT INTO \"TicketAssignees\" (\"TicketId\", \"UserId\") VALUES ") + rows.join(QStringLiteral(", ")) + QLatin1Char(';');
+}
+
+
+QString CSupportTicketDbDelegateComp::CreateAssigneesQuery(const QString& ticketId, const QByteArrayList& assigneeIds)
+{
+	const QString insert = CreateAssigneeInsert(CreateAssigneeRows(ticketId, assigneeIds));
+
+	return QStringLiteral("\nDELETE FROM \"TicketAssignees\" WHERE \"TicketId\"=") + imtdb::SqlLiteral(ticketId) + QLatin1Char(';')
+				+ (insert.isEmpty() ? QString() : QLatin1Char('\n') + insert);
+}
+
+
+bool CSupportTicketDbDelegateComp::EnsureAssigneesTable()
+{
+	if (TableExists(QStringLiteral("TicketAssignees"))){
+		return true;
+	}
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	bool isDone = ExecuteTableScript(QByteArrayLiteral("CreateTicketAssigneesTable.sql"), QStringLiteral("TicketAssignees"));
+	if (isDone && TableExists(QStringLiteral("Tickets"))){
+		QStringList rows;
+		QSqlError readError;
+		QSqlQuery tickets = m_databaseEngineCompPtr->ExecSqlQuery(R"(SELECT "Id", "AssigneeIds" FROM "Tickets" WHERE "AssigneeIds" <> '';)", &readError);
+		isDone = readError.type() == QSqlError::NoError;
+		while (isDone && tickets.next()){
+			rows << CreateAssigneeRows(tickets.value(0).toString(), tickets.value(1).toString().toUtf8().split(','));
+		}
+
+		constexpr qsizetype s_portionSize = 500;
+		for (qsizetype offset = 0; isDone && offset < rows.size(); offset += s_portionSize){
+			QSqlError writeError;
+			m_databaseEngineCompPtr->ExecSqlQuery(CreateAssigneeInsert(rows.mid(offset, s_portionSize)).toUtf8(), &writeError);
+			isDone = writeError.type() == QSqlError::NoError;
+		}
+	}
+
+	if (!isDone){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("The table of the assignees of the tickets could not be created"));
+
+		return false;
+	}
+
+	return m_databaseEngineCompPtr->FinishTransaction();
+}
+
 
 QString CSupportTicketDbDelegateComp::CreateVisibilityCondition(
 		const QByteArray& userId,
@@ -161,95 +223,28 @@ QString CSupportTicketDbDelegateComp::CreateVisibilityCondition(
 		return QString();
 	}
 
-	const QString escapedUserId = imtdb::EscapeSql(QString::fromUtf8(userId));
-	const QString escapedUserIdForLike = EscapeSqlLikePattern(QString::fromUtf8(userId));
-	const QString assigneeLikePattern = QStringLiteral("%%,%1,%%").arg(escapedUserIdForLike);
-	QStringList escapedCurrentUserGroups;
+	const QString userIdSql = imtdb::SqlLiteral(QString::fromUtf8(userId));
+	QStringList groupsSql;
 	for (const QByteArray& groupId : currentUserGroups){
-		const QString escapedGroupId = imtdb::EscapeSql(QString::fromUtf8(groupId));
-		if (!escapedGroupId.isEmpty()){
-			escapedCurrentUserGroups << QStringLiteral("'%1'").arg(escapedGroupId);
+		if (!groupId.isEmpty()){
+			groupsSql << imtdb::SqlLiteral(QString::fromUtf8(groupId));
 		}
 	}
 
-	QStringList visibilityConditions;
-	visibilityConditions << QStringLiteral(R"("ReporterId"='%1')").arg(escapedUserId);
-	visibilityConditions << QStringLiteral("(\"AssigneeIds\" IS NOT NULL AND (',' || \"AssigneeIds\" || ',') LIKE '%1' ESCAPE '\\')").arg(assigneeLikePattern);
-	if (!escapedCurrentUserGroups.isEmpty()){
-		if (IsSqliteDriver()){
-			const QString groupsInClause = escapedCurrentUserGroups.join(", ");
-			visibilityConditions << QString(
-				"(EXISTS (SELECT 1 FROM \"Users\" AS \"ReporterUser\" "
-				"JOIN json_each(\"ReporterUser\".\"Document\", '$.Groups') AS \"ReporterGroup\" "
-				"WHERE \"ReporterUser\".\"State\"='Active' "
-				"AND \"ReporterUser\".\"DocumentId\" = \"ReporterId\" "
-				"AND \"ReporterGroup\".\"value\" IN (%1)) "
-				"OR EXISTS (SELECT 1 FROM \"Users\" AS \"AssigneeUser\" "
-				"JOIN json_each(\"AssigneeUser\".\"Document\", '$.Groups') AS \"AssigneeGroup\" "
-				"WHERE \"AssigneeUser\".\"State\"='Active' "
-				"AND \"AssigneeIds\" IS NOT NULL "
-				"AND (',' || \"AssigneeIds\" || ',') LIKE ('%%,' || \"AssigneeUser\".\"DocumentId\" || ',%%') "
-				"AND \"AssigneeGroup\".\"value\" IN (%1)))").arg(groupsInClause);
-		}
-		else{
-			const QString groupsArray = QStringLiteral("array[%1]").arg(escapedCurrentUserGroups.join(", "));
-			visibilityConditions << QString(
-				"(EXISTS (SELECT 1 FROM \"Users\" AS \"ReporterUser\" "
-				"WHERE \"ReporterUser\".\"State\"='Active' "
-				"AND \"ReporterUser\".\"DocumentId\" = \"ReporterId\" "
-				"AND (\"ReporterUser\".\"Document\"->'Groups' ?| %1)) "
-				"OR EXISTS (SELECT 1 FROM \"Users\" AS \"AssigneeUser\" "
-				"WHERE \"AssigneeUser\".\"State\"='Active' "
-				"AND \"AssigneeIds\" IS NOT NULL "
-				"AND (',' || \"AssigneeIds\" || ',') LIKE ('%%,' || \"AssigneeUser\".\"DocumentId\"::text || ',%%') "
-				"AND (\"AssigneeUser\".\"Document\"->'Groups' ?| %1)))").arg(groupsArray);
-		}
+	// A UNION, not an OR: every part is selected by its own index
+	QString selection = QStringLiteral("SELECT \"Id\" FROM \"Tickets\" WHERE \"ReporterId\"=") + userIdSql
+				+ QStringLiteral(" UNION SELECT \"TicketId\" FROM \"TicketAssignees\" WHERE \"UserId\"=") + userIdSql;
+	if (!groupsSql.isEmpty()){
+		const QString groupList = groupsSql.join(QStringLiteral(", "));
+		const QString isColleague = QStringLiteral("colleague.\"State\"='Active' AND ")
+					+ (IsSqliteDriver()
+								? QStringLiteral("EXISTS (SELECT 1 FROM json_each(colleague.\"Document\", '$.Groups') memberGroup WHERE memberGroup.\"value\" IN (") + groupList + QStringLiteral("))")
+								: QStringLiteral("(colleague.\"Document\"->'Groups' ?| array[") + groupList + QStringLiteral("])"));
+		selection += QStringLiteral(" UNION SELECT ticket.\"Id\" FROM \"Tickets\" ticket JOIN \"Users\" colleague ON colleague.\"DocumentId\"=ticket.\"ReporterId\" WHERE ") + isColleague
+					+ QStringLiteral(" UNION SELECT assignee.\"TicketId\" FROM \"TicketAssignees\" assignee JOIN \"Users\" colleague ON colleague.\"DocumentId\"=assignee.\"UserId\" WHERE ") + isColleague;
 	}
 
-	return QStringLiteral("(%1)").arg(visibilityConditions.join(" OR "));
-}
-
-
-QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
-		const QByteArray& objectId,
-		int offset,
-		int count,
-		const iprm::IParamsSet* paramsPtr) const
-{
-	QByteArray baseQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
-	if (baseQuery.isEmpty()){
-		return baseQuery;
-	}
-
-	// The server of a product sees the tickets that came through it
-	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter", false);
-	if (connectorFilterParamPtr.IsValid()){
-		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
-		if (connectorId.isEmpty()){
-			return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE 1=0)")
-					.arg(QString::fromUtf8(baseQuery)).toUtf8();
-		}
-
-		return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE "ConnectorId"='%2')")
-				.arg(QString::fromUtf8(baseQuery), imtdb::EscapeSql(connectorId)).toUtf8();
-	}
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
-	if (!groupFilterParamPtr.IsValid()){
-		return baseQuery;
-	}
-
-	const QString visibilityCondition = CreateVisibilityCondition(
-				groupFilterParamPtr->GetUserId(),
-				groupFilterParamPtr->GetGroupIds());
-	if (visibilityCondition.isEmpty()){
-		return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE 1=0)")
-				.arg(baseQuery).toUtf8();
-	}
-
-	const QString baseQueryStr = QString::fromUtf8(baseQuery);
-	return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE %2)")
-			.arg(baseQueryStr, visibilityCondition).toUtf8();
+	return QStringLiteral("\"Id\" IN (") + selection + QLatin1Char(')');
 }
 
 
@@ -481,6 +476,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 						nowUtc);
 
 	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(ticketId));
+	combinedQuery += CreateAssigneesQuery(QString::fromUtf8(ticketId), ticketPtr->GetAssigneeIds());
 
 	// INSERT into TicketEntityReferences junction table using entity reference IDs
 	const QByteArrayList entityRefIds = ticketPtr->GetEntityReferences();
@@ -573,6 +569,7 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 						imtdb::EscapeSql(QString::fromUtf8(objectId)));
 
 	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(objectId));
+	combinedQuery += CreateAssigneesQuery(QString::fromUtf8(objectId), ticketPtr->GetAssigneeIds());
 
 	// Delete old junction rows and re-insert entity references using IDs
 	combinedQuery += QString(
@@ -608,6 +605,7 @@ QByteArray CSupportTicketDbDelegateComp::CreateDeleteObjectsQuery(
 
 	// Delete junction records first, then the tickets
 	return QStringLiteral("DELETE FROM \"TicketEntityReferences\" WHERE \"TicketId\" IN (%1);\n"
+		"DELETE FROM \"TicketAssignees\" WHERE \"TicketId\" IN (%1);\n"
 		"DELETE FROM \"Tickets\" WHERE \"Id\" IN (%1);")
 		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
@@ -697,12 +695,44 @@ void CSupportTicketDbDelegateComp::OnComponentCreated()
 	}
 
 	EnsureExtendedColumns();
+	EnsureAssigneesTable();
 }
 
 
 QString CSupportTicketDbDelegateComp::GetCreationTimeColumn() const
 {
 	return QStringLiteral("CreatedAt");
+}
+
+
+// The conditions belong to the selection itself: the pages are cut from the visible tickets, and only these are counted
+bool CSupportTicketDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ConnectorFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
+	}
+
+	// The server of a product sees the tickets that came through it
+	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(&filterParams, "ConnectorFilter", false);
+	if (connectorFilterParamPtr.IsValid()){
+		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
+		conditions << (connectorId.isEmpty()
+					? QStringLiteral("1=0")
+					: QStringLiteral(R"("ConnectorId"='%1')").arg(imtdb::EscapeSql(connectorId)));
+
+		return true;
+	}
+
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, "GroupFilter", false);
+	if (groupFilterParamPtr.IsValid()){
+		const QString visibilityCondition = CreateVisibilityCondition(
+					groupFilterParamPtr->GetUserId(),
+					groupFilterParamPtr->GetGroupIds());
+		conditions << (visibilityCondition.isEmpty() ? QStringLiteral("1=0") : visibilityCondition);
+	}
+
+	return true;
 }
 
 

@@ -155,7 +155,11 @@ SimpleCollectionPage {
 	Connections {
 		target: partnersPage.apiClient
 
-		function onConnectionRequestCreated(requestId) { partnersPage.__done(qsTr("The request was sent to the partner")) }
+		function onConnectionRequestCreated(requestId) {
+			partnersPage.__sentCode = ""
+			partnersPage.__sentMessage = ""
+			partnersPage.__done(qsTr("The request was sent to the partner"))
+		}
 		function onConnectionRequestApproved(connectionId) { partnersPage.__done(qsTr("The partner was added to the address book")) }
 		function onConnectionRequestRejected() { partnersPage.__done(qsTr("The request was declined")) }
 		function onConnectionRequestCanceled() { partnersPage.__done(qsTr("The request was withdrawn")) }
@@ -182,8 +186,12 @@ SimpleCollectionPage {
 		function onSubscriptionsResumed() { partnersPage.__updateWhenVisible() }
 	}
 
+	// The request being sent; kept after a refusal, so it is not typed again
+	property string __sentCode: ""
+	property string __sentMessage: ""
+
 	function invitePartner() {
-		ModalDialogManager.openDialog(inviteDialogComp, {})
+		ModalDialogManager.openDialog(inviteDialogComp, {"initialCode": partnersPage.__sentCode, "initialMessage": partnersPage.__sentMessage})
 	}
 
 	function answer(rowId, accept) {
@@ -237,9 +245,9 @@ SimpleCollectionPage {
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						partnersPage.invitePartner()
 					}
@@ -256,9 +264,9 @@ SimpleCollectionPage {
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						partnersPage.findInDirectoryRequested()
 					}
@@ -277,6 +285,8 @@ SimpleCollectionPage {
 			readonly property string kind: actionsCell.rowData ? (actionsCell.rowData.kind || "") : ""
 			readonly property bool isSetUpByOrganization: actionsCell.rowData ? actionsCell.rowData.isSetUpByOrganization === true : false
 			readonly property bool free: partnersPage.busyRowId === ""
+			// Only the selected row has a Tab stop: the arrow keys move the selection
+			readonly property bool isSelected: actionsCell.rowDelegate !== null && actionsCell.rowDelegate.selected
 
 			Row {
 				anchors.verticalCenter: parent.verticalCenter
@@ -289,6 +299,7 @@ SimpleCollectionPage {
 					text: qsTr("Accept")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, true)
 					}
@@ -298,6 +309,7 @@ SimpleCollectionPage {
 					text: qsTr("Decline")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, false)
 					}
@@ -307,6 +319,7 @@ SimpleCollectionPage {
 					text: qsTr("Withdraw")
 					visible: actionsCell.kind === "outgoingRequest"
 					enabled: actionsCell.free && partnersPage.__canConnect
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.withdraw(actionsCell.rowId)
 					}
@@ -326,6 +339,7 @@ SimpleCollectionPage {
 					text: qsTr("Remove")
 					visible: actionsCell.kind === "partner"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.removePartner(actionsCell.rowId)
 					}
@@ -343,6 +357,8 @@ SimpleCollectionPage {
 			onFinished: {
 				if (buttonId == Enums.ok && partnersPage.apiClient && inviteDialog.contentItem) {
 					partnersPage.busyRowId = "invite"
+					partnersPage.__sentCode = inviteDialog.contentItem.code
+					partnersPage.__sentMessage = inviteDialog.contentItem.message
 					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
 				}
 			}

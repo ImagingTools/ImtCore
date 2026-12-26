@@ -24,6 +24,13 @@ Item {
 
 	signal clicked();
 
+	Keys.onPressed: {
+		if (event.key === Qt.Key_Up || event.key === Qt.Key_Down){
+			event.accepted = true;
+			ma.nextItemInFocusChain(event.key === Qt.Key_Down).forceActiveFocus();
+		}
+	}
+
 	height: groupHeader.showTitle ? Style.controlHeightM : Style.marginL;
 
 	Rectangle {
@@ -75,14 +82,12 @@ Item {
 										   : "../../../" + Style.getIconPath("Icons/Down", Icon.State.On, Icon.Mode.Normal);
 	}
 
-	MouseArea {
+	ClickArea {
 		id: ma;
 
 		anchors.fill: parent;
 
 		enabled: groupHeader.showTitle;
-		hoverEnabled: true;
-		cursorShape: Qt.PointingHandCursor;
 
 		onClicked: {
 			groupHeader.clicked();

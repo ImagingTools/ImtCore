@@ -4,6 +4,9 @@
 #include <memory>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include <iprm/CParamsSet.h>
 
@@ -63,6 +66,7 @@ public:
 		I_ASSIGN(m_spaceAccessProviderCompPtr, "SpaceAccessProvider", "Access of the user to the spaces the documents are transferred between", false, "SpaceAccessProvider");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
+		I_ASSIGN_MULTI_0(m_searchHeaderValuesAttrPtr, "SearchHeaderValues", "Values of the headers of HeaderFilterHeaderIds for the search over all collections, which has no page to send them", false);
 	I_END_COMPONENT
 
 protected:
@@ -74,6 +78,7 @@ protected:
 	I_REF(imtauthgql::ISpaceAccessProvider, m_spaceAccessProviderCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
+	I_MULTIATTR(QByteArray, m_searchHeaderValuesAttrPtr);
 };
 
 
@@ -234,6 +239,10 @@ public:
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 
 	// reimplemented (IObjectChangeChecker)
+	virtual bool CheckObjectRead(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				QString& errorMessage) const override;
 	virtual bool CheckObjectChange(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
@@ -256,6 +265,7 @@ protected:
 		HeaderFilterHeaderIds headers sent with it, and to the fixed filters of the collection (AddFixedFilters).
 		The restriction is AND-ed with the client's own filter.
 	*/
+	void SetSearchHeaders(imtgql::CGqlRequest& gqlRequest) const;
 	void ApplyHeaderFilters(const imtgql::CGqlRequest& gqlRequest, iprm::CParamsSet& filterParams) const;
 
 	/**
@@ -272,6 +282,7 @@ protected:
 	virtual QJsonObject GetObjectFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject InsertObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject UpdateObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+
 	virtual QJsonObject RenameObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject SetObjectDescription(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject GetObjectListFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
@@ -443,8 +454,9 @@ protected:
 
 	/**
 		Get the objects of the given list which belong to the requesting organization itself.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
 	*/
-	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const;
+	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, bool* isReadPtr = nullptr) const;
 
 	/**
 		Check a document of the collection before it is transferred to another space.
@@ -586,6 +598,11 @@ protected:
 	virtual bool IsDescriptionStoredInDocument() const;
 
 	/**
+		The attributes in the changes of the operation: the revision of the operation tells of them already.
+	*/
+	QSet<QByteArray> GetRecordedChangeKeys(imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
 		Create an optionally adapted copy of the collection object before it is serialized
 		as payload of the \c GetObjectData request.
 		The default implementation returns an invalid pointer, meaning the original
@@ -626,6 +643,16 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
+	/**
+		The objects of the scope the request may access at the level, by one query.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
+	*/
+	QSet<QByteArray> SelectObjectsInScope(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::SharingScope sharingScope,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				bool* isReadPtr = nullptr) const;
 	bool CheckObjectAccessInScope(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,

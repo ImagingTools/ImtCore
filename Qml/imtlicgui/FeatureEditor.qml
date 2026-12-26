@@ -24,7 +24,7 @@ ViewBase {
 	property var requirementGraph: []
 	property var selectedFeature: null
 	property var activeFeature: selectedFeature
-	property bool canEdit: false
+	property bool canEdit: PermissionsController.checkPermission("/FeatureManagement/Edit/Change")
 	// Part of the product this editor works in; scopes its permission checks and
 	// travels with the requests its data providers send.
 	property string permissionPath: ""
@@ -36,7 +36,6 @@ ViewBase {
 		? "/" + featureData.m_featureId : ""
 
 	Component.onCompleted: {
-		canEdit = PermissionsController.checkPermission("/FeatureManagement/Edit/Change")
 		rebuildRequirementEntries()
 		CachedFeatureCollection.updateModel()
 		CachedFeatureCollection.modelUpdated.connect(featureEditor.onFeatureCollectionUpdated)
@@ -52,6 +51,10 @@ ViewBase {
 
 	Component.onDestruction: {
 		CachedFeatureCollection.modelUpdated.disconnect(featureEditor.onFeatureCollectionUpdated)
+	}
+
+	onAccessUpdated: {
+		__updateCommandStates()
 	}
 
 	function onFeatureCollectionUpdated() {
@@ -340,6 +343,14 @@ ViewBase {
 		while (taken.indexOf(base + index) >= 0)
 			++index
 		return base + index
+	}
+
+	// A sub-feature nobody named yet: the name and the ID are still those of createSubFeature().
+	function hasPlaceholderName(item) {
+		let name = qsTr("Feature Name")
+		let id = sanitizeId(name)
+		return item.m_featureName.indexOf(name) === 0 && /^( \(\d+\))?$/.test(item.m_featureName.slice(name.length))
+			&& item.m_featureId.indexOf(id) === 0 && /^\d*$/.test(item.m_featureId.slice(id.length))
 	}
 
 	function createSubFeature(parentNode) {
@@ -1089,12 +1100,6 @@ ViewBase {
 
 			TableHeaders {
 				id: rootReqHeaders
-				Component.onCompleted: {
-					addHeader("featureName", qsTr("Feature"), false, false)
-					addHeader("fullPath", qsTr("Full path"), false, false)
-					addHeader("source", qsTr("Source"), false, false)
-					addHeader("actions", "", false, false)
-				}
 			}
 
 			Component {
@@ -1304,6 +1309,8 @@ ViewBase {
 				Column {
 					id: bodyColumn
 					anchors.horizontalCenter: parent.horizontalCenter
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2
 					width: Math.min(parent.width, Style.contentWidthMax)
 					spacing: Style.marginXL
 
@@ -1335,7 +1342,8 @@ ViewBase {
 							// given sub-features, so the page says so where they are
 							// rather than leaving the reader to infer it from a command
 							// that never lights up.
-							name: qsTr("Feature Name") + " *"
+							name: qsTr("Feature Name")
+							isRequired: true
 							description: featureNameInput.text === "" ? qsTr("Required. A feature needs a name before it can have sub-features.") : ""
 							descriptionColor: Style.errorTextColor
 							placeHolderText: qsTr("Enter the feature name")
@@ -1356,7 +1364,8 @@ ViewBase {
 						TextInputElementView {
 							id: featureIdInput
 							objectName: "FeatureIdInput"
-							name: qsTr("Feature ID") + " *"
+							name: qsTr("Feature ID")
+							isRequired: true
 							description: rootFeatureGroup.idValidationMessage
 							descriptionColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : Style.descriptionColor
 							borderColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : ""
@@ -1486,6 +1495,11 @@ ViewBase {
 
 										Component.onCompleted: {
 											rootRequirementsTableElement.table = reqTable
+											// Filled here: the table is completed before the page and reads the headers when it gets them
+											rootReqHeaders.addHeader("featureName", qsTr("Feature"), false, false)
+											rootReqHeaders.addHeader("fullPath", qsTr("Full path"), false, false)
+											rootReqHeaders.addHeader("source", qsTr("Source"), false, false)
+											rootReqHeaders.addHeader("actions", "", false, false)
 											reqTable.headers = rootReqHeaders
 											reqTable.setColumnContentById("featureName", rootReqNameColComp)
 											reqTable.setColumnContentById("fullPath", rootReqPathColComp)
@@ -1807,6 +1821,7 @@ ViewBase {
 							rowContent.draftPermission = rowContent.sourceItem.m_isPermission === true
 							rowContent.generatedId = rowContent.sourceItem.m_featureId
 							rowContent.deriveId = rowContent.sourceItem.m_featureId === ""
+								|| featureEditor.hasPlaceholderName(rowContent.sourceItem)
 						}
 						rowContent.syncSwitches()
 					}

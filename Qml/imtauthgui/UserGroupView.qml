@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
@@ -20,8 +20,12 @@ ViewBase {
 	property string roleNavigationPath: ""
 	// Part of the product this view works in; scopes its permission checks.
 	property string permissionPath: "";
-	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
+	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName, requirements}]}].
 	property var permissionGroups: []
+
+	onPermissionGroupsChanged: {
+		container.updateBadges()
+	}
 
 	function updateGui(){
 		var generalPageInstance = multiPageView.getPageByIndex(0)
@@ -97,11 +101,28 @@ ViewBase {
 		multiPageView.setPageBadge("ParentGroups", String(container.groupData.m_parentGroups ? container.groupData.m_parentGroups.count : 0))
 		multiPageView.setPageBadge("Users", String(container.groupData.m_users ? container.groupData.m_users.count : 0))
 		multiPageView.setPageBadge("Roles", String(container.groupData.m_roles ? container.groupData.m_roles.count : 0))
-		multiPageView.setPageBadge("Permissions", String(container.groupData.m_permissions ? container.groupData.m_permissions.count : 0))
+		multiPageView.setPageBadge("Permissions", String(PermissionRequirements.count(container.groupData.m_permissions, container.permissionGroups)))
 	}
 
 	function getHeaders(){
 		return {}
+	}
+
+	// Asked by the document decorator before saving: a group without a name is not sent.
+	function acceptsSave(){
+		var generalPageInstance = multiPageView.getPageByIndex(0)
+		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+			return true
+		}
+
+		multiPageView.currentIndex = 0
+		generalPageInstance.revealValidationErrors()
+		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
+		return false
+	}
+
+	onAccessUpdated: {
+		multiPageView.updateHistoryPage()
 	}
 
 	MultiPageView {
@@ -120,11 +141,14 @@ ViewBase {
 			multiPageView.addPage("Users", qsTr("Members"), usersPageComp, "Icons/MultipleUser")
 			multiPageView.addPage("Roles", qsTr("Group Roles"), rolesPageComp, "Icons/Role")
 			multiPageView.addPage("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
-			if (PermissionsController.checkPermission("/Administration/Groups/Revisions/View")){
-				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
-			}
+			multiPageView.updateHistoryPage()
 			multiPageView.currentIndex = 0
 			container.updateBadges()
+		}
+
+		function updateHistoryPage() {
+			multiPageView.setPageAvailable(PermissionsController.checkPermission("/Administration/Groups/Revisions/View"),
+				"History", qsTr("History"), historyPageComp, "Icons/History")
 		}
 
 		Component.onCompleted: {
@@ -153,6 +177,15 @@ ViewBase {
 
 			function updateModel(){
 				generalGroup.updateModel();
+			}
+
+			function inputsAcceptable(){
+				return nameInput.acceptableInput;
+			}
+
+			function revealValidationErrors(){
+				nameInput.revealError();
+				nameInput.forceActiveFocus();
 			}
 
 			CustomScrollbar {
@@ -192,9 +225,11 @@ ViewBase {
 					id: bodyColumn;
 					
 					anchors.horizontalCenter: parent.horizontalCenter;
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2;
 					width: Math.min(parent.width, Style.contentWidthMax);
 					
-					spacing: Style.spacingXL;
+					spacing: Style.marginXL;
 					
 					GroupHeaderView {
 						width: parent.width;
@@ -208,6 +243,11 @@ ViewBase {
 						
 						width: parent.width;
 						
+						RegularExpressionValidator {
+							id: notEmptyRegexp;
+							regularExpression: /^(?!\s*$).+/;
+						}
+
 						TextInputElementView {
 							id: nameInput;
 
@@ -218,6 +258,10 @@ ViewBase {
 							name: qsTr("Group Name");
 							isRequired: true;
 							placeHolderText: qsTr("Enter the name");
+							showErrorWhenInvalid: true;
+							deferErrorUntilEdited: true;
+							errorText: qsTr("Please enter the group name");
+							textInputValidator: notEmptyRegexp;
 
 							onEditingFinished: {
 								container.doUpdateModel();
@@ -325,12 +369,10 @@ ViewBase {
 								font.bold: true
 								color: parentGroupsTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
+									anchors.margins: -Style.spacingXS
 									enabled: parentGroupsTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 									onClicked: {
 										parentGroupsTable.removeSelected()
 									}
@@ -346,11 +388,9 @@ ViewBase {
 								font.bold: true
 								color: Style.linkColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
+									anchors.margins: -Style.spacingXS
 									onClicked: {
 										groupSelectableCollectionEditor.items = parentGroupsTable.directItems()
 										groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
@@ -470,12 +510,10 @@ ViewBase {
 								font.bold: true
 								color: usersTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
+									anchors.margins: -Style.spacingXS
 									enabled: usersTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 									onClicked: {
 										usersTable.removeSelected()
 									}
@@ -491,11 +529,9 @@ ViewBase {
 								font.bold: true
 								color: Style.linkColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
+									anchors.margins: -Style.spacingXS
 									onClicked: {
 										userSelectableCollectionEditor.items = usersTable.directItems()
 										userSelectableCollectionEditor.openSelector(usersTableAddLink)
@@ -609,12 +645,10 @@ ViewBase {
 								font.bold: true
 								color: rolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
+									anchors.margins: -Style.spacingXS
 									enabled: rolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 									onClicked: {
 										rolesTable.removeSelected()
 									}
@@ -630,11 +664,9 @@ ViewBase {
 								font.bold: true
 								color: Style.linkColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
+									anchors.margins: -Style.spacingXS
 									onClicked: {
 										roleSelectableCollectionEditor.items = rolesTable.directItems()
 										roleSelectableCollectionEditor.openSelector(rolesTableAddLink)

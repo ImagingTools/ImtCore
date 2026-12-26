@@ -275,7 +275,9 @@ Item {
 		}
 
 		function onUpdateRepresentationFailed(documentId, message){
-			PopupManager.addErrorMessage(message, true)
+			if (message !== "" && !workspaceView.documentManager.isLoadErrorShown(documentId)){
+				PopupManager.addErrorMessage(message, true)
+			}
 			if (!workspaceView.documentManager.documentIsLoading(documentId)){
 				workspaceView.stopLoading(documentId)
 			}

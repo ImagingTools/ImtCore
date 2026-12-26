@@ -6,8 +6,8 @@ import imtcontrols 1.0
 
 ElementView {
 	id: root;
-	// A checked field keeps the row of its error, so the form does not move when the error appears
-	bottomComp: showErrorWhenInvalid ? errorComp : undefined;
+	// The row of the error takes its place only with the error: a valid field has no empty line under it
+	bottomComp: errorShown ? errorComp : undefined;
 	
 	property string text;
 	property bool textInputFocus: false;
@@ -25,7 +25,10 @@ ElementView {
 	// Holds the error back until the field is edited or revealError() is called (on a save), so an untouched form is not all red.
 	property bool deferErrorUntilEdited: false;
 	property bool errorRevealed: false;
-	readonly property bool errorShown: showErrorWhenInvalid && !acceptableInput && (!deferErrorUntilEdited || errorRevealed);
+	readonly property bool errorHeldBack: deferErrorUntilEdited && !errorRevealed;
+	// Why the server refused the entered text; the owner clears it when the text is edited
+	property string refusalText: "";
+	readonly property bool errorShown: refusalText !== "" || showErrorWhenInvalid && !acceptableInput && !errorHeldBack;
 
 	function revealError(){
 		root.errorRevealed = true;
@@ -115,6 +118,9 @@ ElementView {
 			textInputValidator: root.textInputValidator ? root.textInputValidator : null;
 			textSize: root.textSize
 			placeHolderTextSize: root.placeHolderTextSize
+			// The field itself shows the border of an error only while it has the focus
+			borderColorConst: root.errorShown ? Style.errorTextColor : "";
+			borderColor: acceptableInput || root.errorHeldBack ? Style.iconColorOnSelected : Style.errorTextColor;
 			
 			onAccepted: {
 				root.accepted();
@@ -149,9 +155,8 @@ ElementView {
 		
 		Text {
 			objectName: "FieldErrorText";
-			text: root.errorText;
-			// Hidden, not removed: its row stays
-			opacity: root.errorShown ? 1 : 0;
+			wrapMode: Text.WordWrap;
+			text: root.refusalText !== "" ? root.refusalText : root.errorText;
 			color: Style.errorTextColor;
 			font.family: Style.fontFamily;
 			font.pixelSize: Style.fontSizeM;

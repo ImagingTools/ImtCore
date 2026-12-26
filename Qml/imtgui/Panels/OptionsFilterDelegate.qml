@@ -308,7 +308,9 @@ FilterDelegateBase {
 			id: popupMenuContainer
 			model: filterDelegate.isValidModel() ? filterDelegate.selectionParam.m_constraints.m_options : null
 			selectedIndex: filterDelegate.selectionParam ? filterDelegate.selectionParam.m_selectedIndex : -1
-			itemWidth: Style.sizeHintXS
+			// The widest option name fits next to the check mark
+			property int optionNameWidth: 0
+			itemWidth: Math.max(Style.sizeHintXS, popupMenuContainer.optionNameWidth + Style.iconSizeM + 3 * Style.marginM)
 			moveToIndex: selectedIndex
 			shownItemsCount: filterDelegate.visibleItemCount
 			onFinished: {
@@ -318,6 +320,19 @@ FilterDelegateBase {
 
 				if (index >= 0){
 					filterDelegate.setSelectedIndex(index)
+				}
+			}
+
+			Repeater {
+				model: popupMenuContainer.model
+				delegate: Text {
+					visible: false
+					font.family: Style.fontFamily
+					font.pixelSize: Style.fontSizeM
+					text: model.item["m_name"]
+					onImplicitWidthChanged: {
+						popupMenuContainer.optionNameWidth = Math.max(popupMenuContainer.optionNameWidth, implicitWidth)
+					}
 				}
 			}
 

@@ -128,6 +128,9 @@
                     <AttributeInfo Id="CollectionId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="Tickets"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ObjectChangeChecker" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TicketCollectionController"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DocumentNameProviders" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -139,6 +142,13 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>TicketCollectionDocumentService</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DocumentValidators" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>TicketDocumentValidator</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -302,9 +312,9 @@
                     <AttributeInfo Id="LeftAlignmentCommands" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
+                                <Value>StandardDocumentCommands/Save</Value>
                                 <Value>StandardDocumentCommands/Undo</Value>
                                 <Value>StandardDocumentCommands/Redo</Value>
-                                <Value>StandardDocumentCommands/Save</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -792,6 +802,11 @@
             </Data>
         </Element>
         <Element Id="TicketDocumentNameProvider" PackageId="ImtDeskPck" ComponentId="TicketDocumentNameProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="TicketDocumentValidator" PackageId="ImtDeskPck" ComponentId="TicketDocumentValidator">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
             </Data>

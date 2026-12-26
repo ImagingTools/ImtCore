@@ -30,6 +30,7 @@ private slots:
 	void AccessChangeIsToldBothWays();
 	void SameAccessIsNotTold();
 	void ChangeOfAUserChecksItsSubscriptionsOnly();
+	void ChangeOfAnOrganizationChecksItsSubscriptionsOnly();
 	void ChangesDuringACheckCoalesce();
 	void CheckDoesNotTriggerItself();
 	void GraceEndsAsTemporarilyUnavailable();
@@ -61,7 +62,9 @@ private slots:
 	void CollectionNotificationContainsOnlyIdentifiers();
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
+	void BridgeTellsTheAccessChangeBeforeItsMessage();
 	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void ForwardedStartIsConfirmedByTheServerBehind();
 	void EndedForChangedAccessStartsAgainAtOnce_data();
 	void EndedForChangedAccessStartsAgainAtOnce();
 	void ForwardedHttpRefusal_data();

@@ -85,6 +85,8 @@ public:
 	virtual void SetSupersededBy(const QByteArray& value) override;
 	virtual QDateTime GetSupersededAt() const override;
 	virtual void SetSupersededAt(const QDateTime& value) override;
+	virtual QByteArrayList GetPendingEndTenantIds() const override;
+	virtual void SetPendingEndTenantIds(const QByteArrayList& value) override;
 	virtual QDateTime GetCreatedAt() const override;
 	virtual void SetCreatedAt(const QDateTime& value) override;
 	virtual QDateTime GetUpdatedAt() const override;
@@ -134,6 +136,7 @@ protected:
 	QString m_terminationReason;
 	QByteArray m_supersededBy;
 	QDateTime m_supersededAt;
+	QByteArrayList m_pendingEndTenantIds;
 	QDateTime m_createdAt;
 	QDateTime m_updatedAt;
 };

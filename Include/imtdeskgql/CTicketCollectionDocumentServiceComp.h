@@ -115,9 +115,23 @@ private:
 		imtdesk::ISupportTicket::TicketPriority priority = imtdesk::ISupportTicket::TP_MEDIUM;
 	};
 
+	/**
+		Saves the comments of a representation that are new, edited or deleted.
+		Their author is always \c userId. A locked ticket refuses all of them.
+	*/
+	bool UpdateComments(
+				const sdl::V1_0::imtdesk::CTicketData& ticketInfo,
+				const imtdesk::ISupportTicket& ticket,
+				const QByteArray& userId,
+				QString& errorMessage) const;
+
 	static TicketHistorySnapshot TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket);
-	void RecordTicketChanges(const TicketHistorySnapshot& before, const imtdesk::ISupportTicket& after, const QByteArray& userId) const;
-	void RecordTicketAction(
+
+	// The history is written before the ticket: the views read it again when they are told that the ticket changed.
+	// Returns the IDs of the written entries, for RemoveTicketActions() if the ticket could not be saved.
+	QByteArrayList RecordTicketChanges(const TicketHistorySnapshot& before, const imtdesk::ISupportTicket& after, const QByteArray& userId) const;
+	void RemoveTicketActions(const QByteArrayList& actionIds) const;
+	QByteArray RecordTicketAction(
 				const QByteArray& ticketId,
 				const QByteArray& userId,
 				const QByteArray& actionTypeId,

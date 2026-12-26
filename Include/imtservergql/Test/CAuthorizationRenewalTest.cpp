@@ -11,6 +11,7 @@
 #include <QtNetwork/QNetworkRequest>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
+#include <icomp/TModelCompWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <ilog/CMessage.h>
 #include <iprm/TParamsPtr.h>
@@ -51,6 +52,7 @@
 #include <imtbase/CCachedObjectCollectionComp.h>
 #include <imtbase/CCollectionInfo.h>
 #include <imtbase/CObjectCollection.h>
+#include <imod/CSingleModelObserverBase.h>
 #include <imod/TModelWrap.h>
 #include <istd/CChangeNotifier.h>
 #include <imtbase/IIdentifiable.h>
@@ -491,6 +493,18 @@ public:
 	QByteArray AddMembership(const QByteArray&, const QByteArray&) override { return QByteArray(); }
 	bool RemoveMembership(const QByteArray&) override { return false; }
 	bool UpdateMembershipOrganizationPermissions(const QByteArray&, const QByteArrayList&) override { return false; }
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	bool IsMember(const QByteArray&, const QByteArray&) const override { return true; }
 };
 
@@ -804,6 +818,22 @@ public:
 		}
 		return isReadable && bindings.contains(tenantId + '/' + entityType + '/' + entityId);
 	}
+	bool FindBoundEntityIds(const QByteArray& tenantId, const QByteArray& entityType, const QByteArrayList& entityIds, QSet<QByteArray>& boundIds) const override
+	{
+		boundIds.clear();
+		for (const QByteArray& entityId : entityIds){
+			bool isRead = true;
+			if (tenantId.isEmpty() ? HasOrganizationBinding(entityType, entityId, &isRead) : HasBinding(tenantId, entityType, entityId, &isRead)){
+				boundIds.insert(entityId);
+			}
+			if (!isRead){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	QByteArrayList GetEntityIds(const QByteArray&, const QByteArray&) const override { return QByteArrayList(); }
 	QByteArrayList GetTenantIds(const QByteArray&, const QByteArray&) const override { return QByteArrayList(); }
 	bool HasOrganizationBinding(const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr) const override
@@ -1937,6 +1967,29 @@ void CAuthorizationRenewalTest::TokenBoundariesAreCompared()
 	tokens.isValid = true;
 	tokens.isCheckFailed = true;
 	QCOMPARE(fixture.Renew(headers), Creator::AS_UNAVAILABLE);
+}
+
+
+void CAuthorizationRenewalTest::MembershipMakesTheDistributorOfReceivedDocuments()
+{
+	imtauth::CIdentifiableUserInfo user;
+	user.SetEnabled(true);
+
+	imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetUserInfo(&user);
+	contextPtr->SetTenantId(s_tenantId);
+
+	imtgql::CGqlRequest request;
+	request.SetGqlContext(contextPtr);
+
+	for (const bool isDistributor : {false, true}){
+		contextPtr->SetOrganizationPermissions(isDistributor
+					? QByteArrayList{imtauthgql::s_distributeContractPermissionsPermission}
+					: QByteArrayList{imtauthgql::s_viewContractsPermission});
+		const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(request));
+		QVERIFY(tenantFilterPtr != nullptr);
+		QCOMPARE(tenantFilterPtr->IsShareDistributor(), isDistributor);
+	}
 }
 
 
@@ -3447,7 +3500,77 @@ public:
 };
 
 
+// The authorization server makes the change of an organization, or refuses it
+class COrganizationChangeClientComp: public CFailingTransportClientComp
+{
+public:
+	typedef CFailingTransportClientComp BaseClass;
+	I_BEGIN_COMPONENT(COrganizationChangeClientComp)
+	I_END_COMPONENT
+
+	bool isAccepted = true;
+
+	GqlResult SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		++requests;
+		imtgql::CGqlResponse* responsePtr = new imtgql::CGqlResponse(requestPtr);
+		responsePtr->SetResponseData("{\"data\": {\"" + requestPtr->GetCommandId() + "\": {\"success\": " + (isAccepted ? "true" : "false") + "}}}");
+		GqlResponsePtr retVal;
+		retVal.SetPtr(responsePtr);
+		return GqlResult{retVal, EC_NONE, QString(), 200};
+	}
+};
+
+
+class COrganizationObserver: public imod::CSingleModelObserverBase
+{
+public:
+	int updates = 0;
+
+protected:
+	// reimplemented (imod::CSingleModelObserverBase)
+	void OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/) override
+	{
+		++updates;
+	}
+};
+
+
 } // namespace
+
+
+void CAuthorizationRenewalTest::RemoteOrganizationChangeIsNotified()
+{
+	icomp::TSimSharedComponentPtr<COrganizationChangeClientComp> client;
+	client->InitComponent();
+	TComponentFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtauthgql::CRemoteTenantControllerComp>> tenants;
+	// A simulated model gives its context back before it is destroyed, as in a container of components (see TSimModelComponentPtr of imthttp)
+	const auto contextGuard = qScopeGuard([&tenants](){
+		tenants->SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	});
+	tenants->SetRef("ApiClient", client);
+	tenants->SetFactory("TenantFactory", &tenantFactory);
+	tenants->InitComponent();
+	COrganizationObserver observer;
+	QVERIFY(tenants->AttachObserver(&observer));
+	observer.updates = 0;
+
+	// What the sessions of the organization may do can change with each of them
+	QVERIFY(tenants->UpdateTenant(s_tenantId, QStringLiteral("Organization"), QString(), QByteArray(), false));
+	QCOMPARE(observer.updates, 1);
+	QVERIFY(tenants->SetTenantActive(s_tenantId, false));
+	QCOMPARE(observer.updates, 2);
+	QVERIFY(tenants->RemoveTenant(s_tenantId));
+	QCOMPARE(observer.updates, 3);
+
+	client->isAccepted = false;
+	QVERIFY(!tenants->UpdateTenant(s_tenantId, QStringLiteral("Organization"), QString(), QByteArray(), false));
+	QVERIFY(!tenants->SetTenantActive(s_tenantId, false));
+	QVERIFY(!tenants->RemoveTenant(s_tenantId));
+	QCOMPARE(observer.updates, 3);
+	QCOMPARE(client->requests, 6);
+}
 
 
 void CAuthorizationRenewalTest::RemoteTenantRefusal_data()

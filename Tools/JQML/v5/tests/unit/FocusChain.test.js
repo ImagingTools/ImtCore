@@ -78,6 +78,14 @@ function cases(name, runtime){
         assert.equal(a.activeFocus || root.activeFocus, true)
     })
 
+    test(name + ': Window.activeFocusItem read by any item is the item with the active focus', () => {
+        let { a, c } = scene()
+        engine.batch(() => a.forceActiveFocus())
+        assert.equal(types.Window.activeFocusItem, a)
+        engine.batch(() => c.forceActiveFocus())
+        assert.equal(types.Window.activeFocusItem, c)
+    })
+
     test(name + ': a TextEdit types a Tab, a read-only one does not', () => {
         let edit
         engine.batch(() => {

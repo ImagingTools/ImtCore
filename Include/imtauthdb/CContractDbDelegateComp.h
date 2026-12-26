@@ -70,6 +70,7 @@ private:
 		needs the acceptance of its users.
 	*/
 	Columns GetStateColumns(const imtauth::IContractInfo& contract) const;
+	QPair<QString, QString> GetFrameworkColumn(const imtauth::IContractInfo* contractPtr) const;
 
 	/**
 		In a database made before the schedule of the states: adds its columns and fills them for the stored contracts.

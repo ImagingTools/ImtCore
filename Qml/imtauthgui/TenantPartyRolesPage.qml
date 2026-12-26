@@ -21,7 +21,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Roles of the parties")
 	createButtonText: qsTr("+ New role")
 	descriptionText: qsTr("The roles an organization has in a contract and towards another party. The system roles are given to every organization.")
-	emptyText: qsTr("No roles yet.")
+	emptyText: rolesPage.filterText !== "" ? qsTr("No roles match the filter") : qsTr("No roles yet.")
 	deleteSingleTitle: qsTr("Archive role")
 	deleteMultipleTitle: qsTr("Archive roles")
 
@@ -143,7 +143,7 @@ SimpleCollectionPage {
 				if (rolesPage.selectionManager)
 					rolesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {

@@ -70,6 +70,7 @@
 #include <imtauth/CUserVerificationControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CContractProposalControllerComp.h>
+#include <imtauthgql/CProfileControllerComp.h>
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
@@ -77,6 +78,7 @@
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractProposals.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Profile.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 #include <imtauthgql/TenantNotifications.h>
 #include <imtauthgql/ContractNotificationPlan.h>
@@ -1264,7 +1266,55 @@ public:
 };
 
 
+/**
+	The tenant manager keeping its events.
+*/
+class CTestTenantManagerComp: public imtauth::CTenantManagerComp
+{
+public:
+	typedef imtauth::CTenantManagerComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTenantManagerComp);
+	I_END_COMPONENT;
+
+	QList<QVariantMap> m_events;
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		m_events += imtauth::TenantEvent::GetEvents(changeSet);
+
+		BaseClass::EndChanges(changeSet);
+	}
+};
+
+
 } // anonymous namespace
+
+
+void COrganizationLookupTest::testUpdateTenant_ANewNameIsTold()
+{
+	namespace te = imtauth::TenantEvent;
+
+	CTenantFixture tenants;
+	const QByteArray tenantId = tenants.Add(NewId(), NewId());
+
+	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> manager;
+	manager->SetRef("TenantCollection", tenants.collection);
+	manager->SetFactory("TenantFactory", &tenants.tenantFactory);
+	manager->InitComponent();
+
+	QVERIFY(manager->UpdateTenant(tenantId, QStringLiteral("Acme Works"), QStringLiteral("First")));
+	QCOMPARE(manager->m_events.count(), 1);
+	QCOMPARE(manager->m_events.first().value(te::s_type).toString(), te::s_tenantRenamed);
+	QCOMPARE(manager->m_events.first().value(te::s_tenantId).toByteArray(), tenantId);
+	QCOMPARE(manager->m_events.first().value(te::s_tenantName).toString(), QStringLiteral("Acme Works"));
+
+	// The same name with another description
+	manager->m_events.clear();
+	QVERIFY(manager->UpdateTenant(tenantId, QStringLiteral("Acme Works"), QStringLiteral("Second")));
+	QVERIFY(manager->m_events.isEmpty());
+}
 
 
 void COrganizationLookupTest::testRemoveTenant_TheMembersAreToldTheirMembershipEnded()
@@ -1418,6 +1468,62 @@ void COrganizationLookupTest::testOwnedOrCreated_ReportsAFailedRead()
 	fixture.Collection().SetSelectionFailing(true);
 	QVERIFY(fixture.Manager().GetOwnedOrCreatedTenantIds(userId, &isRead).isEmpty());
 	QVERIFY(!isRead);
+}
+
+
+class CTestProfileControllerComp: public imtauthgql::CProfileControllerComp
+{
+public:
+	using imtauthgql::CProfileControllerComp::OnGetUserOrganizations;
+};
+
+
+void COrganizationLookupTest::testUserOrganizations_AnInactiveOneForThoseWhoActivateIt()
+{
+	CTenantFixture tenants;
+	CMembershipFixture memberships;
+	const QByteArray ownerId = NewId();
+	const QByteArray creatorId = NewId();
+	const QByteArray memberId = NewId();
+	const QByteArray tenantId = tenants.Add(ownerId, creatorId);
+	memberships.Add(ownerId, tenantId);
+	memberships.Add(memberId, tenantId);
+
+	icomp::TSimSharedComponentPtr<CTestProfileControllerComp> controller;
+	controller->SetRef("TenantManager", tenants.manager);
+	controller->SetRef("MembershipManager", memberships.manager);
+	controller->InitComponent();
+
+	// "<ID>:<is active>" of the organizations of the user
+	const auto listOf = [&controller](const QByteArray& userId){
+		imtgql::CGqlParamObject inputObject;
+		inputObject.InsertParam("id", QString::fromUtf8(userId));
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_QUERY, sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest::GetCommandId());
+		request.AddParam("input", inputObject);
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetUserId(userId);
+		request.SetGqlContext(std::move(contextPtr));
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CGetUserOrganizationsPayload payload = controller->OnGetUserOrganizations(
+					sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest(request, false), request, errorMessage);
+		QByteArrayList organizations;
+		if (payload.organizations){
+			for (const auto& organization : *payload.organizations){
+				organizations.append(*organization->id + (*organization->isActive ? ":active" : ":inactive"));
+			}
+		}
+		return organizations;
+	};
+
+	for (const QByteArray& userId : {ownerId, creatorId, memberId}){
+		QCOMPARE(listOf(userId), QByteArrayList({tenantId + ":active"}));
+	}
+
+	// Without it in the list nobody could activate the organization again
+	QVERIFY(tenants.Manager().SetTenantActive(tenantId, false));
+	QCOMPARE(listOf(ownerId), QByteArrayList({tenantId + ":inactive"}));
+	QCOMPARE(listOf(creatorId), QByteArrayList({tenantId + ":inactive"}));
+	QCOMPARE(listOf(memberId), QByteArrayList());
 }
 
 
@@ -1688,6 +1794,30 @@ void COrganizationLookupTest::testShareDocument_KeepsTheRefusalOfTheTarget()
 	QCOMPARE(fixture.Manager().ShareDocument(share, &errorMessage), shareId);
 	QCOMPARE(fixture.Stored(shareId)->GetStatus(), imtauth::IDocumentShareInfo::DSS_DECLINED);
 	QCOMPARE(fixture.Stored(shareId)->GetAccessLevel(), imtauth::IDocumentShareInfo::DAL_EDIT);
+}
+
+
+void COrganizationLookupTest::testShareDocument_RefusesAnOrganizationTheUserMayNotKnow()
+{
+	CShareFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray partnerId = NewId();
+	fixture.Relationships().AddRelationship(tenantId, partnerId);
+	fixture.Relationships().SetNamesHidden(true);
+
+	QString errorMessage;
+	const QByteArray contractId = CTestRelationshipProviderComp::ContractOf(tenantId, partnerId);
+	QVERIFY(fixture.Manager().ShareDocument(ShareOf(NewId(), tenantId, partnerId, contractId), &errorMessage).isEmpty());
+	QCOMPARE(errorMessage, QStringLiteral("The organizations have no concluded contract"));
+
+	// The shares of others under the contract stay
+	fixture.Relationships().SetNamesHidden(false);
+	const QByteArray shareId = fixture.Manager().ShareDocument(ShareOf(NewId(), tenantId, partnerId, contractId), &errorMessage);
+	QVERIFY2(!shareId.isEmpty(), qPrintable(errorMessage));
+	fixture.Relationships().SetNamesHidden(true);
+	QCOMPARE(fixture.Manager().RemoveUnrelatedShares(tenantId), 0);
+	QCOMPARE(fixture.Stored(shareId)->GetStatus(), imtauth::IDocumentShareInfo::DSS_ACTIVE);
 }
 
 
@@ -2014,6 +2144,22 @@ public:
 		return m_bindings.contains(QByteArrayList({tenantId, entityType, entityId}));
 	}
 
+	virtual bool FindBoundEntityIds(const QByteArray& tenantId, const QByteArray& entityType, const QByteArrayList& entityIds, QSet<QByteArray>& boundIds) const override
+	{
+		boundIds.clear();
+		for (const QByteArray& entityId : entityIds){
+			bool isRead = true;
+			if (tenantId.isEmpty() ? HasOrganizationBinding(entityType, entityId, &isRead) : HasBinding(tenantId, entityType, entityId, &isRead)){
+				boundIds.insert(entityId);
+			}
+			if (!isRead){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	virtual QByteArrayList GetEntityIds(const QByteArray& tenantId, const QByteArray& entityType) const override
 	{
 		QByteArrayList retVal;
@@ -2050,6 +2196,61 @@ public:
 private:
 	QList<QByteArrayList> m_bindings;
 };
+
+
+} // anonymous namespace
+
+
+// A member who comes back starts without the former permissions
+void COrganizationLookupTest::testRemoveMembership_TakesTheRolesAndGroupsOfTheOrganization()
+{
+	CTenantFixture tenants;
+	CMembershipFixture memberships;
+	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
+	bindings->InitComponent();
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> users;
+	users->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtauth::CTenantMembershipManagerComp> manager;
+	manager->SetRef("MembershipCollection", memberships.collection);
+	manager->SetRef("TenantManager", tenants.manager);
+	manager->SetRef("BindingManager", bindings);
+	manager->SetRef("UserCollection", users);
+	manager->SetFactory("MembershipFactory", &memberships.membershipFactory);
+	manager->InitComponent();
+
+	const QByteArray memberId = NewId();
+	const QByteArray tenantId = tenants.Add(NewId(), NewId());
+	const QByteArray otherTenantId = tenants.Add(NewId(), NewId());
+	const QByteArray membershipId = memberships.Add(memberId, tenantId);
+	memberships.Add(memberId, otherTenantId);
+
+	// As the collections of the roles and groups bind them: by their table names
+	bindings->AddBinding(tenantId, "Roles", "role");
+	bindings->AddBinding(tenantId, "UserGroups", "group");
+	bindings->AddBinding(otherTenantId, "Roles", "other-role");
+	bindings->AddBinding(otherTenantId, "UserGroups", "other-group");
+
+	imtauth::CIdentifiableUserInfo user;
+	user.AddRole("Product", "role");
+	user.AddRole("Product", "other-role");
+	user.AddToGroup("group");
+	user.AddToGroup("other-group");
+	QCOMPARE(users->AddObject("User", user, memberId), memberId);
+
+	QVERIFY(manager->RemoveMembership(membershipId));
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(users->GetObjectData(memberId, dataPtr));
+	const imtauth::IUserInfo* storedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+	QVERIFY(storedUserPtr != nullptr);
+	QCOMPARE(storedUserPtr->GetGroups(), QByteArrayList({"other-group"}));
+	QCOMPARE(storedUserPtr->GetRoles("Product"), QByteArrayList({"other-role"}));
+}
+
+
+namespace
+{
 
 
 typedef icomp::TModelCompWrap<CTestCollectionComp> CTestModelCollectionComp;
@@ -3153,6 +3354,18 @@ public:
 	virtual QByteArray AddMembership(const QByteArray& /*userId*/, const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool RemoveMembership(const QByteArray& /*membershipId*/) override { return false; }
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	virtual bool IsMember(const QByteArray& userId, const QByteArray& memberTenantId) const override
 	{
 		return memberTenantId == tenantId && permissionsOfMembers.contains(userId);
@@ -4452,6 +4665,274 @@ void COrganizationLookupTest::testContracts_TemplateFollowsTheFrameworkFirst()
 		QCOMPARE(eventTypes.count(imtauth::TenantEvent::s_contractPermissionsWithdrawn), 2);
 		QCOMPARE(eventTypes.count(imtauth::TenantEvent::s_contractPermissionsReceived), 0);
 	}
+}
+
+
+void COrganizationLookupTest::testContracts_RevokedFrameworkEndAfterRestart()
+{
+	CContractFixture fixture;
+	const QByteArray framework = fixture.Add("ProLife", "subscriber");
+	const QByteArray child = fixture.Add("ProLife", "subscriber");
+	const QByteArray withdrawn = fixture.Add("ProLife", "subscriber");
+	const QDateTime oldEnd = QDateTime::currentDateTimeUtc().addSecs(-10);
+
+	// At restart the framework already has the revocation, both children still have its former end.
+	for (const QByteArray& id : {framework, child, withdrawn}){
+		fixture.SignUnderFramework(id, id == framework ? QByteArray() : framework);
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(fixture.contracts->GetObjectData(id, dataPtr));
+		auto* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		auto parties = contractPtr->GetParties();
+		for (auto& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+			if (id != framework){
+				party.frameworkEndAt = oldEnd;
+			}
+		}
+		if (id == framework){
+			contractPtr->SetPendingEndTenantIds({parties[0].tenantId, parties[1].tenantId});
+			contractPtr->SetUpdatedAt(oldEnd.addSecs(-1));
+		}
+		if (id == withdrawn){
+			parties[0].state = imtauth::IContractInfo::PS_NOTICE_GIVEN;
+			parties[0].withdrawAt = oldEnd.addSecs(1);
+		}
+		contractPtr->SetParties(parties);
+		QVERIFY(fixture.contracts->SetObjectData(id, *contractPtr));
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(child), now));
+	QVERIFY(fixture.manager->ChangeNextContractsUnderFrameworks());
+	QVERIFY(imtauth::IsContractInForce(*fixture.manager->GetContract(child), now));
+	QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(withdrawn), now));
+	QVERIFY(fixture.manager->GetContract(framework)->GetPendingEndTenantIds().isEmpty());
+}
+
+
+void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+
+	const QByteArray framework = fixture.Add("ProLife", "subscriber");
+	const QByteArray child = fixture.Add("ProLife", "subscriber");
+	const QByteArray grandchild = fixture.Add("ProLife", "subscriber");
+	const QByteArray other = fixture.Add("ProLife", "subscriber");
+	fixture.SignUnderFramework(framework, QByteArray());
+	fixture.SignUnderFramework(child, framework);
+	fixture.SignUnderFramework(grandchild, child);
+	fixture.SignUnderFramework(other, QByteArray());
+	for (const QByteArray& contractId : {framework, child, grandchild, other}){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(fixture.contracts->GetObjectData(contractId, dataPtr));
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+		contractPtr->SetParties(parties);
+		contractPtr->SetTerminationNoticeDays(30);
+		// The framework is signed first and ends on the same day a moment before the others
+		contractPtr->SetTermDays(365);
+		contractPtr->SetSignedAt(contractPtr->GetSignedAt().addMSecs(contractId == framework ? -5 : 0));
+		QVERIFY(fixture.contracts->SetObjectData(contractId, *contractPtr));
+	}
+
+	const auto getParty = [&](const QByteArray& contractId, int index){
+		return fixture.manager->GetContract(contractId)->GetParties()[index];
+	};
+
+	// The contracts under a contract under the framework follow in the background
+	const auto finishFrameworkChanges = [&](){
+		int count = 0;
+		while (count < 100 && fixture.manager->ChangeNextContractsUnderFrameworks()){
+			++count;
+		}
+
+		return count < 100;
+	};
+
+	// The organization leaves the framework with a notice: it leaves the contracts under it on the same day
+	QString error;
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	QVERIFY(finishFrameworkChanges());
+	const QDateTime end = getParty(framework, 0).withdrawAt;
+	QVERIFY(end.isValid());
+	for (const QByteArray& contractId : {child, grandchild}){
+		// It gave no notice here
+		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+		QVERIFY(!getParty(contractId, 0).withdrawAt.isValid());
+		QCOMPARE(imtauth::GetPartyLeaveTime(getParty(contractId, 0)), end);
+		QCOMPARE(int(getParty(contractId, 1).state), int(imtauth::IContractInfo::PS_SIGNED));
+	}
+	QCOMPARE(int(getParty(other, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+
+	// The end that comes from the framework is revoked there only
+	QVERIFY(!fixture.manager->RevokeNotice(actor, child, error));
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	for (const QByteArray& contractId : {child, grandchild}){
+		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+		QVERIFY(!imtauth::GetPartyLeaveTime(getParty(contractId, 0)).isValid());
+	}
+
+	// The framework itself cannot be stored: nothing is changed
+	fixture.contracts->SetStoreFailing(true);
+	QVERIFY(!fixture.manager->GiveNotice(actor, framework, QString(), false, error));
+	fixture.contracts->SetStoreFailing(false);
+	QCOMPARE(int(getParty(framework, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+
+	// A contract under it cannot be stored: the notice stands, and the contract follows later
+	fixture.contracts->SetFailingStoreId(child);
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	// Without one of its two parties the framework ends for the other one too
+	QByteArrayList pendingIds = fixture.manager->GetContract(framework)->GetPendingEndTenantIds();
+	std::sort(pendingIds.begin(), pendingIds.end());
+	QCOMPARE(pendingIds, QByteArrayList({tenantId, "partner"}));
+	fixture.contracts->SetFailingStoreId(QByteArray());
+	QVERIFY(finishFrameworkChanges());
+
+	// After a failed pass in the background the framework contract waits, but a new change of it does not
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	fixture.contracts->SetFailingStoreId(child);
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	QVERIFY(!fixture.manager->ChangeNextContractsUnderFrameworks());
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	fixture.contracts->SetFailingStoreId(QByteArray());
+	QVERIFY(finishFrameworkChanges());
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child, 0)), getParty(framework, 0).withdrawAt);
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(grandchild, 0)), getParty(framework, 0).withdrawAt);
+	QVERIFY(fixture.manager->GetContract(framework)->GetPendingEndTenantIds().isEmpty());
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+
+	// The framework is left at once: nothing under it works any more
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QStringLiteral("Breach"), true, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const QByteArray& contractId : {framework, child, grandchild}){
+		QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(contractId), now));
+	}
+	QVERIFY(imtauth::IsContractInForce(*fixture.manager->GetContract(other), now));
+}
+
+
+void COrganizationLookupTest::testContracts_TimeChangesAreNotAnnouncedTwice()
+{
+	const QDateTime start = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QDateTime end = start.addDays(5);
+	auto getAnnouncements = [&](const QDateTime& updatedAt, const QDateTime& from, const QDateTime& to){
+		// Another manager each time: it keeps the contracts it has read
+		CContractFixture fixture;
+		fixture.AddSnapshot("ProLife");
+		const QByteArray contractId = fixture.Add("ProLife", "subscriber");
+		fixture.SignUnderFramework(contractId, QByteArray());
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!fixture.contracts->GetObjectData(contractId, dataPtr)){
+			return -1;
+		}
+
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		contractPtr->SetSignedAt(start);
+		contractPtr->SetEffectiveFrom(start);
+		contractPtr->SetValidUntil(end);
+		contractPtr->SetAllocations({});
+		contractPtr->SetUpdatedAt(updatedAt);
+		if (!fixture.contracts->SetObjectData(contractId, *contractPtr)){
+			return -1;
+		}
+
+		fixture.manager->TakeEventTypes();
+		if (!fixture.manager->AnnounceTimeChanges(from, to)){
+			return -1;
+		}
+
+		return int(fixture.manager->TakeEventTypes().count(imtauth::TenantEvent::s_contractChanged));
+	};
+
+	// In force at once by the last signature, announced with it
+	QCOMPARE(getAnnouncements(start.addMSecs(2), start.addSecs(-5), start.addSecs(10)), 0);
+	// Signed before, in force by the time alone
+	QCOMPARE(getAnnouncements(start.addSecs(-3), start.addSecs(-5), start.addSecs(10)), 1);
+	// The end comes by the time alone
+	QCOMPARE(getAnnouncements(start.addMSecs(2), end.addSecs(-5), end.addSecs(10)), 1);
+	// Changed between the start and the end of the same interval
+	QCOMPARE(getAnnouncements(start.addDays(1), start.addSecs(-5), end.addSecs(10)), 1);
+}
+
+
+void COrganizationLookupTest::testContracts_OwnNoticeOutlivesTheFrameworkNotice()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+
+	const QByteArray framework = fixture.Add("ProLife", "subscriber");
+	const QByteArray child = fixture.Add("ProLife", "subscriber");
+	const QByteArray laterFramework = fixture.Add("ProLife", "subscriber");
+	const QByteArray earlierChild = fixture.Add("ProLife", "subscriber");
+	fixture.SignUnderFramework(framework, QByteArray());
+	fixture.SignUnderFramework(child, framework);
+	fixture.SignUnderFramework(laterFramework, QByteArray());
+	fixture.SignUnderFramework(earlierChild, laterFramework);
+
+	const auto setNoticeDays = [&](const QByteArray& contractId, int days){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		fixture.contracts->GetObjectData(contractId, dataPtr);
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+		contractPtr->SetParties(parties);
+		contractPtr->SetTerminationNoticeDays(days);
+		fixture.contracts->SetObjectData(contractId, *contractPtr);
+	};
+	const auto getParty = [&](const QByteArray& contractId){
+		return fixture.manager->GetContract(contractId)->GetParties()[0];
+	};
+	setNoticeDays(framework, 10);
+	setNoticeDays(child, 30);
+	setNoticeDays(laterFramework, 40);
+	setNoticeDays(earlierChild, 30);
+
+	// The own notice of 30 days, then the framework ends in 10 days: the earlier end counts
+	QString error;
+	QVERIFY2(fixture.manager->GiveNotice(actor, child, QStringLiteral("Own reason"), false, error), qPrintable(error));
+	const QDateTime ownEnd = getParty(child).withdrawAt;
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child)), getParty(framework).withdrawAt);
+	QCOMPARE(getParty(child).withdrawAt, ownEnd);
+
+	// The framework goes on: the organization leaves by its own notice, and may revoke it
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child)), ownEnd);
+	QCOMPARE(getParty(child).withdrawReason, QStringLiteral("Own reason"));
+	QVERIFY2(fixture.manager->RevokeNotice(actor, child, error), qPrintable(error));
+	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_SIGNED));
+
+	// The own notice ends before the framework does: revoked, the end of the framework counts
+	QVERIFY2(fixture.manager->GiveNotice(actor, earlierChild, QString(), false, error), qPrintable(error));
+	const QDateTime earlierEnd = getParty(earlierChild).withdrawAt;
+	QVERIFY2(fixture.manager->GiveNotice(actor, laterFramework, QString(), false, error), qPrintable(error));
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(earlierChild)), earlierEnd);
+	QVERIFY2(fixture.manager->RevokeNotice(actor, earlierChild, error), qPrintable(error));
+	QCOMPARE(int(getParty(earlierChild).state), int(imtauth::IContractInfo::PS_SIGNED));
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(earlierChild)), getParty(laterFramework).withdrawAt);
 }
 
 

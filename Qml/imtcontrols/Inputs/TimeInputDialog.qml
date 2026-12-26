@@ -20,6 +20,7 @@ PopupView {
 	property int hours: 0;
 	property int minutes: 0;
 	property bool readOnly: false;
+	property bool isEscaped: false;
 
 	property string hoursStr: timeInputDialog.hours < 10 ? "0" + String(timeInputDialog.hours) : String(timeInputDialog.hours);
 	property string minutesStr: timeInputDialog.minutes < 10 ? "0" + String(timeInputDialog.minutes) : String(timeInputDialog.minutes);
@@ -29,6 +30,8 @@ PopupView {
 	property int pauseAnimDuration: 400;
 
 	signal accepted(string time);
+	// The user has changed the time with the buttons or the wheel
+	signal timeEdited(string time);
 
 	Component.onDestruction: {
 		accepted(time);
@@ -41,6 +44,7 @@ PopupView {
 		else{
 			timeInputDialog.hours = 0;
 		}
+		timeInputDialog.timeEdited(timeInputDialog.time);
 	}
 	function decreaseHourse(){
 		if(timeInputDialog.hours > 0){
@@ -49,6 +53,7 @@ PopupView {
 		else {
 			timeInputDialog.hours = 23;
 		}
+		timeInputDialog.timeEdited(timeInputDialog.time);
 	}
 	function increaseMinutes(){
 		if(timeInputDialog.minutes < 59){
@@ -57,6 +62,7 @@ PopupView {
 		else {
 			timeInputDialog.minutes = 0;
 		}
+		timeInputDialog.timeEdited(timeInputDialog.time);
 	}
 	function decreaseMinutes(){
 		if(timeInputDialog.minutes > 0){
@@ -65,6 +71,7 @@ PopupView {
 		else {
 			timeInputDialog.minutes = 59;
 		}
+		timeInputDialog.timeEdited(timeInputDialog.time);
 	}
 
 	DropShadow {
@@ -127,6 +134,7 @@ PopupView {
 				decorator: Component{IconButtonDecorator{}}
 
 				onPressed: {
+					timeInputDialog.increaseHourse();
 					hoursUpAnim.canRepeat = true;
 					hoursUpAnim.start();
 				}
@@ -181,6 +189,7 @@ PopupView {
 				decorator: Component{IconButtonDecorator{}}
 
 				onPressed: {
+					timeInputDialog.decreaseHourse();
 					hoursDownAnim.canRepeat = true;
 					hoursDownAnim.start();
 				}
@@ -217,6 +226,7 @@ PopupView {
 				decorator: Component{IconButtonDecorator{}}
 
 				onPressed: {
+					timeInputDialog.increaseMinutes();
 					minutesUpAnim.canRepeat = true;
 					minutesUpAnim.start();
 				}
@@ -269,6 +279,7 @@ PopupView {
 				decorator: Component{IconButtonDecorator{}}
 
 				onPressed: {
+					timeInputDialog.decreaseMinutes();
 					minutesDownAnim.canRepeat = true;
 					minutesDownAnim.start();
 				}
@@ -297,8 +308,8 @@ PopupView {
 		property bool canRepeat:false;
 
 		onFinished: {
-			timeInputDialog.increaseHourse();
 			if(canRepeat){
+				timeInputDialog.increaseHourse();
 				start();
 			}
 		}
@@ -310,8 +321,8 @@ PopupView {
 		property bool canRepeat:false;
 
 		onFinished: {
-			timeInputDialog.decreaseHourse();
 			if(canRepeat){
+				timeInputDialog.decreaseHourse();
 				start();
 			}
 		}
@@ -323,8 +334,8 @@ PopupView {
 		property bool canRepeat:false;
 
 		onFinished: {
-			timeInputDialog.increaseMinutes();
 			if(canRepeat){
+				timeInputDialog.increaseMinutes();
 				start();
 			}
 		}
@@ -336,8 +347,8 @@ PopupView {
 		property bool canRepeat:false;
 
 		onFinished: {
-			timeInputDialog.decreaseMinutes();
 			if(canRepeat){
+				timeInputDialog.decreaseMinutes();
 				start();
 			}
 		}
@@ -347,6 +358,7 @@ PopupView {
 		sequence: "Escape";
 		enabled: true;
 		onActivated: {
+			timeInputDialog.isEscaped = true;
 			ModalDialogManager.closeDialog();
 		}
 	}

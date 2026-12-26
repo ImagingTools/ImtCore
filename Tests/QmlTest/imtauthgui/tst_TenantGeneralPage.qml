@@ -58,6 +58,25 @@ TestCase {
 		return item
 	}
 
+	function test_theDeactivationIsAnnouncedUntilItIsRefused(){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": false}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "Beta"}),
+			"tenantData": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "Beta"})
+		})
+		page.updateGui()
+
+		page.__deactivate()
+		compare(AuthorizationController.organizationClosedByUser, "t1")
+		verify(AuthorizationController.__closedByUserMessage.indexOf("Beta") >= 0)
+
+		// The answer shows the organization again
+		page.model.m_isActive = true
+		page.updateGui()
+		compare(AuthorizationController.organizationClosedByUser, "")
+		compare(AuthorizationController.__closedByUserMessage, "")
+	}
+
 	// After the save the focus goes back to the field, not on to the next button of the dialog
 	function test_theFocusComesBackToTheEditedFieldAfterTheSave(){
 		let page = createTemporaryObject(pageComp, testCase.parent, {
@@ -77,6 +96,27 @@ TestCase {
 		page.setCommandInProgress(false)
 		verify(!page.hasUnsavedChanges)
 		tryVerify(function(){ return descriptionInput.controlItem.activeFocus }, 2000, "The edited field has the focus again")
+	}
+
+	// "ab" is saved, "abc" is typed anew: the equal text ends the changes for a moment
+	function test_typingTheSavedNameKeepsTheTypedText(){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": false}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "ab"})
+		})
+		page.updateGui()
+		let nameInput = input(page, "NameInput")
+		nameInput.forceActiveFocus()
+		tryVerify(function(){ return nameInput.controlItem.activeFocus })
+		nameInput.text = ""
+		nameInput.editingFinished()
+		verify(page.hasUnsavedChanges)
+		keyClick(Qt.Key_A)
+		keyClick(Qt.Key_B)
+		compare(nameInput.text, "ab")
+		verify(!page.hasUnsavedChanges)
+		keyClick(Qt.Key_C)
+		compare(nameInput.text, "abc")
 	}
 
 	// The name is written to the new organization when the user goes on to the description; the answer to it
@@ -100,6 +140,20 @@ TestCase {
 	}
 
 	// A field the user did not touch shows what the model has now
+	// A name is missing only in a form that shows the organization and can be filled in
+	function test_theNameIsMissingOnlyWhereItCanBeFilledIn(){
+		let stateManager = createTemporaryObject(stateManagerComp, testCase)
+		let page = createTemporaryObject(pageComp, testCase, {"stateManager": stateManager})
+		verify(!page.nameMissing, "the organization is not shown yet")
+
+		page.model = createTemporaryObject(modelComp, testCase)
+		tryVerify(function(){ return page.nameMissing })
+
+		stateManager.isNewTenant = false
+		stateManager.canChangeOrganizationName = false
+		verify(!page.nameMissing, "the user may only read the name")
+	}
+
 	function test_anUntouchedFieldFollowsTheModel(){
 		let page = createPage()
 		let nameInput = input(page, "NameInput")

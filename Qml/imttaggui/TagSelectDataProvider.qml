@@ -17,6 +17,7 @@ FilterableSelectGqlDataProvider {
 	id: tagSelectDataProviderRoot
 
 	collectionId: "Tags"
+	sortByField: "Name"
 	multiSelect: true
 
 	function getParameterValue(item, parameterId){

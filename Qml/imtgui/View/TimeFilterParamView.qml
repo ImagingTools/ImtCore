@@ -46,7 +46,7 @@ PopupView {
 			let beginDate = timeFilter.m_timeRange.m_begin;
 			let fromDate = new Date();
 			if (beginDate && beginDate !== ""){
-				fromDate = new Date(beginDate)
+				fromDate = root.dayFromText(beginDate)
 			}
 
 			fromDatePicker.setDate(fromDate);
@@ -55,7 +55,7 @@ PopupView {
 			
 			let toDate = new Date();
 			if (endDate && endDate !== ""){
-				toDate = new Date(endDate)
+				toDate = root.dayFromText(endDate)
 			}
 
 			toDatePicker.setDate(toDate);
@@ -71,6 +71,17 @@ PopupView {
 				break;
 			}
 		}
+	}
+
+	// The bounds are calendar days, as the server compares them: local midnight given as an instant
+	// would be another day in most time zones.
+	function dayToText(date){
+		return Qt.formatDate(date, "yyyy-MM-dd") + "T00:00:00.000Z"
+	}
+
+	function dayFromText(text){
+		let parts = text.split("T")[0].split("-")
+		return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
 	}
 
 	function setItemName(index, name){
@@ -121,16 +132,24 @@ PopupView {
 			root.addItem("Month", qsTr("Last Month"), "Last")
 			root.addItem("Year", qsTr("This Year"), "Current")
 			root.addItem("Year", qsTr("Last Year"), "Last")
+			// The filter may have been set before the presets existed
+			root.updateGui()
 		}
+	}
+
+	Shortcut {
+		sequence: "Escape"
+		enabled: root.escapeEnabled
+		onActivated: root.onBackgroundClicked()
 	}
 
 	Rectangle {
 		id: background;
 		anchors.fill: parent;
 		color: Style.baseColor;
-		radius: Style.buttonRadius;
+		radius: Style.radiusM;
 		border.width: 1;
-		border.color: Style.borderColor;
+		border.color: Style.inputBorderColor;
 	}
 	
 	MouseArea {
@@ -168,7 +187,7 @@ PopupView {
 				model: presetModel
 				delegate: Component {
 					PopupMenuDelegate {
-						height: visible ? Style.controlHeightM : 0
+						height: visible ? Style.controlHeightS + Style.spacingXS : 0
 						text: model.name;
 						highlighted: listView.currentIndex === model.index;
 						selected: mouseArea.containsMouse;
@@ -266,7 +285,7 @@ PopupView {
 							text: qsTr("Apply");
 							enabled: fromDateItem.visible;
 							onClicked: {
-								root.timeRangeChanged(fromDatePicker.selectedDate.toISOString(), toDatePicker.selectedDate.toISOString())
+								root.timeRangeChanged(root.dayToText(fromDatePicker.selectedDate), root.dayToText(toDatePicker.selectedDate))
 							}
 							
 							decorator: root.buttonDecorator;
@@ -299,10 +318,10 @@ PopupView {
 		
 		z: background.z-1
 		
-		horizontalOffset: 2;
+		horizontalOffset: 0;
 		verticalOffset: 2;
 		
-		radius: Style.radiusM;
+		radius: Style.radiusL;
 		color: Style.shadowColor;
 		
 		source: background;

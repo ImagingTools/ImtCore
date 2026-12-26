@@ -393,6 +393,7 @@ class Item extends QtObject {
     $flush(bits){
         if(this.$v[Item.VISIBLE]){
             this.$paint(bits)
+            if(bits & VISIBILITY) this.$restoreDomFocus()
             return
         }
         this.$deferred |= bits & ~VISIBILITY

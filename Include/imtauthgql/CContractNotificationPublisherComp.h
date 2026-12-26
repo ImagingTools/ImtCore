@@ -28,8 +28,8 @@ namespace imtauthgql
 /**
 	Tells the parties about their contracts.
 	Every change goes to the sessions of the parties (OnContractNotification); internal changes go only to group
-	members in the initiator's tenant and product. The views can then read the contract again,
-	and to the servers of the products (OnContractsChanged), so they drop the access they keep for their sessions.
+	members and to who may see the contracts, in the initiator's tenant, and to the users they address, in their
+	personal space. The views can then read the contract again, and to the servers of the products (OnContractsChanged), so they drop the access they keep for their sessions.
 	The events a party acts on go to the notification center of the user responsible for the contract there, or of
 	its owner (ContractNotificationPlan decides what is told and withdrawn).
 */
@@ -65,12 +65,11 @@ protected:
 
 private:
 	/**
-		Tell the subscribers of the organizations that the contract changed. Of an internal contract only the users of its
-		groups are told: the subscribers are looked up among them, not the users of the groups among the subscribers.
+		Tell the subscribers of the organizations that the contracts of the events changed: the subscriptions are passed twice,
+		whatever the number of the contracts. Of an internal contract only the users of its
+		groups and who may see the contracts are told: the subscribers are looked up among them, not the users of the groups among the subscribers.
 	*/
-	void PushChange(
-			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly) const;
+	void PushChanges(const QList<QVariantMap>& events) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**

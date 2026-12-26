@@ -61,6 +61,7 @@ Rectangle {
 					}
 
 					Text {
+						textFormat: Text.PlainText
 						text: ticketViewRoot.title
 						font.pixelSize: Style.fontSizeL
 						font.bold: true
@@ -129,6 +130,7 @@ Rectangle {
 						Text {
 							id: labelText
 							anchors.centerIn: parent
+							textFormat: Text.PlainText
 							text: modelData.name || ""
 							font.pixelSize: Style.fontSizeXS
 							color: Style.highlightedTextColor
@@ -151,6 +153,7 @@ Rectangle {
 					anchors.right: parent.right
 					anchors.top: parent.top
 					anchors.margins: Style.paddingM
+					textFormat: Text.PlainText
 					text: ticketViewRoot.description.length > 0
 						? ticketViewRoot.description
 						: qsTr("(No description provided)")
@@ -181,6 +184,7 @@ Rectangle {
 					spacing: Style.paddingL
 					Text { text: qsTr("Reporter:"); font.pixelSize: Style.fontSizeXS; color: Style.buttonInactiveTextColor; width: 100 }
 					Text {
+						textFormat: Text.PlainText
 						text: ticketViewRoot.reporterName || ticketViewRoot.reporterId || "—"
 						font.pixelSize: Style.fontSizeXS
 						color: Style.imagingToolsAccentColor
@@ -191,6 +195,7 @@ Rectangle {
 					spacing: Style.paddingL
 					Text { text: qsTr("Assignees:"); font.pixelSize: Style.fontSizeXS; color: Style.buttonInactiveTextColor; width: 100 }
 					Text {
+						textFormat: Text.PlainText
 						text: ticketViewRoot.assigneeName || (ticketViewRoot.assigneeIds.length > 0 ? ticketViewRoot.assigneeIds.join(", ") : "") || qsTr("No one assigned")
 						font.pixelSize: Style.fontSizeXS
 						color: Style.imagingToolsAccentColor
@@ -237,6 +242,7 @@ Rectangle {
 						Text {
 							id: tagText
 							anchors.centerIn: parent
+							textFormat: Text.PlainText
 							text: modelData
 							font.pixelSize: Style.fontSizeXS
 							color: Style.imagingToolsAccentColor

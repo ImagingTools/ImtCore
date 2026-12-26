@@ -38,6 +38,11 @@ FilterableSelectDataProvider {
 	property bool excludeSelected: true
 
 	/**
+	 * Field the items are sorted by, ascending; empty keeps the order of the server.
+	 */
+	property string sortByField: ""
+
+	/**
 	 * Host-supplied GroupFilter objects sent in viewParams.filterModel with every
 	 * request, so a picker can be scoped the same way as the collection behind it.
 	 */
@@ -126,6 +131,8 @@ FilterableSelectDataProvider {
 	property GqlSdlRequestSender getSelectableItemsRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtbaseFilterableSelectSdlCommandIds.s_getSelectableItems
+		// The answers are taken for the pending request, so an earlier one must not come through
+		dropOutdatedResponses: true
 		sdlObjectComp: Component {
 			GetSelectableItemsPayload {
 				onFinished: {
@@ -185,7 +192,11 @@ FilterableSelectDataProvider {
 		__filter.setTextFilter(filter || "")
 
 		var groupCount = root.__applyGroupFilters()
-		viewParams.m_filterModel = ((filter && filter !== "") || groupCount > 0) ? __filter : null
+		if (root.sortByField !== ""){
+			__filter.setSortingInfo(root.sortByField, "ASC")
+		}
+
+		viewParams.m_filterModel = ((filter && filter !== "") || groupCount > 0 || root.sortByField !== "") ? __filter : null
 
 		getSelectableItemsRequest.send(getSelectableItemsInput)
 	}

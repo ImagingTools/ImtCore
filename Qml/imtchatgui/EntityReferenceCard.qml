@@ -35,6 +35,7 @@ Rectangle {
 		}
 
 		Text {
+			textFormat: Text.PlainText
 			text: entityRefCardRoot.displayName || entityRefCardRoot.entityId
 			font.pixelSize: Style.fontSizeXS
 			color: Style.imagingToolsAccentColor
@@ -85,6 +86,7 @@ Rectangle {
 		}
 
 		Text {
+			textFormat: Text.PlainText
 			text: entityRefCardRoot.displayName || entityRefCardRoot.entityId
 			font.pixelSize: Style.fontSizeS
 			font.bold: true
@@ -95,6 +97,7 @@ Rectangle {
 
 		Text {
 			visible: entityRefCardRoot.previewData.length > 0
+			textFormat: Text.PlainText
 			text: entityRefCardRoot.previewData
 			font.pixelSize: Style.fontSizeXS
 			color: Style.buttonInactiveTextColor

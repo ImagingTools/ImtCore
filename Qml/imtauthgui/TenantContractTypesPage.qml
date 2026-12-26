@@ -21,7 +21,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Types of contracts")
 	createButtonText: qsTr("+ New type")
 	descriptionText: qsTr("A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.")
-	emptyText: qsTr("No types yet.")
+	emptyText: typesPage.filterText !== "" ? qsTr("No types match the filter") : qsTr("No types yet.")
 	deleteSingleTitle: qsTr("Archive type")
 	deleteMultipleTitle: qsTr("Archive types")
 
@@ -37,6 +37,8 @@ SimpleCollectionPage {
 
 	columnIds: ["name", "prefix", "term", "renewal", "origin", "state"]
 	columnNames: [qsTr("Name"), qsTr("Prefix"), qsTr("Term"), qsTr("Renewal"), qsTr("Owner"), qsTr("State")]
+	// The names of the types are long, the other columns are short
+	columnWidthPercents: [30, 14, 14, 14, 14, 14]
 
 	listModel: typesPage.__rows
 
@@ -111,14 +113,14 @@ SimpleCollectionPage {
 		}
 		var message = ids.length === 1 && itemTitle && itemTitle !== ""
 			? qsTr("Archive \"%1\"? The contracts of this type keep it; it is not offered for new contracts.").arg(itemTitle)
-			: qsTr("Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.").arg(ids.length)
+			: qsTr("Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.").arg(removable)
 		ModalDialogManager.showConfirmationDialog(typesPage.deleteSingleTitle, message, function(result) {
 			if (result === Enums.yes) {
 				typesPage.removeItems(ids)
 				if (typesPage.selectionManager)
 					typesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {

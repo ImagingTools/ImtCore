@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QSet>
 
 // ImtCore includes
@@ -225,9 +226,26 @@ QDateTime GetContractEffectiveStart(const IContractInfo& contract);
 QDateTime GetContractPeriodEnd(const IContractInfo& contract, const QDateTime& now);
 
 /**
+	The framework contract the contract is concluded under, as its reference names it. Empty without one.
+*/
+QByteArray GetFrameworkId(const IContractInfo& contract);
+
+/**
+	The time the party leaves or left the contract: by its own notice, or with the framework contract if that ends
+	before. Invalid while the party stays.
+*/
+QDateTime GetPartyLeaveTime(const IContractInfo::Party& party);
+
+/**
 	A party is bound by the contract at \c time: it signed and had not left yet.
 */
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time);
+
+/**
+	The time the contract ends for each of its parties as it is known at \c now: the party leaves, or the contract ends.
+	Invalid while no end is fixed. A replacement is no end: the new contract goes on for the parties.
+*/
+QHash<QByteArray, QDateTime> GetPartyEnds(const IContractInfo& contract, const QDateTime& now);
 
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now);
 

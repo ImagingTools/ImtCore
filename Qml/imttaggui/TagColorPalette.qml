@@ -20,18 +20,23 @@ Column {
 
 	readonly property bool isValid: tagColorPaletteRoot.isValidColor(tagColorPaletteRoot.color)
 
-	//! Tab order around the palette: swatches (arrow keys pick), hex field, "Random".
-	property Item previousItem: null
-	property Item nextItem: null
-	readonly property Item firstItem: swatchFlow
-	readonly property Item lastItem: randomButton
-
 	signal colorEdited(string color)
 
 	//! Enter in the hex field.
 	signal accepted()
 
 	spacing: Style.spacingM
+
+	// The text being typed keeps its form, e.g. "#1D76DB"
+	onColorChanged: {
+		if (tagColorPaletteRoot.normalizeColor(colorField.text) !== tagColorPaletteRoot.color){
+			colorField.text = tagColorPaletteRoot.color
+		}
+	}
+
+	Component.onCompleted: {
+		colorField.text = tagColorPaletteRoot.color
+	}
 
 	function isValidColor(value){
 		if (value.length !== 6){
@@ -47,12 +52,14 @@ Column {
 		return true
 	}
 
-	function setColor(value){
+	function normalizeColor(value){
 		var normalized = value.trim().toLowerCase()
-		if (normalized.charAt(0) === "#"){
-			normalized = normalized.substring(1)
-		}
 
+		return normalized.charAt(0) === "#" ? normalized.substring(1) : normalized
+	}
+
+	function setColor(value){
+		var normalized = tagColorPaletteRoot.normalizeColor(value)
 		tagColorPaletteRoot.color = normalized
 		tagColorPaletteRoot.colorEdited(normalized)
 	}
@@ -80,8 +87,8 @@ Column {
 		width: parent.width
 		spacing: Style.spacingS
 
-		KeyNavigation.tab: colorField
-		KeyNavigation.backtab: tagColorPaletteRoot.previousItem
+		// One Tab stop, the arrow keys pick a color
+		activeFocusOnTab: true
 
 		Keys.onLeftPressed: {
 			tagColorPaletteRoot.moveSelection(-1)
@@ -133,13 +140,9 @@ Column {
 			anchors.verticalCenter: parent.verticalCenter
 			width: Style.sizeHintXXS
 			placeHolderText: qsTr("Hex color")
-			text: tagColorPaletteRoot.color
 			maximumLength: 7
 
-			KeyNavigation.tab: randomButton
-			KeyNavigation.backtab: swatchFlow
-
-			onEditingFinished: {
+			onTextEdited: {
 				tagColorPaletteRoot.setColor(colorField.text)
 			}
 
@@ -155,12 +158,16 @@ Column {
 			anchors.verticalCenter: parent.verticalCenter
 			text: qsTr("Random")
 
-			KeyNavigation.tab: tagColorPaletteRoot.nextItem
-			KeyNavigation.backtab: colorField
-
 			onClicked: {
 				tagColorPaletteRoot.setRandomColor()
 			}
 		}
+	}
+
+	BaseText {
+		objectName: "TagColorError"
+		visible: !tagColorPaletteRoot.isValid
+		text: qsTr("Enter six digits from 0 to 9 or letters from a to f, for example 1d76db.")
+		color: Style.errorTextColor
 	}
 }

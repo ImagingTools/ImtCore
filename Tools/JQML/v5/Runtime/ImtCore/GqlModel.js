@@ -8,6 +8,7 @@ class GqlModel extends TreeItemModel {
         this.state = 'Loading'
         return post(this, query, headers, (status, text) => {
             this.responseContext = context === undefined ? null : context
+            this.httpStatus = status
             if(status === 401) this.state = 'Unauthorized'
             else if(status === 403) this.state = 'Forbidden'
             else if(this.createFromJson(text)){
@@ -33,6 +34,8 @@ for(let name of ['SetGlobalAccessToken', 'SetRefreshToken', 'SetProductId', 'Get
     GqlModel.prototype[name] = function(...args){ return GqlModel[name](...args) }
 }
 
-defineType(GqlModel)
+defineType(GqlModel, {
+    props: { httpStatus: 'int' },
+})
 
 module.exports = { GqlModel }

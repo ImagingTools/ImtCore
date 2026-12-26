@@ -77,6 +77,15 @@ TestCase {
 	}
 
 	Component {
+		id: dialogsComp
+
+		DialogManagerView {
+			width: 1200
+			height: 600
+		}
+	}
+
+	Component {
 		id: spyComp
 
 		SignalSpy {
@@ -179,6 +188,23 @@ TestCase {
 
 		compare(spy.count, 1)
 		compare(spy.signalArguments[0][0], 1)
+		compare(spy.signalArguments[0][1], "h1")
+	}
+
+	// The hidden headers are reached by the menu of the "..."
+	function test_collapsedHeaderIsOpenedByTheMenu(){
+		createTemporaryObject(dialogsComp, testCase.parent)
+		let header = createHeaders(["Organizations", "Acme Holding", "Members"])
+		header.width = 200
+		wait(50)
+		let spy = createTemporaryObject(spyComp, testCase, {"target": header, "signalName": "headerItemClicked"})
+
+		mouseClick(shownTexts(header)[0])
+		tryVerify(function(){ return ModalDialogManager.topItem })
+		ModalDialogManager.topItem.finished("1", 1)
+		tryCompare(ModalDialogManager, "count", 0)
+
+		compare(spy.count, 1)
 		compare(spy.signalArguments[0][1], "h1")
 	}
 }

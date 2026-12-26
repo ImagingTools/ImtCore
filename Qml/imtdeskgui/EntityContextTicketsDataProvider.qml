@@ -60,6 +60,8 @@ FilterableSelectDataProvider {
 	property GqlSdlRequestSender __request: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtdeskImtDeskSdlCommandIds.s_entityContextTickets
+		// The answers are taken for the pending request, so an earlier one must not come through
+		dropOutdatedResponses: true
 
 		sdlObjectComp: Component {
 			EntityContextTicketsPayload {

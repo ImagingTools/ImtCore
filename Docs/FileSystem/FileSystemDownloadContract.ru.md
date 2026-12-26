@@ -192,7 +192,7 @@ WebSocket-сервер (`CWebSocketServerComp`) слушает отдельны�
   `complete` вместо `stop`.
 - Доступ подписок с токеном сервер проверяет заново: при изменениях доступа и без них не реже чем раз в
   `MaxCheckInterval` (300 с, атрибут `CWebSocketServletComp`). Если сессия закончилась или права изменились, сервер
-  завершает подписку ошибкой с причиной в `extensions.code`: `Unauthorized`, `Forbidden`, `PermissionsChanged` или
+  завершает подписку ошибкой с причиной в `extensions.code`: `Unauthorized`, `SessionForbidden`, `Forbidden`, `PermissionsChanged` или
   `AuthorizationUnavailable`. Клиент входит заново и подписывается снова.
 
 ### 3.3 Права

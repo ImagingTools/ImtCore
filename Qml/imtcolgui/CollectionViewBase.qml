@@ -54,6 +54,8 @@ ViewBase {
 	
 	signal selectionChanged(var ids, var indexes);
 	signal checkedItemsChanged();
+	// The list could not be loaded, the user asks to load it again
+	signal retryRequested();
 	signal rightButtonMouseClicked(int mouseX, int mouseY);
 	signal doubleClicked(string id, int index);
 
@@ -164,7 +166,7 @@ ViewBase {
 			if (collectioFilter){
 				let sortingInfo = collectioFilter.getSortingInfo()
 				if (sortingInfo){
-					tableInternal.setSortingInfo(sortingInfo.m_fieldId, sortingInfo.m_sortingOrder)
+					tableInternal.changeSortingInfo(sortingInfo.m_fieldId, sortingInfo.m_sortingOrder)
 				}
 			}
 
@@ -182,6 +184,9 @@ ViewBase {
 			}
 
 			tableInternal.clearSortingInfo(beQuiet)
+			if (collectionViewBaseContainer.collectionFilter && tableInternal.currentHeaderId !== ""){
+				collectionViewBaseContainer.collectionFilter.setSortingInfo(tableInternal.currentHeaderId, tableInternal.currentSortOrder)
+			}
 		}
 	}
 	}
@@ -193,9 +198,13 @@ ViewBase {
 			let headerId = table.getHeaderId(i);
 			if (!table.tableViewParams.headerIsExists(headerId)){
 				table.tableViewParams.setHeaderSize(headerId, -1);
-				table.tableViewParams.setHeaderVisible(headerId, true);
+				table.tableViewParams.setHeaderVisible(headerId, !table.hiddenHeaderIds.includes(headerId));
 				table.tableViewParams.setHeaderOrder(headerId, i);
 			}
+		}
+
+		if (table.hiddenHeaderIds.length > 0){
+			table.updateWidthFromViewParams();
 		}
 	}
 	
@@ -460,7 +469,7 @@ ViewBase {
 				}
 
 				return emptyState.filtered
-					? qsTr("%1 filters are narrowing this list down.").arg(collectionViewBaseContainer.activeFilterCount)
+					? qsTr("Active filters: %1").arg(collectionViewBaseContainer.activeFilterCount)
 					: qsTr("Items added to this collection will show up here.")
 			}
 
@@ -493,6 +502,18 @@ ViewBase {
 				text: emptyState.getDescription();
 				color: Style.subtitleColor;
 				wrapMode: Text.WordWrap;
+			}
+
+			Button {
+				anchors.horizontalCenter: parent.horizontalCenter;
+
+				visible: emptyState.failed;
+				text: qsTr("Try again");
+				widthFromDecorator: true;
+
+				onClicked: {
+					collectionViewBaseContainer.retryRequested();
+				}
 			}
 
 			// Offered only when the filters are what emptied the list - the way

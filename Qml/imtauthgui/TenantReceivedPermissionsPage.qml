@@ -130,7 +130,7 @@ ViewBase {
 			BaseText {
 				width: parent.width
 				wrapMode: Text.WordWrap
-				text: qsTr("Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.")
+				text: qsTr("Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.")
 				font.pixelSize: Style.fontSizeS
 				color: Style.inactiveTextColor
 			}

@@ -123,13 +123,11 @@ Item {
 						font.bold: navColumn.isCurrent;
 					}
 					
-					MouseArea {
+					ClickArea {
 						id: navMouseArea;
 						
 						anchors.fill: parent;
-						
-						hoverEnabled: true;
-						cursorShape: Qt.PointingHandCursor;
+						radius: navItem.radius;
 						
 						onClicked: {
 							mainPanelRepeater.currentIndex = model.index
@@ -173,13 +171,10 @@ Item {
 							font.pixelSize: Style.fontSizeS;
 						}
 						
-						MouseArea {
+						ClickArea {
 							id: sectionMouseArea;
 							
 							anchors.fill: parent;
-							
-							hoverEnabled: true;
-							cursorShape: Qt.PointingHandCursor;
 							
 							onClicked: {
 								root.scrollToSection(index)

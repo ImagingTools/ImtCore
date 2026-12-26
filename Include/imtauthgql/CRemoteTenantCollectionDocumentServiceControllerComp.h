@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/ITenantManager.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/TenantCollectionDocumentService_fwd.h>
 
@@ -20,6 +21,7 @@ public:
 					sdl::V1_0::imtauth::CTenantCollectionDocumentServiceGqlHandlerCompBase> BaseClass;
 
 	I_BEGIN_COMPONENT(CRemoteTenantCollectionDocumentServiceControllerComp);
+		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "The organizations notified of a saved change: what the sessions of this server may do can change with it", false, "TenantManager");
 	I_END_COMPONENT;
 
 protected:
@@ -40,6 +42,16 @@ protected:
 				const sdl::V1_0::imtauth::CSetTenantPropertiesGqlRequest& setTenantPropertiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+private:
+	/**
+		Forwards a change of an organization; a saved one is notified by the organizations.
+		\param tenantId	Empty when the change may concern other organizations too.
+	*/
+	sdl::V1_0::imtbase::CDocumentOperationStatus SendOrganizationChange(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, QString& errorMessage) const;
+
+private:
+	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 };
 
 

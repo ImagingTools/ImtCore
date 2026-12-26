@@ -28,3 +28,4 @@ CREATE TABLE IF NOT EXISTS "Tickets"
     "InstalledProductId" TEXT
 );
 CREATE INDEX IF NOT EXISTS "IX_Tickets_ConversationId" ON "Tickets" ("ConversationId");
+CREATE INDEX IF NOT EXISTS "IX_Tickets_ReporterId" ON "Tickets" ("ReporterId");

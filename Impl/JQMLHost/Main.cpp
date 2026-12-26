@@ -28,6 +28,7 @@
 #include <imtqml/CRemoteFileController.h>
 #include <imtqml/CFileIO.h>
 #include <imtqml/CQmlProcess.h>
+#include <imtqml/CKeyboardFocus.h>
 #include <imtqml/CNetworkEventInterceptor.h>
 #include <imtqml/CDocumentServiceController.h>
 #include <imtqml/CDataModelController.h>
@@ -81,6 +82,7 @@ int main(int argc, char *argv[])
 	qmlRegisterSingletonInstance<imtqml::CNetworkEventInterceptor>(
 		"com.imtcore.imtqml", 1, 0, "NetworkEventInterceptor",
 		imtqml::CNetworkEventInterceptor::Instance());
+	qmlRegisterSingletonInstance<imtqml::CKeyboardFocus>("com.imtcore.imtqml", 1, 0, "KeyboardFocus", imtqml::CKeyboardFocus::Instance());
 	qmlRegisterType<imtqml::CDocumentServiceController>("com.imtcore.imtqml", 1, 0, "DocumentServiceController");
 	qmlRegisterType<imtqml::CDataModelController>  ("com.imtcore.imtqml", 1, 0, "DataModelController");
 

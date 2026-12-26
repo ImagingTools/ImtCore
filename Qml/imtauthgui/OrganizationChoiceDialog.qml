@@ -123,6 +123,8 @@ Dialog {
 
 			width: choiceDialog.width
 			height: choiceColumn.height + 2 * Style.marginXL
+			// The arrows choose a row here; with a search field they do it there
+			activeFocusOnTab: !searchField.visible
 
 			// The keyboard goes to the search, or to the list without one, once the dialog is shown
 			Component.onCompleted: {
@@ -177,8 +179,11 @@ Dialog {
 					wrapMode: Text.WordWrap
 				}
 
+				// The mark of a selected row is narrower than the row: it lines up with the texts around it
 				WorkspaceRow {
-					width: choiceColumn.width
+					id: personalRow
+					x: -Style.marginXS
+					width: choiceColumn.width + 2 * Style.marginXS
 					name: qsTr("Personal space")
 					detail: qsTr("My documents and contracts")
 					selected: choiceDialog.chosenTenantId === ""
@@ -198,6 +203,13 @@ Dialog {
 							choiceDialog.chosenTenantId = ""
 							choiceDialog.confirm()
 						}
+					}
+
+					FocusRing {
+						anchors.leftMargin: Style.marginXS
+						anchors.rightMargin: Style.marginXS
+						radius: Style.marginM
+						active: choiceContent.activeFocus && personalRow.selected
 					}
 				}
 
@@ -235,21 +247,16 @@ Dialog {
 					}
 				}
 
-				Rectangle {
-					width: parent.width
+				Item {
+					x: -Style.marginXS
+					width: choiceColumn.width + 2 * Style.marginXS
 					// Sized by the whole list, not by the rows the search leaves: the dialog never changes its height
-					height: Math.min(choiceDialog.organizations.length, choiceDialog.visibleRowCount, choiceDialog.rowsThatFit) * choiceDialog.rowHeight + 2
-					radius: Style.radiusM
-					color: Style.baseColor
-					border.width: 1
-					border.color: Style.borderColor
-					clip: true
+					height: Math.min(choiceDialog.organizations.length, choiceDialog.visibleRowCount, choiceDialog.rowsThatFit) * choiceDialog.rowHeight
 
 					ListView {
 						id: choiceList
 
 						anchors.fill: parent
-						anchors.margins: 1
 						clip: true
 						boundsBehavior: Flickable.StopAtBounds
 						model: choiceDialog.shownRows.slice(1)
@@ -282,6 +289,13 @@ Dialog {
 									choiceDialog.chosenTenantId = modelData.id
 									choiceDialog.confirm()
 								}
+							}
+
+							FocusRing {
+								anchors.leftMargin: Style.marginXS
+								anchors.rightMargin: Style.marginXS
+								radius: Style.marginM
+								active: choiceContent.activeFocus && choiceRow.selected
 							}
 						}
 					}

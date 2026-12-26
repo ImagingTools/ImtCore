@@ -8,8 +8,8 @@
 
 
 /**
-	Test of the answers of imtrest::CHttpFileControllerServletComp to an upload: the name of a file that exists already
-	is a text in the answer, not a part of the page.
+	Test of the answers of imtrest::CHttpFileControllerServletComp: the name of a file that exists already is a text in the
+	answer to an upload, not a part of the page; an uploaded page is saved by the browser, not opened as a page of the application.
 */
 class CHttpFileControllerServletTest: public QObject
 {
@@ -18,6 +18,9 @@ class CHttpFileControllerServletTest: public QObject
 private slots:
 	void NewFileIsStoredTest();
 	void NameOfAnExistingFileIsEscapedTest();
+	void UploadedPageIsNotShownInPlaceTest_data();
+	void UploadedPageIsNotShownInPlaceTest();
+	void AnswerForMissingFileIsNoDownloadTest();
 };
 
 

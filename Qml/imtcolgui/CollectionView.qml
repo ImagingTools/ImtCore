@@ -104,7 +104,7 @@ Item {
 	}
 	
 	Keys.onPressed: {
-		if (event.key === Qt.Key_Delete){
+		if (event.key === Qt.Key_Delete && root.visible){
 			container.commandsDelegate.commandHandle("Remove");
 		}
 	}
@@ -128,6 +128,32 @@ Item {
 	Component.onCompleted: {
 		registerFilter("ComplexFilter", root.collectionFilter)
 		registerFilter("DocumentFilter", root.documentCollectionFilter)
+		Events.subscribeEvent("ServerConnectionRestored", root.onServerConnectionRestored)
+	}
+
+	Component.onDestruction: {
+		Events.unSubscribeEvent("ServerConnectionRestored", root.onServerConnectionRestored)
+	}
+
+	// A page opened while the connection was lost has nothing to show yet
+	function onServerConnectionRestored(){
+		if (container.loadErrorMessage !== ""){
+			root.loadAgain()
+		}
+	}
+
+	// Loads what is missing: the commands, the columns and then the elements
+	function loadAgain(){
+		if (root.commandsController && root.commandsController.getCommandIds().length === 0){
+			root.commandsController.getCommands()
+		}
+
+		if (internal.headersReceived){
+			root.doUpdateGui()
+		}
+		else if (root.dataController){
+			root.dataController.updateModel()
+		}
 	}
 
 	onCollectionFilterChanged: {
@@ -583,6 +609,10 @@ Item {
 
 		onRightButtonMouseClicked: {
 			openPopupMenu(mouseX, mouseY);
+		}
+
+		onRetryRequested: {
+			root.loadAgain()
 		}
 		
 		onDoubleClicked: {

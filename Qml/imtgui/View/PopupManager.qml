@@ -81,6 +81,12 @@ QtObject {
 		}
 	}
 
+	function closeAllMessages(){
+		if (popupContainer){
+			popupContainer.clear()
+		}
+	}
+
 	function closeMessage(id){
 		if (!popupContainer){
 			return

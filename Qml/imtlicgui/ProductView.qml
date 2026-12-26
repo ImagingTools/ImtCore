@@ -27,13 +27,13 @@ ViewBase {
 	// product stores. A sub-feature id is only unique inside its own feature, so
 	// it travels next to that feature instead of being glued onto it.
 	property var optionalFeatures: []
-	property bool canEdit: false
+	property bool canEdit: PermissionsController.checkPermission("/ProductManagement/Edit/Change")
 	// Set when the page holds products of one category only: the category is not offered for editing.
 	property string fixedCategoryId: ""
 	// Page of the feature catalog: new features are created there.
 	property string featuresPageId: "Features"
 	property bool featureCatalogEmpty: false
-	property bool canCreateFeature: false
+	property bool canCreateFeature: PermissionsController.checkPermission("/FeatureManagement/Edit/Add")
 	// Part of the product this view works in; scopes its permission checks.
 	property string permissionPath: ""
 
@@ -64,8 +64,6 @@ ViewBase {
 	property var freedFeatureNames: []
 
 	Component.onCompleted: {
-		canEdit = PermissionsController.checkPermission("/ProductManagement/Edit/Change")
-		canCreateFeature = PermissionsController.checkPermission("/FeatureManagement/Edit/Add")
 		CachedFeatureCollection.updateModel()
 		CachedFeatureCollection.modelUpdated.connect(productViewContainer.onFeaturesChanged)
 		multiPageView.updatePages()
@@ -1019,6 +1017,8 @@ ViewBase {
 				Column {
 					id: bodyColumn
 					anchors.horizontalCenter: parent.horizontalCenter
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2
 					width: Math.min(parent.width, Style.contentWidthMax)
 					spacing: Style.marginXL
 
@@ -1448,7 +1448,7 @@ ViewBase {
 					? qsTr("The feature catalog is empty: create a feature, then add it to the product")
 					: qsTr("Use Add feature to build this product")
 				emptyActionText: productViewContainer.canCreateFeature ? qsTr("Create feature") : ""
-				idleHintText: qsTr("Select a feature to choose which of its parts this product includes")
+				idleHintText: qsTr("Select a feature to pick its parts")
 				selectedHintText: productViewContainer.featureIsRequired(productViewContainer.selectedRootFeatureId())
 					? qsTr("%1 needs this feature; remove it first to drop this one")
 						.arg(productViewContainer.requiredByNames(productViewContainer.selectedRootFeatureId()).join(", "))

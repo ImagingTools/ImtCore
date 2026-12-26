@@ -168,6 +168,11 @@ QString CComplexCollectionFilterConverter::ProcessColumn(const imtbase::IComplex
 			retVal = QStringLiteral("%1 %2 %3").arg(columnExpr, numericOperations[filter.filterOperation], filterValue);
 		}
 	}
+	else if (stringTypes.contains(filter.filterValue.typeId()) && filter.filterOperation == imtbase::IComplexCollectionFilter::FO_EQUAL_IGNORE_CASE){
+		const QString typeCast = sqlContext == SC_POSTGRES ? QStringLiteral("::text") : QString();
+
+		retVal = QStringLiteral(R"(lower(("%1")%2) = lower('%3'))").arg(filter.fieldId, typeCast, SqlEncode(filter.filterValue.toString()));
+	}
 	else if (stringTypes.contains(filter.filterValue.typeId()) && stringOperations.contains(filter.filterOperation)){
 		QString filterValue = SqlEncode(filter.filterValue.toString());
 

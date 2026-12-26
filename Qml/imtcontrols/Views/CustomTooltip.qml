@@ -10,7 +10,7 @@ ControlBase {
     decorator: Style.tooltipDecorator
 
     property string text: "";
-    property int textFormat: Text.AutoText;
+    property int textFormat: Text.PlainText;
 
 	property int componentWidth: Style.sizeHintXXS;
     property int tooltipWidth: customTooltip.fitToTextWidth ? forWidthText.width + 2.5*customTooltip.textMargin : Math.min(customTooltip.componentWidth, forWidthText.width + 2.5*customTooltip.textMargin);

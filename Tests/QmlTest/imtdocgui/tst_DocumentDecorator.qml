@@ -217,6 +217,35 @@ TestCase {
 		compare(document.service.calls, [["undo", "doc", 1], ["redo", "doc", 1]])
 	}
 
+	// The change sent just before is a step of its own: Undo waits until the document has it
+	function test_undoWaitsForTheUpdate(){
+		let document = openDocument("Name", false)
+		let controller = controllerOf(document.service)
+		controller.waitForUpdatesBeforeSave = true
+
+		document.views[0].doUpdateModel()
+		compare(controller.updateCount, 1)
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [])
+
+		controller.documentUpdated("doc")
+		compare(document.service.calls, [["undo", "doc", 1]])
+	}
+
+	function test_undoIsDroppedWhenTheUpdateFailed(){
+		let document = openDocument("Name", false)
+		let controller = controllerOf(document.service)
+		controller.waitForUpdatesBeforeSave = true
+
+		document.views[0].doUpdateModel()
+		document.views[0].commandActivated("Undo")
+		controller.updateDocumentFailed("doc", "refused")
+		compare(document.service.calls, [])
+
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [["undo", "doc", 1]])
+	}
+
 	function notifyChanged(service, sourceId, changeIds){
 		service.documentManagerChanged(EDocumentOperationEnum.s_documentChanged, "obj", "doc", "Name", sourceId, changeIds)
 	}
@@ -349,6 +378,29 @@ TestCase {
 		notifyChanged(service, "", ["name"])
 
 		compare(controller.requestCount, 3, "A view whose read failed is read again")
+	}
+
+	// The empty form is neither shown as the document nor sent to the server; it can be read again
+	function test_firstReadFailed(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		service.registerDocumentViewData(typeId, viewTypeId, viewComp, controllerComp)
+		service.handleDocumentOpened("doc", "obj", typeId, "Name", false, false)
+		let view = addView(service)
+		service.setDocumentIsLoading("doc", false)
+		let controller = controllerOf(service)
+
+		controller.updateRepresentationFailed("doc", "The server did not answer")
+		compare(view.loadError, "The server did not answer")
+		view.doUpdateModel()
+		compare(controller.updateCount, 0, "Nothing is sent")
+
+		view.reloadRequested()
+		compare(controller.requestCount, 2)
+		compare(view.loadError, "")
+
+		controller.respond()
+		controller.updateRepresentationFailed("doc", "Error")
+		compare(view.loadError, "", "A document that was read stays on the screen")
 	}
 
 	function test_notificationsForOtherDocumentsAreIgnored(){

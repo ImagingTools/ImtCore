@@ -320,6 +320,41 @@
         <source>Server</source>
         <translation>Server</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1 ist bei %2 nicht autorisiert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Dieser Server</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>dem Autorisierungsserver</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Anmeldung, Benutzer und Berechtigungen kommen von %1. Ein Administrator von %1 muss diesen Server dort auf der Seite „Server“ autorisieren. Die geöffneten Seiten bleiben, wie sie sind; danach arbeitet die Anwendung von selbst weiter.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Anmeldung, Benutzer und Berechtigungen kommen vom Autorisierungsserver. Dessen Administrator muss diesen Server dort auf der Seite „Server“ autorisieren. Die geöffneten Seiten bleiben, wie sie sind; danach arbeitet die Anwendung von selbst weiter.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Warten auf die Autorisierung...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Ihre Berechtigungen wurden geändert. Seiten und Befehle sind aktualisiert.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>
@@ -7374,8 +7409,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>An die E-Mail-Adresse des neuen Kontos wurde ein Code gesendet. Das Konto wird angelegt, sobald Sie ihn eingeben.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Der Code ist unterwegs an %1. Das Konto wird angelegt, sobald Sie ihn eingeben. Falls in einigen Minuten keine E-Mail ankommt, prüfen Sie die Adresse, senden Sie den Code erneut oder wenden Sie sich an den Administrator.</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -8824,8 +8859,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+132"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits. Bitte wählen Sie einen anderen Rollennamen.</translation>
     </message>
     <message>
         <location line="-78"/>
@@ -10036,8 +10071,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+12"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>%1 Filter schränken diese Liste ein.</translation>
+        <source>Active filters: %1</source>
+        <translation>Aktive Filter: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -24073,7 +24108,7 @@ Eingabe-ID: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation>Wer von unseren Mitgliedern die Berechtigungen erhält, die die Partner unter Verträgen erteilen. Ein Vertrag oder eine einzelne Zuteilung kann auf der Karte des Vertrags, Registerkarte Berechtigungen, eigene Gruppen wählen. Solange keine Gruppen gewählt sind, erhält sie niemand.</translation>
     </message>
     <message>

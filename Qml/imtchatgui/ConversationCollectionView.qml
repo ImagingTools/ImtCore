@@ -48,6 +48,7 @@ RemoteCollectionView {
 				DocumentRepresentationController {
 					id: root
 
+					waitForUpdatesBeforeSave: true
 					representationModel: ConversationData {}
 
 					function updateRepresentationFromDocument(){

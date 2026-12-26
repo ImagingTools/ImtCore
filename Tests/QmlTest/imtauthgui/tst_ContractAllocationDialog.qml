@@ -91,10 +91,11 @@ TestCase {
 		return null
 	}
 
-	function open(contractsClient) {
+	function open(contractsClient, partnerRoleIds, templateRoles) {
 		const tenantClient = createTemporaryObject(tenantClientComp, testCase)
 		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
-		ModalDialogManager.openDialog(dialogComp, {"partners": [{"tenantId": "p1", "tenantName": "Beta", "roleIds": []}],
+		ModalDialogManager.openDialog(dialogComp, {"partners": [{"tenantId": "p1", "tenantName": "Beta", "roleIds": partnerRoleIds || []}],
+			"templateRoles": templateRoles || [],
 			"tenantApiClient": tenantClient, "contractsApiClient": contractsClient, "tenantId": "org"})
 		let table = null
 		tryVerify(function() {
@@ -117,6 +118,28 @@ TestCase {
 		verify(table.__ids.indexOf("/Accounts/View") >= 0)
 		verify(table.__ids.indexOf("/Accounts/Edit") >= 0)
 		compare(table.__ids.indexOf("/Users/View"), -1, "A permission the server refuses is not offered")
+	}
+
+	// The permissions chosen one by one stay a choice beside the template of the role
+	function test_theOwnChoiceIsOffered() {
+		let isSource = function(item) { return item.name === "Permissions" && item.currentIndex !== undefined && item.model !== undefined }
+		const client = createTemporaryObject(contractsClientComp, testCase)
+		open(client)
+		let source = findItem(ModalDialogManager.activeView, isSource)
+		verify(source !== null)
+		compare(source.model.getItemsCount(), 1)
+		compare(source.currentIndex, 0)
+		compare(ModalDialogManager.topItem.contentItem.templateRoleId, "")
+		cleanup()
+
+		open(client, ["customer"], [{"roleId": "customer", "name": "Customer", "templatePermissionIds": ["/Accounts/View"]}])
+		source = findItem(ModalDialogManager.activeView, isSource)
+		compare(source.model.getItemsCount(), 2)
+		compare(ModalDialogManager.topItem.contentItem.templateRoleId, "customer")
+		compare(ModalDialogManager.topItem.contentItem.permissionIds.length, 1)
+		source.currentIndex = 1
+		compare(ModalDialogManager.topItem.contentItem.templateRoleId, "")
+		compare(ModalDialogManager.topItem.contentItem.permissionIds.length, 0)
 	}
 
 	function test_aFailedReadIsShown() {

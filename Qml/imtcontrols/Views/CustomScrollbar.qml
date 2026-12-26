@@ -34,7 +34,8 @@ Rectangle{
 
     property bool vertical: true;
 
-	property real minSize: secondSize;
+	// Long enough to be seen and caught in a list of thousands of rows
+	property real minSize: 3 * scrollContainer.secondSize;
 	property real secondSize: Style.controlHeightS;
 	// A pill rather than a barely-rounded block: at ten pixels across, a
 	// two-pixel radius reads as a square.

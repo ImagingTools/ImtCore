@@ -128,6 +128,7 @@ QtObject {
 
 	property GqlRequestSender itemsInfoModel: GqlRequestSender {
 		permissionPath: container.permissionPath
+		dropOutdatedResponses: true
 		requestType: 0; // Query
 		gqlCommandId: container.commandId;
 

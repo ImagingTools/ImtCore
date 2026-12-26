@@ -245,16 +245,21 @@ Item {
 	// Refills the "Selected only" table and the details panel.
 	function updateSelectedRows() {
 		if (root.selectedOnly) {
-			var ids = root.getCheckedIds(false)
+			// In the order of the tree and with its names, the path is shown in the details
+			var treeRows = root.getCheckedIds(false).map(function(id) { return root.__rowsByKey[id][0] })
+			treeRows.sort(function(a, b) { return a - b })
 			var rows = []
 			var filter = root.__filterText.toLowerCase()
-			for (var i = 0; i < ids.length; i++) {
-				if (filter !== "" && ids[i].toLowerCase().indexOf(filter) < 0)
+			for (var i = 0; i < treeRows.length; i++) {
+				var treeRow = treeRows[i]
+				var id = root.__keys[treeRow]
+				var groupRow = root.__groupRow[treeRow]
+				if (filter !== "" && root.__search[treeRow].indexOf(filter) < 0 && root.__search[groupRow].indexOf(filter) < 0 && id.toLowerCase().indexOf(filter) < 0)
 					continue
 				rows.push({
-					id: ids[i],
-					fullPath: ids[i],
-					badge: root.__rowBadge[root.__rowsByKey[ids[i]][0]]
+					id: id,
+					fullName: [root.__names[groupRow], root.__names[treeRow] || id].filter(function(name) { return name !== "" }).join(" / "),
+					badge: root.__rowBadge[treeRow]
 				})
 			}
 			root.__selectedRows = rows
@@ -671,7 +676,7 @@ Item {
 		var requirements = root.__requirements[key] || []
 		for (var i = 0; i < requirements.length; i++) {
 			if (root.__rowsByKey[requirements[i]])
-				requiredNames.push(requirements[i])
+				requiredNames.push(root.__names[root.__rowsByKey[requirements[i]][0]] || requirements[i])
 		}
 		details.requires = requiredNames.join(", ")
 	}
@@ -811,11 +816,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: root.readOnly ? Style.inactiveTextColor : Style.linkColor
 
-						MouseArea {
-							objectName: "MouseArea"
+						ClickArea {
 							anchors.fill: parent
-							hoverEnabled: true
-							cursorShape: root.readOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							enabled: !root.readOnly
 							onClicked: root.checkAll()
 						}
@@ -828,11 +831,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: root.readOnly ? Style.inactiveTextColor : Style.linkColor
 
-						MouseArea {
-							objectName: "MouseArea"
+						ClickArea {
 							anchors.fill: parent
-							hoverEnabled: true
-							cursorShape: root.readOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							enabled: !root.readOnly
 							onClicked: root.uncheckAll()
 						}
@@ -850,11 +851,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: Style.linkColor
 
-						MouseArea {
-							objectName: "MouseArea"
+						ClickArea {
 							anchors.fill: parent
-							hoverEnabled: true
-							cursorShape: Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							onClicked: root.expandAll()
 						}
 					}
@@ -866,11 +865,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: Style.linkColor
 
-						MouseArea {
-							objectName: "MouseArea"
+						ClickArea {
 							anchors.fill: parent
-							hoverEnabled: true
-							cursorShape: Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							onClicked: root.collapseAll()
 						}
 					}
@@ -929,36 +926,36 @@ Item {
 		id: selectedHeaders
 
 		Component.onCompleted: {
-			addHeader("fullPath", qsTr("Full path"), false, false)
+			addHeader("fullName", qsTr("Permission"), false, false)
 			selectedTable.headers = selectedHeaders
-			selectedTable.setColumnContentById("fullPath", selectedPathCellComp)
+			selectedTable.setColumnContentById("fullName", selectedNameCellComp)
 		}
 	}
 
-	// The path with its mark ("Inherited", "Required") on the right.
+	// The name with its mark ("Inherited", "Required") on the right.
 	Component {
-		id: selectedPathCellComp
+		id: selectedNameCellComp
 
 		TableCellDelegateBase {
-			id: selectedPathCell
+			id: selectedNameCell
 
-			readonly property var row: selectedPathCell.rowIndex >= 0 && selectedPathCell.rowIndex < root.__selectedRows.length
-				? root.__selectedRows[selectedPathCell.rowIndex] : null
+			readonly property var row: selectedNameCell.rowIndex >= 0 && selectedNameCell.rowIndex < root.__selectedRows.length
+				? root.__selectedRows[selectedNameCell.rowIndex] : null
 
 			Item {
 				anchors.fill: parent
 
 				BaseText {
-					objectName: "PermissionPath"
+					objectName: "PermissionName"
 					anchors.verticalCenter: parent.verticalCenter
 					anchors.left: parent.left
 					anchors.leftMargin: Style.marginM
 					anchors.right: selectedBadge.visible ? selectedBadge.left : parent.right
 					anchors.rightMargin: Style.marginM
-					text: selectedPathCell.row ? selectedPathCell.row.fullPath : ""
+					text: selectedNameCell.row ? selectedNameCell.row.fullName : ""
 					font.pixelSize: Style.fontSizeM
 					color: Style.textColor
-					elide: Text.ElideLeft
+					elide: Text.ElideRight
 				}
 
 				StatusBadge {
@@ -967,8 +964,8 @@ Item {
 					anchors.verticalCenter: parent.verticalCenter
 					anchors.right: parent.right
 					anchors.rightMargin: Style.marginM
-					visible: selectedPathCell.row !== null && selectedPathCell.row.badge !== ""
-					text: selectedPathCell.row ? selectedPathCell.row.badge : ""
+					visible: selectedNameCell.row !== null && selectedNameCell.row.badge !== ""
+					text: selectedNameCell.row ? selectedNameCell.row.badge : ""
 					textColor: Style.inactiveTextColor
 				}
 			}
@@ -1039,11 +1036,19 @@ Item {
 			cacheBuffer: root.rowHeight * 4
 			boundsBehavior: Flickable.StopAtBounds
 			focus: true
+			activeFocusOnTab: true
+			// Up and Down move the selected row
+			keyNavigationEnabled: false
 			model: visibleModel
 
 			Keys.onPressed: {
 				if (root.__handleKey(event))
 					event.accepted = true
+			}
+
+			FocusRing {
+				parent: listView
+				active: listView.activeFocus
 			}
 
 			delegate: Item {

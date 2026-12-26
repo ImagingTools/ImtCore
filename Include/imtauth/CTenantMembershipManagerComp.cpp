@@ -169,6 +169,61 @@ ITenantMembershipUniquePtr CTenantMembershipManagerComp::FindMembership(const QB
 }
 
 
+bool CTenantMembershipManagerComp::FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<ITenantMembershipUniquePtr>& memberships) const
+{
+	memberships.clear();
+	if (!m_membershipCollectionCompPtr.IsValid() || !m_membershipFactoryCompPtr.IsValid()){
+		SendErrorMessage(0, "Membership collection or factory not configured", "CTenantMembershipManagerComp");
+		return false;
+	}
+
+	if (tenantId.isEmpty()){
+		return true;
+	}
+
+	constexpr int s_portionSize = 200;
+	bool isRead = true;
+	for (qsizetype offset = 0; offset < userIds.size(); offset += s_portionSize){
+		CollectionSelection::FilterExpression users;
+		users.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+		const QByteArrayList portion = userIds.mid(offset, s_portionSize);
+		for (const QByteArray& userId : portion){
+			// A value of another type is an error of the column, not a user without a membership
+			if (imtbase::isValidUuid(userId)){
+				users.fieldFilters << CollectionSelection::FieldFilter("UserId", QString::fromUtf8(userId));
+			}
+		}
+
+		if (users.fieldFilters.isEmpty()){
+			continue;
+		}
+
+		CollectionSelection::FilterExpression selection;
+		selection.fieldFilters << CollectionSelection::FieldFilter("TenantId", QString::fromUtf8(tenantId));
+		selection.filterExpressions << users;
+		isRead = CollectionSelection::ReadObjects(*m_membershipCollectionCompPtr, selection, [&](const QByteArray& /*id*/, imtbase::IObjectCollection::DataPtr& dataPtr){
+			const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+			if (membershipPtr == nullptr){
+				return false;
+			}
+
+			if (membershipPtr->GetTenantId() == tenantId && portion.contains(membershipPtr->GetUserId())){
+				ITenantMembershipUniquePtr clonedMembership = m_membershipFactoryCompPtr.CreateInstance();
+				if (!clonedMembership.IsValid() || !clonedMembership->CopyFrom(*membershipPtr)){
+					return false;
+				}
+
+				memberships.push_back(std::move(clonedMembership));
+			}
+
+			return true;
+		}) && isRead;
+	}
+
+	return isRead;
+}
+
+
 QByteArray CTenantMembershipManagerComp::AddMembership(const QByteArray& userId, const QByteArray& tenantId)
 {
 	if (!m_membershipCollectionCompPtr.IsValid() || !m_membershipFactoryCompPtr.IsValid()){
@@ -380,7 +435,7 @@ bool CTenantMembershipManagerComp::CleanupTenantAssignedUserData(const QByteArra
 	}
 
 	QByteArray roleEntityType = m_roleBindingEntityTypeAttrPtr.IsValid() ? *m_roleBindingEntityTypeAttrPtr : QByteArrayLiteral("Roles");
-	QByteArray groupEntityType = m_groupBindingEntityTypeAttrPtr.IsValid() ? *m_groupBindingEntityTypeAttrPtr : QByteArrayLiteral("Groups");
+	QByteArray groupEntityType = m_groupBindingEntityTypeAttrPtr.IsValid() ? *m_groupBindingEntityTypeAttrPtr : QByteArrayLiteral("UserGroups");
 	QByteArrayList tenantRoleIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, roleEntityType);
 	QByteArrayList tenantGroupIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, groupEntityType);
 

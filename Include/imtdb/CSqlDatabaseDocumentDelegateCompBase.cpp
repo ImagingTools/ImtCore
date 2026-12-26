@@ -1177,7 +1177,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRevisionInfoQuery(
 
 		const QByteArray json = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
 
-		paramMap[s_operationDescriptionKey] = SqlEncode(json);
+		paramMap[s_operationDescriptionKey] = json;
 	}
 
 	QString revisionInfo = CreateJsonBuildObjectQuery(paramMap);
@@ -2394,22 +2394,21 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTextFilterQuery(
 
 	const bool isSQLite = IsSqliteDriver();
 
-	QString textFilter = collectionFilter.GetTextFilter();
+	const QString textFilter = collectionFilter.GetTextFilter();
 	if (textFilter.isEmpty()){
 		return true;
 	}
 
-	textFilter.replace('\'', QLatin1String("''"));
-	const QString likePattern = QStringLiteral("%%%1%%").arg(textFilter);
+	const QString likePattern = CreateContainsPattern(textFilter);
 
 	auto makeLikeCondition = [&](const QString& expression) -> QString
 	{
 		if (isSQLite){
-			return QStringLiteral("LOWER(%1) LIKE LOWER('%2')")
+			return QStringLiteral("LOWER(%1) LIKE LOWER('%2') ESCAPE '!'")
 				.arg(expression, likePattern);
 		}
 
-		return QStringLiteral("%1 ILIKE '%2'")
+		return QStringLiteral("%1 ILIKE '%2' ESCAPE '!'")
 			.arg(expression, likePattern);
 	};
 
