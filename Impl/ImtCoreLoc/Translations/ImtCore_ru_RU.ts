@@ -7553,8 +7553,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>На e-mail новой учётной записи отправлен код. Учётная запись будет создана после его ввода.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Код отправляется на %1. Учётная запись будет создана после его ввода. Если письмо не придёт в течение нескольких минут, проверьте адрес, отправьте код ещё раз или обратитесь к администратору.</translation>
     </message>
     <message>
         <location line="+14"/>

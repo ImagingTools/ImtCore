@@ -64,6 +64,7 @@ private slots:
 	void ForwardedRefusalKeepsItsCode();
 	void BridgeTellsTheAccessChangeBeforeItsMessage();
 	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void ForwardedStartIsConfirmedByTheServerBehind();
 	void EndedForChangedAccessStartsAgainAtOnce_data();
 	void EndedForChangedAccessStartsAgainAtOnce();
 	void ForwardedHttpRefusal_data();

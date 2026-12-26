@@ -43,6 +43,12 @@ bool CGqlPublisherCompBase::IsOpenFor(SubscriberKind subscriberKind, const imtgq
 }
 
 
+bool CGqlPublisherCompBase::IsStartConfirmedLater(const imtgql::CGqlRequest& /*gqlRequest*/) const
+{
+	return false;
+}
+
+
 bool CGqlPublisherCompBase::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,

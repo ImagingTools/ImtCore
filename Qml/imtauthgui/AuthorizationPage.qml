@@ -1139,7 +1139,8 @@ Rectangle {
 							objectName: "RegistrationCodeInput";
 							name: qsTr("Code");
 							placeHolderText: qsTr("Enter the code");
-							description: qsTr("A code was sent to the e-mail of the new account. The account is created when you enter it.");
+							// The letter is sent in the background: whether it went out is known only to the log of the server
+							description: qsTr("The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.").arg(confirmRegistrationDialog.userData ? confirmRegistrationDialog.userData.m_email : "");
 							refusalText: confirmRegistrationDialog.codeRefusal;
 
 							Component.onCompleted: {

@@ -7417,8 +7417,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>En kod skickades till det nya kontots e-postadress. Kontot skapas när du anger den.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Koden är på väg till %1. Kontot skapas när du anger den. Om inget mejl kommer inom några minuter, kontrollera adressen, skicka koden igen eller kontakta administratören.</translation>
     </message>
     <message>
         <location line="+14"/>

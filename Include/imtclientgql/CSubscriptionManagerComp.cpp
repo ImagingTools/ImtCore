@@ -238,6 +238,16 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 }
 
 
+IGqlSubscriptionClient::SubscriptionStatus CSubscriptionManagerComp::GetSubscriptionStatus(const QByteArray& subscriptionId) const
+{
+	QMutexLocker locker(&m_registeredClientsMutex);
+
+	const auto foundIt = m_registeredClients.constFind(subscriptionId);
+
+	return foundIt != m_registeredClients.constEnd() ? foundIt->m_status : IGqlSubscriptionClient::SS_UNKNOWN;
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CSubscriptionManagerComp::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)

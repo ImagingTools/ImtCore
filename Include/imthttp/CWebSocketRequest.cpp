@@ -230,6 +230,12 @@ void CWebSocketRequest::SetSubprotocol(const QString& subprotocol)
 }
 
 
+bool CWebSocketRequest::IsStartConfirmationExpected() const
+{
+	return m_type == MT_START && m_subprotocol != QStringLiteral("graphql-ws") && m_subprotocol != QStringLiteral("graphql-transport-ws");
+}
+
+
 void CWebSocketRequest::SetCommandId(const QByteArray& commandId)
 {
 	m_commandId = commandId;

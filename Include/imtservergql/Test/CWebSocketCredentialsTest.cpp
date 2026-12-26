@@ -266,12 +266,15 @@ public:
 	QByteArray recipientCommandId = "personal";
 	// A channel that declares no subscriber: closed where undeclared channels are denied
 	bool isDeclared = true;
+	// A forwarded channel: the server behind it confirms the start
+	bool isConfirmedLater = false;
 
 	bool IsRequestSupported(const imtgql::CGqlRequest&) const override { return true; }
 	bool IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const override
 	{
 		return isDeclared && (subscriberKind != SK_RECIPIENT || gqlRequest.GetCommandId() == recipientCommandId);
 	}
+	bool IsStartConfirmedLater(const imtgql::CGqlRequest&) const override { return isConfirmedLater; }
 	bool RegisterSubscription(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;
@@ -577,6 +580,11 @@ public:
 		clientPtr = nullptr;
 		return true;
 	}
+
+	imtclientgql::IGqlSubscriptionClient::SubscriptionStatus GetSubscriptionStatus(const QByteArray&) const override
+	{
+		return imtclientgql::IGqlSubscriptionClient::SS_IN_REGISTRATION;
+	}
 };
 
 
@@ -720,23 +728,28 @@ void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect_data()
 {
 	QTest::addColumn<QString>("type");
 	QTest::addColumn<QString>("subprotocol");
+	QTest::addColumn<bool>("isConfirmedLater");
 	QTest::addColumn<bool>("isAcknowledged");
 
-	QTest::newRow("imtcore-start") << "start" << "" << true;
-	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false;
-	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false;
-	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false;
+	QTest::newRow("imtcore-start") << "start" << "" << false << true;
+	QTest::newRow("imtcore-start of a forwarded channel") << "start" << "" << true << false;
+	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false << false;
+	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false << false;
+	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false << false;
 }
 
 
-// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent
+// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent.
+// A forwarded channel confirms the start itself
 void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect()
 {
 	QFETCH(QString, type);
 	QFETCH(QString, subprotocol);
+	QFETCH(bool, isConfirmedLater);
 	QFETCH(bool, isAcknowledged);
 
 	CSubscriptionFixture fixture;
+	fixture.controller->isConfirmedLater = isConfirmedLater;
 	QJsonObject message = QJsonDocument::fromJson(fixture.request.GetBody()).object();
 	message.insert("type", type);
 	fixture.request.SetBody(QJsonDocument(message).toJson());
@@ -2432,6 +2445,95 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 	QCOMPARE(transport->frames.size(), 4);
 	QCOMPARE(transport->frames.last().value("type").toString(), QString("stop"));
 	QCOMPARE(transport->frames.last().value("id").toString(), restartedUpstreamId);
+}
+
+
+void CWebSocketCredentialsTest::ForwardedStartIsConfirmedByTheServerBehind()
+{
+	// ImtCore#1393: a client told of its subscription too early loses the events of the server behind until that one knows it
+	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
+	engine->InitComponent();
+	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
+	manager->SetRef("SubscriptionSender", transport);
+	manager->SetRef("WebLoginStatus", transport);
+	manager->SetRef("ProtocolEngine", engine);
+	manager->InitComponent();
+
+	QByteArrayList sent;
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	dispatcher->onResponse = [&sent](const QByteArray& data){ sent << data; };
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<imtservergql::CPublisherSubscriberBridgeComp> bridge;
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnChanged"));
+	bridge->SetRef("SubscriptionManager", manager);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
+	imtgql::CGqlFieldObject field;
+	field.InsertField("id");
+	gqlRequest.AddField("data", field);
+	QVERIFY(bridge->IsStartConfirmedLater(gqlRequest));
+
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> starts;
+	const auto start = [&](const QByteArray& id, const QString& subprotocol = QString()){
+		starts.push_back(std::make_unique<imthttp::CWebSocketRequest>(*engine));
+		starts.back()->SetConnectionId("connection");
+		starts.back()->SetSubprotocol(subprotocol);
+		starts.back()->SetBody(R"({"id":")" + id + R"(","type":"start"})");
+		QString errorMessage;
+		return bridge->RegisterSubscription(id, gqlRequest, *starts.back(), errorMessage);
+	};
+	// The messages of the clients since the last call, as "type id"
+	const auto takeSent = [&sent](){
+		QStringList messages;
+		for (const QByteArray& data : std::as_const(sent)){
+			const QJsonObject message = QJsonDocument::fromJson(data.mid(data.indexOf('{'))).object();
+			messages << message.value("type").toString() + ' ' + message.value("id").toString();
+		}
+		sent.clear();
+		messages.sort();
+		return messages;
+	};
+
+	QVERIFY(start("first"));
+	QVERIFY(start("second"));
+	QVERIFY(start("standard", "graphql-transport-ws"));
+	QCOMPARE(transport->frames.size(), 1);
+	const QString upstreamId = transport->frames.first().value("id").toString();
+	QCOMPARE(takeSent(), QStringList());
+
+	const auto answer = [&](const QString& type){
+		imthttp::CWebSocketRequest message(*engine);
+		message.SetBody(QJsonDocument(QJsonObject{{"id", upstreamId}, {"type", type}, {"payload", QJsonArray{QJsonObject{{"message", "Refused"}}}}}).toJson(QJsonDocument::Compact));
+		manager->ProcessRequest(message);
+	};
+	answer("start_ack");
+	QCOMPARE(takeSent(), (QStringList{"start_ack first", "start_ack second"}));
+
+	// The server behind confirmed it already
+	QVERIFY(start("third"));
+	QCOMPARE(transport->frames.size(), 1);
+	QCOMPARE(takeSent(), QStringList{"start_ack third"});
+
+	// Confirmed again, e.g. after the connection to the server behind was restored: the clients know it
+	answer("start_ack");
+	QCOMPARE(takeSent(), QStringList());
+
+	answer("error");
+	QCOMPARE(takeSent(), (QStringList{"error first", "error second", "error standard", "error third"}));
+	QVERIFY(start("fourth"));
+	QCOMPARE(takeSent(), QStringList{"error fourth"});
+
+	// Taken after all, e.g. with renewed credentials of this server
+	answer("start_ack");
+	QCOMPARE(takeSent(), (QStringList{"start_ack first", "start_ack fourth", "start_ack second", "start_ack third"}));
+
+	for (const QByteArray& id : {"first", "second", "standard", "third", "fourth"}){
+		QVERIFY(bridge->UnregisterSubscription("connection", id));
+	}
 }
 
 

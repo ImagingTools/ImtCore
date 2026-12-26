@@ -14,7 +14,6 @@
 #include <imtbase/IObjectCollection.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
-#include <imthttp/IProtocolEngine.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -25,6 +24,12 @@ namespace imtservergql
 // public methods
 
 // reimplemented (imtgql::IGqlSubscriberController via CGqlPublisherCompBase)
+
+bool CPublisherSubscriberBridgeComp::IsStartConfirmedLater(const imtgql::CGqlRequest& /*gqlRequest*/) const
+{
+	return true;
+}
+
 
 bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
@@ -73,6 +78,7 @@ bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 		return false;
 	}
 
+	bool isEntered = false;
 	{
 		QMutexLocker bridgeLocker(&m_bridgeMutex);
 		QMutexLocker subscribersLocker(&m_mutex);
@@ -85,14 +91,35 @@ bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 				clientEntry.requestPtr = networkRequestPtr;
 				m_clientEntries.insert(clientSubscription, clientEntry);
 				m_upstreamToClientsMap[upstreamSubscriptionId].append(clientSubscription);
-				return true;
+				isEntered = true;
+				break;
 			}
 		}
 	}
 
-	m_subscriptionManagerCompPtr->UnregisterSubscription(upstreamSubscriptionId, *this);
-	errorMessage = QStringLiteral("Client subscription closed during upstream registration");
-	return false;
+	if (!isEntered){
+		m_subscriptionManagerCompPtr->UnregisterSubscription(upstreamSubscriptionId, *this);
+		errorMessage = QStringLiteral("Client subscription closed during upstream registration");
+		return false;
+	}
+
+	// The upstream subscription can be shared or answered already: its status was told before the client was entered.
+	// Asked without the lock, which the manager must not wait for; an answer coming meanwhile finds the client entered
+	const SubscriptionStatus upstreamStatus = m_subscriptionManagerCompPtr->GetSubscriptionStatus(upstreamSubscriptionId);
+	if (upstreamStatus == SS_REGISTERED || upstreamStatus == SS_REFUSED){
+		QMutexLocker bridgeLocker(&m_bridgeMutex);
+		const auto it = m_clientEntries.find(clientSubscription);
+		if (it != m_clientEntries.end() && it->requestPtr == networkRequestPtr && it->toldStatus == SS_IN_REGISTRATION){
+			if (upstreamStatus == SS_REGISTERED){
+				ConfirmStart(subscriptionId, *it);
+			}
+			else{
+				RefuseSubscription(subscriptionId, *it, QString());
+			}
+		}
+	}
+
+	return true;
 }
 
 
@@ -199,44 +226,24 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 			const SubscriptionStatus& status,
 			const QString& message)
 {
-	if (status != SS_REFUSED || !m_requestManagerCompPtr.IsValid()){
+	if (status != SS_REGISTERED && status != SS_REFUSED){
 		return;
 	}
 
-	// The reason of the server behind goes on: the client tells a retry from a refusal by it
-	QJsonObject extensions;
-	extensions["type"] = QStringLiteral("Warning");
-	const QJsonArray errors = QJsonDocument::fromJson(message.toUtf8()).object().value("payload").toArray();
-	QString code = errors.isEmpty() ? QString() : errors.first().toObject().value("extensions").toObject().value("code").toString();
-	// The session refused there is the one of this server, not the one of the client
-	if (code == QString::fromUtf8(s_subscriptionSessionForbiddenCode)){
-		code = QString::fromUtf8(s_subscriptionForbiddenCode);
-	}
-	if (!code.isEmpty()){
-		extensions["code"] = code;
-	}
-	const QByteArray extensionsJson = QJsonDocument(extensions).toJson(QJsonDocument::Compact);
-
 	QMutexLocker bridgeLocker(&m_bridgeMutex);
 
-	// The clients were told the subscription is made: without this they wait for events that never come
 	for (const ClientSubscription& client : m_upstreamToClientsMap.value(subscriptionId)){
-		const auto it = m_clientEntries.constFind(client);
-		if (it == m_clientEntries.cend()){
+		const auto it = m_clientEntries.find(client);
+		if (it == m_clientEntries.end()){
 			continue;
 		}
 
-		const imthttp::IRequest& networkRequest = *it->requestPtr;
-		const QByteArray body = QStringLiteral(R"({"id": "%1","type": "error","payload": [{"message": "The server behind this one refused the subscription","extensions": %2}]})")
-					.arg(QString::fromUtf8(client.second), QString::fromUtf8(extensionsJson)).toUtf8();
-
-		imthttp::ConstResponsePtr responsePtr(networkRequest.GetProtocolEngine().CreateResponse(
-					networkRequest,
-					imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
-					body,
-					QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
-		if (responsePtr.IsValid()){
-			m_requestManagerCompPtr->SendResponse(networkRequest.GetRequestId(), responsePtr);
+		if (status == SS_REFUSED){
+			RefuseSubscription(client.second, *it, message);
+		}
+		else if (it->toldStatus != SS_REGISTERED){
+			// Also after a refusal: the server behind took the subscription again, e.g. with renewed credentials of this server
+			ConfirmStart(client.second, *it);
 		}
 	}
 }
@@ -265,6 +272,65 @@ void CPublisherSubscriberBridgeComp::NotifyAccessChanged(const QByteArray& upstr
 		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
 		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, userId);
 		istd::CChangeNotifier changeNotifier(this, &changeSet);
+	}
+}
+
+
+void CPublisherSubscriberBridgeComp::ConfirmStart(const QByteArray& subscriptionId, ClientEntry& clientEntry) const
+{
+	clientEntry.toldStatus = SS_REGISTERED;
+
+	const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(clientEntry.requestPtr);
+	if (webSocketRequestPtr == nullptr || !webSocketRequestPtr->IsStartConfirmationExpected()){
+		return;
+	}
+
+	SendToClient(clientEntry, imthttp::IProtocolEngine::SC_OK,
+				QStringLiteral(R"({"type": "start_ack","id": "%1"})").arg(QString::fromUtf8(subscriptionId)).toUtf8());
+}
+
+
+void CPublisherSubscriberBridgeComp::RefuseSubscription(const QByteArray& subscriptionId, ClientEntry& clientEntry, const QString& message) const
+{
+	clientEntry.toldStatus = SS_REFUSED;
+
+	// The reason of the server behind goes on: the client tells a retry from a refusal by it
+	QJsonObject extensions;
+	extensions["type"] = QStringLiteral("Warning");
+	const QJsonArray errors = QJsonDocument::fromJson(message.toUtf8()).object().value("payload").toArray();
+	QString code = errors.isEmpty() ? QString() : errors.first().toObject().value("extensions").toObject().value("code").toString();
+	// The session refused there is the one of this server, not the one of the client
+	if (code == QString::fromUtf8(s_subscriptionSessionForbiddenCode)){
+		code = QString::fromUtf8(s_subscriptionForbiddenCode);
+	}
+	if (!code.isEmpty()){
+		extensions["code"] = code;
+	}
+
+	// Without this the client waits for events that never come
+	SendToClient(clientEntry, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
+				QStringLiteral(R"({"id": "%1","type": "error","payload": [{"message": "The server behind this one refused the subscription","extensions": %2}]})")
+							.arg(QString::fromUtf8(subscriptionId), QString::fromUtf8(QJsonDocument(extensions).toJson(QJsonDocument::Compact))).toUtf8());
+}
+
+
+void CPublisherSubscriberBridgeComp::SendToClient(
+			const ClientEntry& clientEntry,
+			imthttp::IProtocolEngine::StatusCode statusCode,
+			const QByteArray& body) const
+{
+	if (!m_requestManagerCompPtr.IsValid()){
+		return;
+	}
+
+	const imthttp::IRequest& networkRequest = *clientEntry.requestPtr;
+	imthttp::ConstResponsePtr responsePtr(networkRequest.GetProtocolEngine().CreateResponse(
+				networkRequest,
+				statusCode,
+				body,
+				QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
+	if (responsePtr.IsValid()){
+		m_requestManagerCompPtr->SendResponse(networkRequest.GetRequestId(), responsePtr);
 	}
 }
 

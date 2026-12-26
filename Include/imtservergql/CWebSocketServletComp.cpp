@@ -362,10 +362,8 @@ imthttp::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imth
 				webSocketRequestPtr->RegisterRequestEventHandler(const_cast<CWebSocketServletComp*>(this));
 			}
 
-			// Only the dialect of the ImtCore clients (no subprotocol) confirms a start: graphql-ws and graphql-transport-ws answer only a refusal
-			const QString subprotocol = webSocketRequest->GetSubprotocol();
-			const bool isStandardDialect = subprotocol == QStringLiteral("graphql-ws") || subprotocol == QStringLiteral("graphql-transport-ws");
-			if (webSocketRequest->GetMethodType() == imthttp::CWebSocketRequest::MT_START && !isStandardDialect){
+			// A channel forwarded to another server confirms the start itself, when that server knows the subscription
+			if (webSocketRequest->IsStartConfirmationExpected() && !subscriberControllerPtr->IsStartConfirmedLater(gqlRequest)){
 				return CreateDataResponse(QStringLiteral(R"({"type": "start_ack","id": "%1"})").arg(QString::fromUtf8(subscriptionId)).toUtf8(), request);
 			}
 

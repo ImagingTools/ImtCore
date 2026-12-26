@@ -294,6 +294,7 @@ public:
 
 	bool IsRequestSupported(const imtgql::CGqlRequest&) const override { return true; }
 	bool IsOpenFor(SubscriberKind, const imtgql::CGqlRequest&) const override { return true; }
+	bool IsStartConfirmedLater(const imtgql::CGqlRequest&) const override { return false; }
 	bool RegisterSubscription(const QByteArray&, const imtgql::CGqlRequest&, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;

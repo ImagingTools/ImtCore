@@ -7409,8 +7409,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>An die E-Mail-Adresse des neuen Kontos wurde ein Code gesendet. Das Konto wird angelegt, sobald Sie ihn eingeben.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Der Code ist unterwegs an %1. Das Konto wird angelegt, sobald Sie ihn eingeben. Falls in einigen Minuten keine E-Mail ankommt, prüfen Sie die Adresse, senden Sie den Code erneut oder wenden Sie sich an den Administrator.</translation>
     </message>
     <message>
         <location line="+14"/>

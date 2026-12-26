@@ -3946,8 +3946,8 @@
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>Жаңа тіркелгінің электрондық поштасына код жіберілді. Тіркелгі сіз кодты енгізгеннен кейін жасалады.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Код %1 мекенжайына жіберілуде. Тіркелгі сіз кодты енгізгеннен кейін жасалады. Хат бірнеше минут ішінде келмесе, мекенжайды тексеріңіз, кодты қайта жіберіңіз немесе әкімшіге хабарласыңыз.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
