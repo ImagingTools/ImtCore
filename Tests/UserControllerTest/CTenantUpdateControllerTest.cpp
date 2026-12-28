@@ -20,6 +20,7 @@
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtbase/CObjectCollectionBase.h>
+#include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/IDocumentService.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
@@ -358,6 +359,7 @@ public:
 
 	imtauth::CIdentifiableTenantInfo m_tenant;
 	int m_saveCount = 0;
+	bool m_rejectChange = false;
 
 	virtual QByteArray BeginDocumentTask(TaskType taskType, const TaskParams& /*params*/, Error* /*errorPtr*/ = nullptr) override
 	{
@@ -380,7 +382,7 @@ public:
 	}
 	virtual OperationStatus SetDocumentData(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, const istd::IChangeable& document) override
 	{
-		return m_tenant.CopyFrom(document) ? OS_OK : OS_FAILED;
+		return !m_rejectChange && m_tenant.CopyFrom(document) ? OS_OK : OS_FAILED;
 	}
 	virtual OperationStatus ExecuteDocumentMethod(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, const imtdoc::CDocumentMethod& /*method*/) override { return OS_FAILED; }
 	virtual OperationStatus GetDocumentUndoManager(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, idoc::IUndoManager*& /*undoManagerPtr*/) const override { return OS_FAILED; }
@@ -401,6 +403,31 @@ class CTestTenantDocumentServiceComp: public imtauthgql::CTenantCollectionDocume
 {
 public:
 	using imtauthgql::CTenantCollectionDocumentServiceComp::OnUpdateTenantFromRepresentation;
+	using imtauthgql::CTenantCollectionDocumentServiceComp::ProcessEvent;
+};
+
+
+class CTestStandardRoleManagerComp: public icomp::CComponentBase, virtual public imtauth::IStandardRoleManager
+{
+public:
+	using BaseClass = icomp::CComponentBase;
+
+	I_BEGIN_COMPONENT(CTestStandardRoleManagerComp);
+		I_REGISTER_INTERFACE(imtauth::IStandardRoleManager);
+	I_END_COMPONENT;
+
+	mutable QByteArray m_productId;
+	mutable QList<bool> m_chosenScopes;
+
+	virtual bool SetUpOrganization(const QByteArray&, const QByteArray& productId, const QByteArray&, bool arePermissionsChosen) const override
+	{
+		m_productId = productId;
+		m_chosenScopes.append(arePermissionsChosen);
+
+		return true;
+	}
+	virtual bool AddDefaultRoles(const QByteArray&, imtauth::IUserInfo&) const override { return false; }
+	virtual QByteArray EnsureRootOrganization(const QByteArray&) const override { return {}; }
 };
 
 
@@ -851,6 +878,66 @@ void CTenantUpdateControllerTest::testDocument_StoredOrganizationKeepsItsCreator
 	QCOMPARE(documents->m_tenant.GetCreatorId(), s_annaId);
 	QCOMPARE(documents->m_tenant.GetOwnerId(), s_annaId);
 	QCOMPARE(documents->m_tenant.GetTenantPermissions(), QByteArrayList({"/Product/View"}));
+}
+
+
+void CTenantUpdateControllerTest::testDocument_OnlyAcceptedEditsChooseTheInitialScope()
+{
+	CFixture fixture;
+	icomp::TSimSharedComponentPtr<CTestDocumentServiceComp> documents;
+	icomp::TSimSharedComponentPtr<CTestStandardRoleManagerComp> roles;
+	icomp::TSimSharedComponentPtr<CTestTenantDocumentServiceComp> service;
+	documents->InitComponent();
+	roles->InitComponent();
+	service->SetRef("CollectionDocumentService", documents);
+	service->SetRef("UserCollection", fixture.users);
+	service->SetRef("TenantManager", fixture.tenants);
+	service->SetRef("StandardRoleManager", roles);
+	service->InitComponent();
+
+	auto update = [&](const QByteArray& productId, bool chooseEmptyScope){
+		sdlauth::CTenantData tenant;
+		tenant.name = QStringLiteral("New organization");
+		if (chooseEmptyScope){
+			tenant.tenantPermissions.Emplace().FromList(QByteArrayList());
+		}
+		sdlauth::CUpdateTenantFromRepresentationInput input;
+		input.documentId = QByteArrayLiteral("document");
+		input.tenant = tenant;
+		imtgql::CGqlParamObject inputObject;
+		if (!input.WriteToGraphQlObject(inputObject)){
+			return false;
+		}
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(sdlauth::CUpdateTenantFromRepresentationGqlRequest::GetCommandId());
+		request.AddParam("input", inputObject);
+		imtgql::IGqlContextSharedPtr contextPtr = fixture.MakeContext(s_annaId);
+		contextPtr->SetProductId(productId);
+		request.SetGqlContext(contextPtr);
+		QString errorMessage;
+		const auto status = service->OnUpdateTenantFromRepresentation(
+					sdlauth::CUpdateTenantFromRepresentationGqlRequest(request, false), request, errorMessage);
+
+		return status.status && *status.status == sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
+	};
+
+	imtdoc::CDocumentSavedEvent saved("workspace", "document", "Tenant", QString(), s_alphaId, false);
+	QVERIFY(update("First", false));
+	documents->m_rejectChange = true;
+	QVERIFY(!update("Rejected", true));
+	documents->m_rejectChange = false;
+	QVERIFY(service->ProcessEvent(&saved));
+	QCOMPARE(roles->m_productId, QByteArrayLiteral("First"));
+	QCOMPARE(roles->m_chosenScopes, QList<bool>({false}));
+
+	documents->m_tenant.ResetData();
+	QVERIFY(update("Second", true));
+	QVERIFY(update("Second", false));
+	imtdoc::CDocumentSavedEvent secondSave("workspace", "document", "Tenant", QString(), s_betaId, false);
+	QVERIFY(service->ProcessEvent(&secondSave));
+	QCOMPARE(roles->m_productId, QByteArrayLiteral("Second"));
+	QCOMPARE(roles->m_chosenScopes, QList<bool>({false, true}));
 }
 
 

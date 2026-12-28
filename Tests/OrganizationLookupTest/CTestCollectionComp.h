@@ -271,6 +271,11 @@ public:
 		m_isReadable = isReadable;
 	}
 
+	void SetUnreadableEntity(const QByteArray& entityId)
+	{
+		m_unreadableEntityId = entityId;
+	}
+
 	// reimplemented (imtauth::ITenantEntityBindingManager)
 	virtual bool AddBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId) override
 	{
@@ -309,10 +314,10 @@ public:
 	virtual bool HasBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr = nullptr) const override
 	{
 		if (isReadPtr != nullptr){
-			*isReadPtr = m_isReadable;
+			*isReadPtr = m_isReadable && entityId != m_unreadableEntityId;
 		}
 
-		return m_isReadable && m_bindings.contains(QByteArrayList({tenantId, entityType, entityId}));
+		return m_isReadable && entityId != m_unreadableEntityId && m_bindings.contains(QByteArrayList({tenantId, entityType, entityId}));
 	}
 
 	virtual QByteArrayList GetEntityIds(const QByteArray& tenantId, const QByteArray& entityType) const override
@@ -350,6 +355,7 @@ public:
 
 private:
 	QList<QByteArrayList> m_bindings;
+	QByteArray m_unreadableEntityId;
 	bool m_isReadable = true;
 };
 

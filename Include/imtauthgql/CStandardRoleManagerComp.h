@@ -91,7 +91,6 @@ private:
 		\return False if the storage could not be read. A product without templates is read with an empty set.
 	*/
 	bool ReadPublishedProduct(const QByteArray& productId, PublishedProduct& product) const;
-	QList<PublishedProduct> ReadProductsWithDefaultRole() const;
 
 	/**
 		Read the templates of a snapshot. Permissions that are neither in the tree of the product nor in the one of this server are left out.
@@ -104,7 +103,8 @@ private:
 	bool CreateRoles(
 				const imtauth::ITenantInfo& tenant,
 				const PublishedProduct& product,
-				const QByteArray& languageId) const;
+				const QByteArray& languageId,
+				bool isRootTenant) const;
 
 	static QByteArray CalculateRootTenantId(const QByteArray& productId);
 	static QByteArray CalculateRoleUuid(const QByteArray& tenantId, const QByteArray& productId, const QByteArray& roleId);

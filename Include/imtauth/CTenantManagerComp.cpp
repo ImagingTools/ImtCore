@@ -564,8 +564,10 @@ bool CTenantManagerComp::EnsureRootTenant(
 
 	// A storage that could not be read says nothing about its organizations: nothing is created then
 	bool isRead = false;
-	if (GetTenant(tenantId, &isRead).IsValid()){
-		return true;
+	const ITenantInfoUniquePtr existingPtr = GetTenant(tenantId, &isRead);
+	if (existingPtr.IsValid()){
+		// A partner may have been created with a supplied ID. It is never the root of a product.
+		return existingPtr->GetParentTenantId().isEmpty() && existingPtr->GetCreatorTenantId().isEmpty();
 	}
 
 	if (!isRead){

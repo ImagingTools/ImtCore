@@ -12,6 +12,10 @@ namespace imtauth
 {
 
 
+/// Additional tenant binding of the role chosen at creation. Its ordinary "Roles" binding still determines ownership.
+inline const QByteArray s_defaultRoleEntityType = QByteArrayLiteral("OrganizationDefaultRoles");
+
+
 /**
 	Name of a template in one language.
 */

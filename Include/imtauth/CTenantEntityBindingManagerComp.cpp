@@ -161,7 +161,7 @@ QByteArrayList CTenantEntityBindingManagerComp::GetEntityIds(const QByteArray& t
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (m_bindingsCollectionCompPtr->GetObjectData(bindingId, dataPtr)){
 			const ITenantEntityBinding* bindingPtr = dynamic_cast<const ITenantEntityBinding*>(dataPtr.GetPtr());
-			if (bindingPtr != nullptr){
+			if (bindingPtr != nullptr && bindingPtr->GetTenantId() == tenantId && bindingPtr->GetEntityType() == entityType){
 				entityIds.append(bindingPtr->GetEntityId());
 			}
 		}

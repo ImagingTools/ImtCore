@@ -263,8 +263,10 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 
 	// availableRoles will be provided by the client-side RoleCollectionDataProvider
 
-	// Tenant-scoped permissions (selected subset of product permissions)
-	response.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	// A new document is sent back by the editor in full. Leave the field absent until a scope was chosen.
+	if (!tenantId.isEmpty() || !tenantPtr->GetTenantPermissions().isEmpty() || !m_standardRoleManagerCompPtr.IsValid()){
+		response.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	}
 
 	// Hierarchy fields
 	const QByteArray parentTenantId = tenantId.isEmpty() ? contextTenantId : tenantPtr->GetParentTenantId();
@@ -432,9 +434,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	if (isNewTenant){
 		tenantPtr->SetParentTenantId(contextTenantId);
-
-		QMutexLocker locker(&m_newTenantContextsMutex);
-		m_newTenantContexts.insert(documentId, {imtgql::GetRequestProductId(gqlRequest), imtgql::GetRequestLanguageId(gqlRequest)});
 	}
 
 	bool hasPermissionsChange = false;
@@ -468,6 +467,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	if (!CommitTenantDocument(workspaceId, documentId, *documentPtr, gqlRequest, errorMessage)){
 		return response;
+	}
+
+	if (isNewTenant && m_standardRoleManagerCompPtr.IsValid()){
+		// Only accepted edits count. Clearing the last permission is also an explicit choice.
+		QMutexLocker locker(&m_newTenantContextsMutex);
+		NewTenantContext& context = m_newTenantContexts[documentId];
+		context.productId = imtgql::GetRequestProductId(gqlRequest);
+		context.languageId = imtgql::GetRequestLanguageId(gqlRequest);
+		context.arePermissionsChosen = context.arePermissionsChosen || tenantData.tenantPermissions.has_value();
 	}
 
 	// A new organization has no audit log yet: its ID is given by the save
@@ -692,7 +700,7 @@ bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 								objectId,
 								context.productId,
 								context.languageId,
-								!documentTicketPtr->GetTenantPermissions().isEmpty());
+								context.arePermissionsChosen || !documentTicketPtr->GetTenantPermissions().isEmpty());
 				}
 			}
 		}

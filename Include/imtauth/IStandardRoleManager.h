@@ -41,7 +41,8 @@ public:
 				bool arePermissionsChosen) const = 0;
 
 	/**
-		Add the default roles of the products to a member who holds no role of the organization, neither directly nor through a group.
+		Add the default roles chosen at creation to an active member who holds no role of the organization, neither directly
+		nor through a group. The user must carry the stored object UUID. The owner receives no default role.
 		\return True if the user was changed; the caller stores it.
 	*/
 	virtual bool AddDefaultRoles(const QByteArray& tenantId, IUserInfo& user) const = 0;

@@ -20,6 +20,7 @@
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CRole.h>
+#include <imtauth/CTenantEntityBinding.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CTenantMembership.h>
@@ -273,6 +274,10 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 
 istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByteArray& typeId) const
 {
+	if (typeId == "TenantEntityBinding"){
+		return new imtauth::CIdentifiableTenantEntityBinding;
+	}
+
 	if (typeId == "Contract"){ return new imtauth::CIdentifiableContractInfo; }
 	if (typeId == "ContractEvent"){ return new imtauth::CIdentifiableContractEventInfo; }
 	if (typeId == "ContractType"){ return new imtauth::CIdentifiableContractTypeInfo; }

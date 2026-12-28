@@ -17,6 +17,7 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/TenantEvents.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/IIdentifiable.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ProductPermissionCatalog.h>
 
 
@@ -78,7 +79,17 @@ bool CStandardRoleManagerComp::SetUpOrganization(
 
 		const QByteArray parentTenantId = tenantPtr->GetParentTenantId();
 		if (!parentTenantId.isEmpty()){
-			permissions = imtauth::RestrictPermissions(permissions, m_tenantManagerCompPtr->GetTenantPermissions(parentTenantId));
+			const imtauth::ITenantInfoUniquePtr parentPtr = m_tenantManagerCompPtr->GetTenant(parentTenantId);
+			if (!parentPtr.IsValid()){
+				SendErrorMessage(
+							0,
+							QStringLiteral("Cannot set up organization '%1': its parent '%2' could not be read").arg(tenantId, parentTenantId),
+							QStringLiteral("CStandardRoleManagerComp"));
+
+				return false;
+			}
+
+			permissions = imtauth::RestrictPermissions(permissions, parentPtr->GetTenantPermissions());
 		}
 
 		if (!m_tenantManagerCompPtr->SetTenantPermissions(tenantId, permissions)){
@@ -96,26 +107,43 @@ bool CStandardRoleManagerComp::SetUpOrganization(
 	return CreateRoles(
 				*tenantPtr,
 				product,
-				languageId);
+				languageId,
+				false);
 }
 
 
 bool CStandardRoleManagerComp::AddDefaultRoles(const QByteArray& tenantId, imtauth::IUserInfo& user) const
 {
+	const QByteArray userId = imtbase::GetObjectUuid(&user);
+	if (userId.isEmpty() || tenantId.isEmpty() || !m_roleCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	// Both the membership event and the open user document use this path.
+	const imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	if (!tenantPtr.IsValid() || tenantPtr->GetOwnerId() == userId || !m_membershipManagerCompPtr->IsMember(userId, tenantId)){
+		return false;
+	}
+
 	bool retVal = false;
-	const QList<PublishedProduct> products = ReadProductsWithDefaultRole();
-	for (const PublishedProduct& product : products){
-		// The role may have been removed or taken out of the organization: the organization decided so
-		const QByteArray roleUuid = CalculateRoleUuid(
-					tenantId,
-					product.productId,
-					product.templates.defaultRoleId);
-		if (!m_bindingManagerCompPtr->HasBinding(tenantId, s_roleEntityType, roleUuid)){
+	const QByteArrayList roleIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, imtauth::s_defaultRoleEntityType);
+	for (const QByteArray& roleUuid : roleIds){
+		bool isRead = false;
+		if (!m_bindingManagerCompPtr->HasBinding(tenantId, s_roleEntityType, roleUuid, &isRead) || !isRead){
 			continue;
 		}
 
-		if (!HasRoleInTenant(tenantId, product.productId, user)){
-			user.AddRole(product.productId, roleUuid);
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const auto* rolePtr = m_roleCollectionCompPtr->GetObjectData(roleUuid, dataPtr)
+					? dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr())
+					: nullptr;
+		if (rolePtr == nullptr || rolePtr->GetProductId().isEmpty()){
+			continue;
+		}
+
+		const QByteArray productId = rolePtr->GetProductId();
+		if (!HasRoleInTenant(tenantId, productId, user)){
+			user.AddRole(productId, roleUuid);
 			retVal = true;
 		}
 	}
@@ -136,15 +164,27 @@ QByteArray CStandardRoleManagerComp::EnsureRootOrganization(const QByteArray& pr
 	}
 
 	// Without the superuser nobody could use the organization: the next publication tries it again
+	const QByteArray login = m_superuserProviderCompPtr->GetSuperuserId();
+	bool isRead = false;
 	const QByteArrayList superuserIds = imtauth::CollectionSelection::SelectIds(
 				*m_userCollectionCompPtr,
-				imtauth::CollectionSelection::ColumnEquals("Id", m_superuserProviderCompPtr->GetSuperuserId()),
-				{"Id"});
-	if (superuserIds.size() != 1){
+				imtauth::CollectionSelection::ColumnEquals("Id", login),
+				{"Id"},
+				&isRead);
+	if (!isRead || login.isEmpty() || superuserIds.size() != 1){
 		return QByteArray();
 	}
 
+	// A collection may ignore the filter even when it returns just one user.
 	const QByteArray& superuserId = superuserIds.first();
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	const auto* superuserPtr = m_userCollectionCompPtr->GetObjectData(superuserId, dataPtr)
+				? dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr())
+				: nullptr;
+	if (superuserPtr == nullptr || superuserPtr->GetId() != login){
+		return QByteArray();
+	}
+
 	const QByteArray rootTenantId = CalculateRootTenantId(productId);
 	bool isCreated = false;
 	if (!m_tenantManagerCompPtr->EnsureRootTenant(
@@ -172,7 +212,8 @@ QByteArray CStandardRoleManagerComp::EnsureRootOrganization(const QByteArray& pr
 		CreateRoles(
 					*tenantPtr,
 					product,
-					QByteArray());
+					QByteArray(),
+					true);
 	}
 
 	return rootTenantId;
@@ -242,31 +283,6 @@ bool CStandardRoleManagerComp::ReadPublishedProduct(const QByteArray& productId,
 	}
 
 	return snapshotPtr == nullptr || ParseSnapshot(*snapshotPtr, product);
-}
-
-
-QList<CStandardRoleManagerComp::PublishedProduct> CStandardRoleManagerComp::ReadProductsWithDefaultRole() const
-{
-	QList<PublishedProduct> retVal;
-	if (!m_snapshotCollectionCompPtr.IsValid()){
-		return retVal;
-	}
-
-	// One entry per product connected to this server
-	const QByteArrayList snapshotIds = m_snapshotCollectionCompPtr->GetElementIds();
-	for (const QByteArray& snapshotId : snapshotIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const imtauth::CProductPermissionSnapshot* snapshotPtr = m_snapshotCollectionCompPtr->GetObjectData(snapshotId, dataPtr)
-					? dynamic_cast<const imtauth::CProductPermissionSnapshot*>(dataPtr.GetPtr())
-					: nullptr;
-
-		PublishedProduct product;
-		if (snapshotPtr != nullptr && ParseSnapshot(*snapshotPtr, product) && !product.templates.defaultRoleId.isEmpty()){
-			retVal.append(product);
-		}
-	}
-
-	return retVal;
 }
 
 
@@ -357,7 +373,7 @@ bool CStandardRoleManagerComp::ParseSnapshot(const imtauth::CProductPermissionSn
 	}
 
 	product.templates.defaultRoleId = templates.defaultRoleId.value_or(QByteArray());
-	product.templates.rootOrganizationName = templates.rootOrganizationName.value_or(QString());
+	product.templates.rootOrganizationName = templates.rootOrganizationName.value_or(QString()).trimmed();
 
 	return true;
 }
@@ -369,15 +385,9 @@ void CStandardRoleManagerComp::AssignDefaultRolesToMember(const QByteArray& user
 		return;
 	}
 
-	// The owner holds everything the organization may give, also without a role
-	const imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-	if (!tenantPtr.IsValid() || tenantPtr->GetOwnerId() == userId){
-		return;
-	}
-
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	imtauth::IUserInfo* userPtr = m_userCollectionCompPtr->GetObjectData(userId, dataPtr) ? dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr()) : nullptr;
-	if (userPtr == nullptr || !AddDefaultRoles(tenantId, *userPtr)){
+	if (userPtr == nullptr || imtbase::GetObjectUuid(userPtr) != userId || !AddDefaultRoles(tenantId, *userPtr)){
 		return;
 	}
 
@@ -398,23 +408,20 @@ void CStandardRoleManagerComp::AssignDefaultRolesToMember(const QByteArray& user
 
 bool CStandardRoleManagerComp::HasRoleInTenant(const QByteArray& tenantId, const QByteArray& productId, const imtauth::IUserInfo& user) const
 {
-	const auto isBound = [this, &tenantId](const QByteArray& entityType, const QByteArray& entityId)
+	const auto hasBoundRole = [this, &tenantId](const QByteArrayList& roleIds)
 	{
-		// What cannot be read may be a role: nothing is added then
-		bool isRead = false;
+		for (const QByteArray& roleId : roleIds){
+			bool isRead = false;
+			if (m_bindingManagerCompPtr->HasBinding(tenantId, s_roleEntityType, roleId, &isRead) || !isRead){
+				return true;
+			}
+		}
 
-		return m_bindingManagerCompPtr->HasBinding(tenantId, entityType, entityId, &isRead) || !isRead;
+		return false;
 	};
 
-	const QByteArrayList roleIds = user.GetRoles(productId);
-	for (const QByteArray& roleId : roleIds){
-		if (isBound(s_roleEntityType, roleId)){
-			return true;
-		}
-	}
-
-	if (!m_groupCollectionCompPtr.IsValid()){
-		return false;
+	if (hasBoundRole(user.GetRoles(productId))){
+		return true;
 	}
 
 	// The groups of the organization give their own roles and those of the groups above them
@@ -427,15 +434,25 @@ bool CStandardRoleManagerComp::HasRoleInTenant(const QByteArray& tenantId, const
 		}
 
 		visitedGroupIds.insert(groupId);
-		if (!isBound(s_groupEntityType, groupId)){
+		bool isRead = false;
+		const bool isBound = m_bindingManagerCompPtr->HasBinding(tenantId, s_groupEntityType, groupId, &isRead);
+		if (!isRead){
+			return true;
+		}
+		if (!isBound){
 			continue;
+		}
+
+		// Without a complete group lookup we cannot rule out an inherited role.
+		if (!m_groupCollectionCompPtr.IsValid()){
+			return true;
 		}
 
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const imtauth::IUserGroupInfo* groupPtr = m_groupCollectionCompPtr->GetObjectData(groupId, dataPtr)
 					? dynamic_cast<const imtauth::IUserGroupInfo*>(dataPtr.GetPtr())
 					: nullptr;
-		if (groupPtr == nullptr || !groupPtr->GetRoles(productId).isEmpty()){
+		if (groupPtr == nullptr || hasBoundRole(groupPtr->GetRoles(productId))){
 			return true;
 		}
 
@@ -449,34 +466,45 @@ bool CStandardRoleManagerComp::HasRoleInTenant(const QByteArray& tenantId, const
 bool CStandardRoleManagerComp::CreateRoles(
 			const imtauth::ITenantInfo& tenant,
 			const PublishedProduct& product,
-			const QByteArray& languageId) const
+			const QByteArray& languageId,
+			bool isRootTenant) const
 {
 	if (!m_roleCollectionCompPtr.IsValid()){
 		return false;
 	}
 
 	const QByteArray tenantId = tenant.GetTenantId();
-	const bool isRootTenant = tenantId == CalculateRootTenantId(product.productId);
 	const QByteArrayList tenantPermissions = tenant.GetTenantPermissions();
 
 	// Binds the roles to the organization
 	imtbase::COperationContext operationContext;
 	operationContext.SetTenantId(tenantId);
 
-	bool retVal = true;
-	QList<QSet<QByteArray>> createdPermissionSets;
+	// When the scope makes two roles equal, keep the default regardless of publication order.
+	QList<const imtauth::RoleTemplate*> orderedRoles;
 	for (const imtauth::RoleTemplate& roleTemplate : product.templates.roles){
 		if (roleTemplate.isRootOnly && !isRootTenant){
 			continue;
 		}
 
+		if (!product.templates.defaultRoleId.isEmpty() && roleTemplate.roleId == product.templates.defaultRoleId){
+			orderedRoles.prepend(&roleTemplate);
+		}
+		else{
+			orderedRoles.append(&roleTemplate);
+		}
+	}
+
+	bool retVal = true;
+	QList<QSet<QByteArray>> createdPermissionSets;
+	for (const imtauth::RoleTemplate* templatePtr : std::as_const(orderedRoles)){
+		const imtauth::RoleTemplate& roleTemplate = *templatePtr;
 		const QByteArrayList templatePermissions = isRootTenant ? roleTemplate.permissions + roleTemplate.rootPermissions : roleTemplate.permissions;
 		const QByteArrayList permissions = imtauth::RestrictPermissions(templatePermissions, tenantPermissions);
 		const QSet<QByteArray> permissionSet(permissions.cbegin(), permissions.cend());
 
 		// An organization with few permissions would get the same role under several names
-		const bool isDefaultRole = roleTemplate.roleId == product.templates.defaultRoleId;
-		if (permissions.isEmpty() || (createdPermissionSets.contains(permissionSet) && !isDefaultRole)){
+		if (permissions.isEmpty() || createdPermissionSets.contains(permissionSet)){
 			continue;
 		}
 
@@ -521,6 +549,17 @@ bool CStandardRoleManagerComp::CreateRoles(
 		}
 
 		createdPermissionSets.append(permissionSet);
+		if (!product.templates.defaultRoleId.isEmpty() && roleTemplate.roleId == product.templates.defaultRoleId){
+			// A later publication must not change which role new members of this organization get.
+			if (!m_bindingManagerCompPtr->AddBinding(tenantId, imtauth::s_defaultRoleEntityType, storedId)
+						|| !m_bindingManagerCompPtr->HasBinding(tenantId, imtauth::s_defaultRoleEntityType, storedId)){
+				SendErrorMessage(
+							0,
+							QStringLiteral("Could not store the default role of organization '%1'").arg(tenantId),
+							QStringLiteral("CStandardRoleManagerComp"));
+				retVal = false;
+			}
+		}
 	}
 
 	return retVal;

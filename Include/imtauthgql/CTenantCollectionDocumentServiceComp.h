@@ -122,6 +122,7 @@ private:
 	{
 		QByteArray productId;
 		QByteArray languageId;
+		bool arePermissionsChosen = false;
 	};
 
 	mutable QMutex m_newTenantContextsMutex;

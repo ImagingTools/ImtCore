@@ -17,11 +17,14 @@
 // ImtCore includes
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CRole.h>
+#include <imtauth/CTenantEntityBindingComp.h>
+#include <imtauth/CTenantEntityBindingManagerComp.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInfoComp.h>
 #include <imtauth/CTenantManagerComp.h>
 #include <imtauth/CTenantMembershipComp.h>
 #include <imtauth/CTenantMembershipManagerComp.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/ISuperuserProvider.h>
 #include <imtauthgql/CStandardRoleManagerComp.h>
@@ -171,12 +174,15 @@ public:
 		return tenants->AddObject("Tenant", tenant, tenant.GetTenantId());
 	}
 
-	QByteArray AddUser(const QByteArray& login, const QByteArrayList& roleIds = QByteArrayList())
+	QByteArray AddUser(const QByteArray& login, const QByteArrayList& roleIds = QByteArrayList(), const QByteArray& groupId = QByteArray())
 	{
 		imtauth::CIdentifiableUserInfo user;
 		user.SetObjectUuid(NewId());
 		user.SetId(login);
 		user.SetRoles("Product", roleIds);
+		if (!groupId.isEmpty()){
+			user.AddToGroup(groupId);
+		}
 
 		return users->AddObject("User", user, user.GetObjectUuid());
 	}
@@ -303,6 +309,37 @@ void CStandardRoleManagerTest::testSetUpOrganization_ParentLimitsThePermissions(
 }
 
 
+void CStandardRoleManagerTest::testSetUpOrganization_UnreadableParentPreservesScope()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray parentId = fixture.AddTenant({"/Own", "/Devices/View"});
+	const QByteArray tenantId = fixture.AddTenant({"/Own"}, parentId);
+	fixture.tenants->SetLoadFailingIds({parentId});
+
+	QVERIFY(!fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	QCOMPARE(fixture.tenantManager->GetTenantPermissions(tenantId), QByteArrayList({"/Own"}));
+	QVERIFY(fixture.GetRoles(tenantId).isEmpty());
+}
+
+
+void CStandardRoleManagerTest::testSetUpOrganization_DefaultWinsWhenScopesCoincide()
+{
+	CStandardRoleFixture fixture;
+	fixture.Publish("Product", R"({"roles":[)"
+				R"({"roleId":"Operator","names":[],"permissions":["/Devices/View","/Reports/View"]},)"
+				R"({"roleId":"Viewer","names":[],"permissions":["/Devices/View"]}],"defaultRoleId":"Viewer"})");
+	const QByteArray tenantId = fixture.AddTenant({"/Devices/View"});
+
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", true));
+	QCOMPARE(fixture.GetRoles(tenantId), RoleMap({{"Viewer", {"/Devices/View"}}}));
+
+	const QByteArray userId = fixture.AddUser("user");
+	QVERIFY(!fixture.membershipManager->AddMembership(userId, tenantId).isEmpty());
+	QCOMPARE(fixture.GetUserRoles(userId), QByteArrayList({fixture.uuids.value("Viewer")}));
+}
+
+
 void CStandardRoleManagerTest::testSetUpOrganization_RemovedRoleDoesNotComeBack()
 {
 	CStandardRoleFixture fixture;
@@ -363,6 +400,51 @@ void CStandardRoleManagerTest::testNewMember_GetsTheDefaultRole()
 }
 
 
+void CStandardRoleManagerTest::testNewMember_KeepsTheOriginalDefaultAfterRepublication()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray tenantId = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	fixture.GetRoles(tenantId);
+	const QByteArray originalRole = fixture.uuids.value("Viewer");
+
+	QVERIFY(fixture.snapshots->RemoveElements(fixture.snapshots->GetElementIds()));
+	fixture.Publish("Product", R"({"roles":[{"roleId":"Operator","names":[],"permissions":["/Reports/View"]}],"defaultRoleId":"Operator"})");
+	const QByteArray otherTenant = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(otherTenant, "Product", "en", false));
+	fixture.GetRoles(otherTenant);
+	fixture.snapshots->ResetLoadCount();
+
+	const QByteArray firstId = fixture.AddUser("first");
+	const QByteArray secondId = fixture.AddUser("second");
+	QVERIFY(!fixture.membershipManager->AddMembership(firstId, tenantId).isEmpty());
+	QVERIFY(!fixture.membershipManager->AddMembership(secondId, otherTenant).isEmpty());
+	QCOMPARE(fixture.GetUserRoles(firstId), QByteArrayList({originalRole}));
+	QCOMPARE(fixture.GetUserRoles(secondId), QByteArrayList({fixture.uuids.value("Operator")}));
+	QCOMPARE(fixture.snapshots->GetSelectionCount(), 0);
+}
+
+
+void CStandardRoleManagerTest::testNewMember_OnlyMembersCanReceiveTheDefaultInAnOpenDocument()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray userId = fixture.AddUser("user");
+	const QByteArray tenantId = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	imtauth::CIdentifiableUserInfo document;
+	document.SetObjectUuid(userId);
+	QVERIFY(!fixture.manager->AddDefaultRoles(tenantId, document));
+	QVERIFY(document.GetRoles("Product").isEmpty());
+
+	QVERIFY(!fixture.membershipManager->AddMembership(userId, tenantId).isEmpty());
+	QVERIFY(fixture.manager->AddDefaultRoles(tenantId, document));
+	QCOMPARE(document.GetRoles("Product"), fixture.GetUserRoles(userId));
+	QVERIFY(!fixture.manager->AddDefaultRoles(tenantId, document));
+}
+
+
 void CStandardRoleManagerTest::testNewMember_KeepsTheRolesGivenBefore()
 {
 	CStandardRoleFixture fixture;
@@ -376,6 +458,88 @@ void CStandardRoleManagerTest::testNewMember_KeepsTheRolesGivenBefore()
 	QVERIFY(!fixture.membershipManager->AddMembership(userId, tenantId).isEmpty());
 
 	QCOMPARE(fixture.GetUserRoles(userId), QByteArrayList({operatorId}));
+}
+
+
+void CStandardRoleManagerTest::testNewMember_OnlyRolesBoundToTheOrganizationCountThroughGroups()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray tenantId = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	fixture.GetRoles(tenantId);
+
+	const QByteArray parentId = fixture.NewId();
+	imtauth::CIdentifiableUserGroupInfo parent;
+	parent.SetRoles("Product", {fixture.uuids.value("Operator")});
+	QCOMPARE(fixture.groups->AddObject("UserGroup", parent, parentId), parentId);
+	fixture.bindings->AddBinding(tenantId, "UserGroups", parentId);
+
+	const QByteArray groupId = fixture.NewId();
+	imtauth::CIdentifiableUserGroupInfo group;
+	group.SetRoles("Product", {fixture.NewId()});
+	group.AddParentGroup(parentId);
+	QCOMPARE(fixture.groups->AddObject("UserGroup", group, groupId), groupId);
+	fixture.bindings->AddBinding(tenantId, "UserGroups", groupId);
+
+	const QByteArray firstId = fixture.AddUser("first", {}, groupId);
+	QVERIFY(!fixture.membershipManager->AddMembership(firstId, tenantId).isEmpty());
+	QVERIFY(fixture.GetUserRoles(firstId).isEmpty());
+
+	fixture.bindings->RemoveBinding(tenantId, "UserGroups", parentId);
+	const QByteArray secondId = fixture.AddUser("second", {}, groupId);
+	QVERIFY(!fixture.membershipManager->AddMembership(secondId, tenantId).isEmpty());
+	QCOMPARE(fixture.GetUserRoles(secondId), QByteArrayList({fixture.uuids.value("Viewer")}));
+}
+
+
+void CStandardRoleManagerTest::testNewMember_UnreadableGroupBindingAddsNothing()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray tenantId = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	const QByteArray groupId = fixture.NewId();
+	imtauth::CIdentifiableUserGroupInfo group;
+	QCOMPARE(fixture.groups->AddObject("UserGroup", group, groupId), groupId);
+	fixture.bindings->SetUnreadableEntity(groupId);
+
+	const QByteArray userId = fixture.AddUser("user", {}, groupId);
+	QVERIFY(!fixture.membershipManager->AddMembership(userId, tenantId).isEmpty());
+	QVERIFY(fixture.GetUserRoles(userId).isEmpty());
+}
+
+
+void CStandardRoleManagerTest::testNewMember_MissingDefaultRoleWithStaleBindingIsNotGiven()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray tenantId = fixture.AddTenant();
+	QVERIFY(fixture.manager->SetUpOrganization(tenantId, "Product", "en", false));
+	fixture.GetRoles(tenantId);
+	QVERIFY(fixture.roles->RemoveElements({fixture.uuids.value("Viewer")}));
+
+	const QByteArray userId = fixture.AddUser("user");
+	QVERIFY(!fixture.membershipManager->AddMembership(userId, tenantId).isEmpty());
+	QVERIFY(fixture.GetUserRoles(userId).isEmpty());
+}
+
+
+void CStandardRoleManagerTest::testDefaultBindings_VerifyTenantAndTypeWhenFilterIsIgnored()
+{
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> bindings;
+	icomp::TSimComponentsFactory<imtauth::CTenantEntityBindingComp> factory;
+	icomp::TSimSharedComponentPtr<imtauth::CTenantEntityBindingManagerComp> manager;
+	bindings->InitComponent();
+	bindings->SetFilterSupported(false);
+	manager->SetRef("BindingsCollection", bindings);
+	manager->SetFactory("BindingFactory", &factory);
+	manager->InitComponent();
+
+	QVERIFY(manager->AddBinding("first", "Roles", "operator"));
+	QVERIFY(manager->AddBinding("first", imtauth::s_defaultRoleEntityType, "viewer"));
+	QVERIFY(manager->AddBinding("second", imtauth::s_defaultRoleEntityType, "other"));
+	QCOMPARE(manager->GetEntityIds("first", imtauth::s_defaultRoleEntityType), QByteArrayList({"viewer"}));
 }
 
 
@@ -405,6 +569,10 @@ void CStandardRoleManagerTest::testNewMember_OwnerGetsNoRole()
 	QVERIFY(!fixture.membershipManager->AddMembership(ownerId, tenantId).isEmpty());
 
 	QVERIFY(fixture.GetUserRoles(ownerId).isEmpty());
+	imtauth::CIdentifiableUserInfo document;
+	document.SetObjectUuid(ownerId);
+	QVERIFY(!fixture.manager->AddDefaultRoles(tenantId, document));
+	QVERIFY(document.GetRoles("Product").isEmpty());
 }
 
 
@@ -464,6 +632,38 @@ void CStandardRoleManagerTest::testRootOrganization_IsNotCreatedBesidesAnother()
 }
 
 
+void CStandardRoleManagerTest::testRootOrganization_PartnerWithSameIdIsNotTheRoot()
+{
+	CStandardRoleFixture clean;
+	clean.PublishStandard();
+	clean.AddUser("su");
+	const QByteArray rootId = clean.manager->EnsureRootOrganization("Product");
+	QVERIFY(!rootId.isEmpty());
+
+	// A partner can be created with an ID supplied by its creator.
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	fixture.AddUser("su");
+	const QByteArray creatorId = fixture.AddTenant();
+	const QByteArray ownerId = fixture.AddUser("owner");
+	QCOMPARE(fixture.tenantManager->CreatePartnerTenant(rootId, "Partner", {}, ownerId, creatorId,
+				{"/Devices/View", "/Devices/Control", "/Reports/View", "/Tools/View"}), rootId);
+	QVERIFY(fixture.manager->SetUpOrganization(rootId, "Product", "en", true));
+	QCOMPARE(fixture.GetRoles(rootId).keys(), QByteArrayList({"Operator", "Viewer"}));
+	QVERIFY(fixture.manager->EnsureRootOrganization("Product").isEmpty());
+}
+
+
+void CStandardRoleManagerTest::testRootOrganization_BlankNameCreatesNothing()
+{
+	CStandardRoleFixture fixture;
+	fixture.Publish("Product", R"({"roles":[],"rootOrganizationName":"   "})");
+	fixture.AddUser("su");
+	QVERIFY(fixture.manager->EnsureRootOrganization("Product").isEmpty());
+	QCOMPARE(fixture.tenants->GetElementsCount(), 0);
+}
+
+
 void CStandardRoleManagerTest::testRootOrganization_UnreadStorageCreatesNothing()
 {
 	CStandardRoleFixture fixture;
@@ -489,6 +689,30 @@ void CStandardRoleManagerTest::testRootOrganization_NeedsTheSuperuser()
 
 	fixture.AddUser("su");
 	QVERIFY(!fixture.manager->EnsureRootOrganization("Product").isEmpty());
+}
+
+
+void CStandardRoleManagerTest::testRootOrganization_VerifiesTheSelectedUser()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	fixture.users->SetFilterSupported(false);
+	fixture.AddUser("ordinary");
+
+	QVERIFY(fixture.manager->EnsureRootOrganization("Product").isEmpty());
+	QCOMPARE(fixture.tenants->GetElementsCount(), 0);
+}
+
+
+void CStandardRoleManagerTest::testRootOrganization_UnreadableSuperuserCreatesNothing()
+{
+	CStandardRoleFixture fixture;
+	fixture.PublishStandard();
+	const QByteArray superuserId = fixture.AddUser("su");
+	fixture.users->SetLoadFailingIds({superuserId});
+
+	QVERIFY(fixture.manager->EnsureRootOrganization("Product").isEmpty());
+	QCOMPARE(fixture.tenants->GetElementsCount(), 0);
 }
 
 
