@@ -228,7 +228,6 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 
 | Komponente | Beschreibung |
 |-----------|-------------|
-| `JSONListModel` | Modell aus JSON-Daten |
 | `GqlModel` | Modell für GraphQL-Daten |
 | `TreeItemModel` | Hierarchisches Baum-Modell |
 | `TreeItemModelConverter` | Konverter für Baum-Modelle |

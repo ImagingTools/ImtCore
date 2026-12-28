@@ -29,5 +29,11 @@
         "${IMTCOREDIR}/Qml/imtchatgui",
         "${IMTCOREDIR}/Qml/imtassistgui"
     ],
+    "typeDirs": [
+        "${IMTCOREDIR}/Qml/imtqml"
+    ],
+    "contextProperties": {
+        "context": "com.imtcore.imtqml/ClientUserContext"
+    },
     "translation_dir": "${IMTCOREDIR}/Impl/ImtCoreLoc/Translations"
 }

@@ -1,6 +1,6 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType, scopedView, methodValue, methodNames } = require('./Core/type')
+const { defineType, scopedView, methodValue, methodNames, forIn, directName, hideMethod, connectTo, disconnectFrom } = require('./Core/type')
 const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
 const { Qt, callLaterMember } = require('./Qt/Qt')
@@ -87,17 +87,6 @@ const { QmlWebSocket } = require('./QtWebSockets/WebSocket')
 const { DropShadow } = require('./Qt5Compat/GraphicalEffects/DropShadow')
 const { TestCase } = require('./QtTest/TestCase')
 const { SignalSpy } = require('./QtTest/SignalSpy')
-const { BaseClass } = require('./ImtCore/BaseClass')
-const { BaseModel } = require('./ImtCore/BaseModel')
-const { TreeItemModel } = require('./ImtCore/TreeItemModel')
-const { GqlModel } = require('./ImtCore/GqlModel')
-const { GqlRequest } = require('./ImtCore/GqlRequest')
-const { FileIO } = require('./ImtCore/FileIO')
-const { Process } = require('./ImtCore/Process')
-const { RemoteFileController } = require('./ImtCore/RemoteFileController')
-const { RemoteScreen } = require('./ImtCore/RemoteScreen')
-const { NavigationHistory } = require('./ImtCore/NavigationHistory')
-const { KeyboardFocus } = require('./ImtCore/KeyboardFocus')
 
 require('./Core/ValueTypes').installConsole()
 
@@ -186,21 +175,30 @@ function bindAlias(owner, name, fn, scope, self = owner){
 // QML methods are bound to their object, also when read as a value: obj.ping.connect(handler).
 // The bound function is made on first access and kept on the object.
 function defineMethod(Class, name, fn, params){
-    let key = '$m_' + name
+    let direct = directName(name)
+    Object.defineProperty(Class.prototype, direct, { value: fn, configurable: true, writable: true })
+    if(!Object.prototype.hasOwnProperty.call(Class, '$qmlMethods')) Class.$qmlMethods = new Set()
+    Class.$qmlMethods.add(name)
     if(params){
         if(!Object.prototype.hasOwnProperty.call(Class, '$methodParams')) Class.$methodParams = Object.assign({}, Class.$methodParams)
         Class.$methodParams[name] = params
     }
     Object.defineProperty(Class.prototype, name, {
         get(){
-            if(Object.prototype.hasOwnProperty.call(this, key)) return this[key]
+            // kept in a map: a property of the object per method would make most objects slow dictionaries
+            let values = this.$methodValues || (this.$methodValues = new Map())
+            let bound = values.get(direct)
+            if(bound) return bound
+            bound = fn.bind(this)
             // the object is the scope of the method (its QML context): Qt.callLater drops its call once the object is gone
-            let bound = this[key] = fn.bind(this)
             bound.$scopeObject = this
+            values.set(direct, bound)
             return bound
         },
         set(value){
-            this[key] = value
+            if(!this.$methodValues) this.$methodValues = new Map()
+            this.$methodValues.set(direct, value)
+            this[direct] = value
         },
         configurable: true,
     })
@@ -245,8 +243,14 @@ function defaultAssign(Class, obj, child){
     Class.$defaultAssign(obj, child)
 }
 
-// Root context properties: "context" is CClientUserContextComp on the desktop, the web context in a browser
-const rootContext = { context: typeof window !== 'undefined' ? new (require('./ImtCore/WebContext').WebContext)() : null }
+// The properties of the root context (QQmlContext::setContextProperty of a main.cpp): the objects of the
+// contextProperties of the config, made before the root object
+const rootContext = {}
+
+function setContextProperty(name, module, type){
+    let Class = load(qmlModule(module)[type])
+    rootContext[name] = create(() => new Class(null))
+}
 
 // A name the compiler could not resolve: the context chain from the scope up through the scopes the
 // components were created in (QQmlContext parents). Each context: delegate roles, model / index / modelData, its ids
@@ -455,8 +459,7 @@ function singleton(Class){
 const Translations = require('./Core/Translations')
 
 function translateIn(context, text, disambiguation, n){
-    let c = rootContext.context
-    return c && c.translateIn ? c.translateIn(context, text, disambiguation, n) : Translations.translate(null, context, text, disambiguation, n)
+    return Translations.translate(Translations.catalogOf(Qt.uiLanguage), context, text, disambiguation, n)
 }
 
 // qsTr of a QML document: in the context of its file (compiler/codegen.js)
@@ -485,7 +488,7 @@ function csetm(obj, key, name, v){
 }
 
 const JQ = {
-    sv: scopedView, cset, csetm, qsTrIn, forward, forwardAliasProperty, bindAlias, aliasTarget, aliasFieldTarget, readAliasField, writeAliasField, handleGroup, callCreateQmlObject, files, scripts, script, si, sis, moduleScripts, make: engine.make, inContext: engine.inContext, callCreateComponent, sctx, sctxValue, sset, singleton, defineMethod, defaultParent, defaultAssign, aliasAssign, ownValue, ctx, ctxValue, mctx, mrole, as, ns, qmlModule, subAssign, rootContext,
+    sv: scopedView, forIn, directName, hideMethod, connectTo, disconnectFrom, cset, csetm, qsTrIn, forward, forwardAliasProperty, bindAlias, aliasTarget, aliasFieldTarget, readAliasField, writeAliasField, handleGroup, callCreateQmlObject, files, scripts, script, si, sis, moduleScripts, make: engine.make, inContext: engine.inContext, callCreateComponent, sctx, sctxValue, sset, singleton, defineMethod, defaultParent, defaultAssign, aliasAssign, ownValue, ctx, ctxValue, mctx, mrole, as, ns, qmlModule, subAssign, rootContext, setContextProperty,
     engine, defineType, create,
     batch: engine.batch,
     stats: engine.stats,
@@ -528,7 +531,6 @@ const JQ = {
         Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
         LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy, FlexboxLayout,
         WorkerScript: require('./QtQml/WorkerScript').WorkerScript, Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
-        BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, RemoteScreen, NavigationHistory, KeyboardFocus,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,
         ...require('./QtPositioning/Coordinate'),
@@ -562,18 +564,19 @@ Object.assign(qmlModule('QtPositioning'), require('./QtPositioning/Coordinate'))
 Object.assign(qmlModule('QtLocation'), require('./QtLocation/Map'))
 
 if(typeof globalThis !== 'undefined'){
-    // the web context translates (and makes qsTr bindings follow the language)
+    // the translations of Qt.uiLanguage; a binding with qsTr follows it (QQmlEngine::retranslate)
     // qsTr(sourceText, disambiguation, n), qsTranslate(context, sourceText, disambiguation, n), qsTrId(id, n): the
     // message of the context (a qsTr of a JavaScript file has none: any context), with n its numerus form and %n
     globalThis.qsTr = (text, disambiguation, n) => translateIn(null, text, disambiguation, n)
     globalThis.qsTranslate = (context, text, disambiguation, n) => translateIn(context, text, disambiguation, n)
-    globalThis.qsTrId = (id, n) => rootContext.context && rootContext.context.translateId ? rootContext.context.translateId(id, n) : Translations.translateId(null, id, n)
+    globalThis.qsTrId = (id, n) => Translations.translateId(Translations.catalogOf(Qt.uiLanguage), id, n)
     if(!globalThis.QT_TRANSLATE_NOOP) globalThis.QT_TRANSLATE_NOOP = (context, text) => text
     if(!globalThis.QT_TRID_NOOP) globalThis.QT_TRID_NOOP = (id) => id
     if(!globalThis.QT_TR_NOOP) globalThis.QT_TR_NOOP = (text) => text
 }
 
 require('./Qt/Locale').install()
+if(typeof XMLHttpRequest !== 'undefined') require('./QtQml/XMLHttpRequest').install(XMLHttpRequest)
 require('./Core/color').installComponents()
 
 if(!String.prototype.arg){

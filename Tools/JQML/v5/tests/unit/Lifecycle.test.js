@@ -199,3 +199,54 @@ for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', require('../
         dispose()
     })
 }
+
+// The rows of a large list: children of one parent that they all name in a property
+const ROWS = compileQml({ 'Main.qml': `import QtQuick 2.15
+Item {
+    id: root
+    property var rows: []
+    property int destroyed: 0
+    property int ownerChanges: 0
+    QtObject { id: owner }
+    Item { id: visual }
+    Component { id: row; QtObject { property var holder: null; property var again: null; onHolderChanged: root.ownerChanges++; Component.onDestruction: root.destroyed++ } }
+    function make(count){ for(let i = 0; i < count; i++){ let r = row.createObject(owner); r.holder = owner; if(i % 3 === 0) r.again = owner; root.rows.push(r) } }
+    function free(from, to){ for(let i = from; i < to; i++) root.rows[i].destroy() }
+    function held(){ return root.rows.filter(function(r){ return r.holder === owner }).length }
+    function dropOwner(){ owner.destroy() }
+}` })
+
+for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', require('../bench/lib').CORE]]){
+    test(name + ': many children deleted at once leave their parent, the others stay with it', () => {
+        let { JQ, root, dispose } = load(ROWS, { core })
+        JQ.batch(() => root.make(300))
+        let rows = [...root.rows], parent = rows[0].parent
+        assert.equal(parent.$children.length, 300)
+
+        JQ.batch(() => root.free(50, 250))
+        JQ.engine.sendPostedEvents()
+        assert.equal(root.destroyed, 200)
+        assert.deepEqual([...parent.$children], [...rows.slice(0, 50), ...rows.slice(250)])
+        assert.ok(rows.slice(50, 250).every(r => r.$f & 1 && r.$parent === null))
+        dispose()
+    })
+
+    test(name + ': an object held by many: a holder lets go of it, its destruction sets the others to null once', () => {
+        let { JQ, root, dispose } = load(ROWS, { core })
+        JQ.batch(() => root.make(300))
+        let rows = [...root.rows], owner = rows[0].parent
+        // three hundred hold it in one property, a hundred of them in two
+        JQ.batch(() => { rows[0].again = null; rows[1].holder = null; for(let r of rows) r.$setParent(null) })
+        JQ.batch(() => root.free(10, 200))
+        JQ.engine.sendPostedEvents()
+        assert.equal(rows[0].holder, owner)
+        let changes = root.ownerChanges
+
+        JQ.batch(() => root.dropOwner())
+        JQ.engine.sendPostedEvents()
+        let left = [...rows.slice(0, 10), ...rows.slice(200)]
+        assert.ok(left.every(r => r.holder === null && r.again === null))
+        assert.equal(root.ownerChanges - changes, left.length - 1, 'rows[1] had let go of it')
+        dispose()
+    })
+}

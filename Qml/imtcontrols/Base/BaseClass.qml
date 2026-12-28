@@ -13,6 +13,7 @@ QtObject {
 		property int countChanges: 0 // the number of changes during the transaction
 		property var changeList: []
 		property var removed: [] // removed keys of the root
+		property bool isCreatedByOwner: false // made by fromObject() of its owner, which has to destroy it
 		signal internalModelChanged(string name, var sender); // internal modelChanged
 
 		onInternalModelChanged: {
@@ -108,10 +109,12 @@ QtObject {
 		if (selfKeys.includes(key)) {
 			let currentVal = this[key]
 			if (currentVal !== null && typeof currentVal === "object") {
+				let rows = getRows(currentVal)
 				if (currentVal.destroy){
 					currentVal.destroy()
 				}
 				this[key] = null
+				destroyCreatedObjects(rows)
 			}
 		}
 	
@@ -144,7 +147,7 @@ QtObject {
 	}
 
 	function isEqualWithModel(model){
-		if (typeof this != typeof model){
+		if (!model || typeof this != typeof model){
 			return false;
 		}
 
@@ -158,32 +161,34 @@ QtObject {
 		for(let i = 0; i < selfKeys.length; i++){
 			let key = selfKeys[i];
 
-			if (!sourceKeys.includes(key)){
+			if (sourceKeys[i] !== key && !sourceKeys.includes(key)){
 				return false;
 			}
 
-			if(typeof this[key] !== typeof model[key]){
+			let value = this[key]
+			let sourceValue = model[key]
+
+			if (value === sourceValue){
+				continue
+			}
+
+			if (!value || !sourceValue || typeof value !== 'object' || typeof sourceValue !== 'object'){
 				return false;
 			}
 
-			if(typeof this[key] === 'object'){
-				if (this[key] && this[key].isEqualWithModel){
-					let ok = this[key].isEqualWithModel(model[key]);
-					if (!ok){
-						return false;
-					}
+			if (value.isEqualWithModel){
+				if (!value.isEqualWithModel(sourceValue)){
+					return false;
 				}
-				else{
-					let ok = (this[key] === model[key]);
-					if (!ok){
-						return false;
-					}
+			}
+			else if (Array.isArray(value) && Array.isArray(sourceValue)){
+				// The arrays hold scalars, each object has its own array
+				if (JSON.stringify(value) !== JSON.stringify(sourceValue)){
+					return false;
 				}
 			}
 			else{
-				if (this[key] !== model[key]){
-					return false;
-				}
+				return false;
 			}
 		}
 
@@ -255,31 +260,12 @@ QtObject {
 		return propertyId
 	}
 
+	// for..in also gives the signals and the methods of the object: only a property has a change signal
 	function getProperties(){
 		let list = []
-		if(Qt.platform.os === 'web'){
-			for(let key in this.$properties){
-				if(key.indexOf('m_') >= 0
-						&& key !== 'owner'
-						&& key !== 's_keys'
-						&& key !== 'objectName'
-						&& key !== 'enableNotifications'
-						&& typeof this[key] !== "function"
-						|| key == '__typename'){
-					list.push(key)
-				}
-			}
-		} else {
-			for(let key in this){
-				if(key.indexOf('m_') >= 0
-						&& key !== 'objectName'
-						&& key !== 'owner'
-						&& key !== 's_keys'
-						&& key !== 'enableNotifications'
-						&& typeof this[key] !== "function"
-						|| key == '__typename'){
-					list.push(key)
-				}
+		for (let key in this){
+			if (key === '__typename' || key.indexOf('m_') >= 0 && (key + 'Changed') in this){
+				list.push(key)
 			}
 		}
 
@@ -343,13 +329,8 @@ QtObject {
 				if (value === undefined){
 					value = null
 				}
-				let safeValue = this[key]
-				if (typeof safeValue === 'string'){
-					safeValue = safeValue.replace(/\\/g, '\u005C\u005C')
-					safeValue = safeValue.replace(/\"/g,'\u005C"')
-				}
 
-				json += '"' + this.getJSONKeyForProperty(key) + '":' + (typeof this[key] === 'string' ? '"' + safeValue + '"' : value)
+				json += '"' + this.getJSONKeyForProperty(key) + '":' + (typeof value === 'string' ? JSON.stringify(value) : value)
 			}
 		}
 		json +='}'
@@ -466,6 +447,58 @@ QtObject {
 		.replace(/\f/g, "\\f");
 	}
 
+	// The objects of a list, nothing for another value
+	function getRows(value){
+		let rows = []
+		if (value && value.getItemsCount){
+			for (let i = 0; i < value.count; i++){
+				rows.push(value.get(i).item)
+			}
+		}
+
+		return rows
+	}
+
+	// The objects fromObject() made are children of this object: replaced ones would stay as long as it lives.
+	// An object that was put into another list has another owner and stays
+	function destroyCreatedObjects(objects){
+		for (let object of objects){
+			if (object && object._internal && object._internal.isCreatedByOwner && object.owner === this){
+				object.destroy()
+			}
+		}
+	}
+
+	// Stops at the first difference
+	function hasOtherRows(model, rows){
+		if (model.count !== rows.length){
+			return true
+		}
+
+		for (let i = 0; i < rows.length; i++){
+			let row = model.get(i).item
+			if (!row || !rows[i]){
+				if (row || rows[i]){
+					return true
+				}
+			}
+			else if (!rows[i].isEqualWithModel(row)){
+				return true
+			}
+		}
+
+		return false
+	}
+
+	// Nobody knows a new object yet: the changes that fill it are not collected
+	function fillNewObject(object, sourceObject){
+		object.enableNotifications = false
+		let retVal = object.fromObject(sourceObject)
+		object.enableNotifications = true
+
+		return retVal
+	}
+
 	function fromObject(sourceObject){
 		for(let key in sourceObject){
 			let propertyId = "m_" + key[0].toLowerCase() + key.slice(1, key.length)
@@ -474,7 +507,11 @@ QtObject {
 			}
 		}
 
-		beginChanges()
+		// A transaction the caller has started is the caller's to end
+		let isOwnTransaction = !this._internal.isTransaction
+		if (isOwnTransaction){
+			beginChanges()
+		}
 	
 		for(let objKey of this.getProperties()){
 			let jsonKey = this.getJSONKeyForProperty(objKey)
@@ -489,6 +526,7 @@ QtObject {
 			let currentType = typeof currentVal
 	
 			if(currentVal !== null && currentType === "object"){
+				destroyCreatedObjects(getRows(currentVal))
 				if (currentVal.clear){
 					currentVal.clear()
 				}
@@ -503,13 +541,20 @@ QtObject {
 			let _key = "m_" + key[0].toLowerCase() + key.slice(1, key.length)
 	
 			if(sourceObject[key] === null){
-				this[_key] = null
+				let currentVal = this[_key]
+				// An int property takes no null, the other scalar types make their default of it
+				this[_key] = typeof currentVal === "number" ? 0 : null
+				if (currentVal && typeof currentVal === "object"){
+					destroyCreatedObjects(getRows(currentVal))
+					destroyCreatedObjects([currentVal])
+				}
 			}
 			else if(typeof sourceObject[key] === "object"){
 				if(Array.isArray(sourceObject[key])){
 					let component = this.createComponent(_key)
 					let model = this[_key]
 					let isNewModel = false
+					let previousRows = getRows(model)
 	
 					if(model){
 						if(model.clear){
@@ -535,16 +580,20 @@ QtObject {
 								sourceTypename = sourceObjectInner['__typename']
 							}
 							let obj = this.createElement(_key, sourceTypename).createObject(this)
-							if (!obj.fromObject(sourceObjectInner)){
+							if (!fillNewObject(obj, sourceObjectInner)){
 								obj.destroy()
 								if (isNewModel){
 									model.destroy()
 								}
-								endChanges()
+								destroyCreatedObjects(previousRows)
+								if (isOwnTransaction){
+									endChanges()
+								}
 								return false
 							}
 							model.append({ item: obj })
 							obj.owner = this
+							obj._internal.isCreatedByOwner = true
 							obj.connectProperties()
 						}
 
@@ -552,6 +601,11 @@ QtObject {
 							this[_key] = model
 							model.owner = this
 						}
+						else if (this.enableNotifications && hasOtherRows(model, previousRows)){
+							// The property keeps its list, so nothing else tells that the content is another one
+							this._internal.internalModelChanged(_key, this)
+						}
+						destroyCreatedObjects(previousRows)
 					}
 					else{
 						this[_key] = sourceObject[key]
@@ -559,32 +613,44 @@ QtObject {
 				}
 				else{
 					let obj
-					if(!this[_key]){
-						let sourceData = sourceObject[key]
-						let sourceTypename
-						if(sourceData['__typename']){
-							sourceTypename = sourceData['__typename']
-						}
+					let isNewObj = false
+					let sourceTypename = sourceObject[key]['__typename']
+					let currentObj = this[_key]
+					// A union property may get an object of another type, the old one cannot take its fields
+					if(!currentObj || sourceTypename && currentObj.__typename && currentObj.__typename !== sourceTypename){
 						let component = this.createComponent(_key, sourceTypename)
 						if(component){
 							obj = component.createObject(this)
+							isNewObj = true
+							if (currentObj && obj.__typename === currentObj.__typename){
+								// Not a union: the object in use stays
+								obj.destroy()
+								obj = currentObj
+								isNewObj = false
+							}
 						}
 						else{
 							console.log("component error", _key, sourceTypename, JSON.stringify(sourceObject))
 						}
 					}
 					else{
-						obj = this[_key]
+						obj = currentObj
 					}
 	
 					if(obj){
-						if (!obj.fromObject(sourceObject[key])){
-							endChanges()
+						if (!(isNewObj ? fillNewObject(obj, sourceObject[key]) : obj.fromObject(sourceObject[key]))){
+							if (isOwnTransaction){
+								endChanges()
+							}
 							return false
 						}
 						this[_key] = obj
 						obj.owner = this
 						obj.connectProperties()
+						if (isNewObj){
+							obj._internal.isCreatedByOwner = true
+							destroyCreatedObjects([currentObj])
+						}
 					}
 				}
 			}
@@ -597,7 +663,9 @@ QtObject {
 			this._internal.removeAt(_key)
 		}
 	
-		endChanges()
+		if (isOwnTransaction){
+			endChanges()
+		}
 		finished()
 	
 		return true

@@ -115,7 +115,7 @@ function load(application, options = {}){
         vm.runInContext(fs.readFileSync(core, 'utf8'), context, { filename: path.basename(core) })
     }
     context.addEventListener = (type, fn) => { if(type === 'load') loads.push(fn) }
-    context.location = { pathname: '/', origin: '', href: '/' }
+    context.location = { pathname: '/', origin: 'http://localhost', href: 'http://localhost/', toString(){ return this.href } }
     context.innerWidth = 1600
     context.innerHeight = 1000
     // the bootstrap without mounting into a document

@@ -166,9 +166,13 @@ function(jq_compile_web)
 		list(APPEND _jqml_qml_depends ${_jqml_qml_files} ${startqml} ${inputjs})
 	endif()
 
-	# The .ts files served at Translations/, where the v5 runtime loads them from (v4 embeds the translation_dir
-	# of the config instead): the ones of ImtCore and the product's own
+	# The .ts files of ImtCore and the product's own: served at Translations/, and embedded by v5 besides the
+	# translation_dir of the config
 	set(_jqml_translation_dirs ${IMTCOREDIR}/Impl/ImtCoreLoc/Translations ${jqmltranslationdirs})
+	set(_jqml_v5_args)
+	foreach(_jqml_translation_dir ${_jqml_translation_dirs})
+		list(APPEND _jqml_v5_args --translations ${_jqml_translation_dir})
+	endforeach()
 
 	set(_jqml_dir ${IMTCOREDIR}/Tools/JQML/${_jqml_version})
 	set(_jqml_resources ${buildwebdir}/Resources)
@@ -209,14 +213,15 @@ function(jq_compile_web)
 	)
 
 	# v5: the compiled QML of a Release build is minified; JQML_MINIFY ON / OFF decides for any build
-	set(_jqml_minify_args)
+	set(_jqml_js_args)
 	if(_jqml_version STREQUAL "v5")
+		set(_jqml_js_args ${_jqml_v5_args})
 		if(DEFINED JQML_MINIFY)
 			if(JQML_MINIFY)
-				set(_jqml_minify_args --minify)
+				list(APPEND _jqml_js_args --minify)
 			endif()
 		elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
-			set(_jqml_minify_args --minify)
+			list(APPEND _jqml_js_args --minify)
 		endif()
 	endif()
 
@@ -231,7 +236,7 @@ function(jq_compile_web)
 			-r ${dataroot}
 			-e ${startqml}
 			-m js
-			${_jqml_minify_args}
+			${_jqml_js_args}
 		WORKING_DIRECTORY ${_jqml_dir}
 		DEPENDS ${_jqml_qml_depends} ${_jqml_runtime} ${sdldependency}
 		COMMENT "WEB COMPILER for ${PROJECT_NAME}"
@@ -253,6 +258,10 @@ function(jq_compile_web)
 			set(_jqml_extra_qrc ${_jqml_extra_out}/qmlJsWeb${_jqml_number}.qrc)
 			jqml_runtime_files(_jqml_extra_runtime ${_jqml_extra})
 			set(_jqml_extra_title_args)
+			set(_jqml_extra_args)
+			if(_jqml_extra STREQUAL "v5")
+				set(_jqml_extra_args ${_jqml_v5_args})
+			endif()
 			if(NOT "${_jqml_title}" STREQUAL "" AND _jqml_extra STREQUAL "v5")
 				set(_jqml_extra_title_args -t "${_jqml_title}")
 			endif()
@@ -289,6 +298,7 @@ function(jq_compile_web)
 					-r ${dataroot}
 					-e ${startqml}
 					-m js
+					${_jqml_extra_args}
 				WORKING_DIRECTORY ${_jqml_extra_dir}
 				DEPENDS ${_jqml_qml_depends} ${_jqml_extra_runtime} ${sdldependency} ${_jqml_extra_out}/index.html
 				COMMENT "WEB COMPILER ${_jqml_extra} for ${PROJECT_NAME}"

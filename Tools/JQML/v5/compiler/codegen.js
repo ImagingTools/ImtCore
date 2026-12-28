@@ -318,6 +318,10 @@ class Codegen {
 
     // ---- members ----------------------------------------------------------------
 
+    elementOfSlot(file, scope, slot){
+        return slot === 0 ? scope.root : file.elements.find(el => el.scope === scope && el.slot === slot) || null
+    }
+
     ownMember(el, name){
         for(let p of el.propdefs){
             if(p.name === name) return { kind: 'prop', qmlType: p.type, own: el }
@@ -534,7 +538,7 @@ class Codegen {
             for(let scope = el.scope; scope; scope = scope.parent, depth++){
                 if(scope.isDelegate) return 'JQ.mrole($s,' + JSON.stringify(name) + ')'
             }
-            if(name !== 'model' && name !== 'index' && name !== 'modelData' && name !== 'context' && !(file.nativeNames && file.nativeNames.has(name))) this.warn(file, el.line, name + ' is not found')
+            if(name !== 'model' && name !== 'index' && name !== 'modelData' && !(this.files.$contextNames && this.files.$contextNames.has(name)) && !(file.nativeNames && file.nativeNames.has(name))) this.warn(file, el.line, name + ' is not found')
             return 'JQ.ctx($s,' + JSON.stringify(name) + ')'
         }
         // Singleton.Value of an enum of a singleton type is a value of the type: no instance is made (a singleton reads
@@ -567,6 +571,14 @@ class Codegen {
                 selfIsRoot: !memberEl && el === file.root,
                 cls: file.typeRef.ref,
             }
+        }
+        // is name a method or a signal that a QML document declares in the type of the receiver of a call (compiler/expr.js
+        // receiverOf)
+        resolve.isQmlMethod = (receiver, name) => {
+            if(receiver === null || memberEl || shadowed(name)) return false
+            let target = receiver === 'self' ? el : el.scope && this.elementOfSlot(file, el.scope, receiver)
+            let m = target && this.member(target, name)
+            return !!m && (m.kind === 'method' || m.kind === 'signal') && !!m.own
         }
         // x.createQmlObject(...) creates in the context of the call: the file, the scope and the names of its ids
         if(file.usesScopedQt){
@@ -757,6 +769,12 @@ class Codegen {
             for(let key of Object.keys(e.values || {})) this.out.push(className + '.' + key + '=' + JSON.stringify(e.values[key]) + ';')
             // Type.Enum.Value as well as Type.Value
             this.out.push(className + '.' + e.name + '=' + JSON.stringify(e.values || {}) + ';')
+        }
+
+        // an alias that hides a method of the base type (Runtime/Core/type.js hideMethod)
+        for(let a of el.aliases){
+            let hidden = this.typeMember(el.typeRef, a.name)
+            if(hidden && (hidden.kind === 'method' || hidden.kind === 'signal') && hidden.own) this.out.push('JQ.hideMethod(' + className + ',' + JSON.stringify(a.name) + ');')
         }
 
         let aliasTargets = [], listAliases = []

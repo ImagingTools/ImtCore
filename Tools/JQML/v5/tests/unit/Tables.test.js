@@ -335,5 +335,5 @@ test('compiler: the test functions that wait are async and await their waiting c
     assert.match(code, /"test_b_helper",\(async function\(/)
     assert.match(code, /"test_c_nested",\(function\(/)
     assert.match(code, /await \$self\.wait\(60\)/)
-    assert.match(code, /await \$self\.settle\(60\)/)
+    assert.match(code, /await \$self\.\$q_settle\(60\)/)
 })
