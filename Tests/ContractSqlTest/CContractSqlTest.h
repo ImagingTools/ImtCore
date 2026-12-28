@@ -82,6 +82,13 @@ private slots:
 	void testUserConnections_ConnectionsOfBothSides();
 	void testContractAudience_ConnectedUsersMayBeAdded();
 	void testContractProposals_StoredListedAndClosed();
+
+	// Tables made by older versions
+	void testOldTables_MembersKeepTheRightsOfTheirRoles();
+	void testOldTables_InvitationsLoseTheirRole();
+	void testOldTables_OrganizationsGetTheirColumns();
+	void testOldTables_OAuthRecordsGetTheIndexedColumns();
+	void testOldTables_BindingsWithUuids();
 	void testGroupMembers_PagesCountsAndAnswers();
 	void testGroupMembers_QueriesDoNotGrowWithTheUsers();
 	void testJournal_PagesPrivacyKindsAndAnOlderDatabase();

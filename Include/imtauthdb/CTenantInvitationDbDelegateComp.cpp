@@ -3,6 +3,8 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtSql/QSqlError>
+#include <QtSql/QSqlQuery>
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
@@ -156,6 +158,42 @@ bool CTenantInvitationDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const 
 	if (record.contains("UpdatedAt")){
 		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_MODIFICATION_TIME, record.value("UpdatedAt").toDateTime());
 	}
+	return true;
+}
+
+
+// protected methods
+
+// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+bool CTenantInvitationDbDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	const QString tableName = QString::fromUtf8(*m_tableNameAttrPtr);
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(tableName)){
+		return true;
+	}
+
+	// Until July 2026 an invitation named a role. The column is mandatory: with it no invitation could be stored
+	const QString quotedTableName = QStringLiteral(R"("%1")").arg(tableName);
+	bool hasRole = false;
+	if (!imtdb::HasColumn(*m_databaseEngineCompPtr, quotedTableName, QStringLiteral("Role"), hasRole)){
+		return false;
+	}
+
+	if (hasRole){
+		QSqlError error;
+		m_databaseEngineCompPtr->ExecSqlQuery(QStringLiteral(R"(ALTER TABLE %1 DROP COLUMN "Role")").arg(quotedTableName).toUtf8(), &error);
+		if (error.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("The roles of the invitations could not be removed: %1").arg(error.text()));
+
+			return false;
+		}
+	}
+
 	return true;
 }
 

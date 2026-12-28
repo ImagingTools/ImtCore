@@ -502,7 +502,7 @@ void CPersonalAccessTokenTest::testTokenTenantSerializationVersion()
 	imtauth::CPersonalAccessToken source;
 	source.SetTenantId("organization");
 
-	CFixedVersionInfo legacyVersion(23950);
+	CFixedVersionInfo legacyVersion(24692);
 	iser::CMemoryWriteArchive legacyWriteArchive(&legacyVersion);
 	QVERIFY(source.Serialize(legacyWriteArchive));
 
@@ -512,7 +512,7 @@ void CPersonalAccessTokenTest::testTokenTenantSerializationVersion()
 	QVERIFY(legacyRestored.Serialize(legacyReadArchive));
 	QVERIFY(legacyRestored.GetTenantId().isEmpty());
 
-	CFixedVersionInfo currentVersion(23951);
+	CFixedVersionInfo currentVersion(24693);
 	iser::CMemoryWriteArchive currentWriteArchive(&currentVersion);
 	QVERIFY(source.Serialize(currentWriteArchive));
 

@@ -328,6 +328,26 @@ bool AddColumnIfMissing(
 			const QString& defaultValue = QString());
 
 
+/**
+ * \brief Whether an existing table has the column.
+ *
+ * \param tableName  The quoted table name, with the schema if any.
+ * \param hasColumn  The answer; unchanged on a failure.
+ * \return False if the table could not be read.
+ */
+bool HasColumn(const IDatabaseEngine& databaseEngine, const QString& tableName, const QString& columnName, bool& hasColumn);
+
+
+/**
+ * \brief Brings a table of the tenant bindings made by an older version to the columns of its creation script.
+ *
+ * The tables made before the tenant types have no column for them; the PostgreSQL tables of June 2026 hold the IDs as
+ * UUIDs, which can not be compared with the text IDs of the documents.
+ *
+ * \param tableName  The quoted name of the existing table, with the schema if any.
+ */
+bool UpgradeTenantBindingTable(const IDatabaseEngine& databaseEngine, const QString& tableName);
+
 
 /**
  * \brief A UUID column as text, to compare it with the text IDs of other tables.

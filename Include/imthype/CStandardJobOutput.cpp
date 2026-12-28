@@ -3,6 +3,9 @@
 #include <imthype/CStandardJobOutput.h>
 
 
+// STL includes
+#include <limits>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <istd/CChangeNotifier.h>
@@ -10,6 +13,9 @@
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
+
+// ImtCore includes
+#include <imtcore/Version.h>
 
 
 namespace imthype
@@ -280,6 +286,12 @@ bool CStandardJobOutput::Serialize(iser::IArchive& archive)
 {
 	istd::CChangeNotifier changePtr(archive.IsStoring() ? NULL : this);
 
+	// An archive without versions is a copy inside of the program and has all the fields
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = std::numeric_limits<quint32>::max();
+	}
+
 	bool retVal = true;
 
 	static iser::CArchiveTag processingInfoTag("ProcessingInfo", "Processing informations", iser::CArchiveTag::TT_GROUP);
@@ -297,15 +309,21 @@ bool CStandardJobOutput::Serialize(iser::IArchive& archive)
 	retVal = retVal && m_results.Serialize(archive);
 	retVal = retVal && archive.EndTag(outputTag);
 
-	static iser::CArchiveTag executionLogTag("ExecutionLog", "Job execution log", iser::CArchiveTag::TT_GROUP);
-	retVal = retVal && archive.BeginTag(executionLogTag);
-	retVal = retVal && m_executionLog.Serialize(archive);
-	retVal = retVal && archive.EndTag(executionLogTag);
+	if (imtCoreVersion >= 19446){
+		static iser::CArchiveTag executionLogTag("ExecutionLog", "Job execution log", iser::CArchiveTag::TT_GROUP);
+		retVal = retVal && archive.BeginTag(executionLogTag);
+		retVal = retVal && m_executionLog.Serialize(archive);
+		retVal = retVal && archive.EndTag(executionLogTag);
 
-	static iser::CArchiveTag processorLogTag("ProcessorLog", "Processor/worker log", iser::CArchiveTag::TT_GROUP);
-	retVal = retVal && archive.BeginTag(processorLogTag);
-	retVal = retVal && m_processorLog.Serialize(archive);
-	retVal = retVal && archive.EndTag(processorLogTag);
+		static iser::CArchiveTag processorLogTag("ProcessorLog", "Processor/worker log", iser::CArchiveTag::TT_GROUP);
+		retVal = retVal && archive.BeginTag(processorLogTag);
+		retVal = retVal && m_processorLog.Serialize(archive);
+		retVal = retVal && archive.EndTag(processorLogTag);
+	}
+	else if (!archive.IsStoring()){
+		m_executionLog.ClearMessages();
+		m_processorLog.ClearMessages();
+	}
 
 	return retVal;
 }

@@ -156,12 +156,12 @@ void CTenantEntityBindingDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	// The table may come from before the column; the lookups by the tenant type need it
+	// The table may come from an older version; the lookups need its current columns
 	const QString tableName = QString::fromUtf8(GetTableName());
 	if (		m_databaseEngineCompPtr.IsValid() &&
 				TableExists(tableName) &&
-				!imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, QStringLiteral(R"("%1")").arg(tableName), QStringLiteral("TenantType"), QStringLiteral("INTEGER"), QStringLiteral("0"))){
-		SendErrorMessage(0, QStringLiteral("The column 'TenantType' could not be added to the table '%1'").arg(tableName));
+				!imtdb::UpgradeTenantBindingTable(*m_databaseEngineCompPtr, QStringLiteral(R"("%1")").arg(tableName))){
+		SendErrorMessage(0, QStringLiteral("The columns of the table '%1' could not be upgraded").arg(tableName));
 	}
 }
 

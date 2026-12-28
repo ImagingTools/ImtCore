@@ -2,6 +2,9 @@
 #include <imtcom/CServerConnectionInterfaceParam.h>
 
 
+// STL includes
+#include <limits>
+
 // Qt includes
 #include <QtCore/QUrl>
 
@@ -11,6 +14,9 @@
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
+
+// ImtCore includes
+#include <imtcore/Version.h>
 
 
 namespace imtcom
@@ -161,6 +167,12 @@ bool CServerConnectionInterfaceParam::Serialize(iser::IArchive& archive)
 {
 	istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
 
+	// An archive without versions is a copy inside of the program and has all the fields
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = std::numeric_limits<quint32>::max();
+	}
+
 	bool retVal = true;
 
 	static iser::CArchiveTag hostTag("Host", "Name of the host");
@@ -195,15 +207,17 @@ bool CServerConnectionInterfaceParam::Serialize(iser::IArchive& archive)
 					"Port",
 					"List of interfaces");
 
-		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeAssociativeContainer<PathMap, ProtocolType>(
-					archive,
-					pathsCopy,
-					keySerializer,
-					"Paths",
-					"Path",
-					"Protocol",
-					"Value",
-					"List of URL paths per protocol");
+		if (imtCoreVersion >= 20604){
+			retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeAssociativeContainer<PathMap, ProtocolType>(
+						archive,
+						pathsCopy,
+						keySerializer,
+						"Paths",
+						"Path",
+						"Protocol",
+						"Value",
+						"List of URL paths per protocol");
+		}
 	}
 	else{
 		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeAssociativeContainer<InterfaceMap, ProtocolType>(
@@ -216,15 +230,21 @@ bool CServerConnectionInterfaceParam::Serialize(iser::IArchive& archive)
 					"Port",
 					"List of interfaces");
 
-		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeAssociativeContainer<PathMap, ProtocolType>(
-					archive,
-					m_pathMap,
-					keySerializer,
-					"Paths",
-					"Path",
-					"Protocol",
-					"Value",
-					"List of URL paths per protocol");
+		// The settings stored before the paths have none
+		if (imtCoreVersion >= 20604){
+			retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeAssociativeContainer<PathMap, ProtocolType>(
+						archive,
+						m_pathMap,
+						keySerializer,
+						"Paths",
+						"Path",
+						"Protocol",
+						"Value",
+						"List of URL paths per protocol");
+		}
+		else{
+			m_pathMap.clear();
+		}
 	}
 
 	return retVal;

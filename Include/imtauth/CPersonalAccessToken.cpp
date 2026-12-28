@@ -2,6 +2,9 @@
 #include <imtauth/CPersonalAccessToken.h>
 
 
+// STL includes
+#include <limits>
+
 // ACF includes
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
@@ -251,8 +254,12 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	istd::CChangeNotifier changeNotifier(archive.IsStoring() ? nullptr : this);
 
 	bool retVal = true;
-	quint32 imtCoreVersion = 0;
-	archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion);
+
+	// An archive without versions is a copy inside of the program and has all the fields
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = std::numeric_limits<quint32>::max();
+	}
 
 	static iser::CArchiveTag idTag("Id", "Token identifier");
 	retVal = retVal && archive.BeginTag(idTag);
@@ -264,15 +271,25 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_userId);
 	retVal = retVal && archive.EndTag(userIdTag);
 
-	static iser::CArchiveTag productIdTag("ProductId", "Product identifier");
-	retVal = retVal && archive.BeginTag(productIdTag);
-	retVal = retVal && archive.Process(m_productId);
-	retVal = retVal && archive.EndTag(productIdTag);
+	if (imtCoreVersion >= 22641){
+		static iser::CArchiveTag productIdTag("ProductId", "Product identifier");
+		retVal = retVal && archive.BeginTag(productIdTag);
+		retVal = retVal && archive.Process(m_productId);
+		retVal = retVal && archive.EndTag(productIdTag);
+	}
+	else if (!archive.IsStoring()){
+		m_productId.clear();
+	}
 
-	static iser::CArchiveTag clientProductIdTag("ClientProductId", "Product whose server uses the token");
-	retVal = retVal && archive.BeginTag(clientProductIdTag);
-	retVal = retVal && archive.Process(m_clientProductId);
-	retVal = retVal && archive.EndTag(clientProductIdTag);
+	if (imtCoreVersion >= 23969){
+		static iser::CArchiveTag clientProductIdTag("ClientProductId", "Product whose server uses the token");
+		retVal = retVal && archive.BeginTag(clientProductIdTag);
+		retVal = retVal && archive.Process(m_clientProductId);
+		retVal = retVal && archive.EndTag(clientProductIdTag);
+	}
+	else if (!archive.IsStoring()){
+		m_clientProductId.clear();
+	}
 
 	static iser::CArchiveTag nameTag("Name", "Token name");
 	retVal = retVal && archive.BeginTag(nameTag);
@@ -311,7 +328,7 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_revoked);
 	retVal = retVal && archive.EndTag(revokedTag);
 
-	if (imtCoreVersion >= 23951){
+	if (imtCoreVersion >= 24693){
 		static iser::CArchiveTag tenantIdTag("TenantId", "Organization the token works in");
 		retVal = retVal && archive.BeginTag(tenantIdTag);
 		retVal = retVal && archive.Process(m_tenantId);

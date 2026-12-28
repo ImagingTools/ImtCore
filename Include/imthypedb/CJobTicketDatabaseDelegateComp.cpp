@@ -19,11 +19,11 @@ namespace
 {
 
 
-QByteArray ToJson(const iser::ISerializable* objectPtr)
+QByteArray ToJson(const iser::ISerializable* objectPtr, const iser::IVersionInfo* versionInfoPtr)
 {
 	QByteArray retVal;
 	if (objectPtr != nullptr){
-		iser::CJsonMemWriteArchive archive(nullptr);
+		iser::CJsonMemWriteArchive archive(versionInfoPtr);
 		if (const_cast<iser::ISerializable*>(objectPtr)->Serialize(archive)){
 			retVal = archive.GetData();
 		}
@@ -175,9 +175,9 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CJobTicketDatabaseDelegateComp::C
 		uuid = proposedObjectId;
 	}
 
-	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr());
-	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()));
-	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()));
+	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr(), m_versionInfoCompPtr.GetPtr());
+	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()), m_versionInfoCompPtr.GetPtr());
+	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()), m_versionInfoCompPtr.GetPtr());
 
 	NewObjectQuery retVal;
 	retVal.query = QStringLiteral(R"(INSERT INTO "JobTickets"("Id", "TypeId", "Name", "ContextId", "Progress", "ProcessingStatus", "Params", "Results", "Input", "Added") VALUES('%1', '%2', '%3', '%4', %5, %6, '%7', '%8', '%9', '%10');)")
@@ -217,9 +217,9 @@ QByteArray CJobTicketDatabaseDelegateComp::CreateUpdateObjectQuery(
 	double progress = jobTicketPtr->GetProgress();
 	imthype::IJobQueueManager::ProcessingStatus processingStatus = jobTicketPtr->GetProcessingStatus();
 
-	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr());
-	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()));
-	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()));
+	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr(), m_versionInfoCompPtr.GetPtr());
+	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()), m_versionInfoCompPtr.GetPtr());
+	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()), m_versionInfoCompPtr.GetPtr());
 
 	QByteArray retVal = QStringLiteral(R"(UPDATE "JobTickets" SET "TypeId" = '%1', "Name" = '%3', "ContextId" = '%4', "Progress" = %5, "ProcessingStatus" = %6, "Params" = '%7', "Results" = '%8', "Input" = '%9', "TimeStamp" = '%10' WHERE "Id" ='%2';)")
 				.arg(

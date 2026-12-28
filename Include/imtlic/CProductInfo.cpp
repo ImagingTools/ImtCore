@@ -231,7 +231,7 @@ bool CProductInfo::Serialize(iser::IArchive& archive)
 
 	// Products written before this field existed carry no such tag; the version
 	// number stored in their archive header is what keeps us from looking for one.
-	if (imtCoreVersion >= 22921){
+	if (imtCoreVersion >= 22961){
 		if (!archive.IsStoring()){
 			m_optionalFeatures.clear();
 		}

@@ -2,12 +2,18 @@
 #include <imtbase/CComplexCollectionFilter.h>
 
 
+// STL includes
+#include <limits>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
+
+// ImtCore includes
+#include <imtcore/Version.h>
 
 
 namespace imtbase
@@ -154,6 +160,12 @@ bool CComplexCollectionFilter::Serialize(iser::IArchive &archive)
 
 	istd::CChangeNotifier changeNotifier(archive.IsStoring() ? nullptr : this);
 
+	// An archive without versions is a copy inside of the program and has all the fields
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = std::numeric_limits<quint32>::max();
+	}
+
 	// Serialization of the sorting model
 	int sortingItemCount = m_fields.size();
 
@@ -192,17 +204,22 @@ bool CComplexCollectionFilter::Serialize(iser::IArchive &archive)
 	retVal = retVal && archive.EndTag(timeFilterTag);
 
 	// Serialization of the text filter
-	static iser::CArchiveTag textFilterTag("TextFilter", "Text filter", iser::CArchiveTag::TT_GROUP);
-	retVal = retVal && archive.BeginTag(textFilterTag);
+	if (imtCoreVersion >= 21087){
+		static iser::CArchiveTag textFilterTag("TextFilter", "Text filter", iser::CArchiveTag::TT_GROUP);
+		retVal = retVal && archive.BeginTag(textFilterTag);
 
-	static iser::CArchiveTag textTag("Text", "Text", iser::CArchiveTag::TT_LEAF);
-	retVal = retVal && archive.BeginTag(textTag);
-	retVal = retVal && archive.Process(m_textFilter.text);
-	retVal = retVal && archive.EndTag(textTag);
+		static iser::CArchiveTag textTag("Text", "Text", iser::CArchiveTag::TT_LEAF);
+		retVal = retVal && archive.BeginTag(textTag);
+		retVal = retVal && archive.Process(m_textFilter.text);
+		retVal = retVal && archive.EndTag(textTag);
 
-	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_textFilter.fieldIds, "FieldIds", "FieldId");
+		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_textFilter.fieldIds, "FieldIds", "FieldId");
 
-	retVal = retVal && archive.EndTag(textFilterTag);
+		retVal = retVal && archive.EndTag(textFilterTag);
+	}
+	else if (!archive.IsStoring()){
+		m_textFilter = TextFilter();
+	}
 
 	return retVal;
 }
@@ -280,6 +297,11 @@ bool CComplexCollectionFilter::ResetData(CompatibilityMode /*mode*/)
 
 bool CComplexCollectionFilter::SerializeFields(IComplexCollectionFilter::FieldInfo& object, iser::IArchive& archive)
 {
+	quint32 imtCoreVersion;
+	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
+		imtCoreVersion = std::numeric_limits<quint32>::max();
+	}
+
 	bool retVal = true;
 
 	static iser::CArchiveTag fieldIdTag("FieldId", "Field-ID", iser::CArchiveTag::TT_LEAF);
@@ -294,7 +316,9 @@ bool CComplexCollectionFilter::SerializeFields(IComplexCollectionFilter::FieldIn
 
 	static iser::CArchiveTag flagsTag("Flags", "Flags", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(flagsTag);
-	retVal = retVal && archive.Process(object.metaInfo.flags);
+	if (imtCoreVersion >= 21087){
+		retVal = retVal && archive.Process(object.metaInfo.flags);
+	}
 	retVal = retVal && archive.EndTag(flagsTag);
 
 	static iser::CArchiveTag isDistinctTag("IsDistinct", "Is Distinct", iser::CArchiveTag::TT_LEAF);

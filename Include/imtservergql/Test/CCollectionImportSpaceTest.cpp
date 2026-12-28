@@ -26,7 +26,7 @@ namespace
 
 
 // The first ImtCore version that writes the space of an import
-const quint32 s_spaceVersion = 24850;
+const quint32 s_spaceVersion = 24852;
 
 
 class CFixedVersionInfo: virtual public iser::IVersionInfo

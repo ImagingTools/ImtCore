@@ -34,6 +34,12 @@ protected:
 	virtual istd::IChangeableUniquePtr CreateDataObject() const override;
 	virtual bool GetColumns(const istd::IChangeable& object, Columns& columns) const override;
 
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	virtual bool CreateTableIfNeeded() override;
+
+private:
+	static QString GetColumnName(const QByteArray& field);
+
 private:
 	I_FACT(iser::ISerializable, m_recordFactoryCompPtr);
 	I_MULTIATTR(QByteArray, m_indexedFieldsAttrPtr);

@@ -66,11 +66,11 @@ Verbose messages are only written if `EnableVerbose` of the component is set. Fo
 | `GroupNameFilter` | string | `*` | Filter of the group `name` (case-insensitive); `*` is the only wildcard. |
 | `TransactionManager` | reference | — | Optional transaction manager of the group collection (e.g. `CSqlDatabaseTransactionManagerComp`). |
 | `EnableableParams` | reference[] | — | Optional parameters; a cycle synchronizes only while all of them are enabled. They are checked at each cycle, so a change applies to the next cycle. |
-| `VersionInfo` | reference | — | Optional version info of the group repository. If it reports an ImtCore version below 23950, no cycle synchronizes and an error is logged once (see [Data format](#data-format)). |
+| `VersionInfo` | reference | — | Optional version info of the group repository. If it reports an ImtCore version below 24185, no cycle synchronizes and an error is logged once (see [Data format](#data-format)). |
 
 ## Data format
 
-`CUserGroupInfo` serializes `SystemInfos` starting with ImtCore version 23950. Groups stored by older versions are read as internal groups.
+`CUserGroupInfo` serializes `SystemInfos` starting with ImtCore version 24185. Groups stored by older versions are read as internal groups.
 
 The version is taken from the `VersionInfo` of the group repository delegate. Without a connected `VersionInfo` the system flag is not stored: the synchronization then detects mirrors without the LDAP flag and stops with an error instead of creating duplicates. Connect `VersionInfo` when the synchronization is used.
 
@@ -85,4 +85,4 @@ The SQL group delegate stores only the direct users of a group, the users inheri
 - `VersionInfo` is the Puma version info (ImtCore version from `ImtCoreVoce/VersionInfo`);
 - no `TransactionManager` is connected, the writes of a cycle are not committed together.
 
-The vendored ImtCore is at version 23625, so Puma does not synchronize groups yet even if the setting is enabled, it logs the version error instead. Do not lower the gate in `CUserGroupInfo`: ImtCore stores the group SID starting with version 23930, so a raised version number requires that format too.
+The vendored ImtCore is at version 23625, so Puma does not synchronize groups yet even if the setting is enabled, it logs the version error instead. Do not lower the gate in `CUserGroupInfo`: ImtCore stores the group SID starting with version 23933, so a raised version number requires that format too.

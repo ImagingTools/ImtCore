@@ -114,8 +114,11 @@ imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenSqlPers
 }
 
 
-bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool addTenant, bool removeOwnerNotNull)
+bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addProduct, bool addClientProduct, bool addTenant, bool removeOwnerNotNull)
 {
+	if (addProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ProductId\" TEXT")){
+		return false;
+	}
 	if (addClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT")){
 		return false;
 	}
@@ -207,6 +210,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 		}
 	});
 
+	bool hasProduct = false;
 	bool hasClientProduct = false;
 	bool hasTenant = false;
 	bool removeOwnerNotNull = false;
@@ -222,6 +226,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	bool hasOwner = false;
 	while (columns.next()){
 		const QString name = columns.value(isSqlite ? "name" : "column_name").toString();
+		hasProduct = hasProduct || name == "ProductId";
 		hasClientProduct = hasClientProduct || name == "ClientProductId";
 		hasTenant = hasTenant || name == "TenantId";
 		if (name == "UserId"){
@@ -236,18 +241,20 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	}
 
 	if (isSqlite){
-		if (!MigrateSqlite(!hasClientProduct, !hasTenant, removeOwnerNotNull)){
+		if (!MigrateSqlite(!hasProduct, !hasClientProduct, !hasTenant, removeOwnerNotNull)){
 			return false;
 		}
 	}
 	else{
-		if ((!hasClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT"))
+		if ((!hasProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ProductId\" TEXT"))
+					|| (!hasClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT"))
 					|| (!hasTenant && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"TenantId\" TEXT"))
 					|| (removeOwnerNotNull && !Execute("ALTER TABLE \"PersonalAccessTokens\" ALTER COLUMN \"UserId\" DROP NOT NULL"))){
 			return false;
 		}
 	}
 	if (!Execute("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TokenHash\" ON \"PersonalAccessTokens\" (\"TokenHash\")")
+				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ProductId\" ON \"PersonalAccessTokens\" (\"ProductId\")")
 				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ClientProductId\" ON \"PersonalAccessTokens\" (\"ClientProductId\")")
 				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TenantId\" ON \"PersonalAccessTokens\" (\"TenantId\")")){
 		return false;
