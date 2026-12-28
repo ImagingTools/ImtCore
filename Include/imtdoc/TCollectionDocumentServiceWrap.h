@@ -19,7 +19,6 @@
 #include <istd/CChangeNotifier.h>
 
 // ImtCore includes
-#include <imtbase/IIdentifiable.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/imtbase.h>
@@ -996,29 +995,14 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			locker.relock();
 		}
 
-		QString errorMessage;
-		if (!res){
-			imtbase::IObjectCollection::DataPtr storedDataPtr;
-			errorMessage = collectionPtr->GetObjectData(currentObjectId, storedDataPtr)
-						? imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))
-						: QStringLiteral("The document was removed in the meantime, for example by another user. Your changes can not be saved.");
-		}
-
-		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, errorMessage});
+		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))});
 		return;
 	}
 
 	// Create new object
 	// The ID the creation of the document asked for, kept with the document itself
-	QByteArray proposedElementId = workingDocumentPtr->proposedSourceDocumentId;
+	const QByteArray proposedElementId = workingDocumentPtr->proposedSourceDocumentId;
 	workingDocumentPtr->proposedSourceDocumentId.clear();
-	if (proposedElementId.isEmpty()){
-		// The editor knows the new document under its own UUID: the object gets the same ID
-		const imtbase::IIdentifiable* identifiablePtr = dynamic_cast<const imtbase::IIdentifiable*>(documentSnapshotPtr.GetPtr());
-		if (identifiablePtr != nullptr && !QUuid(QString::fromUtf8(identifiablePtr->GetObjectUuid())).isNull()){
-			proposedElementId = identifiablePtr->GetObjectUuid();
-		}
-	}
 
 	const QByteArray savedObjectId = collectionPtr->InsertNewObject(
 				workingDocumentPtr->typeId,
