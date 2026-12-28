@@ -132,9 +132,9 @@ I_EXPORT_COMPONENT(
 			"Document Action Journal Rollback Revision");
 
 I_EXPORT_COMPONENT(
-			ParamsSetDatabasePersistence,
-			"Keeps parameter sets in a SQLite database, every parameter in a row with the version of its JSON schema",
-			"Settings Parameter Persistence SQLite JSON Schema Version");
+			SqliteParamsSetPersistence,
+			"Loads and saves a parameter set as a SQLite file, every parameter in a row with the version of its JSON schema",
+			"File Loader Settings Parameter Persistence SQLite JSON Schema Version");
 
 
 } // namespace ImtDatabasePck

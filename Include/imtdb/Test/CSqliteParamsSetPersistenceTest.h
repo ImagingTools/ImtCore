@@ -11,23 +11,27 @@
 
 
 /**
-	Tests of the parameter sets in a SQLite database (imtdb::CParamsSetStore).
+	Tests of the persistence of a parameter set in a SQLite file (imtdb::CSqliteParamsSetPersistenceComp).
 */
-class CParamsSetStoreTest: public QObject
+class CSqliteParamsSetPersistenceTest: public QObject
 {
 	Q_OBJECT
 private slots:
 	void ParametersAreRestoredTest();
 	void EveryParameterHasRowWithVersionTest();
+	void FileHasOnlySavedSetTest();
+	void OneComponentSavesSeveralSetsTest();
+	void SetIsSavedInOtherThreadTest();
 	void ObserverGetsOneNotificationTest();
+	void SettingsAreKeptByAutoPersistenceTest();
 
 	// Changes of the parameter set in a new version of the program
 	void NewParameterKeepsDefaultTest();
-	void RemovedParameterKeepsRowTest();
+	void RemovedParameterIsIgnoredTest();
 	void OldValueIsMigratedTest();
 	void MigrationIsDoneStepByStepTest();
 	void ParameterOfOtherTypeIsMigratedTest();
-	void RenamedParameterKeepsValueTest();
+	void MovedParameterKeepsValueTest();
 	void MovedSetKeepsValuesTest();
 	void ParameterIsMovedFromReplacedSetTest();
 
@@ -39,24 +43,22 @@ private slots:
 	// Composition and aggregation
 	void SharedParameterIsOneRowTest();
 	void SharedSetIsOneRowTest();
-	void SetOfStoreIsNotOwnedByOtherSetTest();
 	void SharedParameterIsSplitTest();
 	void ParametersAreMergedTest();
 	void OwnerIsRemovedTest();
-	void ReplacedSetIsRemovedWithOwnedParametersTest();
 	void SetThatContainsItselfTest();
 
-	// Several programs with one database
-	void OnlyChangedParametersAreWrittenTest();
-	void ChangesOfOtherProgramAreFoundTest();
-	void SaveWithoutChangesWritesNothingTest();
+	// A file or an object that cannot be used
+	void MissingFileIsNotLoadedTest();
+	void DamagedFileIsNotLoadedTest();
+	void OtherTablesVersionIsNotLoadedTest();
 	void FailedSaveChangesNothingTest();
+	void OtherObjectIsRefusedTest();
 
 	// What is not stored
 	void SecretIsNotStoredTest();
 	void TemporaryParameterIsNotStoredTest();
 	void ParameterWithoutTypeIsReportedTest();
-	void OtherDatabaseIsRefusedTest();
 };
 
 

@@ -19,11 +19,11 @@ namespace imtdb
 
 
 /**
-	Type of parameters as it is stored in the parameter database (CParamsSetStore): how a parameter is written as a JSON value, and what
-	this value looked like in earlier versions.
+	Type of parameters as it is stored in a parameter file (CSqliteParamsSetPersistenceComp): how a parameter is written as a JSON value,
+	and what this value looked like in earlier versions.
 
 	The value is defined by a JSON schema for each version of the type. A value is checked against the schema of its version when it is
-	read and when it is written, so a change of a parameter class that is not a new version is found at once and cannot get to the database.
+	read and when it is written, so a change of a parameter class that is not a new version is found at once and cannot get to the file.
 
 	To change the value of a type:
 	1. add the schema of the new version; the schemas of the old versions stay,
@@ -34,7 +34,7 @@ class IStoredParamType: virtual public istd::IPolymorphic
 {
 public:
 	/**
-		ID of the type in the database. It never changes.
+		ID of the type in the file. It never changes.
 	*/
 	virtual QByteArray GetTypeId() const = 0;
 

@@ -30,7 +30,7 @@
 #include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseTransactionManagerComp.h>
 #include <imtdb/CDocumentActionJournalComp.h>
-#include <imtdb/CParamsSetDatabasePersistenceComp.h>
+#include <imtdb/CSqliteParamsSetPersistenceComp.h>
 #include <imtauth/CTenantFilterParam.h>
 
 
@@ -64,7 +64,7 @@ typedef imtdb::CPostgresXPathExtractorComp PostgresXPathExtractor;
 typedef imtdb::CSqliteXPathExtractorComp SqliteXPathExtractor;
 typedef imtdb::CDocumentActionJournalComp DocumentActionJournal;
 typedef imtdb::CSqlDatabaseTransactionManagerComp SqlDatabaseTransactionManager;
-typedef imtdb::CParamsSetDatabasePersistenceComp ParamsSetDatabasePersistence;
+typedef imtdb::CSqliteParamsSetPersistenceComp SqliteParamsSetPersistence;
 
 
 } // namespace ImtDatabasePck
