@@ -101,6 +101,23 @@ Rectangle {
 	readonly property int topSeparatorHeight: tableDelegateContainer.rowIndex > 0 || (tableDelegateContainer.isFirstRow && tableDelegateContainer.visibleTopBorderFirst) ? tableDelegateContainer.horizontalBorderSize : 0;
 	readonly property int bottomSeparatorHeight: tableDelegateContainer.isLastRow && tableDelegateContainer.visibleBottomBorderLast ? tableDelegateContainer.horizontalBorderSize : 0;
 
+	// Cells of the row are picked for copying; the frame over them is made when first needed.
+	readonly property bool hasSelectedCells: tableDelegateContainer.tableItem
+			&& tableDelegateContainer.tableItem.cellSelectionManager.active
+			&& tableDelegateContainer.tableItem.cellSelectionManager.revision > 0
+			&& tableDelegateContainer.tableItem.cellSelectionManager.isRowInSelection(tableDelegateContainer.rowIndex);
+	readonly property bool hasCellCursor: tableDelegateContainer.tableItem
+			&& tableDelegateContainer.tableItem.cellSelectionManager.active
+			&& tableDelegateContainer.rowIndex === tableDelegateContainer.tableItem.cellSelectionManager.cursorRow;
+	readonly property bool showsCellSelection: tableDelegateContainer.hasSelectedCells || tableDelegateContainer.hasCellCursor;
+	property Item cellSelectionItem: null;
+
+	onShowsCellSelectionChanged: {
+		if (tableDelegateContainer.showsCellSelection && !tableDelegateContainer.cellSelectionItem){
+			tableDelegateContainer.cellSelectionItem = cellSelectionComp.createObject(tableDelegateContainer);
+		}
+	}
+
 	// Priority: selected > hover > zebra stripe > transparent.
 	function rowBackgroundColor(){
 		if (tableDelegateContainer.selected)
@@ -373,7 +390,12 @@ Rectangle {
 	}
 	
 	Keys.onPressed: {
-		selectionManager.onKeysEvent(event);
+		if (tableDelegateContainer.tableItem.cellSelectionEnabled){
+			tableDelegateContainer.tableItem.handleKey(event);
+		}
+		else{
+			selectionManager.onKeysEvent(event);
+		}
 	}
 	
 	MouseArea {
@@ -386,12 +408,20 @@ Rectangle {
 		acceptedButtons: Qt.AllButtons;
 
 		onClicked: {
+			// With cell selection a click may be about the cells only
+			let selectsRow = true;
+			if (tableDelegateContainer.tableItem.cellSelectionEnabled && (mouse.button === Qt.LeftButton || mouse.button === Qt.RightButton)){
+				let cells = tableDelegateContainer.tableItem.cellSelectionManager;
+				let columnId = cells.getColumnIdAt(mouse.x - tableDelegateContainer.tableItem.checkColumnWidth);
+				selectsRow = cells.onCellClicked(tableDelegateContainer.rowIndex, columnId, mouse.button, mouse.modifiers);
+			}
+
 			if (mouse.button === Qt.RightButton){
 				tableDelegateContainer.rightButtonMouseClicked(this.mouseX, this.mouseY);
 			}
 			tableDelegateContainer.clicked();
 
-			if (tableDelegateContainer.tableItem.selectable){
+			if (selectsRow && tableDelegateContainer.tableItem.selectable){
 				selectionManager.onMouseEvent(mouse, tableDelegateContainer.rowIndex);
 			}
 
@@ -415,6 +445,20 @@ Rectangle {
 		}
 	}
 	
+	Component {
+		id: cellSelectionComp;
+
+		TableCellSelectionFrame {
+			anchors.fill: parent;
+			anchors.leftMargin: tableDelegateContainer.tableItem.checkColumnWidth;
+			z: 1;
+
+			visible: tableDelegateContainer.showsCellSelection;
+			selectionManager: tableDelegateContainer.tableItem.cellSelectionManager;
+			rowIndex: tableDelegateContainer.rowIndex;
+		}
+	}
+
 	Component{
 		id: checkBox;
 
