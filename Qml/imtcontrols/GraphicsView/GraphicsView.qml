@@ -2056,9 +2056,10 @@ for (let i = 0; i < interactiveShapes.length; i++){
 	}//mainContainer
 
 
+	// Only while it is shown: a hidden view, as a chart on another page, would take the keys from every table
 	Shortcut {
 		sequence: "Ctrl+C";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+C");
 			graphicsView.copySignal(canvas.selectedIndex);
@@ -2069,7 +2070,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 		id: pasteShortcut;
 
 		sequence: "Ctrl+V";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+V");
 			graphicsView.pasteSignal(canvas.selectedIndex);
@@ -2079,7 +2080,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Delete";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Delete");
 			graphicsView.deleteSignal(canvas.selectedIndex);
@@ -2088,7 +2089,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Ctrl+Z";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+Z");
 			graphicsView.revertSignal();
@@ -2106,7 +2107,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Ctrl+0";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			//console.log("Ctrl + 0");
 			graphicsView.resetView(true);
