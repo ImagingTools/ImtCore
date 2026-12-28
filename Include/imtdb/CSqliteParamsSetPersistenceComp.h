@@ -4,10 +4,9 @@
 
 // ACF includes
 #include <ifile/CFileSerializerCompBase.h>
-#include <iprm/IParamsSet.h>
 
 // ImtCore includes
-#include <imtdb/StandardParamTypes.h>
+#include <imtdb/CStoredParamsSet.h>
 
 
 namespace imtdb
@@ -65,13 +64,9 @@ public:
 				ibase::IProgressManager* progressManagerPtr = nullptr) const override;
 
 private:
-	StoredParamTypes GetTypes() const;
+	CStoredParamTypes GetTypes() const;
 
-	/**
-		Get the former paths of the moved parameters by their present ones.
-	*/
-	QHash<QString, QString> GetFormerPaths() const;
-
+	CStoredParamsSet::FormerPaths GetFormerPaths() const;
 	void LogProblems(const QString& filePath, const QStringList& problems) const;
 
 private:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
-#include <imtdb/StandardParamTypes.h>
+#include <imtdb/CStandardParamTypes.h>
 
 
 // STL includes
@@ -559,23 +559,22 @@ private:
 } // anonymous namespace
 
 
-// public functions
+// public methods
 
-StoredParamTypes CreateStandardParamTypes()
+CStandardParamTypes::CStandardParamTypes()
 {
-	return {
-				std::make_shared<CDatabaseAccessType>(),
-				std::make_shared<CServerConnectionType>(),
-				std::make_shared<CScheduleType>(),
-				std::make_shared<CTracingLevelType>(),
-				std::make_shared<CUrlType>(),
-				std::make_shared<CFileNameType>(),
-				std::make_shared<CNumberType>(),
-				std::make_shared<CSelectionType>(),
-				std::make_shared<CEnableableType>(),
-				std::make_shared<CTextType>(),
-				std::make_shared<CNameType>(),
-				std::make_shared<CIdType>()};
+	AddType(std::make_shared<CDatabaseAccessType>());
+	AddType(std::make_shared<CServerConnectionType>());
+	AddType(std::make_shared<CScheduleType>());
+	AddType(std::make_shared<CTracingLevelType>());
+	AddType(std::make_shared<CUrlType>());
+	AddType(std::make_shared<CFileNameType>());
+	AddType(std::make_shared<CNumberType>());
+	AddType(std::make_shared<CSelectionType>());
+	AddType(std::make_shared<CEnableableType>());
+	AddType(std::make_shared<CTextType>());
+	AddType(std::make_shared<CNameType>());
+	AddType(std::make_shared<CIdType>());
 }
 
 

@@ -5,7 +5,9 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 
 namespace imtbase
@@ -56,6 +58,22 @@ private:
 	static bool CheckArray(const QJsonObject& schema, const QJsonArray& array, const QString& path, QString& errorMessage);
 	static bool CheckNumber(const QJsonObject& schema, double number, const QString& path, QString& errorMessage);
 	static bool CheckString(const QJsonObject& schema, const QString& text, const QString& path, QString& errorMessage);
+
+	static bool IsInteger(double number);
+	static bool IsTypeName(const QJsonValue& value);
+	static bool IsOfType(const QJsonValue& value, const QString& typeName);
+	static QStringList GetTypeNames(const QJsonValue& type);
+
+	/**
+		Get the regular expression of a pattern. Its anchors are its own, as JSON Schema defines it.
+	*/
+	static QRegularExpression GetPattern(const QJsonValue& pattern);
+
+	/**
+		Set the message of an error.
+		\return	Always \c false, the result of the check.
+	*/
+	static bool SetError(const QString& path, const QString& reason, QString& errorMessage);
 
 private:
 	QJsonObject m_schema;

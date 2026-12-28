@@ -11,7 +11,7 @@
 
 
 /**
-	Tests of the standard types of stored parameters (imtdb/StandardParamTypes.h).
+	Tests of the standard types of stored parameters (imtdb::CStandardParamTypes).
 */
 class CStoredParamTypeTest: public QObject
 {

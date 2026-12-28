@@ -69,85 +69,6 @@ constexpr Keyword s_keywords[] = {
 };
 
 
-bool IsInteger(double number)
-{
-	return std::isfinite(number) && (std::floor(number) == number);
-}
-
-
-bool IsTypeName(const QJsonValue& value)
-{
-	static const QStringList typeNames = {
-				QStringLiteral("null"),
-				QStringLiteral("boolean"),
-				QStringLiteral("integer"),
-				QStringLiteral("number"),
-				QStringLiteral("string"),
-				QStringLiteral("array"),
-				QStringLiteral("object")};
-
-	return value.isString() && typeNames.contains(value.toString());
-}
-
-
-bool IsOfType(const QJsonValue& value, const QString& typeName)
-{
-	switch (value.type()){
-	case QJsonValue::Null:
-		return typeName == QLatin1StringView("null");
-
-	case QJsonValue::Bool:
-		return typeName == QLatin1StringView("boolean");
-
-	case QJsonValue::Double:
-		return (typeName == QLatin1StringView("number")) || ((typeName == QLatin1StringView("integer")) && IsInteger(value.toDouble()));
-
-	case QJsonValue::String:
-		return typeName == QLatin1StringView("string");
-
-	case QJsonValue::Array:
-		return typeName == QLatin1StringView("array");
-
-	case QJsonValue::Object:
-		return typeName == QLatin1StringView("object");
-
-	default:
-		return false;
-	}
-}
-
-
-QStringList GetTypeNames(const QJsonValue& type)
-{
-	if (type.isString()){
-		return {type.toString()};
-	}
-
-	QStringList retVal;
-	const QJsonArray types = type.toArray();
-	for (const QJsonValue& typeName : types){
-		retVal << typeName.toString();
-	}
-
-	return retVal;
-}
-
-
-/// The anchors of the pattern are its own, as JSON Schema defines it
-QRegularExpression GetPattern(const QJsonValue& pattern)
-{
-	return QRegularExpression(pattern.toString(), QRegularExpression::UseUnicodePropertiesOption);
-}
-
-
-bool SetError(const QString& path, const QString& reason, QString& errorMessage)
-{
-	errorMessage = QStringLiteral("%1: %2").arg(path.isEmpty() ? QStringLiteral("/") : path, reason);
-
-	return false;
-}
-
-
 } // anonymous namespace
 
 
@@ -454,6 +375,84 @@ bool CJsonSchema::CheckString(const QJsonObject& schema, const QString& text, co
 	}
 
 	return true;
+}
+
+
+bool CJsonSchema::IsInteger(double number)
+{
+	return std::isfinite(number) && (std::floor(number) == number);
+}
+
+
+bool CJsonSchema::IsTypeName(const QJsonValue& value)
+{
+	static const QStringList typeNames = {
+				QStringLiteral("null"),
+				QStringLiteral("boolean"),
+				QStringLiteral("integer"),
+				QStringLiteral("number"),
+				QStringLiteral("string"),
+				QStringLiteral("array"),
+				QStringLiteral("object")};
+
+	return value.isString() && typeNames.contains(value.toString());
+}
+
+
+bool CJsonSchema::IsOfType(const QJsonValue& value, const QString& typeName)
+{
+	switch (value.type()){
+	case QJsonValue::Null:
+		return typeName == QLatin1StringView("null");
+
+	case QJsonValue::Bool:
+		return typeName == QLatin1StringView("boolean");
+
+	case QJsonValue::Double:
+		return (typeName == QLatin1StringView("number")) || ((typeName == QLatin1StringView("integer")) && IsInteger(value.toDouble()));
+
+	case QJsonValue::String:
+		return typeName == QLatin1StringView("string");
+
+	case QJsonValue::Array:
+		return typeName == QLatin1StringView("array");
+
+	case QJsonValue::Object:
+		return typeName == QLatin1StringView("object");
+
+	default:
+		return false;
+	}
+}
+
+
+QStringList CJsonSchema::GetTypeNames(const QJsonValue& type)
+{
+	if (type.isString()){
+		return {type.toString()};
+	}
+
+	QStringList retVal;
+	const QJsonArray types = type.toArray();
+	for (const QJsonValue& typeName : types){
+		retVal << typeName.toString();
+	}
+
+	return retVal;
+}
+
+
+QRegularExpression CJsonSchema::GetPattern(const QJsonValue& pattern)
+{
+	return QRegularExpression(pattern.toString(), QRegularExpression::UseUnicodePropertiesOption);
+}
+
+
+bool CJsonSchema::SetError(const QString& path, const QString& reason, QString& errorMessage)
+{
+	errorMessage = QStringLiteral("%1: %2").arg(path.isEmpty() ? QStringLiteral("/") : path, reason);
+
+	return false;
 }
 
 

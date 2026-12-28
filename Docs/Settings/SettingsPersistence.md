@@ -12,8 +12,10 @@ parameter is read for itself and an old value is converted step by step.
 |---|---|
 | `imtdb::CSqliteParamsSetPersistenceComp` | `LoadFromFile()` and `SaveToFile()`. It has no state |
 | `imtdb::CParamsSetHierarchy` | Composition and aggregation of the parameters of a set |
+| `imtdb::CStoredParamsSet`, `CStoredParamValue` | The set as it is stored: values and links, conversion of a value |
+| `imtdb::CParamsSetSqliteFile` | Reads and writes the tables |
 | `imtdb::IStoredParamType`, `TStoredParamType` | A type of parameters: value, version, schemas, conversion steps |
-| `imtdb::CreateStandardParamTypes()` | Types of the parameters of ACF and ImtCore |
+| `imtdb::CStoredParamTypes`, `CStandardParamTypes` | The known types, the ones of the parameters of ACF and ImtCore |
 | `imtbase::CJsonSchema` | Checks a value against a JSON schema |
 
 ## Use
@@ -99,8 +101,8 @@ A step can also start with another type, e.g. `Number` takes over a value of `Te
 
 ### New type
 
-Derive from `TStoredParamType<Interface>`, add the schema of version 1 and register the type in
-`CreateStandardParamTypes()`, or implement it as a component and set it as `ParameterTypes`.
+Derive from `TStoredParamType<Interface>`, add the schema of version 1 and add the type in the
+constructor of `CStandardParamTypes`, or implement it as a component and set it as `ParameterTypes`.
 
 ### Change of a set
 

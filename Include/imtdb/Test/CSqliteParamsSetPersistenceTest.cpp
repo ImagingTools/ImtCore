@@ -145,12 +145,12 @@ public:
 		}
 	}
 
-	imtdb::StoredParamTypePtr CreateType(int version) const
+	imtdb::CStoredParamTypes::TypePtr CreateType(int version) const
 	{
 		return std::make_shared<CVersionedTextType>(version, m_directory.path());
 	}
 
-	imtdb::StoredParamTypePtr CreateWrongType() const
+	imtdb::CStoredParamTypes::TypePtr CreateWrongType() const
 	{
 		return std::make_shared<CWrongTextType>(m_directory.path());
 	}
@@ -170,7 +170,7 @@ public:
 		I_REGISTER_INTERFACE(imtdb::IStoredParamType);
 	I_END_COMPONENT;
 
-	imtdb::StoredParamTypePtr typePtr;
+	imtdb::CStoredParamTypes::TypePtr typePtr;
 
 	// reimplemented (imtdb::IStoredParamType)
 	virtual QByteArray GetTypeId() const override { return typePtr->GetTypeId(); }
@@ -216,7 +216,7 @@ class CPersistence
 {
 public:
 	explicit CPersistence(
-				const imtdb::StoredParamTypePtr& typePtr = imtdb::StoredParamTypePtr(),
+				const imtdb::CStoredParamTypes::TypePtr& typePtr = imtdb::CStoredParamTypes::TypePtr(),
 				const QString& movedFrom = QString(),
 				const QString& movedTo = QString())
 	{
@@ -673,7 +673,7 @@ void CSqliteParamsSetPersistenceTest::MovedParameterKeepsValueTest()
 	QVERIFY(CPersistence().Save(storedSettings, file.GetPath()));
 
 	// The parameter is in a set of its own now and has another ID
-	const CPersistence persistence(imtdb::StoredParamTypePtr(), "/MailHost", "/Mail/Host");
+	const CPersistence persistence(imtdb::CStoredParamTypes::TypePtr(), "/MailHost", "/Mail/Host");
 	Mail mail;
 	ParamsSet settings;
 	settings.SetEditableParameter("Mail", &mail.paramsSet);
@@ -706,7 +706,7 @@ void CSqliteParamsSetPersistenceTest::MovedSetKeepsValuesTest()
 	ParamsSet settings;
 	settings.SetEditableParameter("Notifications", &notifications);
 
-	const CPersistence persistence(imtdb::StoredParamTypePtr(), "/Mail", "/Notifications/Smtp");
+	const CPersistence persistence(imtdb::CStoredParamTypes::TypePtr(), "/Mail", "/Notifications/Smtp");
 	QVERIFY(persistence.Load(settings, file.GetPath()));
 	QCOMPARE(mail.host.GetText(), QString("mail.example.com"));
 	QVERIFY(mail.isEnabled.IsEnabled());
@@ -731,7 +731,7 @@ void CSqliteParamsSetPersistenceTest::ParameterIsMovedFromReplacedSetTest()
 	settings.SetEditableParameter("Mail", &mailText);
 	settings.SetEditableParameter("MailHost", &mailHost);
 
-	const CPersistence persistence(imtdb::StoredParamTypePtr(), "/Mail/Host", "/MailHost");
+	const CPersistence persistence(imtdb::CStoredParamTypes::TypePtr(), "/Mail/Host", "/MailHost");
 	QVERIFY(persistence.Load(settings, file.GetPath()));
 	QCOMPARE(mailHost.GetText(), QString("mail.example.com"));
 	QCOMPARE(mailText.GetText(), QString("Mail server"));

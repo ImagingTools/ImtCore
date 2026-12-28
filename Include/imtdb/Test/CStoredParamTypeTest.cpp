@@ -29,7 +29,7 @@
 #include <imtbase/CUrlParam.h>
 #include <imtcom/CServerConnectionInterfaceParam.h>
 #include <imtdb/CDatabaseAccessSettings.h>
-#include <imtdb/StandardParamTypes.h>
+#include <imtdb/CStandardParamTypes.h>
 
 // Test includes
 #include "CTestParams.h"
@@ -40,57 +40,62 @@ namespace
 
 
 typedef std::shared_ptr<iser::ISerializable> ParamPtr;
-typedef std::function<ParamPtr(bool)> ParamFactory;
 
 
-const imtdb::IStoredParamType* FindType(const imtdb::StoredParamTypes& types, const iser::ISerializable& param)
+/// Creates for each type a parameter with its defaults or one with other values
+class CTestParamFactory
 {
-	for (const imtdb::StoredParamTypePtr& typePtr : types){
-		if (typePtr->IsParamSupported(param)){
-			return typePtr.get();
-		}
+public:
+	CTestParamFactory();
+
+	QByteArrayList GetTypeIds() const
+	{
+		return m_factories.keys();
 	}
 
-	return nullptr;
-}
+	ParamPtr CreateParam(const QByteArray& typeId, bool isChanged) const
+	{
+		return m_factories.value(typeId)(isChanged);
+	}
+
+private:
+	QMap<QByteArray, std::function<ParamPtr(bool)>> m_factories;
+};
 
 
-/// For each type a parameter with its defaults (false) and one with other values (true)
-QMap<QByteArray, ParamFactory> GetParamFactories()
+CTestParamFactory::CTestParamFactory()
 {
-	QMap<QByteArray, ParamFactory> factories;
-
-	factories["Text"] = [](bool isChanged){
+	m_factories["Text"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<iprm::CTextParam>();
 		paramPtr->SetText(isChanged ? QString::fromUtf8("Gr\xc3\xbc\xc3\x9f" "e \"1\"\n") : QString());
 
 		return paramPtr;
 	};
-	factories["Name"] = [](bool isChanged){
+	m_factories["Name"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<iprm::CNameParam>();
 		paramPtr->SetName(isChanged ? "Name 1" : "");
 
 		return paramPtr;
 	};
-	factories["Id"] = [](bool isChanged){
+	m_factories["Id"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<iprm::CIdParam>();
 		paramPtr->SetId(isChanged ? "Id1" : "");
 
 		return paramPtr;
 	};
-	factories["Enableable"] = [](bool isChanged){
+	m_factories["Enableable"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<iprm::CEnableableParam>();
 		paramPtr->SetEnabled(isChanged);
 
 		return paramPtr;
 	};
-	factories["Selection"] = [](bool isChanged){
+	m_factories["Selection"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<iprm::CSelectionParam>();
 		paramPtr->SetSelectedOptionIndex(isChanged ? 2 : -1);
 
 		return paramPtr;
 	};
-	factories["Number"] = [](bool isChanged){
+	m_factories["Number"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<imeas::CSimpleNumericValue>();
 		imath::CVarVector values(2);
 		values[0] = isChanged ? 0.1 : 0;
@@ -99,25 +104,25 @@ QMap<QByteArray, ParamFactory> GetParamFactories()
 
 		return paramPtr;
 	};
-	factories["FileName"] = [](bool isChanged){
+	m_factories["FileName"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<ifile::CFileNameParam>();
 		paramPtr->SetPath(isChanged ? "C:/Data/file.txt" : "");
 
 		return paramPtr;
 	};
-	factories["Url"] = [](bool isChanged){
+	m_factories["Url"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<imtbase::CUrlParam>();
 		paramPtr->SetUrl(isChanged ? QUrl("https://example.com:8443/a%20b?x=1") : QUrl());
 
 		return paramPtr;
 	};
-	factories["TracingLevel"] = [](bool isChanged){
+	m_factories["TracingLevel"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<CTestTracingParam>();
 		paramPtr->SetTracingLevel(isChanged ? 3 : -1);
 
 		return paramPtr;
 	};
-	factories["Schedule"] = [](bool isChanged){
+	m_factories["Schedule"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<imtapp::CSchedulerParams>();
 		if (isChanged){
 			paramPtr->SetStartTime(QDateTime(QDate(2026, 1, 31), QTime(4, 30)));
@@ -126,7 +131,7 @@ QMap<QByteArray, ParamFactory> GetParamFactories()
 
 		return paramPtr;
 	};
-	factories["DatabaseAccess"] = [](bool isChanged){
+	m_factories["DatabaseAccess"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<imtdb::CDatabaseAccessSettings>();
 		if (isChanged){
 			paramPtr->SetHost("db.example.com");
@@ -139,7 +144,7 @@ QMap<QByteArray, ParamFactory> GetParamFactories()
 
 		return paramPtr;
 	};
-	factories["ServerConnection"] = [](bool isChanged){
+	m_factories["ServerConnection"] = [](bool isChanged){
 		auto paramPtr = std::make_shared<imtcom::CServerConnectionInterfaceParam>();
 		paramPtr->RegisterProtocol(imtcom::IServerConnectionInterface::PT_HTTP);
 		paramPtr->RegisterProtocol(imtcom::IServerConnectionInterface::PT_WEBSOCKET);
@@ -152,8 +157,6 @@ QMap<QByteArray, ParamFactory> GetParamFactories()
 
 		return paramPtr;
 	};
-
-	return factories;
 }
 
 
@@ -162,11 +165,11 @@ QMap<QByteArray, ParamFactory> GetParamFactories()
 
 void CStoredParamTypeTest::EveryVersionHasSchemaTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
-	QVERIFY(!types.empty());
+	const imtdb::CStandardParamTypes types;
+	QVERIFY(!types.GetTypes().empty());
 
 	QSet<QByteArray> typeIds;
-	for (const imtdb::StoredParamTypePtr& typePtr : types){
+	for (const imtdb::CStoredParamTypes::TypePtr& typePtr : types.GetTypes()){
 		QVERIFY(!typeIds.contains(typePtr->GetTypeId()));
 		typeIds.insert(typePtr->GetTypeId());
 
@@ -185,7 +188,7 @@ void CStoredParamTypeTest::ValueIsCopiedTest_data()
 {
 	QTest::addColumn<QByteArray>("typeId");
 
-	const QByteArrayList typeIds = GetParamFactories().keys();
+	const QByteArrayList typeIds = CTestParamFactory().GetTypeIds();
 	for (const QByteArray& typeId : typeIds){
 		QTest::newRow(typeId.constData()) << typeId;
 	}
@@ -196,12 +199,12 @@ void CStoredParamTypeTest::ValueIsCopiedTest()
 {
 	QFETCH(QByteArray, typeId);
 
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
-	const ParamFactory factory = GetParamFactories().value(typeId);
+	const imtdb::CStandardParamTypes types;
+	const CTestParamFactory factory;
 
 	for (const bool isChanged : {true, false}){
-		const ParamPtr sourcePtr = factory(isChanged);
-		const imtdb::IStoredParamType* typePtr = FindType(types, *sourcePtr);
+		const ParamPtr sourcePtr = factory.CreateParam(typeId, isChanged);
+		const imtdb::IStoredParamType* typePtr = types.FindType(*sourcePtr);
 		QVERIFY(typePtr != nullptr);
 		QCOMPARE(typePtr->GetTypeId(), typeId);
 
@@ -214,7 +217,7 @@ void CStoredParamTypeTest::ValueIsCopiedTest()
 		// As it comes from the database
 		const QJsonObject storedValue = QJsonDocument::fromJson(QJsonDocument(value).toJson(QJsonDocument::Compact)).object();
 
-		const ParamPtr targetPtr = factory(!isChanged);
+		const ParamPtr targetPtr = factory.CreateParam(typeId, !isChanged);
 		QJsonObject targetValue;
 		QVERIFY(typePtr->GetValue(*targetPtr, targetValue));
 		QVERIFY(targetValue != value);
@@ -228,16 +231,17 @@ void CStoredParamTypeTest::ValueIsCopiedTest()
 
 void CStoredParamTypeTest::EveryTypeIsTestedTest()
 {
-	const QMap<QByteArray, ParamFactory> factories = GetParamFactories();
-	for (const imtdb::StoredParamTypePtr& typePtr : imtdb::CreateStandardParamTypes()){
-		QVERIFY2(factories.contains(typePtr->GetTypeId()), typePtr->GetTypeId().constData());
+	const imtdb::CStandardParamTypes types;
+	const QByteArrayList typeIds = CTestParamFactory().GetTypeIds();
+	for (const imtdb::CStoredParamTypes::TypePtr& typePtr : types.GetTypes()){
+		QVERIFY2(typeIds.contains(typePtr->GetTypeId()), typePtr->GetTypeId().constData());
 	}
 }
 
 
 void CStoredParamTypeTest::SelectionIsStoredByOptionIdTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
+	const imtdb::CStandardParamTypes types;
 
 	iprm::COptionsManager options;
 	QVERIFY(options.InsertOption("First", "first"));
@@ -247,7 +251,7 @@ void CStoredParamTypeTest::SelectionIsStoredByOptionIdTest()
 	param.SetSelectionConstraints(&options);
 	QVERIFY(param.SetSelectedOptionIndex(1));
 
-	const imtdb::IStoredParamType* typePtr = FindType(types, param);
+	const imtdb::IStoredParamType* typePtr = types.FindType(param);
 	QVERIFY(typePtr != nullptr);
 
 	QJsonObject value;
@@ -271,7 +275,7 @@ void CStoredParamTypeTest::SelectionIsStoredByOptionIdTest()
 
 void CStoredParamTypeTest::SelectionOfRemovedOptionIsRefusedTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
+	const imtdb::CStandardParamTypes types;
 
 	iprm::COptionsManager options;
 	QVERIFY(options.InsertOption("First", "first"));
@@ -281,7 +285,7 @@ void CStoredParamTypeTest::SelectionOfRemovedOptionIsRefusedTest()
 	QVERIFY(param.SetSelectedOptionIndex(0));
 
 	QString errorMessage;
-	QVERIFY(!FindType(types, param)->SetValue(param, QJsonObject({{"optionId", "second"}}), errorMessage));
+	QVERIFY(!types.FindType(param)->SetValue(param, QJsonObject({{"optionId", "second"}}), errorMessage));
 	QVERIFY(errorMessage.contains("second"));
 	QCOMPARE(param.GetSelectedOptionIndex(), 0);
 }
@@ -292,15 +296,15 @@ void CStoredParamTypeTest::ListOfOptionsIsNotSelectionTest()
 	// The options themselves would be lost
 	const iprm::COptionsManager options;
 
-	QVERIFY(FindType(imtdb::CreateStandardParamTypes(), options) == nullptr);
+	QVERIFY(imtdb::CStandardParamTypes().FindType(options) == nullptr);
 }
 
 
 void CStoredParamTypeTest::NumberIsMigratedFromTextTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
+	const imtdb::CStandardParamTypes types;
 	const imeas::CSimpleNumericValue param;
-	const imtdb::IStoredParamType* typePtr = FindType(types, param);
+	const imtdb::IStoredParamType* typePtr = types.FindType(param);
 
 	QByteArray typeId = "Text";
 	int version = 1;
@@ -323,22 +327,22 @@ void CStoredParamTypeTest::NumberIsMigratedFromTextTest()
 
 void CStoredParamTypeTest::NumberIsLimitedByConstraintsTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
+	const imtdb::CStandardParamTypes types;
 
 	CTestNumberParam param(istd::CRange(1, 10));
 
 	QString errorMessage;
-	QVERIFY2(FindType(types, param)->SetValue(param, QJsonObject({{"values", QJsonArray({200})}}), errorMessage), qPrintable(errorMessage));
+	QVERIFY2(types.FindType(param)->SetValue(param, QJsonObject({{"values", QJsonArray({200})}}), errorMessage), qPrintable(errorMessage));
 	QCOMPARE(param.GetValues()[0], 10.0);
 }
 
 
 void CStoredParamTypeTest::DatabasePasswordIsNotStoredTest()
 {
-	const imtdb::StoredParamTypes types = imtdb::CreateStandardParamTypes();
+	const imtdb::CStandardParamTypes types;
 
 	imtdb::CDatabaseAccessSettings param;
-	const imtdb::IStoredParamType* typePtr = FindType(types, param);
+	const imtdb::IStoredParamType* typePtr = types.FindType(param);
 	QVERIFY(typePtr->GetLostContent(param).isEmpty());
 
 	param.SetPassword("confidential");

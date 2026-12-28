@@ -7,7 +7,6 @@
 
 // Qt includes
 #include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
 
 // ACF includes
 #include <iprm/ISelectionParam.h>
@@ -22,63 +21,9 @@ namespace imtdb
 {
 
 
-namespace
-{
-
-
-/**
-	Get what a parameter would write to a settings file. Some parameters are not made to be stored and write nothing, a secret in a
-	secret store writes an empty value.
-	\return	\c false if the parameter cannot be serialized.
-*/
-bool GetSerializedContent(iser::ISerializable& param, QJsonObject& content)
-{
-	iser::CJsonMemWriteArchive archive(nullptr, false);
-	if (!param.Serialize(archive)){
-		return false;
-	}
-
-	content = QJsonDocument::fromJson(archive.GetData()).object();
-
-	return true;
-}
-
-
-bool IsSecret(const iser::ISerializable& param)
-{
-	return		(dynamic_cast<const imtcrypt::ISecretParam*>(&param) != nullptr) ||
-				(dynamic_cast<const imtcrypt::ISecretTextParam*>(&param) != nullptr);
-}
-
-
-bool IsSecretInStore(iser::ISerializable& param)
-{
-	QJsonObject content;
-
-	return GetSerializedContent(param, content) && std::all_of(content.constBegin(), content.constEnd(), [](const QJsonValue& value){
-		return value.toString().isEmpty();
-	});
-}
-
-
-const IStoredParamType* FindType(const iser::ISerializable& param, const StoredParamTypes& types)
-{
-	for (const StoredParamTypePtr& typePtr : types){
-		if (typePtr->IsParamSupported(param)){
-			return typePtr.get();
-		}
-	}
-
-	return nullptr;
-}
-
-
-} // anonymous namespace
-
-
 // public methods
 
-CParamsSetHierarchy::CParamsSetHierarchy(iprm::IParamsSet& paramsSet, const StoredParamTypes& types)
+CParamsSetHierarchy::CParamsSetHierarchy(iprm::IParamsSet& paramsSet, const CStoredParamTypes& types)
 {
 	Node node;
 	node.path = QStringLiteral("/");
@@ -97,12 +42,6 @@ const CParamsSetHierarchy::Nodes& CParamsSetHierarchy::GetNodes() const
 }
 
 
-bool CParamsSetHierarchy::IsOwner(int nodeIndex, int placeIndex)
-{
-	return (nodeIndex > 0) && (placeIndex == 0);
-}
-
-
 const QStringList& CParamsSetHierarchy::GetProblems() const
 {
 	return m_problems;
@@ -111,7 +50,7 @@ const QStringList& CParamsSetHierarchy::GetProblems() const
 
 // private methods
 
-void CParamsSetHierarchy::AddParameters(int setIndex, iprm::IParamsSet& paramsSet, const StoredParamTypes& types)
+void CParamsSetHierarchy::AddParameters(int setIndex, iprm::IParamsSet& paramsSet, const CStoredParamTypes& types)
 {
 	const QString setPath = (setIndex > 0) ? m_nodes[size_t(setIndex)].path : QString();
 
@@ -131,61 +70,107 @@ void CParamsSetHierarchy::AddParameters(int setIndex, iprm::IParamsSet& paramsSe
 			continue;
 		}
 
-		const Place place = {setIndex, parameterId};
 		const void* identityPtr = dynamic_cast<const void*>(paramPtr);
 
 		const QHash<const void*, int>::const_iterator indexIter = m_nodeIndices.constFind(identityPtr);
 		if (indexIter != m_nodeIndices.constEnd()){
-			m_nodes[size_t(*indexIter)].places << place;
+			m_nodes[size_t(*indexIter)].places << Place({setIndex, parameterId, false});
 
 			continue;
 		}
 
 		Node node;
 		node.path = QStringLiteral("%1/%2").arg(setPath, QString::fromUtf8(parameterId));
-		node.places << place;
+		node.places << Place({setIndex, parameterId, true});
 		node.paramPtr = paramPtr;
-
-		if (IsSecret(*paramPtr)){
-			if (!IsSecretInStore(*paramPtr)){
-				m_problems << QStringLiteral("%1: the secret is not in a secret store and is not stored").arg(node.path);
-			}
-
+		node.typePtr = types.FindType(*paramPtr);
+		if (!IsStored(node)){
 			continue;
-		}
-
-		iprm::IParamsSet* childSetPtr = nullptr;
-
-		node.typePtr = FindType(*paramPtr, types);
-		if (node.typePtr != nullptr){
-			QJsonObject content;
-			if (GetSerializedContent(*paramPtr, content) && content.isEmpty()){
-				continue;
-			}
-
-			const QString lostContent = node.typePtr->GetLostContent(*paramPtr);
-			if (!lostContent.isEmpty()){
-				m_problems << QStringLiteral("%1: %2").arg(node.path, lostContent);
-			}
-		}
-		else{
-			// A set with a selection gives the parameters of another set after each selection
-			childSetPtr = dynamic_cast<iprm::IParamsSet*>(paramPtr);
-			if ((childSetPtr == nullptr) || (dynamic_cast<const iprm::ISelectionParam*>(paramPtr) != nullptr)){
-				m_problems << QStringLiteral("%1: the parameter is not stored, there is no type for it").arg(node.path);
-
-				continue;
-			}
 		}
 
 		const int nodeIndex = int(m_nodes.size());
 		m_nodeIndices.insert(identityPtr, nodeIndex);
 		m_nodes.push_back(node);
 
-		if (childSetPtr != nullptr){
-			AddParameters(nodeIndex, *childSetPtr, types);
+		if (node.typePtr == nullptr){
+			AddParameters(nodeIndex, *GetParamsSet(*paramPtr), types);
 		}
 	}
+}
+
+
+bool CParamsSetHierarchy::IsStored(const Node& node)
+{
+	if (IsSecret(*node.paramPtr)){
+		if (!IsSecretInStore(*node.paramPtr)){
+			m_problems << QStringLiteral("%1: the secret is not in a secret store and is not stored").arg(node.path);
+		}
+
+		return false;
+	}
+
+	if (node.typePtr == nullptr){
+		if (GetParamsSet(*node.paramPtr) == nullptr){
+			m_problems << QStringLiteral("%1: the parameter is not stored, there is no type for it").arg(node.path);
+
+			return false;
+		}
+
+		return true;
+	}
+
+	QJsonObject content;
+	if (GetSerializedContent(*node.paramPtr, content) && content.isEmpty()){
+		return false;
+	}
+
+	const QString lostContent = node.typePtr->GetLostContent(*node.paramPtr);
+	if (!lostContent.isEmpty()){
+		m_problems << QStringLiteral("%1: %2").arg(node.path, lostContent);
+	}
+
+	return true;
+}
+
+
+// private static methods
+
+bool CParamsSetHierarchy::GetSerializedContent(iser::ISerializable& param, QJsonObject& content)
+{
+	iser::CJsonMemWriteArchive archive(nullptr, false);
+	if (!param.Serialize(archive)){
+		return false;
+	}
+
+	content = QJsonDocument::fromJson(archive.GetData()).object();
+
+	return true;
+}
+
+
+bool CParamsSetHierarchy::IsSecret(const iser::ISerializable& param)
+{
+	return		(dynamic_cast<const imtcrypt::ISecretParam*>(&param) != nullptr) ||
+				(dynamic_cast<const imtcrypt::ISecretTextParam*>(&param) != nullptr);
+}
+
+
+bool CParamsSetHierarchy::IsSecretInStore(iser::ISerializable& param)
+{
+	QJsonObject content;
+	if (!GetSerializedContent(param, content)){
+		return false;
+	}
+
+	return std::all_of(content.constBegin(), content.constEnd(), [](const QJsonValue& value){
+		return value.toString().isEmpty();
+	});
+}
+
+
+iprm::IParamsSet* CParamsSetHierarchy::GetParamsSet(iser::ISerializable& param)
+{
+	return (dynamic_cast<const iprm::ISelectionParam*>(&param) == nullptr) ? dynamic_cast<iprm::IParamsSet*>(&param) : nullptr;
 }
 
 

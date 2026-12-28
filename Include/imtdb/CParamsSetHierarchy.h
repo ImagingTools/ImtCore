@@ -8,6 +8,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QStringList>
 
@@ -15,7 +16,7 @@
 #include <iprm/IParamsSet.h>
 
 // ImtCore includes
-#include <imtdb/StandardParamTypes.h>
+#include <imtdb/CStoredParamTypes.h>
 
 
 namespace imtdb
@@ -42,6 +43,9 @@ public:
 		/// Index of the node of the set
 		int parentIndex = -1;
 		QByteArray parameterId;
+
+		/// Composition if \c true, otherwise aggregation
+		bool isOwner = false;
 	};
 
 	struct Node
@@ -49,7 +53,7 @@ public:
 		/// Path of the first place, e.g. "/Mail/Port". The set itself is "/"
 		QString path;
 
-		/// The first place is the owner. The set itself has places only if it is a parameter of a set in it
+		/// The set itself has places only if it is a parameter of a set in it, they do not own it
 		QList<Place> places;
 
 		iser::ISerializable* paramPtr = nullptr;
@@ -64,14 +68,9 @@ public:
 	/**
 		\param types	Possible types of the parameters, the first one that supports a parameter is used. They must exist as long as the nodes.
 	*/
-	CParamsSetHierarchy(iprm::IParamsSet& paramsSet, const StoredParamTypes& types);
+	CParamsSetHierarchy(iprm::IParamsSet& paramsSet, const CStoredParamTypes& types);
 
 	const Nodes& GetNodes() const;
-
-	/**
-		Tell whether a place of a node owns it.
-	*/
-	static bool IsOwner(int nodeIndex, int placeIndex);
 
 	/**
 		What is lost because it is not stored, one text for each parameter, with its path and without its value.
@@ -79,7 +78,31 @@ public:
 	const QStringList& GetProblems() const;
 
 private:
-	void AddParameters(int setIndex, iprm::IParamsSet& paramsSet, const StoredParamTypes& types);
+	/**
+		Add the parameters of a set.
+		\param setIndex	Index of the node of the set.
+	*/
+	void AddParameters(int setIndex, iprm::IParamsSet& paramsSet, const CStoredParamTypes& types);
+
+	/**
+		Tell whether a parameter is stored. What is lost because it is not stored is added to the problems.
+	*/
+	bool IsStored(const Node& node);
+
+	/**
+		Get what a parameter would write to a settings file. Some parameters are not made to be stored and write nothing, a secret in a
+		secret store writes an empty value.
+		\return	\c false if the parameter cannot be serialized.
+	*/
+	static bool GetSerializedContent(iser::ISerializable& param, QJsonObject& content);
+	static bool IsSecret(const iser::ISerializable& param);
+	static bool IsSecretInStore(iser::ISerializable& param);
+
+	/**
+		Get the parameter as a set with parameters of its own. A set with a selection is not one of them: it gives the parameters of another
+		set after each selection.
+	*/
+	static iprm::IParamsSet* GetParamsSet(iser::ISerializable& param);
 
 private:
 	Nodes m_nodes;
