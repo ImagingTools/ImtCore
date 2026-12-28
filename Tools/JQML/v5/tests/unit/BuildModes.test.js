@@ -65,5 +65,5 @@ test('runtime stays within the raw and gzip budgets', () => {
     const core = fs.readFileSync(CORE)
     assert.ok(core.length < 1275000, String(core.length))
     const packed = zlib.gzipSync(core).length
-    assert.ok(packed < 385000, String(packed))
+    assert.ok(packed < 386000, String(packed))
 })

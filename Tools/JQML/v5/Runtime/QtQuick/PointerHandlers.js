@@ -82,8 +82,7 @@ class PointerHandler extends QtObject {
     $wants(x, y, modifiers){
         let v = this.$v
         if(!v[PointerHandler.ENABLED]) return false
-        let device = require('./PointerDelivery').scene.touch ? PointerDevice.TouchScreen : PointerDevice.Mouse
-        if(!(v[PointerHandler.ACCEPTEDDEVICES] & device)) return false
+        if(!(v[PointerHandler.ACCEPTEDDEVICES] & require('./PointerDelivery').scene.device)) return false
         if(!(v[PointerHandler.ACCEPTEDPOINTERTYPES] & PointerDevice.GenericPointer)) return false
         let accepted = v[PointerHandler.ACCEPTEDMODIFIERS]
         if(accepted !== KeyboardModifierMask && (modifiers || 0) !== accepted) return false
