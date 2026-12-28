@@ -80,7 +80,7 @@ The runtime of v5 has no code of ImtCore: it runs the same QML as Qt.
 
 - `BaseClass` and `BaseModel` are the files of `Qml/imtcontrols/Base`, on the desktop and in the browser.
 - The types that C++ registers on the desktop as `com.imtcore.imtqml` (`TreeItemModel`, `GqlModel`, `GqlRequest`,
-  `RemoteFileController`, `FileIO`, `Process`) are the QML module `Qml/imtqml` in the browser. `typeDirs` of
+  `RemoteFileController`, `FileIO`, `Process`, the singleton `KeyboardFocus`) are the QML module `Qml/imtqml` in the browser. `typeDirs` of
   `Qml/web/imtcore.json` names it; v4 does not read `typeDirs` and keeps its own classes. The desktop never loads it.
 - The object `context` (`CClientUserContextComp`) is `Qml/imtqml/ClientUserContext.qml`: `contextProperties` of
   `Qml/web/imtcore.json` names the objects of the root context, as `QQmlContext::setContextProperty` does in C++.

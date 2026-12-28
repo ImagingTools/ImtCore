@@ -9,6 +9,9 @@ TreeItemModel {
 
 	property var responseContext: null
 
+	// The HTTP status of the last reply, 0 if the server did not answer
+	property int httpStatus: 0
+
 	function setGqlQuery(query, headers, context){
 		let requestContext = context === undefined ? null : context
 		root.responseContext = requestContext
@@ -21,6 +24,7 @@ TreeItemModel {
 			}
 
 			root.responseContext = requestContext
+			root.httpStatus = status
 
 			if (status === 401){
 				root.state = "Unauthorized"

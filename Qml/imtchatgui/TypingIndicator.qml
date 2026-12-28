@@ -29,6 +29,7 @@ Item {
 
 		Text {
 			visible: typingIndicatorRoot.userName.length > 0
+			textFormat: Text.PlainText
 			text: typingIndicatorRoot.userName + " " + qsTr("is typing") + typingIndicatorRoot.dots
 			font.pixelSize: Style.fontSizeXS
 			color: Style.buttonInactiveTextColor

@@ -17,7 +17,7 @@ BoundingBox {
 	property real gridStepMinorY: 10;
 	property real thinningZoomLevel: 0.8;
 	property int fontSize: Style.fontSizeM;
-	property string fontColor: Style.borderColor2;
+	property string fontColor: Style.textColor;
 	property string backgroundColor: Style.baseColor;
 	property string majorGridColor: Style.borderColor2;
 	property string minorGridColor: Style.borderColor;

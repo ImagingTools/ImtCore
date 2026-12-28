@@ -800,6 +800,19 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		return true;
 	}
 
+	const QString lostMessage = QStringLiteral("The document was removed or is no longer available to you. Copy the changes you need and close it.");
+	if (m_objectChangeCheckerCompPtr.IsValid()){
+		if (!m_objectChangeCheckerCompPtr->CheckObjectRead(gqlRequest, objectId, errorMessage)){
+			if (accessLevel != imtauth::IDocumentShareInfo::DAL_VIEW){
+				errorMessage = lostMessage;
+			}
+
+			return false;
+		}
+
+		return accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW || m_objectChangeCheckerCompPtr->CheckObjectChange(gqlRequest, objectId, nullptr, errorMessage);
+	}
+
 	if (m_isOrganizationCheckedAttrPtr.IsValid() && !*m_isOrganizationCheckedAttrPtr){
 		return true;
 	}
@@ -816,9 +829,15 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		return true;
 	}
 
-	errorMessage = accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW
-				? QStringLiteral("Document does not exist")
-				: QStringLiteral("The organization may not change the document");
+	if (accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW){
+		errorMessage = QStringLiteral("Document does not exist");
+	}
+	else if (HasObjectAccess(*m_objectCollectionCompPtr, m_documentShareManagerCompPtr.GetPtr(), gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_VIEW)){
+		errorMessage = QStringLiteral("The organization may not change the document");
+	}
+	else{
+		errorMessage = lostMessage;
+	}
 
 	return false;
 }
@@ -906,6 +925,21 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 }
 
 
+QString CCollectionDocumentServiceControllerComp::GetObjectTypeName(const QByteArray& typeId) const
+{
+	const iprm::IOptionsList* typesPtr = m_objectCollectionCompPtr.IsValid() ? m_objectCollectionCompPtr->GetObjectTypesInfo() : nullptr;
+	if (typesPtr != nullptr){
+		for (int i = 0; i < typesPtr->GetOptionsCount(); ++i){
+			if (typesPtr->GetOptionId(i) == typeId){
+				return typesPtr->GetOptionName(i);
+			}
+		}
+	}
+
+	return QString::fromUtf8(typeId);
+}
+
+
 void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 			const QByteArray& workspaceId,
 			const QByteArray& documentId,
@@ -926,7 +960,7 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			targetInfo.typeId = documentItem.typeId;
-			targetInfo.typeName = QString::fromUtf8(documentItem.typeId);
+			targetInfo.typeName = GetObjectTypeName(documentItem.typeId);
 			break;
 		}
 	}

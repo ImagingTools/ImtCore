@@ -150,6 +150,10 @@ FocusScope {
 		synchronizeModel()
 	}
 
+	function itemCountText(count) {
+		return count === 1 ? qsTr("1 item") : qsTr("%1 items").arg(count)
+	}
+
 	function nodeText(node) {
 		if (textProvider)
 			return textProvider(node)
@@ -800,7 +804,7 @@ FocusScope {
 				// First thing to go when the pane gets narrow - it is a nicety,
 				// the path and the commands are not.
 				visible: mainPane.width > Style.sizeHintM
-				text: root.filterText === "" ? qsTr("%1 items").arg(root.currentEntries.length)
+				text: root.filterText === "" ? root.itemCountText(root.currentEntries.length)
 					: qsTr("%1 of %2 items").arg(root.currentEntries.length).arg(root.currentSourceEntries().length)
 				font.pixelSize: Style.fontSizeS
 				color: Style.subtitleColor
@@ -981,6 +985,19 @@ FocusScope {
 				font.pixelSize: Style.fontSizeS
 				color: Style.subtitleColor
 				elide: Text.ElideRight
+
+				MouseArea {
+					id: hintMouse
+					anchors.fill: parent
+					hoverEnabled: true
+					acceptedButtons: Qt.NoButton
+				}
+
+				CustomTooltip {
+					parent: hintText
+					text: hintText.text
+					visible: hintMouse.containsMouse && hintText.truncated
+				}
 			}
 
 			SearchTextInput {
@@ -1175,6 +1192,9 @@ FocusScope {
 				clip: true
 				boundsBehavior: Flickable.StopAtBounds
 				currentIndex: -1
+				// The keys are handled by the view itself, see Keys.onPressed above
+				keyNavigationEnabled: false
+				activeFocusOnTab: true
 
 				delegate: Rectangle {
 					id: entryRow
@@ -1424,6 +1444,11 @@ FocusScope {
 						}
 					}
 				}
+			}
+
+			FocusRing {
+				radius: Style.radiusM
+				active: entriesView.activeFocus
 			}
 
 			CustomScrollbar {

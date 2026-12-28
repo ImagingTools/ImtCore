@@ -608,7 +608,7 @@ sdl::V1_0::imtauth::CCreateTenantInvitationPayload CTenantMembershipManagerContr
 
 	QByteArray invitationId = m_invitationManagerCompPtr->CreateInvitation(contextUserId, userId, tenantId);
 	if (invitationId.isEmpty()){
-		response.errorMessage = QStringLiteral("Failed to create tenant invitation");
+		response.errorMessage = QStringLiteral("The user could not be invited. They may already be a member of the organization or have an open invitation.");
 		return response;
 	}
 
@@ -644,7 +644,7 @@ sdl::V1_0::imtauth::CAcceptTenantInvitationPayload CTenantMembershipManagerContr
 
 	QByteArray membershipId = m_invitationManagerCompPtr->AcceptInvitation(invitationId, ContextUserId(gqlRequest));
 	if (membershipId.isEmpty()){
-		response.errorMessage = QStringLiteral("Failed to accept tenant invitation");
+		response.errorMessage = QStringLiteral("This invitation can no longer be accepted. It was withdrawn, has expired or was already answered.");
 		return response;
 	}
 
@@ -687,7 +687,7 @@ sdl::V1_0::imtauth::CRejectTenantInvitationPayload CTenantMembershipManagerContr
 	bool success = m_invitationManagerCompPtr.IsValid() && m_invitationManagerCompPtr->RejectInvitation(invitationId, ContextUserId(gqlRequest));
 	response.success = success;
 	if (!success){
-		response.errorMessage = QStringLiteral("Failed to reject tenant invitation");
+		response.errorMessage = QStringLiteral("This invitation can no longer be rejected. It was withdrawn, has expired or was already answered.");
 	}
 	else if (invitationPtr.IsValid()){
 		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationRejected, invitationPtr->GetUserId());
@@ -742,7 +742,7 @@ sdl::V1_0::imtauth::CRevokeTenantInvitationPayload CTenantMembershipManagerContr
 	bool success = m_invitationManagerCompPtr->RevokeInvitation(invitationId, contextUserId);
 	response.success = success;
 	if (!success){
-		response.errorMessage = QStringLiteral("Failed to revoke tenant invitation");
+		response.errorMessage = QStringLiteral("The invitation could not be revoked. The user may have answered it already.");
 	}
 	else{
 		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationRevoked, invitationPtr->GetUserId());
@@ -796,7 +796,7 @@ sdl::V1_0::imtauth::CResendTenantInvitationPayload CTenantMembershipManagerContr
 	bool success = m_invitationManagerCompPtr->ResendInvitation(invitationId);
 	response.success = success;
 	if (!success){
-		response.errorMessage = QStringLiteral("Failed to resend tenant invitation");
+		response.errorMessage = QStringLiteral("The invitation could not be sent again. It has expired or the user has already answered it.");
 	}
 	else{
 		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationResent, invitationPtr->GetUserId());

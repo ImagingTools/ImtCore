@@ -13,6 +13,9 @@ QtObject {
 	// The X-Request-ID of the request the last reply answers: several requests may be on their way at once
 	property string replyRequestId
 
+	// The HTTP status of the last reply, 0 if the server did not answer
+	property int httpStatus: 0
+
 	function setGqlQuery(query, headers){
 		root.state = "Loading"
 
@@ -24,6 +27,7 @@ QtObject {
 
 			// Known before the state changes: the handlers of the state tell the replies apart by it
 			root.replyRequestId = requestId
+			root.httpStatus = status
 
 			// Concurrent replies can have the same outcome. Each must notify the sender.
 			root.state = "Loading"

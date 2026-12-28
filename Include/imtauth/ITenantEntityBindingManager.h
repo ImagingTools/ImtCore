@@ -8,6 +8,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayList>
+#include <QtCore/QSet>
 
 
 namespace imtauth
@@ -54,6 +55,17 @@ public:
 		\param isReadPtr [optional] False when the bindings could not be read, so false says nothing.
 	*/
 	virtual bool HasBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		Get which of the entities are bound to the tenant, or to any organization if \a tenantId is empty
+		(\see HasOrganizationBinding), all at once.
+		\return False when the bindings could not be read, so a missing entity says nothing.
+	*/
+	virtual bool FindBoundEntityIds(
+				const QByteArray& tenantId,
+				const QByteArray& entityType,
+				const QByteArrayList& entityIds,
+				QSet<QByteArray>& boundIds) const = 0;
 
 	/**
 		Get all entity IDs of a given type bound to a tenant.

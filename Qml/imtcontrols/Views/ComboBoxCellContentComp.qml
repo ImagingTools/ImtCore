@@ -37,6 +37,7 @@ TableCellDelegateBase {
         color: Style.textColor;
         font.family: Style.fontFamily;
         font.pixelSize: Style.fontSizeM;
+        textFormat: Text.PlainText;
         text: bodyItem.getValue();
     }
 

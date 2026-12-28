@@ -871,7 +871,7 @@ bool CQmlCodeGeneratorComp::BeginQmlFile(const imtsdl::CSdlType& sdlType)
 			}
 		}
 		else if (isEnum){
-			ifStream << QStringLiteral("return 'string'");
+			ifStream << QStringLiteral("return 'enum'");
 		}
 		else if (isUnion){
 			ifStream << '{';

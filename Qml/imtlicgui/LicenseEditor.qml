@@ -27,14 +27,13 @@ ViewBase {
 	property var featureIds: []
 	property var parentLicenseIds: []
 	property string productId: ""
-	property bool canEdit: false
+	property bool canEdit: PermissionsController.checkPermission("/LicenseDefinitionManagement/Edit/Change")
 	// Products a license can be defined for (all of them unless the page narrows it down).
 	property TreeItemModel productsModel: CachedProductCollection.collectionModel
 	// Part of the product this editor works in; scopes its permission checks.
 	property string permissionPath: ""
 
 	Component.onCompleted: {
-		canEdit = PermissionsController.checkPermission("/LicenseDefinitionManagement/Edit/Change")
 		CachedFeatureCollection.updateModel()
 		CachedProductCollection.updateModel()
 		CachedLicenseCollection.updateModel()
@@ -78,6 +77,11 @@ ViewBase {
 			}
 			licenseEditor.rebuildEntries()
 		}
+	}
+
+	function inheritedLicensesText() {
+		let count = licenseEditor.parentLicenseIds.length
+		return count === 1 ? qsTr("from 1 license") : qsTr("from %1 licenses").arg(count)
 	}
 
 	function updateGui() {
@@ -526,7 +530,7 @@ ViewBase {
 			multiPageView.clear()
 			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
 			multiPageView.addPage("Features", qsTr("Features"), featuresPageComp, "Icons/FeaturePackage")
-			multiPageView.addPage("Inheritance", qsTr("Inherited licenses"), inheritancePageComp, "Icons/License")
+			multiPageView.addPage("Inheritance", qsTr("Inherited licenses"), inheritancePageComp, "Icons/Key")
 			multiPageView.currentIndex = 0
 		}
 	}
@@ -587,6 +591,8 @@ ViewBase {
 				Column {
 					id: bodyColumn
 					anchors.horizontalCenter: parent.horizontalCenter
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2
 					width: Math.min(parent.width, Style.contentWidthMax)
 					spacing: Style.marginXL
 
@@ -811,6 +817,8 @@ ViewBase {
 
 						CheckBox {
 							objectName: "LicenseFeatureCheckBox"
+							// Space on the row does the same
+							activeFocusOnTab: false
 							anchors.left: parent.left
 							anchors.leftMargin: Style.marginXS
 							anchors.verticalCenter: parent.verticalCenter
@@ -1004,14 +1012,14 @@ ViewBase {
 					objectName: "InheritedFeaturesPanel"
 					title: qsTr("Inherited features")
 					subtitle: licenseEditor.inheritedEntries.length > 0
-						? qsTr("from %1 licenses").arg(licenseEditor.parentLicenseIds.length) : ""
+						? licenseEditor.inheritedLicensesText() : ""
 					model: licenseEditor.inheritedEntries
 					contentActive: licenseEditor.parentLicenseIds.length > 0
 					revealKey: licenseEditor.parentLicenseIds.join(';')
 					placeholderText: qsTr("Nothing inherited")
 					placeholderDescription: qsTr("Licenses picked on the Inherited licenses page bring their features here, and this license grants them too")
 					nameColumnTitle: qsTr("Feature")
-					iconSource: "Icons/License"
+					iconSource: "Icons/Key"
 					searchPlaceholder: qsTr("Search inherited features")
 					emptyText: qsTr("The inherited licenses grant nothing")
 					emptyDescription: qsTr("They carry no features of their own yet")
@@ -1031,13 +1039,14 @@ ViewBase {
 				objectName: "LicenseFeaturesExplorer"
 				anchors.fill: parent
 				anchors.margins: Style.marginXL
+				Keys.onSpacePressed: licenseEditor.toggleEntry(licenseEditor.nodeEntry(treeExplorer.selectedNode))
 				model: licenseEditor.featureNodes
 				rootTitle: licenseEditor.productName() !== "" ? licenseEditor.productName() : qsTr("No product")
 				emptyText: licenseEditor.productId === "" ? qsTr("No product chosen")
 					: qsTr("This product has no features")
 				emptyDescription: licenseEditor.productId === ""
 					? qsTr("Pick a product on the General page first") : ""
-				idleHintText: qsTr("Tick the features this license grants; open one to reach its optional parts")
+				idleHintText: qsTr("Tick the features this license grants")
 				selectedHintText: qsTr("Open a feature to grant its optional parts one by one")
 				footerText: licenseEditor.externalRequirements.length > 0
 					? qsTr("Also required, from outside this product: %1").arg(licenseEditor.externalRequirements.join(", "))
@@ -1098,7 +1107,7 @@ ViewBase {
 				placeholderText: qsTr("No product chosen")
 				placeholderDescription: qsTr("Pick a product on the General page first")
 				nameColumnTitle: qsTr("License")
-				iconSource: "Icons/License"
+				iconSource: "Icons/Key"
 				searchPlaceholder: qsTr("Search licenses")
 				emptyText: qsTr("Nothing to inherit from")
 				emptyDescription: qsTr("Only other licenses of the same product can be inherited")

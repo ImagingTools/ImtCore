@@ -266,7 +266,7 @@ TestCase {
 		compare(page.userRows.length, 50)
 		compare(page.userRows[0].user, "User 1")
 		compare(page.userRows[0].acceptance, "Signed automatically (as the contract)")
-		compare(page.userRows[0].state, "Not answered")
+		compare(page.userRows[0].state, "Not needed", "The contract is accepted for the user")
 		compare(page.__audienceCount, 120)
 		compare(page.__acceptedCount, 7)
 
@@ -281,6 +281,26 @@ TestCase {
 		compare(page.userRows[0].comment, "Not my contract", "The organization sees why the user refused")
 		page.setFilter("ann", "Declined")
 		compare(client.audienceRequests.length, 2, "The same filter reads nothing again")
+	}
+
+	function test_whoDidNotAnswerIsReminded(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let commands = []
+		let page = createPage(client, {"isConcluded": true, "isBusy": false, "run": function(command){ commands.push(command) }})
+		let button = findChild(page, "ContractAudienceRemind")
+		page.updateGui()
+		wait(0)
+		verify(!button.visible, "Nobody is on the list yet")
+		client.audienceRequests[0].callback({"users": testCase.users(3, 1), "totalCount": 3, "audienceCount": 3,
+			"acceptedCount": 1, "declinedCount": 1}, "")
+		verify(button.visible)
+		button.clicked()
+		compare(commands, ["RemindContractMembers"])
+
+		page.setFilter("", "Accepted")
+		client.audienceRequests[1].callback({"users": testCase.users(2, 1), "totalCount": 2, "audienceCount": 3,
+			"acceptedCount": 2, "declinedCount": 1}, "")
+		verify(!button.visible, "Everybody answered")
 	}
 
 	// The editor asks for the list as it loads the page, which is shown in the same step: one read
@@ -461,7 +481,7 @@ TestCase {
 				"Users removed from the list: 3")
 		compare(ContractTexts.audienceChangeText({"addedCount": 0, "alreadyCount": 0, "removedCount": 0, "notFound": []}), "Nothing changed")
 		compare(ContractTexts.eventText("AudienceAdded"), "Users added to the list")
-		compare(ContractTexts.audienceSourceText("CreatedUsers"), "Created by the organization")
+		compare(ContractTexts.audienceSourceText("CreatedUsers"), "Created users")
 	}
 
 	function test_theComponentsCompile_data(){

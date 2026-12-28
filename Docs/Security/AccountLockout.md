@@ -87,6 +87,11 @@ The user editor (`Qml/imtauthgui/UserGeneralEditor.qml`, `AccountLockBanner.qml`
 with the remaining time; the superuser gets the **Unlock** button, which sends `UnlockUser` and
 reads the representation again.
 
+A superuser coming through the server of a connected product is no superuser on the authorization
+server (see [ServerTokens.md](ServerTokens.md)). The field `accountStateReadOnly` of `UserData` tells it to
+the editor: there is no **Unlock** button and the switch **Account enabled** is read-only. The account is
+unlocked, enabled and disabled in the administration of the authorization server itself.
+
 ## Wiring
 
 The same controller instance must be given to the authorization controller, which counts the

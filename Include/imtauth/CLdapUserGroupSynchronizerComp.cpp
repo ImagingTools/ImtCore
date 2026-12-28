@@ -18,6 +18,7 @@
 #include <utility>
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QMap>
 #include <QtCore/QMutexLocker>
@@ -308,18 +309,6 @@ static bool IsSystemUser(const IUserInfo& userInfo, const QByteArray& systemId)
 	}
 
 	return false;
-}
-
-
-// Only the direct members are changed: GetUsers() also returns the users of the parent groups.
-static IUserGroupInfo::UserIds GetOwnUserIds(const IUserGroupInfo& groupInfo)
-{
-	const CUserGroupInfo* groupImplPtr = dynamic_cast<const CUserGroupInfo*>(&groupInfo);
-	if (groupImplPtr != nullptr){
-		return groupImplPtr->GetOwnUsers();
-	}
-
-	return groupInfo.GetUsers();
 }
 
 
@@ -1739,18 +1728,22 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 		// Members from LDAP follow the directory, other members assigned by an administrator are kept.
 		if (userCollectionPtr != nullptr){
 			const QByteArrayList memberUserIds = memberUserIdsMap.value(groupChange.groupId);
-			const IUserGroupInfo::UserIds storedUserIds = GetOwnUserIds(*groupInfoPtr);
+			const QSet<QByteArray> memberUserIdSet(memberUserIds.cbegin(), memberUserIds.cend());
+			const IUserGroupInfo::UserIds storedUserIds = CUserGroupInfo::GetOwnUsers(*groupInfoPtr);
 
 			IUserGroupInfo::UserIds userIds;
+			QSet<QByteArray> keptUserIds;
 			for (const QByteArray& userId : storedUserIds){
-				if (!managedUserIds.contains(userId) || memberUserIds.contains(userId)){
+				if (!managedUserIds.contains(userId) || memberUserIdSet.contains(userId)){
 					userIds << userId;
+					keptUserIds.insert(userId);
 				}
 			}
 
 			for (const QByteArray& userId : memberUserIds){
-				if (!userIds.contains(userId)){
+				if (!keptUserIds.contains(userId)){
 					userIds << userId;
+					keptUserIds.insert(userId);
 				}
 			}
 
@@ -2071,7 +2064,16 @@ void CLdapUserGroupSynchronizerComp::OnComponentCreated()
 	BaseClass::OnComponentCreated();
 
 	if (!m_checkIntervalAttrPtr.IsValid() || *m_checkIntervalAttrPtr > 0){
-		m_synchronizationThread.start();
+		// Started after the application has created its components: the thread creates the components it uses too, and two
+		// threads that create components of each other's compositions wait for each other forever. The application creates
+		// them by its first event, which this component can precede: the start is queued once more when the events are handled
+		if (QCoreApplication::instance() != nullptr){
+			m_synchronizationThread.moveToThread(QCoreApplication::instance()->thread());
+		}
+
+		QMetaObject::invokeMethod(&m_synchronizationThread, [this](){
+			QMetaObject::invokeMethod(&m_synchronizationThread, [this](){ m_synchronizationThread.start(); }, Qt::QueuedConnection);
+		}, Qt::QueuedConnection);
 	}
 }
 

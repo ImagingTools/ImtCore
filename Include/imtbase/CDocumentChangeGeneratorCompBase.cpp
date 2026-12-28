@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QSet>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -48,14 +49,18 @@ void CDocumentChangeGeneratorCompBase::GenerateChanges(
 	QByteArrayList& addedValueList,
 	QByteArrayList& removedValueList) const
 {
+	// A list may have very many values, the users of a group for example
+	const QSet<QByteArray> oldValues(oldValueList.cbegin(), oldValueList.cend());
+	const QSet<QByteArray> newValues(newValueList.cbegin(), newValueList.cend());
+
 	for (const QByteArray& valueId : oldValueList){
-		if (!newValueList.contains(valueId)){
+		if (!newValues.contains(valueId)){
 			removedValueList << valueId;
 		}
 	}
 
 	for (const QByteArray& valueId : newValueList){
-		if (!oldValueList.contains(valueId)){
+		if (!oldValues.contains(valueId)){
 			addedValueList << valueId;
 		}
 	}
@@ -82,7 +87,8 @@ QString CDocumentChangeGeneratorCompBase::FindObjectName(const imtbase::ICollect
 
 	const QString name = collectionPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 
-	return name.isEmpty() ? QString::fromUtf8(objectId) : name;
+	// The ID of a removed object tells the reader nothing
+	return name.isEmpty() ? QStringLiteral("no longer available") : name;
 }
 
 

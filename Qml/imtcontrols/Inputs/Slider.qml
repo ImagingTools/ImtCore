@@ -86,8 +86,6 @@ ControlBase {
 			decorator_.compl = true;
 		}
 
-		setBindTargets();
-
 		setSizeParams()
 
 		controlRecX = position * (mainSize - controlWidth)

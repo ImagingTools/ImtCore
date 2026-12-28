@@ -48,6 +48,7 @@ bool CContractDbDelegateComp::GetColumns(const istd::IChangeable& object, Column
 	columns.append({QStringLiteral("Number"), TextLiteral(contractPtr->GetNumber())});
 	columns.append({QStringLiteral("Name"), TextLiteral(contractPtr->GetName())});
 	columns += GetStateColumns(*contractPtr);
+	columns.append(GetFrameworkColumn(contractPtr));
 	columns.append({QStringLiteral("SubmittedAt"), TimeLiteral(contractPtr->GetSubmittedAt())});
 	columns.append({QStringLiteral("CreatedAt"), TimeLiteral(contractPtr->GetCreatedAt())});
 	columns.append({QStringLiteral("UpdatedAt"), TimeLiteral(contractPtr->GetUpdatedAt())});
@@ -100,7 +101,10 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("InitiatorTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TimeChangesWithin"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("FrameworkIds"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PendingEndsOnly")))
 	{
 		return false;
 	}
@@ -221,6 +225,40 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 								TimeLiteral(now.addDays(qMax(0, endingParamPtr->GetText().toInt())))));
 	}
 
+	// The contracts that started or ended, or whose permissions did, after the first time and not later than the second
+	iprm::TParamsPtr<iprm::ITextParam> timeChangesParamPtr(&filterParams, "TimeChangesWithin", false);
+	if (timeChangesParamPtr.IsValid()){
+		const QStringList times = timeChangesParamPtr->GetText().split(QLatin1Char('/'));
+		const QDateTime from = QDateTime::fromString(times.value(0), Qt::ISODateWithMs);
+		const QDateTime to = QDateTime::fromString(times.value(1), Qt::ISODateWithMs);
+		if (!from.isValid() || !to.isValid()){
+			return false;
+		}
+
+		const QString within = QStringLiteral(R"(("%3" > %1 AND "%3" <= %2))").arg(TimeLiteral(from), TimeLiteral(to));
+		conditions.append(QStringLiteral(R"("Id" IN (SELECT "Id" FROM %1 WHERE %2 UNION SELECT "Id" FROM %1 WHERE %3 )"
+					R"(UNION SELECT "ContractId" FROM "%4" WHERE %5 UNION SELECT "ContractId" FROM "%4" WHERE %6))")
+					.arg(GetQuotedTableName(), within.arg(QStringLiteral("StartsAt")), within.arg(QStringLiteral("EndsAt")),
+								QString::fromUtf8(*m_allocationsTableNameAttrPtr), within.arg(QStringLiteral("ValidFrom")), within.arg(QStringLiteral("ValidUntil"))));
+	}
+
+	// The contracts concluded under one of the framework contracts, given by their IDs separated by commas
+	iprm::TParamsPtr<iprm::ITextParam> frameworksParamPtr(&filterParams, "FrameworkIds", false);
+	if (frameworksParamPtr.IsValid()){
+		QStringList frameworkIds;
+		for (const QString& frameworkId : frameworksParamPtr->GetText().split(QLatin1Char(','), Qt::SkipEmptyParts)){
+			frameworkIds.append(TextLiteral(frameworkId.trimmed()));
+		}
+
+		conditions.append(frameworkIds.isEmpty() ? QStringLiteral("1 = 0") : QStringLiteral(R"("FrameworkId" IN (%1))").arg(frameworkIds.join(QLatin1Char(','))));
+	}
+
+	// The contracts with an end that the contracts under them do not have yet
+	iprm::TParamsPtr<iprm::ITextParam> pendingEndsParamPtr(&filterParams, "PendingEndsOnly", false);
+	if (pendingEndsParamPtr.IsValid() && pendingEndsParamPtr->GetText() == QStringLiteral("1")){
+		conditions.append(QStringLiteral(R"("PendingEnds" = 1)"));
+	}
+
 	// The contracts that asked their users for the acceptance and have ended by now: their offers are withdrawn
 	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
 	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
@@ -275,8 +313,17 @@ CContractDbDelegateComp::Columns CContractDbDelegateComp::GetStateColumns(const 
 		{QStringLiteral("EndsAt"), TimeLiteral(schedule.endsAt)},
 		{QStringLiteral("EndState"), NumberLiteral(int(schedule.endState))},
 		{QStringLiteral("Renewing"), NumberLiteral(imtauth::IsContractRenewing(contract) ? 1 : 0)},
+		// NULL in a contract stored before the column: nothing waits there
+		{QStringLiteral("PendingEnds"), NumberLiteral(contract.GetPendingEndTenantIds().isEmpty() ? 0 : 1)},
 		// Only a contract with groups or a list of users asks its users: the flag of another one selects nothing
 		{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral((imtauth::IsInternalContract(contract) && contract.IsPersonalAcceptanceRequired()) ? 1 : 0)}};
+}
+
+
+QPair<QString, QString> CContractDbDelegateComp::GetFrameworkColumn(const imtauth::IContractInfo* contractPtr) const
+{
+	// Never NULL: that marks a contract stored before the column
+	return {QStringLiteral("FrameworkId"), TextLiteral(contractPtr != nullptr ? QString::fromUtf8(imtauth::GetFrameworkId(*contractPtr)) : QString())};
 }
 
 
@@ -293,7 +340,9 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndsAt"), timeType)
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndState"), QStringLiteral("INTEGER"))
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("Renewing"), QStringLiteral("INTEGER"))
-				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"));
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("FrameworkId"), QStringLiteral("TEXT"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PendingEnds"), QStringLiteral("INTEGER"));
 	if (!isAdded){
 		SendErrorMessage(0, QStringLiteral("The columns of the schedule of the contracts could not be added"));
 
@@ -301,10 +350,18 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 	}
 
 	// The last number of an initiator is read from the end of the first index: a new number must not read every contract.
-	// A list is read along the second in the order of the last change, up to its portion
+	// A list is read along the second in the order of the last change, up to its portion. The others find what starts and ends now
+	const QString allocationsTable = QString::fromUtf8(*m_allocationsTableNameAttrPtr);
 	const QStringList indexes = {
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsInitiatorNumber" ON %1 ("InitiatorTenantId", (LENGTH("Number")), "Number"))").arg(table),
-				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table)};
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsStartsAt" ON %1 ("StartsAt"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsEndsAt" ON %1 ("EndsAt"))").arg(table),
+				// The contracts under a framework are read in portions by their IDs
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsFrameworkIdId" ON %1 ("FrameworkId", "Id"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsPendingEnds" ON %1 ("Id") WHERE "PendingEnds" = 1)").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidFrom" ON "%1" ("ValidFrom"))").arg(allocationsTable),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidUntil" ON "%1" ("ValidUntil"))").arg(allocationsTable)};
 	for (const QString& index : indexes){
 		QSqlError indexError;
 		m_databaseEngineCompPtr->ExecSqlQuery(index.toUtf8(), &indexError);
@@ -324,7 +381,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 		{
 			QSqlError error;
 			QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL OR "Renewing" IS NULL ORDER BY "Id" LIMIT %2)")
+						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL OR "Renewing" IS NULL OR "FrameworkId" IS NULL ORDER BY "Id" LIMIT %2)")
 									.arg(table, QString::number(s_pageSize)).toUtf8(),
 						&error);
 			if (error.type() != QSqlError::NoError){
@@ -343,6 +400,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				Columns columns = (contractPtr != nullptr)
 							? GetStateColumns(*contractPtr)
 							: Columns({{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(0)}, {QStringLiteral("Renewing"), NumberLiteral(0)}});
+				columns.append(GetFrameworkColumn(contractPtr));
 				if (contractPtr == nullptr){
 					SendWarningMessage(0, QStringLiteral("The contract '%1' could not be read; its state is not scheduled").arg(QString::fromUtf8(contractId)));
 				}

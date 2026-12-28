@@ -32,12 +32,22 @@ Column {
 
 	function refresh(){
 		if (root.ticketId === ""){
+			refreshTimer.stop()
 			historyModel.clear()
 			return
 		}
 
-		historyInput.m_ticketId = root.ticketId
-		historyRequest.send(historyInput)
+		refreshTimer.restart()
+	}
+
+	// One change of a ticket is told by several events that come together: the history is read once for them
+	Timer {
+		id: refreshTimer
+		interval: 100
+		onTriggered: {
+			historyInput.m_ticketId = root.ticketId
+			historyRequest.send(historyInput)
+		}
 	}
 
 	function formatTimestamp(isoStr){
@@ -68,6 +78,7 @@ Column {
 		switch (actionTypeId){
 		case "StatusChanged": return enumNames.transitionText(description, enumNames.workflowStatuses)
 		case "PriorityChanged": return enumNames.transitionText(description, enumNames.priorities)
+		case "Assigned": return description || qsTr("No assignees")
 		}
 		return description
 	}
@@ -148,19 +159,21 @@ Column {
 						root.refresh()
 					}
 					else{
-						PopupManager.addErrorMessage(qsTr("Unable to save the result"), true)
+						PopupManager.addErrorMessage(qsTr("Unable to save the result. Please try again."), true)
 					}
 				}
 			}
 		}
 
+		// The answer of the server names the reason; a server that was not reached gives none
+		function onError(message, type){
+			PopupManager.addErrorMessage(type !== "" ? message : qsTr("Unable to save the result. Please try again."), true)
+			finished(-1)
+		}
+
 		onFinished: {
-			let sameTicket = root.__resultTicketId !== "" && root.__resultTicketId === root.ticketId
 			root.__resultPending = false
 			root.__resultTicketId = ""
-			if (status < 0 && sameTicket){
-				PopupManager.addErrorMessage(qsTr("Unable to save the result"), true)
-			}
 		}
 	}
 
@@ -194,6 +207,7 @@ Column {
 				spacing: Style.spacingS
 
 				Text {
+					textFormat: Text.PlainText
 					text: root.actionTitle(model.actionTypeId, model.actionName)
 					font.pixelSize: Style.fontSizeS
 					font.bold: true
@@ -201,6 +215,7 @@ Column {
 				}
 
 				Text {
+					textFormat: Text.PlainText
 					text: model.userName + "  " + root.formatTimestamp(model.timestamp)
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
@@ -208,7 +223,7 @@ Column {
 			}
 
 			Text {
-				visible: model.description !== ""
+				visible: text !== ""
 				width: parent.width
 				text: root.descriptionText(model.actionTypeId, model.description)
 				wrapMode: Text.Wrap

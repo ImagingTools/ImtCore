@@ -13,6 +13,9 @@ Column {
 	property bool currentPasswordInputVisible: true;
 	property string login: "";
 	property string errorText: "";
+	// The refusal of the server, shown at the field until it is edited
+	property string currentPasswordRefusal: "";
+	property string newPasswordRefusal: "";
 
 	// PasswordPolicyController instance, injected by the owning view. Without it
 	// only the "passwords match" check applies.
@@ -22,6 +25,16 @@ Column {
 		if (root.focus){
 			currentPasswordInput.focus = root.focus;
 		}
+	}
+
+	function refuseCurrentPassword(reason){
+		root.currentPasswordRefusal = reason;
+		currentPasswordInput.forceActiveFocus();
+	}
+
+	function refuseNewPassword(reason){
+		root.newPasswordRefusal = reason;
+		newPasswordInput1.forceActiveFocus();
 	}
 
 	function checkPassword(){
@@ -41,7 +54,7 @@ Column {
 		newPasswordInput1.acceptableInput = root.accepted;
 		newPasswordInput2.acceptableInput = root.accepted;
 
-		newPasswordInput2.bottomComp = (root.errorText === "") ? emptyComp : errorComp;
+		newPasswordInput2.bottomComp = (root.errorText === "") ? null : errorComp;
 	}
 
 	Component.onCompleted: {
@@ -53,7 +66,7 @@ Column {
 			currentPasswordInput.forceActiveFocus();
 		}
 		else{
-			oldPasswordGroup.forceActiveFocus();
+			newPasswordInput1.forceActiveFocus();
 		}
 	}
 
@@ -78,27 +91,23 @@ Column {
 		}
 	}
 	
-	Component {
-		id: emptyComp;
-		
-		BaseText {
-		}
-	}
-	
 	TextInputElementView {
 		id: currentPasswordInput;
+		objectName: "CurrentPasswordInput";
 		width: parent.width;
+		refusalText: root.currentPasswordRefusal;
 		name: qsTr("Current password");
 		echoMode: TextInput.Password;
 		placeHolderText: qsTr("Enter the current password");
 		visible: root.currentPasswordInputVisible;
 		
+		onTextEdited: {
+			root.currentPasswordRefusal = "";
+		}
+
 		onTextChanged: {
 			root.checkPassword();
 		}
-
-		KeyNavigation.tab: newPasswordInput1;
-		KeyNavigation.backtab: newPasswordInput2;
 	}
 	
 	GroupElementView {
@@ -106,29 +115,30 @@ Column {
 		width: parent.width;
 		TextInputElementView {
 			id: newPasswordInput1;
+			objectName: "NewPasswordInput";
+			refusalText: root.newPasswordRefusal;
 			name: qsTr("New password");
 			echoMode: TextInput.Password;
 			placeHolderText: qsTr("Enter the new password");
 			readOnly: currentPasswordInput.visible && currentPasswordInput.text === "";
+			onTextEdited: {
+				root.newPasswordRefusal = "";
+			}
 			onTextChanged: {
 				root.checkPassword();
 			}
-			KeyNavigation.tab: newPasswordInput2;
-			KeyNavigation.backtab: currentPasswordInput.visible ? currentPasswordInput : newPasswordInput2;
 		}
 		
 		TextInputElementView {
 			id: newPasswordInput2;
+			objectName: "ConfirmPasswordInput";
 			name: qsTr("Confirm password");
 			echoMode: TextInput.Password;
 			placeHolderText: qsTr("Confirm password");
 			readOnly: newPasswordInput1.readOnly;
-			bottomComp: emptyComp;
 			onTextChanged: {
 				root.checkPassword();
 			}
-			KeyNavigation.tab: currentPasswordInput.visible ? currentPasswordInput : newPasswordInput1;
-			KeyNavigation.backtab: newPasswordInput1;
 		}
 	}
 

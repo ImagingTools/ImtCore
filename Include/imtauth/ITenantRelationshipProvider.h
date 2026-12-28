@@ -45,6 +45,8 @@ struct RelatedTenantInfo
 {
 	QByteArray tenantId;
 	QString tenantName;
+	// False: the asking user may not learn of the organization and gives it nothing, only the documents are checked by its ID
+	bool isKnown = true;
 	// A link of the two is in force now; a contract that comes into force later or a link out of its period gives nothing
 	bool isEffective = true;
 	// The concluded contracts linking the two that did not end

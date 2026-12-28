@@ -25,6 +25,7 @@
 #include <imtdeskgql/TaskHelpers.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
@@ -146,7 +147,7 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 
 	// Permissions: visibility (admin / reporter / assignee / same-group as reporter).
 	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
-		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
+		errorMessage = QStringLiteral("You do not have access to this ticket.");
 		return sdl::V1_0::imtdesk::CTicketData();
 	}
 
@@ -395,9 +396,18 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 
 	// Permission check: only admin, reporter, or assignee can edit
 	if (!CanEditTicket(gqlRequest.GetRequestContext(), ticketPtr)){
-		errorMessage = QStringLiteral("Permission denied: you cannot edit this ticket");
-		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
-		return response;
+		const sdl::V1_0::imtdesk::TicketAccessLevel accessLevel = GetTicketAccessLevel(
+					gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr());
+		if (accessLevel != sdl::V1_0::imtdesk::TicketAccessLevel::CommentOnly){
+			errorMessage = QStringLiteral("You cannot change this ticket. Only its reporter, its assignees and the administrators can.");
+			response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+			return response;
+		}
+
+		// A colleague of the reporter may only comment: nothing else of the representation is taken over
+		sdl::V1_0::imtdesk::CTicketData commentsInfo;
+		commentsInfo.comments = ticketInfo.comments;
+		ticketInfo = commentsInfo;
 	}
 
 	const TicketHistorySnapshot historyBefore = TakeHistorySnapshot(*ticketPtr);
@@ -405,7 +415,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// Lock permission: only admin or reporter can change lock state
 	if (ticketInfo.locked){
 		if (*ticketInfo.locked != ticketPtr->IsLocked() && !CanLockTicket(gqlRequest.GetRequestContext(), ticketPtr)){
-			errorMessage = QStringLiteral("Permission denied: only the reporter can lock/unlock this ticket");
+			errorMessage = QStringLiteral("Only the reporter of the ticket and the administrators can lock or unlock it.");
 			response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 			return response;
 		}
@@ -437,7 +447,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 			|| (ticketInfo.dueDate && *ticketInfo.dueDate != ticketPtr->GetDueDate())
 			|| (ticketInfo.plannedEffort && *ticketInfo.plannedEffort != ticketPtr->GetPlannedEffort());
 	if ((titleChanged || descriptionChanged || assigneesChanged || ticketTypeChanged || priorityChanged || scheduleChanged) && !canEditCoreFields){
-		errorMessage = QStringLiteral("Permission denied: only reporter or admin can edit ticket fields");
+		errorMessage = QStringLiteral("Only the reporter of the ticket and the administrators can change its title, description, type, priority and assignees.");
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
@@ -446,14 +456,14 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	if (assigneesChanged
 				&& AreOtherAssigneesChanged(gqlRequest.GetRequestContext(), ticketPtr->GetAssigneeIds(), newAssigneeIds)
 				&& !CanAssignOthers(gqlRequest.GetRequestContext(), GetAssignPermissionId())){
-		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
+		errorMessage = QStringLiteral("You are not allowed to assign tickets to other users.");
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
 
 	// Setting the schedule needs a permission of its own, if one is given
 	if (scheduleChanged && !CanScheduleTickets(gqlRequest.GetRequestContext(), GetSchedulePermissionId())){
-		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
+		errorMessage = QStringLiteral("You are not allowed to change the dates of tickets.");
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
@@ -481,10 +491,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		ticketPtr->SetAssigneeIds(newAssigneeIds);
 	}
 
-	if (ticketInfo.conversationId){
-		ticketPtr->SetConversationId(*ticketInfo.conversationId);
-	}
-
+	// The conversation and the number are given by the server when the ticket is saved for the first time.
+	// They are not accepted from clients: a foreign conversation would open its messages.
 	if (ticketInfo.messageId){
 		ticketPtr->SetMessageId(*ticketInfo.messageId);
 	}
@@ -499,10 +507,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 
 	if (ticketInfo.lockReason){
 		ticketPtr->SetLockReason(*ticketInfo.lockReason);
-	}
-
-	if (ticketInfo.number){
-		ticketPtr->SetNumber(*ticketInfo.number);
 	}
 
 	if (ticketInfo.createdAt){
@@ -610,108 +614,20 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// NOTE: Conversation is NOT created here — it is created in ProcessEvent
 	// after the ticket is saved and assigned a number in the database.
 
-	if (ticketInfo.comments){
-		// Comments are saved as messages via IChatService
-		// Messages are NOT part of the ticket document — they don't trigger document change
-		QByteArray conversationId = ticketPtr->GetConversationId();
-		if (!conversationId.isEmpty() && m_chatServiceCompPtr.IsValid()){
-			for (const auto& sdlItem : *ticketInfo.comments){
-				if (!sdlItem){
-					continue;
-				}
-				// Existing messages (with id) may be edited or deleted.
-				if (sdlItem->id && !sdlItem->id->isEmpty()){
-					QByteArray messageId = *sdlItem->id;
+	if (ticketInfo.comments && !UpdateComments(ticketInfo, *ticketPtr, userId, errorMessage)){
+		return response;
+	}
 
-					if (QUuid::fromString(QString::fromUtf8(messageId)).isNull()){
-						continue;
-					}
+	istd::IChangeableSharedPtr previousDocumentPtr;
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, previousDocumentPtr);
 
-					// Delete request (explicit `deleted: true` flag from client).
-					if (sdlItem->deleted && *sdlItem->deleted){
-						m_chatServiceCompPtr->DeleteMessage(messageId, userId);
-						continue;
-					}
-
-					// Edit request: when content or attachments have changed.
-					if (sdlItem->content){
-						imtbase::IObjectCollection::DataPtr msgDataPtr;
-						if (m_messageCollectionCompPtr.IsValid()
-								&& m_messageCollectionCompPtr->GetObjectData(messageId, msgDataPtr)){
-							const imtchat::IChatMessage* existingMsgPtr =
-									dynamic_cast<const imtchat::IChatMessage*>(msgDataPtr.GetPtr());
-							if (existingMsgPtr != nullptr){
-								// Collect updated attachment IDs from the SDL item.
-								QByteArrayList editAttachmentIds;
-								if (sdlItem->attachments){
-									for (const auto& att : *sdlItem->attachments){
-										if (!att){
-											continue;
-										}
-										if (att->id && !att->id->isEmpty()){
-											QByteArray attId = *att->id;
-											int dotIdx = attId.lastIndexOf('.');
-											if (dotIdx > 0){
-												attId = attId.left(dotIdx);
-											}
-											editAttachmentIds << attId;
-										}
-									}
-								}
-
-								bool contentChanged = existingMsgPtr->GetContent() != *sdlItem->content;
-								bool attachmentsChanged = existingMsgPtr->GetAttachmentIds() != editAttachmentIds;
-								if (contentChanged || attachmentsChanged){
-									m_chatServiceCompPtr->EditMessage(messageId, userId, *sdlItem->content, editAttachmentIds);
-								}
-							}
-						}
-					}
-					continue;
-				}
-
-				QString content;
-				if (sdlItem->content){
-					content = *sdlItem->content;
-				}
-
-				QByteArray senderId = userId;
-				if (sdlItem->userId && !sdlItem->userId->isEmpty()){
-					senderId = *sdlItem->userId;
-				}
-
-				QByteArrayList attachmentIds;
-				if (sdlItem->attachments){
-					for (const auto& att : *sdlItem->attachments){
-						if (!att){
-							continue;
-						}
-						// Attachments are pre-uploaded via HTTP — the client sends
-						// the attachment ID returned by the upload endpoint (uuid.ext).
-						// Strip the file extension so the DB stores pure UUIDs
-						// matching the Attachments table Id column.
-						if (att->id && !att->id->isEmpty()){
-							QByteArray attId = *att->id;
-							int dotIdx = attId.lastIndexOf('.');
-							if (dotIdx > 0){
-								attId = attId.left(dotIdx);
-							}
-							attachmentIds << attId;
-						}
-					}
-				}
-
-				QByteArray replyToId;
-				if (sdlItem->replyToId && !sdlItem->replyToId->isEmpty()){
-					replyToId = *sdlItem->replyToId;
-				}
-
-				m_chatServiceCompPtr->SendMessage(conversationId, senderId, content, QByteArrayList() /*entityReferences*/, attachmentIds, replyToId);
-			}
-		}
+	QByteArrayList actionIds;
+	if (ticketPtr->GetNumber() > 0){
+		actionIds = RecordTicketChanges(historyBefore, *ticketPtr, userId);
 	}
 
 	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
+		RemoveTicketActions(actionIds);
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 		response.message = errorMessage;
 		return response;
@@ -725,9 +641,19 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		saveParams.workspaceId = workspaceId;
 		saveParams.documentId = documentId;
 		QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
-		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
+		const imtdoc::IDocumentService::TaskResult saveResult = m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
+		if (saveResult.status != imtdoc::IDocumentService::OS_OK){
+			RemoveTicketActions(actionIds);
 
-		RecordTicketChanges(historyBefore, *ticketPtr, userId);
+			// The refused change must not stay in the document, every next change would be refused with it
+			if (previousDocumentPtr.IsValid()){
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *previousDocumentPtr);
+			}
+
+			response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+			response.message = saveResult.errorMessage.isEmpty() ? QStringLiteral("The ticket could not be saved") : saveResult.errorMessage;
+			return response;
+		}
 
 		if ((assigneesChanged || scheduleChanged) && !SyncTicketTasks(*ticketPtr, userId, scheduleChanged, errorMessage)){
 			response.message = errorMessage;
@@ -766,7 +692,7 @@ sdl::V1_0::imtdesk::CTicketHistoryPayload CTicketCollectionDocumentServiceComp::
 	}
 
 	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
-		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
+		errorMessage = QStringLiteral("You do not have access to this ticket.");
 		return response;
 	}
 
@@ -864,27 +790,45 @@ sdl::V1_0::imtdesk::CAddTicketResultPayload CTicketCollectionDocumentServiceComp
 
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 	if (!CanEditTicket(contextPtr, ticketPtr)){
-		errorMessage = QStringLiteral("Permission denied: you cannot edit this ticket");
+		errorMessage = QStringLiteral("You cannot change this ticket. Only its reporter, its assignees and the administrators can.");
 		return response;
 	}
 
 	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+	const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 
+	QByteArrayList actionIds;
 	if (arguments.input->workflowStatus){
 		const TicketHistorySnapshot historyBefore = TakeHistorySnapshot(*ticketPtr);
 		const imtdesk::ISupportTicket::WorkflowStatus newStatus = imtdeskgql::GetWorkflowStatusFromSdlType(*arguments.input->workflowStatus);
 		if (newStatus != ticketPtr->GetWorkflowStatus()){
-			imtdeskgql::ApplyWorkflowStatus(*ticketPtr, newStatus, QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
-			if (!m_ticketCollectionCompPtr->SetObjectData(ticketId, *ticketPtr)){
-				errorMessage = QStringLiteral("Unable to update ticket status");
-				return response;
-			}
-
-			RecordTicketChanges(historyBefore, *ticketPtr, userId);
+			imtdeskgql::ApplyWorkflowStatus(*ticketPtr, newStatus, nowUtc);
+			actionIds = RecordTicketChanges(historyBefore, *ticketPtr, userId);
 		}
 	}
 
-	RecordTicketAction(ticketId, userId, imtdesk::ITicketAction::s_resultActionTypeId, WorkflowStatusName(ticketPtr->GetWorkflowStatus()), content);
+	const QByteArray resultActionId = RecordTicketAction(
+				ticketId,
+				userId,
+				imtdesk::ITicketAction::s_resultActionTypeId,
+				WorkflowStatusName(ticketPtr->GetWorkflowStatus()),
+				content);
+	if (resultActionId.isEmpty()){
+		RemoveTicketActions(actionIds);
+
+		errorMessage = QStringLiteral("The result could not be saved");
+		return response;
+	}
+	actionIds << resultActionId;
+
+	// A result is a change of the ticket too, with the same status as well: this tells the open views about it
+	ticketPtr->SetUpdatedAt(nowUtc);
+	if (!m_ticketCollectionCompPtr->SetObjectData(ticketId, *ticketPtr)){
+		RemoveTicketActions(actionIds);
+
+		errorMessage = QStringLiteral("The result could not be saved");
+		return response;
+	}
 
 	response.success = true;
 	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
@@ -917,7 +861,7 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 				? CanAssignOthers(contextPtr, assignPermissionId)
 				: CanDispatchTickets(contextPtr, dispatchPermissionId);
 	if (!canAssign){
-		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
+		errorMessage = QStringLiteral("You are not allowed to assign tickets to other users.");
 		return response;
 	}
 
@@ -939,7 +883,7 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 	const bool scheduleChanged = (arguments.input->startDate && *arguments.input->startDate != ticketPtr->GetStartDate())
 				|| (arguments.input->dueDate && *arguments.input->dueDate != ticketPtr->GetDueDate());
 	if (scheduleChanged && !CanScheduleTickets(contextPtr, GetSchedulePermissionId())){
-		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
+		errorMessage = QStringLiteral("You are not allowed to change the dates of tickets.");
 		return response;
 	}
 
@@ -970,12 +914,14 @@ sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::O
 		imtdeskgql::ApplyWorkflowStatus(*ticketPtr, imtdesk::ISupportTicket::WS_ASSIGNED, nowUtc);
 	}
 
+	const QByteArrayList actionIds = RecordTicketChanges(historyBefore, *ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray());
+
 	if (!m_ticketCollectionCompPtr->SetObjectData(ticketId, *ticketPtr)){
+		RemoveTicketActions(actionIds);
+
 		errorMessage = QStringLiteral("Unable to update the ticket");
 		return response;
 	}
-
-	RecordTicketChanges(historyBefore, *ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray());
 
 	// The ticket is saved first: planning the tasks follows the saved assignees and can be repeated
 	if ((arguments.input->assigneeIds || scheduleChanged)
@@ -1061,6 +1007,112 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 
 // private methods
 
+bool CTicketCollectionDocumentServiceComp::UpdateComments(
+			const sdl::V1_0::imtdesk::CTicketData& ticketInfo,
+			const imtdesk::ISupportTicket& ticket,
+			const QByteArray& userId,
+			QString& errorMessage) const
+{
+	const QByteArray conversationId = ticket.GetConversationId();
+	if (!ticketInfo.comments || conversationId.isEmpty() || !m_chatServiceCompPtr.IsValid()){
+		return true;
+	}
+
+	const QString lockedMessage = QStringLiteral("This ticket is locked. Comments cannot be added or changed.");
+
+	// The client sends all comments with every save, only few of them are changed
+	QByteArrayList messageIds;
+	for (const auto& comment : *ticketInfo.comments){
+		if (comment && comment->id && comment->content && !(comment->deleted && *comment->deleted) && !QUuid::fromString(QString::fromUtf8(*comment->id)).isNull()){
+			messageIds << *comment->id;
+		}
+	}
+
+	constexpr int s_messagePortionSize = 200;
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> messages;
+	if (m_messageCollectionCompPtr.IsValid()){
+		imtauth::CollectionSelection::ReadObjectsByIds(*m_messageCollectionCompPtr, messageIds, s_messagePortionSize, [&messages](const QByteArray& messageId, imtbase::IObjectCollection::DataPtr& dataPtr){
+			messages.insert(messageId, dataPtr);
+
+			return true;
+		});
+	}
+
+	for (const auto& comment : *ticketInfo.comments){
+		if (!comment){
+			continue;
+		}
+
+		QByteArrayList attachmentIds;
+		if (comment->attachments){
+			for (const auto& attachment : *comment->attachments){
+				if (!attachment || !attachment->id || attachment->id->isEmpty()){
+					continue;
+				}
+
+				// The client sends the ID given by the upload (uuid.ext), the attachments are stored without the extension
+				const QByteArray attachmentId = *attachment->id;
+				const int dotIndex = attachmentId.lastIndexOf('.');
+				attachmentIds << ((dotIndex > 0) ? attachmentId.left(dotIndex) : attachmentId);
+			}
+		}
+
+		const QByteArray messageId = comment->id ? *comment->id : QByteArray();
+		if (messageId.isEmpty()){
+			if (ticket.IsLocked()){
+				errorMessage = lockedMessage;
+				return false;
+			}
+
+			// The author is the user of the request, whatever the client says
+			const QByteArray newMessageId = m_chatServiceCompPtr->SendMessage(
+						conversationId,
+						userId,
+						comment->content ? *comment->content : QString(),
+						QByteArrayList() /*entityReferences*/,
+						attachmentIds,
+						comment->replyToId ? *comment->replyToId : QByteArray());
+			if (newMessageId.isEmpty()){
+				errorMessage = QStringLiteral("The comment could not be saved. Please try again.");
+				return false;
+			}
+
+			continue;
+		}
+
+		// A temporary ID of the client: the comment was sent already
+		if (QUuid::fromString(QString::fromUtf8(messageId)).isNull()){
+			continue;
+		}
+
+		if (comment->deleted && *comment->deleted){
+			if (ticket.IsLocked()){
+				errorMessage = lockedMessage;
+				return false;
+			}
+
+			m_chatServiceCompPtr->DeleteMessage(messageId, userId);
+			continue;
+		}
+
+		const imtbase::IObjectCollection::DataPtr messageDataPtr = messages.value(messageId);
+		const imtchat::IChatMessage* messagePtr = dynamic_cast<const imtchat::IChatMessage*>(messageDataPtr.GetPtr());
+		if (messagePtr == nullptr || (messagePtr->GetContent() == *comment->content && messagePtr->GetAttachmentIds() == attachmentIds)){
+			continue;
+		}
+
+		if (ticket.IsLocked()){
+			errorMessage = lockedMessage;
+			return false;
+		}
+
+		m_chatServiceCompPtr->EditMessage(messageId, userId, *comment->content, attachmentIds);
+	}
+
+	return true;
+}
+
+
 CTicketCollectionDocumentServiceComp::TicketHistorySnapshot CTicketCollectionDocumentServiceComp::TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket)
 {
 	TicketHistorySnapshot snapshot;
@@ -1074,18 +1126,20 @@ CTicketCollectionDocumentServiceComp::TicketHistorySnapshot CTicketCollectionDoc
 }
 
 
-void CTicketCollectionDocumentServiceComp::RecordTicketChanges(
+QByteArrayList CTicketCollectionDocumentServiceComp::RecordTicketChanges(
 			const TicketHistorySnapshot& before,
 			const imtdesk::ISupportTicket& after,
 			const QByteArray& userId) const
 {
+	QByteArrayList actionIds;
+
 	const QByteArray ticketId = after.GetId();
 	if (ticketId.isEmpty()){
-		return;
+		return actionIds;
 	}
 
 	if (before.workflowStatus != after.GetWorkflowStatus()){
-		RecordTicketAction(
+		actionIds << RecordTicketAction(
 					ticketId,
 					userId,
 					imtdesk::ITicketAction::s_statusChangedActionTypeId,
@@ -1099,7 +1153,7 @@ void CTicketCollectionDocumentServiceComp::RecordTicketChanges(
 			assigneeNames << GetUserDisplayName(assigneeId);
 		}
 
-		RecordTicketAction(
+		actionIds << RecordTicketAction(
 					ticketId,
 					userId,
 					imtdesk::ITicketAction::s_assignedActionTypeId,
@@ -1108,7 +1162,7 @@ void CTicketCollectionDocumentServiceComp::RecordTicketChanges(
 	}
 
 	if (before.startDate != after.GetStartDate() || before.dueDate != after.GetDueDate()){
-		RecordTicketAction(
+		actionIds << RecordTicketAction(
 					ticketId,
 					userId,
 					imtdesk::ITicketAction::s_scheduleChangedActionTypeId,
@@ -1117,17 +1171,33 @@ void CTicketCollectionDocumentServiceComp::RecordTicketChanges(
 	}
 
 	if (before.priority != after.GetPriority()){
-		RecordTicketAction(
+		actionIds << RecordTicketAction(
 					ticketId,
 					userId,
 					imtdesk::ITicketAction::s_priorityChangedActionTypeId,
 					PriorityName(after.GetPriority()),
 					QStringLiteral("%1 -> %2").arg(PriorityName(before.priority), PriorityName(after.GetPriority())));
 	}
+
+	actionIds.removeAll(QByteArray());
+
+	return actionIds;
 }
 
 
-void CTicketCollectionDocumentServiceComp::RecordTicketAction(
+void CTicketCollectionDocumentServiceComp::RemoveTicketActions(const QByteArrayList& actionIds) const
+{
+	if (actionIds.isEmpty() || !m_ticketActionCollectionCompPtr.IsValid()){
+		return;
+	}
+
+	if (!m_ticketActionCollectionCompPtr->RemoveElements(imtbase::ICollectionInfo::Ids(actionIds.cbegin(), actionIds.cend()))){
+		SendWarningMessage(0, QStringLiteral("Unable to remove the history entries of a ticket change that was not saved"));
+	}
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::RecordTicketAction(
 			const QByteArray& ticketId,
 			const QByteArray& userId,
 			const QByteArray& actionTypeId,
@@ -1135,12 +1205,12 @@ void CTicketCollectionDocumentServiceComp::RecordTicketAction(
 			const QString& description) const
 {
 	if (!m_ticketActionCollectionCompPtr.IsValid() || !m_ticketActionFactCompPtr.IsValid() || ticketId.isEmpty()){
-		return;
+		return QByteArray();
 	}
 
 	istd::TUniqueInterfacePtr<imtdesk::ITicketAction> actionPtr = m_ticketActionFactCompPtr.CreateInstance();
 	if (!actionPtr.IsValid()){
-		return;
+		return QByteArray();
 	}
 
 	actionPtr->SetTicketId(ticketId);
@@ -1148,9 +1218,12 @@ void CTicketCollectionDocumentServiceComp::RecordTicketAction(
 	actionPtr->SetActionTypeInfo(imtauth::IUserRecentAction::ActionTypeInfo(actionTypeId, actionName, description));
 	actionPtr->SetTimestamp(QDateTime::currentDateTimeUtc());
 
-	if (m_ticketActionCollectionCompPtr->InsertNewObject("TicketAction", QString(), QString(), actionPtr.GetPtr()).isEmpty()){
+	const QByteArray actionId = m_ticketActionCollectionCompPtr->InsertNewObject("TicketAction", QString(), QString(), actionPtr.GetPtr());
+	if (actionId.isEmpty()){
 		SendWarningMessage(0, QStringLiteral("Unable to record '%1' action for ticket '%2'").arg(QString::fromUtf8(actionTypeId), QString::fromUtf8(ticketId)));
 	}
+
+	return actionId;
 }
 
 

@@ -50,6 +50,55 @@ TestCase {
 			editor.passwordInput.objectName, editor.confirmPasswordInput.objectName])
 	}
 
+	// The organization did not create the account: it changes the roles and groups, also of a user without an e-mail
+	function test_accountOfAnotherCreatorIsReadOnly(){
+		let editor = createEditor()
+		verify(!editor.inputsAcceptable(), "a new user needs all fields")
+		editor.userData.m_accountReadOnly = true
+		let inputs = [editor.usernameInput, editor.nameInput, editor.mailInput]
+		for (let i = 0; i < inputs.length; i++){
+			verify(inputs[i].readOnly)
+			verify(inputs[i].controlItem.readOnly)
+		}
+
+		verify(findChild(editor, "AccountReadOnlyHint").visible)
+		verify(editor.inputsAcceptable())
+	}
+
+	function test_accountStateIsReadOnlyThroughAProduct_data(){
+		return [
+			{tag: "own session", readOnly: false},
+			{tag: "through a connected product", readOnly: true}
+		]
+	}
+
+	// The server ignored the state sent through a connected product: the superuser saw a disabled account that still could sign in
+	function test_accountStateIsReadOnlyThroughAProduct(data){
+		let previousSuperuser = AuthorizationController.userTokenProvider.isSuperuser
+		AuthorizationController.userTokenProvider.isSuperuser = true
+
+		let editor = createEditor()
+		editor.showAccountEnabled = true
+		editor.userData.m_enabled = true
+		editor.userData.m_accountStateReadOnly = data.readOnly
+		editor.userData.emplaceAccountLock()
+		editor.userData.m_accountLock.m_locked = true
+		editor.userData.m_accountLock.m_remainingSecs = 600
+		editor.updateGui()
+
+		let enabledSwitch = findChild(editor, "AccountEnabledSwitch")
+		verify(enabledSwitch.visible, "the state is shown")
+		compare(enabledSwitch.readOnly, data.readOnly)
+		verify(findChild(editor, "AccountLockBanner").visible)
+		compare(findChild(editor, "UnlockAccountButton").visible, !data.readOnly)
+
+		enabledSwitch.checked = false
+		editor.updateModel()
+		compare(editor.userData.m_enabled, data.readOnly)
+
+		AuthorizationController.userTokenProvider.isSuperuser = previousSuperuser
+	}
+
 	function test_typingAfterTabGoesIntoTheField(){
 		let editor = createEditor()
 		editor.usernameInput.forceActiveFocus()

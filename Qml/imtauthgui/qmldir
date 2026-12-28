@@ -97,6 +97,7 @@ UserConnectionsApiClient 1.0 UserConnectionsApiClient.qml
 ContractProposalsApiClient 1.0 ContractProposalsApiClient.qml
 singleton ContractTexts 1.0 ContractTexts.qml
 ContractPartyDialog 1.0 ContractPartyDialog.qml
+ContractAllocationDetailsDialog 1.0 ContractAllocationDetailsDialog.qml
 ContractReasonDialog 1.0 ContractReasonDialog.qml
 ContractSignDialog 1.0 ContractSignDialog.qml
 ContractAllocationDialog 1.0 ContractAllocationDialog.qml
@@ -131,6 +132,7 @@ PartyRoleDialog 1.0 PartyRoleDialog.qml
 ContractTypeDialog 1.0 ContractTypeDialog.qml
 ContractDialog 1.0 ContractDialog.qml
 PermissionSourcesPage 1.0 PermissionSourcesPage.qml
+singleton PermissionRequirements 1.0 PermissionRequirements.qml
 AssignmentsTable 1.0 AssignmentsTable.qml
 AssignmentsRefresher 1.0 AssignmentsRefresher.qml
 LoginOrganizationChoice 1.0 LoginOrganizationChoice.qml

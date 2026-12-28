@@ -502,6 +502,34 @@ function cases(name, runtime){
         assert.equal(view.indexAt(10, view.originY + 1), 0)
     })
 
+    // Rows that the model appends in its Component.onCompleted reach the view later; 0 becomes current only when no
+    // index was set in the meantime
+    test(name + ': an index set before the rows of Component.onCompleted are shown stays', () => {
+        const { ListModel } = types
+        for(let [index, expected] of [[undefined, 0], [2, 2], [-1, -1]]){
+            let model, view
+            engine.batch(() => {
+                let root = new Item(null)
+                model = new ListModel(root)
+                view = new ListView(root)
+                view.width = 300
+                view.height = 200
+                view.delegate = box(20, 300)
+                view.model = model
+            })
+            engine.flushFrame()
+            engine.batch(() => {
+                model.$completionHandlerRunning = true
+                for(let i = 0; i < 5; i++) model.append({ n: i })
+                model.$completionHandlerRunning = false
+                if(index !== undefined) view.currentIndex = index
+            })
+            engine.flushFrame()
+            assert.equal(view.count, 5)
+            assert.equal(view.currentIndex, expected)
+        }
+    })
+
     // QQmlChangeSet move (QQmlListModel::move -> rowsMoved): the delegates of the moved rows are the same objects at
     // their new place, the rows moved out of the view release theirs, the ones moved in are made; the current index
     // follows its row and the view does not move (tests/diff/cases/listview_move.qml: the same as Qt 6)

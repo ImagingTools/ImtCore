@@ -50,6 +50,8 @@ FilterableSelectDataProvider {
 	property GqlSdlRequestSender __listRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthTenantDirectorySdlCommandIds.s_directoryProfilesList
+		// The answers are taken for the pending request, so an earlier one must not come through
+		dropOutdatedResponses: true
 		sdlObjectComp: Component {
 			DirectoryProfilesListPayload {
 				onFinished: {

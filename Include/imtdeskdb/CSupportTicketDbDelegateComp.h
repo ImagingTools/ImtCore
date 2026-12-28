@@ -22,11 +22,6 @@ public:
 	I_END_COMPONENT
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
-	virtual QByteArray GetSelectionQuery(
-				const QByteArray& objectId = QByteArray(),
-				int offset = -1,
-				int count = -1,
-				const iprm::IParamsSet* paramsPtr = nullptr) const override;
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
 				const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
@@ -67,10 +62,19 @@ public:
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual QString GetCreationTimeColumn() const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 
 private:
-	QString EscapeSqlLikePattern(const QString& value) const;
+	/// The tickets the user or a member of the groups reported or is assigned to
 	QString CreateVisibilityCondition(const QByteArray& userId, const QByteArrayList& currentUserGroups) const;
+	/// The rows of the assignees of the ticket, each with its values in brackets
+	static QStringList CreateAssigneeRows(const QString& ticketId, const QByteArrayList& assigneeIds);
+	/// Insert the rows; empty without them
+	static QString CreateAssigneeInsert(const QStringList& rows);
+	/// Replace the rows of the assignees of the ticket
+	static QString CreateAssigneesQuery(const QString& ticketId, const QByteArrayList& assigneeIds);
+	/// The rows of the assignees of the tickets stored before the table are added once, together with it
+	bool EnsureAssigneesTable();
 	QString CreateExtendedFieldsUpdateQuery(const imtdesk::ISupportTicket& ticket, const QString& ticketId) const;
 	void EnsureExtendedColumns() const;
 

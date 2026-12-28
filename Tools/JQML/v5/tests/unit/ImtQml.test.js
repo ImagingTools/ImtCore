@@ -80,6 +80,7 @@ for(const type of ['GqlModel', 'GqlRequest']){
             root.sender.setGqlQuery('{}')
             root.states.length = 0
             requests[requests.length - 1].answer(status, text)
+            assert.equal(root.sender.httpStatus, status)
             return root.states[root.states.length - 1]
         }
         assert.equal(outcome(401), 'Unauthorized')

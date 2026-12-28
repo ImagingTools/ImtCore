@@ -69,17 +69,49 @@ Rectangle {
 		: root.isHovered ? Style.hover
 		: "transparent"
 
+	function openItem() {
+		root.itemDoubleClicked()
+		if (root.enableDefaultDoubleClickEdit && root.actionHandler && root.canEdit)
+			root.actionHandler.openEdit(root.itemId, root.itemTitle, root.itemDescription)
+	}
+
+	// The keyboard: Space selects the row, Enter opens it
+	activeFocusOnTab: true
+
+	onActiveFocusChanged: {
+		if (root.activeFocus){
+			Functions.showInView(root, Style.marginM)
+		}
+	}
+
+	Keys.onPressed: {
+		if (!root.activeFocus)
+			return
+
+		if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+			event.accepted = true
+			root.itemClicked()
+			root.openItem()
+		}
+		else if (event.key === Qt.Key_Space) {
+			event.accepted = true
+			if (root.showCheckBox && root.selectionManager)
+				root.selectionManager.toggleSelect(root.itemId)
+		}
+	}
+
+	FocusRing {
+		z: 1
+		active: root.activeFocus
+	}
+
 	MouseArea {
 		id: itemMouseArea
 		anchors.fill: parent
 		hoverEnabled: true
 		cursorShape: Qt.PointingHandCursor
 		onClicked: root.itemClicked()
-		onDoubleClicked: {
-			root.itemDoubleClicked()
-			if (root.enableDefaultDoubleClickEdit && root.actionHandler && root.canEdit)
-				root.actionHandler.openEdit(root.itemId, root.itemTitle, root.itemDescription)
-		}
+		onDoubleClicked: root.openItem()
 	}
 
 	Row {
@@ -88,7 +120,8 @@ Rectangle {
 		anchors.right: trailingActions.left
 		anchors.verticalCenter: parent.verticalCenter
 		anchors.leftMargin: Style.marginL
-		anchors.rightMargin: Style.marginL
+		// Without actions the content is as wide as the column header above it
+		anchors.rightMargin: trailingActions.width > 0 ? Style.marginL : 0
 		spacing: Style.marginL
 
 		// Created only when shown: every row pays for it otherwise.
@@ -102,6 +135,8 @@ Rectangle {
 					height: root.checkBoxSize
 					width: root.checkBoxSize
 					checkState: root.isSelected ? Qt.Checked : Qt.Unchecked
+					// Space on the row does the same
+					activeFocusOnTab: false
 
 					MouseArea {
 						anchors.fill: parent
@@ -179,6 +214,17 @@ Rectangle {
 			if (root.canDelete)
 				contextMenuModel.append({"id": "Delete", "name": qsTr("Delete"), "icon": "", "isEnabled": true})
 		}
+
+		function runCommand(commandId) {
+			if (commandId === "Edit") {
+				if (root.actionHandler && root.canEdit)
+					root.actionHandler.openEdit(root.itemId, root.itemTitle, root.itemDescription)
+			}
+			else if (commandId === "Delete") {
+				if (root.actionHandler && root.canDelete)
+					root.actionHandler.confirmRemoveItems([root.itemId], root.itemTitle)
+			}
+		}
 	}
 
 	Component {
@@ -186,14 +232,8 @@ Rectangle {
 
 		PopupMenuDialog {
 			onFinished: {
-				if (commandId === "Edit") {
-					if (root.actionHandler && root.canEdit)
-						root.actionHandler.openEdit(root.itemId, root.itemTitle, root.itemDescription)
-				}
-				else if (commandId === "Delete") {
-					if (root.actionHandler && root.canDelete)
-						root.actionHandler.confirmRemoveItems([root.itemId], root.itemTitle)
-				}
+				// "root" is here the dialog manager of the menu, not the row
+				contextMenuModel.runCommand(commandId)
 			}
 		}
 	}

@@ -346,7 +346,7 @@ Item {
 			selectionEnabled: false
 			maximumWidth: pageContent.width
 			horizontalMargin: Style.marginL
-			emptyText: qsTr("No tags yet")
+			emptyText: tagsTable.filterText !== "" ? qsTr("No tags match the filter") : qsTr("No tags yet")
 			filterPlaceholder: qsTr("Filter tags...")
 			columnHeaderComponent: tagColumnHeaderComp
 			delegateComponent: tagRowDelegateComp
@@ -416,7 +416,7 @@ Item {
 		}
 
 		function onError(message, type){
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 }

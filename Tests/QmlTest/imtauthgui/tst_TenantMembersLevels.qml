@@ -1,6 +1,8 @@
 import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
+import com.imtcore.imtqml 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
@@ -40,7 +42,10 @@ TestCase {
 			property bool nextUserIsExternal: false
 			property string userObjectId: ""
 			property var administratorOrganizationPermissions: []
+			property var organizationPermissions: []
+			property var memberOrganizationPermissions: []
 			property var sent: []
+			property var removedIds: []
 			// The members as the server keeps them
 			property var members: []
 
@@ -64,6 +69,9 @@ TestCase {
 				})
 			}
 			function fetchOrganizationPermissions(tenantId, userId){}
+			function removeMember(tenantId, userId){
+				removedIds.push(userId)
+			}
 			function setMemberOrganizationPermissionsByUser(tenantId, userId, permissions){
 				sent.push({"tenantId": tenantId, "userId": userId, "permissions": permissions})
 			}
@@ -119,6 +127,118 @@ TestCase {
 		apiClient.organizationPermissionsReceived()
 
 		return {"page": page, "apiClient": apiClient, "stateManager": stateManager}
+	}
+
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			anchors.fill: parent
+		}
+	}
+
+	function cleanup(){
+		while (ModalDialogManager.count > 0){
+			ModalDialogManager.closeDialog()
+		}
+	}
+
+	// The choice of the permissions stays open until the server has stored it
+	function test_permissionsInDetail(){
+		let context = createPage()
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+		context.apiClient.organizationPermissions = [{"groupId": "Members", "groupName": "Members", "entries": [
+			{"permissionId": administratorPermissions[0], "displayName": "View"},
+			{"permissionId": administratorPermissions[1], "displayName": "Invite"}
+		]}]
+
+		context.page.showMemberPermissions(context.page.__findItemById("special").sourceData)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog)
+		tryVerify(function(){ return dialog.contentItem !== null })
+		verify(!dialog.buttonIsEnabled(Enums.apply))
+
+		context.apiClient.organizationPermissionsReceived()
+		verify(dialog.buttonIsEnabled(Enums.apply))
+		compare(dialog.contentItem.getCheckedIds(), [administratorPermissions[0]])
+
+		findChild(dialog, "MemberPermissionsTable").checkAll()
+		compare(dialog.contentItem.checkedCount, 2)
+		// A later answer does not replace the choice
+		context.apiClient.organizationPermissionsReceived()
+		compare(dialog.contentItem.checkedCount, 2)
+
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 1)
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 1)
+
+		context.apiClient.requestFailed("refused")
+		compare(ModalDialogManager.topItem, dialog)
+		compare(dialog.contentItem.checkedCount, 2)
+
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 2)
+		compare(context.apiClient.sent[1].permissions.length, 2)
+		context.apiClient.agree()
+		tryVerify(function(){ return ModalDialogManager.count === 0 })
+	}
+
+	function test_theQuestionNamesTheExcludedMembers_data(){
+		return [
+			{tag: "one", ids: ["plain"], title: "Exclude Member", names: "\"Plain\""},
+			{tag: "several", ids: ["plain", "special"], title: "Exclude Members", names: "Plain, Special"},
+			{tag: "many", ids: ["owner", "admin", "plain", "special", "external", "unknown", "other"], title: "Exclude Members", names: "Owner, Admin, Plain, Special, External and 2 more"}
+		]
+	}
+
+	// The question tells who is excluded and what it means
+	function test_theQuestionNamesTheExcludedMembers(data){
+		let context = createPage({"canExcludeOrganizationMember": true})
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+
+		context.page.confirmExcludeSelected(data.ids)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog)
+		compare(dialog.title, data.title)
+		verify(dialog.message.indexOf(data.names) >= 0, dialog.message)
+		verify(dialog.message.indexOf("comes back only with a new invitation") > 0, dialog.message)
+		compare(context.apiClient.removedIds, [])
+
+		dialog.finished(Enums.yes)
+		compare(context.apiClient.removedIds, data.ids)
+	}
+
+	function test_whyNobodyIsExcluded_data(){
+		return [
+			{tag: "the owner", currentUserId: "owner", ids: ["owner"], text: "transfer the ownership"},
+			{tag: "a member themselves", currentUserId: "plain", ids: ["plain"], text: "Leave organization"},
+			{tag: "others", currentUserId: "plain", ids: ["owner", "external"], text: "cannot be excluded here"}
+		]
+	}
+
+	function test_whyNobodyIsExcluded(data){
+		let context = createPage()
+		context.page.model = {"m_id": "tenant", "m_ownerId": "owner", "m_creatorId": "", "m_currentUserId": data.currentUserId}
+		let told = context.page.__getExclusionRefusal(data.ids)
+		verify(told.indexOf(data.text) >= 0, told)
+	}
+
+	function test_theTransferTellsWhatIsKept_data(){
+		return [
+			{tag: "the creator", creatorId: "owner", text: "As the creator"},
+			{tag: "a member", creatorId: "", text: "You stay a member"}
+		]
+	}
+
+	function test_theTransferTellsWhatIsKept(data){
+		let context = createPage()
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+		context.page.model = {"m_id": "tenant", "m_ownerId": "owner", "m_creatorId": data.creatorId, "m_currentUserId": "owner"}
+
+		context.page.confirmTransferOwnership()
+		verify(ModalDialogManager.topItem)
+		verify(ModalDialogManager.topItem.message.indexOf(data.text) > 0, ModalDialogManager.topItem.message)
 	}
 
 	function roleOf(page, userId){

@@ -80,6 +80,23 @@ TestCase {
 		}
 	}
 
+	// An input with a text and an optional enum, as the SDL generator writes it
+	BaseClass {
+		id: resultInput
+
+		readonly property string __typename: "ResultInput"
+		property string m_content: ""
+		property string m_status: ""
+
+		function getJSONKeyForProperty(propertyId){
+			return propertyId.replace("m_", "")
+		}
+
+		function getPropertyType(propertyId){
+			return propertyId === "m_status" ? "enum" : "string"
+		}
+	}
+
 	readonly property string filterJson: '{"fieldFilters":['
 				+ '{"__typename":"FieldFilter","fieldId":"name","filterValue":"a","filterValueType":"String","filterOperations":["Contains","Not"]},'
 				+ '{"__typename":"FieldFilter","fieldId":"type","filterValue":"b","filterValueType":"String","filterOperations":["Equal"]}],'
@@ -151,6 +168,17 @@ TestCase {
 		compare(testCase.changes, 2)
 		verify(groupFilter.fromJSON('{"groupFilters":[{"logicalOperation":"Or"}],"logicalOperation":"And"}'))
 		compare(testCase.changes, 3)
+	}
+
+	function test_unsetEnumIsLeftOutOfARequest(){
+		compare(resultInput.toGraphQL(), '{__typename:"ResultInput",content:""}')
+		let state = resultInput.toJson()
+
+		resultInput.m_status = "Resolved"
+		compare(resultInput.toGraphQL(), '{__typename:"ResultInput",content:"",status:"Resolved"}')
+
+		verify(resultInput.fromJSON(state))
+		compare(resultInput.m_status, "")
 	}
 
 	// A union property: the object of the other type replaces the old one

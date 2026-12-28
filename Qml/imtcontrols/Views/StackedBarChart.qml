@@ -247,25 +247,23 @@ Item{
 
 				Text{
 					id: labelText
+					textFormat: Text.PlainText
 					text: modelData.label + " (" + modelData.total + ")"
 					color: chart.legendClickable ? Style.linkColor:chart.textColor
 					font.pixelSize: Style.fontSizeS
 					anchors.verticalCenter: parent.verticalCenter
 
-					MouseArea{
+					ClickArea{
 						id: legendMouse
 						anchors.fill: labelText
-						hoverEnabled: true
-						cursorShape: Qt.PointingHandCursor
 						visible: chart.legendClickable
 					
-						onEntered:{
-							canvas.highlightedLegendId = modelData.label
-							canvas.requestPaint()
-						}
-
-						onExited:{
-							if (!ma.containsMouse){
+						onContainsMouseChanged:{
+							if (legendMouse.containsMouse){
+								canvas.highlightedLegendId = modelData.label
+								canvas.requestPaint()
+							}
+							else if (!ma.containsMouse){
 								canvas.highlightedLegendId = ""
 								canvas.requestPaint()
 							}

@@ -91,7 +91,7 @@ BaseClass {
 		switch (propertyId){
 			case 'm_fieldId': return 'string'
 			case 'm_filterValues': return 'array'
-			case 'm_filterValueType': return 'string'
+			case 'm_filterValueType': return 'enum'
 			case 'm_filterOperations': return 'BaseModel'
 		}
 	}

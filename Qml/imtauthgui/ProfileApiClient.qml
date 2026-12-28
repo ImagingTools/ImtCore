@@ -41,6 +41,8 @@ QtObject {
 	// A new e-mail is set only after the code sent to it is confirmed
 	signal emailConfirmationRequired()
 	signal emailChangeConfirmed()
+	// The code was wrong or has expired
+	signal emailChangeRefused(string message)
 
 	// --- Organizations ---
 	// organizations: plain JS array of { id, name, role, isDelegated } of the active organizations of the user;

@@ -3,6 +3,33 @@ import QtQuick 2.12
 
 
 QtObject {
+	/*!
+		Scrolls the views around the element so that it can be seen, e.g. when Tab moves the focus to a field below
+		the edge of a form. An element in sight, or larger than the view, stays where it is.
+	*/
+	function showInView(item, margin){
+		for (let view = item.parent; view; view = view.parent){
+			// Flickable and the views derived from it
+			if (view.contentY === undefined || view.originY === undefined || item.height > view.height){
+				continue
+			}
+
+			let top = item.mapToItem(view, 0, 0).y
+			let shift = 0
+			if (top < 0){
+				shift = top - margin
+			}
+			else if (top + item.height > view.height){
+				shift = top + item.height - view.height + margin
+			}
+
+			if (shift !== 0){
+				let end = view.originY + Math.max(0, view.contentHeight - view.height)
+				view.contentY = Math.max(view.originY, Math.min(view.contentY + shift, end))
+			}
+		}
+	}
+
 	function initialsOf(text){
 		if (!text || text === ""){
 			return "?"

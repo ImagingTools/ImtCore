@@ -185,7 +185,7 @@ TestCase {
 		compare(page.rows[0].state, "Waiting for the organization")
 		compare(page.rows[0].since, "04.03.2027")
 		compare(page.rows[0].isPending, true)
-		compare(page.rows[1].state, "Accepted: the organization prepares the contract")
+		compare(page.rows[1].state, "Accepted, being prepared")
 		compare(page.rows[1].isPending, false)
 		compare(page.rows[2].state, "Declined")
 		compare(page.rows[2].answer, "Not now")
@@ -531,7 +531,7 @@ TestCase {
 
 	function test_theStatusTexts(){
 		compare(ContractTexts.proposalStatusText("Pending"), "Waiting for the organization")
-		compare(ContractTexts.proposalStatusText("Accepted"), "Accepted: the organization prepares the contract")
+		compare(ContractTexts.proposalStatusText("Accepted"), "Accepted, being prepared")
 		compare(ContractTexts.proposalStatusText("Declined"), "Declined")
 		compare(ContractTexts.proposalStatusText("Withdrawn"), "Withdrawn")
 		compare(ContractTexts.proposalStatusText("Other"), "")

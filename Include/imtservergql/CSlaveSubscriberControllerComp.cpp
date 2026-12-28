@@ -43,6 +43,19 @@ bool CSlaveSubscriberControllerComp::IsOpenFor(SubscriberKind subscriberKind, co
 }
 
 
+bool CSlaveSubscriberControllerComp::IsStartConfirmedLater(const imtgql::CGqlRequest& gqlRequest) const
+{
+	for (int index = 0; index < m_subscriberControllerListCompPtr.GetCount(); index++){
+		const imtgql::IGqlSubscriberController* publisherPtr = m_subscriberControllerListCompPtr[index];
+		if (publisherPtr != nullptr && publisherPtr->IsRequestSupported(gqlRequest)){
+			return publisherPtr->IsStartConfirmedLater(gqlRequest);
+		}
+	}
+
+	return false;
+}
+
+
 bool CSlaveSubscriberControllerComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,

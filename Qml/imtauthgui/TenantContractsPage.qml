@@ -29,7 +29,7 @@ SimpleCollectionPage {
 		: (contractsPage.canEdit
 		   ? qsTr("Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.")
 		   : qsTr("Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept."))
-	emptyText: contractsPage.isUserSide
+	emptyText: contractsPage.filterText !== "" ? qsTr("No contracts match the filter") : contractsPage.isUserSide
 		? qsTr("You have no contracts")
 		: (!contractsPage.canEdit || contractsPage.myGroupsOnly ? qsTr("No contract applies to your groups") : qsTr("No contracts"))
 	showCreateButton: !contractsPage.isUserSide && contractsPage.canEdit
@@ -130,9 +130,9 @@ SimpleCollectionPage {
 				font.pixelSize: Style.fontSizeM
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						contractsPage.counterpartyFilterCleared()
 					}
@@ -164,10 +164,11 @@ SimpleCollectionPage {
 		? [qsTr("Number"), qsTr("Name"), qsTr("Organization"), qsTr("Contract state"), qsTr("My response"), qsTr("Answered"), qsTr("Period")]
 		: [qsTr("Number"), qsTr("Name")].concat(contractsPage.hasOtherProducts ? [qsTr("Product")] : [],
 									[qsTr("Parties"), qsTr("Contract state"), qsTr("My response"), qsTr("Period")])
-	// The period holds two dates or a date and "open-ended", the response of the user a short sentence
+	// The period holds two dates or a date and "open-ended", the response of the user a short sentence, the state what the
+	// organization has to do
 	columnWidthPercents: contractsPage.isUserSide
 		? [11, 16, 15, 10, 20, 10, 18]
-		: (contractsPage.hasOtherProducts ? [11, 16, 8, 13, 19, 11, 22] : [12, 20, 14, 20, 12, 22])
+		: (contractsPage.hasOtherProducts ? [11, 15, 8, 12, 25, 11, 18] : [12, 18, 13, 27, 12, 18])
 
 	// The column of the product appears once a loaded portion has a contract of another product
 	Connections {
@@ -311,7 +312,7 @@ SimpleCollectionPage {
 		row.title = contract.number ? contract.number + " " + (contract.name || "") : (contract.name || qsTr("Draft"))
 		row.partyNames = (contract.partyNames || []).join(", ")
 		row.stateText = ContractTexts.contractStateText(contract.state)
-		if (contract.isMyTurnToSign)
+		if (contract.isMyTurnToSign && contractsPage.stateManager && contractsPage.stateManager.canSignContracts)
 			row.stateText = row.stateText + " · " + qsTr("your signature is awaited")
 		else if (contract.partyState === "Reviewing" && contract.initiatorTenantId !== contractsPage.listTenantId
 				 && (contract.state === "Negotiation" || contract.state === "Signing"))

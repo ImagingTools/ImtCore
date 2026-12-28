@@ -86,6 +86,7 @@ TestCase {
 			function createContract(tenantId, draft){ lastCommand = "CreateContract"; lastDraft = draft }
 			function updateContract(tenantId, contractId, revision, draft){ lastCommand = "UpdateContract"; lastDraft = draft; lastRevision = revision }
 			function runCommand(command, tenantId, contractId, revision, comment){ lastCommand = command }
+			function signContract(tenantId, contractId, revision, position){ lastCommand = "SignContract"; lastRevision = revision }
 			function answerContract(tenantId, contractId, revision, isAccepted, comment){ lastCommand = "AnswerContract"; lastAnswer = {"isAccepted": isAccepted, "comment": comment} }
 		}
 	}
@@ -107,6 +108,16 @@ TestCase {
 			function hasAnyPermission(permissionIds) {
 				return canViewContracts
 			}
+		}
+	}
+
+	// Every command is offered
+	Component {
+		id: commandsComp
+
+		CommandsController {
+			function commandIsEnabled(commandId){ return true }
+			function getCommandProperty(commandId, propertyId){ return true }
 		}
 	}
 
@@ -381,6 +392,30 @@ TestCase {
 		verify(text.indexOf("other organization") >= 0, text)
 	}
 
+	// The party that left with its framework contract is signed still, but no longer bound; before the conclusion nobody is bound yet
+	function test_aPartyThatLeftGivesNothing_data(){
+		return [
+			{"tag": "bound", "state": "Active", "isBound": true, "canGive": true},
+			{"tag": "left", "state": "Active", "isBound": false, "canGive": false},
+			{"tag": "not concluded", "state": "Signing", "isBound": false, "canGive": true}
+		]
+	}
+
+	function test_aPartyThatLeftGivesNothing(data){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {})
+		tryCompare(client, "contractReads", 1)
+
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": data.state, "revision": 2,
+			"submittedAt": "2027-01-01T00:00:00Z", "signedAt": data.state === "Active" ? "2027-01-01T00:00:00Z" : null,
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed", "isBound": data.isBound},
+				{"tenantId": "partner", "tenantName": "Partner", "state": "Signed", "isBound": data.isBound}],
+			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "partner", "isInForce": data.isBound}]}
+		client.deliverContract()
+
+		compare(view.canChangeOwnPermissions, data.canGive)
+	}
+
 	// The groups get permissions from a user who may change them; the answers of the users follow the rights that come late
 	function test_theGroupsNeedTheRightToChangeThem(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
@@ -389,8 +424,8 @@ TestCase {
 
 		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2,
 			"isInternal": true, "personalAcceptanceRequired": true, "signedAt": "2027-01-01T00:00:00Z",
-			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
-				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}],
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed", "isBound": true},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed", "isBound": true}],
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "g1", "isInForce": true}]}
 		client.deliverContract()
 
@@ -657,6 +692,61 @@ TestCase {
 		compare(client.lastCommand, "ApproveContract")
 	}
 
+	// The terms change while the signature is asked for: the signature stays with the terms the user was shown
+	// A right taken or given while the contract is open: the fields and the commands follow
+	function test_theRightsAreFollowedWhileTheContractIsOpen(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canEditContracts": false, "canSignContracts": false})
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": "Negotiation", "revision": 1,
+			"submittedAt": "2026-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Reviewing"},
+				{"tenantId": "other", "tenantName": "Other", "state": "Reviewing"}], "links": []}
+		tryCompare(client, "contractReads", 1)
+		client.deliverContract()
+		verify(!view.isEditable)
+		verify(!view.canSign)
+
+		view.stateManager.canEditContracts = true
+		view.stateManager.canSignContracts = true
+		verify(view.isEditable)
+		verify(view.canSign)
+
+		view.stateManager.canEditContracts = false
+		verify(!view.isEditable)
+	}
+
+	function test_theSignatureIsForTheShownTerms(){
+		let previousDialogDecorator = Style.dialogDecorator
+		let previousButtonDecorator = Style.buttonDecorator
+		Style.dialogDecorator = dialogDecoratorComp
+		Style.buttonDecorator = buttonDecoratorComp
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		view.commandsController = createTemporaryObject(commandsComp, testCase)
+		let contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "other", "state": "Signing", "revision": 5,
+			"parties": [{"tenantId": "other", "tenantName": "Other", "state": "Approved"},
+				{"tenantId": "me", "tenantName": "Me", "state": "Approved"}], "links": []}
+		client.contract = contract
+		tryCompare(client, "contractReads", 1)
+		client.deliverContract()
+
+		view.commandActivated("Sign")
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.revision === 5 }, 3000, "The signature is asked for")
+		let dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return dialog.contentItem !== null })
+
+		view.contract = Object.assign({}, contract, {"revision": 6})
+		dialog.finished(Enums.ok)
+		compare(client.lastCommand, "SignContract")
+		compare(client.lastRevision, 5)
+
+		while (ModalDialogManager.count > 0)
+			ModalDialogManager.closeDialog()
+		Style.dialogDecorator = previousDialogDecorator
+		Style.buttonDecorator = previousButtonDecorator
+	}
+
 	// A party is offered the templates of its roles towards the organization only: its role in the link, then in the contract
 	function test_thePartnersCarryTheirRoles(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
@@ -687,6 +777,17 @@ TestCase {
 			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Reviewing"},
 				{"tenantId": "a", "tenantName": "A", "state": "Reviewing"}],
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "a"}]}
+	}
+
+	// The first item under the given one that has the given function or property and passes the check
+	function findItem(item, member, check){
+		for (let i = 0; i < item.children.length; i++){
+			let child = item.children[i]
+			let found = child[member] !== undefined && check(child) ? child : findItem(child, member, check)
+			if (found)
+				return found
+		}
+		return null
 	}
 
 	function loadEditable(client, revision){
@@ -756,6 +857,31 @@ TestCase {
 		view.save()
 		compare(client.lastCommand, "UpdateContract")
 		compare(client.lastRevision, 3)
+	}
+
+	// A last day that does not exist is not sent as a contract without an end
+	function test_aWrongDateIsNotSaved(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contract = Object.assign(testCase.editableContract(3), {"validUntil": "2027-01-31T12:00:00.000Z", "termDays": 0})
+		client.deliverContract()
+		let pages = findChild(view, "contractPages")
+		pages.activatePage(pages.getIndexById("Period"))
+		tryVerify(function(){ return pages.getPageById("Period") !== null })
+		let page = pages.getPageById("Period")
+		verify(page.isValid())
+		// The page filled its fields: the changes count from here
+		wait(50)
+		verify(!view.isDirty)
+		let input = findItem(page, "applyText", function(item){ return item.dateStr === "31.01.2027" })
+		verify(input)
+		input.inputItem.text = "31.02.2027"
+		verify(!input.applyText())
+		verify(!page.isValid())
+		tryCompare(view, "canSave", true)
+		view.save()
+		compare(client.lastCommand, "")
 	}
 
 	// The others go on while the user edits: their steps show at once, the edits stay

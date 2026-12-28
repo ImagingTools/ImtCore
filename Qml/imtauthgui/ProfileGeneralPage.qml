@@ -34,6 +34,8 @@ ViewBase {
 
 	property var apiClient: null
 	readonly property var profileData: generalPage.model
+	// The address the last code was sent to
+	property string newMail: ""
 
 	function applyProfile(profile) {
 		if (!profile)
@@ -62,6 +64,10 @@ ViewBase {
 			banner.show(qsTr("The e-mail changes when you enter the code sent to it"), false)
 			ModalDialogManager.openDialog(emailCodeDialogComp, {})
 		}
+		// A mistyped code is entered again: it stays valid until it expires
+		function onEmailChangeRefused(message) {
+			ModalDialogManager.openDialog(emailCodeDialogComp, {"message": message})
+		}
 		function onEmailChangeConfirmed() {
 			banner.show(qsTr("The new e-mail is confirmed"), false)
 		}
@@ -72,7 +78,7 @@ ViewBase {
 		InputDialog {
 			id: emailCodeDialog
 			title: qsTr("Confirm your new e-mail")
-			message: qsTr("Enter the code sent to the new e-mail")
+			message: qsTr("Enter the code sent to %1. If no letter arrives, check the address.").arg(generalPage.newMail)
 			placeHolderText: qsTr("Enter the code")
 			onFinished: {
 				if (buttonId == Enums.ok && generalPage.apiClient && generalPage.profileData) {
@@ -92,14 +98,19 @@ ViewBase {
 		mailInput.text = generalPage.profileData.m_email
 	}
 
+	readonly property bool isChanged: generalPage.profileData
+		? (nameInput.text !== generalPage.profileData.m_name || mailInput.text !== generalPage.profileData.m_email)
+		: false
+	// An account may have no e-mail: it does not keep its user from changing the name
+	readonly property bool isMailAccepted: mailInput.acceptableInput || (generalPage.profileData ? mailInput.text === generalPage.profileData.m_email : false)
+	readonly property bool canSave: generalPage.isChanged && nameInput.acceptableInput && generalPage.isMailAccepted
+
 	function save() {
-		if (!generalPage.profileData || !generalPage.apiClient)
+		if (!generalPage.canSave || !generalPage.apiClient)
 			return
+		generalPage.newMail = mailInput.text
 		generalPage.apiClient.setProfile(generalPage.profileData.m_id, nameInput.text, mailInput.text)
 	}
-
-	// Width of the label column of the form rows, as in the document editors.
-	readonly property int labelWidth: Math.min(Style.sizeHintS, Math.round(bodyColumn.width * 0.35))
 
 	ProfileNoticeBanner {
 		id: banner
@@ -127,9 +138,23 @@ ViewBase {
 		anchors.bottom: parent.bottom
 		anchors.margins: Style.marginXL
 		anchors.topMargin: banner.visible ? Style.marginM : Style.marginXL
+		// The content ends with this margin
+		anchors.bottomMargin: 0
 		contentWidth: width
 		contentHeight: bodyColumn.height + Style.marginXL
 		boundsBehavior: Flickable.StopAtBounds
+		// The fields of the password are the last ones: their buttons may not stay below the edge
+		onContentHeightChanged: {
+			flickable.showPasswordFields()
+		}
+		onHeightChanged: {
+			flickable.showPasswordFields()
+		}
+
+		function showPasswordFields() {
+			if (passwordSection.editing)
+				flickable.contentY = Math.max(0, flickable.contentHeight - flickable.height)
+		}
 		clip: true
 
 		// Same layout as the document editors: a section title over a card of label | field rows.
@@ -145,89 +170,47 @@ ViewBase {
 			}
 
 			RegularExpressionValidator {
+				id: notEmpty
+				regularExpression: /^(?!\s*$).+/
+			}
+
+			RegularExpressionValidator {
 				id: mailValid
 				regularExpression: /\w+([-+.']\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*/
 			}
 
-			Rectangle {
+			GroupElementView {
 				width: parent.width
-				height: accountRows.height
-				radius: Style.radiusM
-				color: Style.baseColor
-				border.width: 1
-				border.color: Style.borderColor
 
-				Column {
-					id: accountRows
-					width: parent.width
+				TextInputElementView {
+					id: nameInput
+					objectName: "NameInput"
+					name: qsTr("Name")
+					isRequired: true
+					placeHolderText: qsTr("Enter the name")
+					readOnly: generalPage.readOnly
+					showErrorWhenInvalid: true
+					errorText: qsTr("Please enter the name")
+					textInputValidator: notEmpty
+					onAccepted: {
+						generalPage.save()
+					}
+				}
 
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("Name")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								elide: Text.ElideRight
-							}
-
-							CustomTextField {
-								id: nameInput
-								objectName: "NameInput"
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: parent.width - generalPage.labelWidth - 3 * Style.marginL
-								height: Style.controlHeightM
-								readOnly: generalPage.readOnly
-								placeHolderText: qsTr("Enter the name")
-							}
-						}
-
-						Rectangle {
-							x: Style.marginL
-							width: parent.width - 2 * Style.marginL
-							height: 1
-							color: Style.borderColor
-						}
-
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("Email Address")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								elide: Text.ElideRight
-							}
-
-							CustomTextField {
-								id: mailInput
-								objectName: "EmailInput"
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: parent.width - generalPage.labelWidth - 3 * Style.marginL
-								height: Style.controlHeightM
-								readOnly: generalPage.readOnly
-								textInputValidator: mailValid
-								placeHolderText: qsTr("Enter the email")
-							}
-						}
+				TextInputElementView {
+					id: mailInput
+					objectName: "EmailInput"
+					name: qsTr("Email Address")
+					isRequired: true
+					placeHolderText: qsTr("Enter the email")
+					readOnly: generalPage.readOnly
+					showErrorWhenInvalid: true
+					deferErrorUntilEdited: true
+					errorText: mailInput.text.trim() === "" ? qsTr("Please enter the email") : qsTr("Please enter a valid email address")
+					textInputValidator: mailValid
+					onAccepted: {
+						generalPage.save()
+					}
 				}
 			}
 
@@ -240,9 +223,7 @@ ViewBase {
 					anchors.right: parent.right
 					text: qsTr("Save")
 					variant: "primary"
-					enabled: generalPage.profileData
-						? (nameInput.text !== generalPage.profileData.m_name || mailInput.text !== generalPage.profileData.m_email)
-						: false
+					enabled: generalPage.canSave
 					decorator: Component {
 						ButtonDecorator {
 							widthDefault: Style.buttonWidthXXL
@@ -258,29 +239,42 @@ ViewBase {
 				id: signInSection
 
 				width: bodyColumn.width
-				spacing: Style.marginS
+				spacing: Style.marginM
 				visible: AuthorizationController.tenantsEnabled && signInSection.hasChoice
 				property bool hasChoice: AuthorizationController.rememberedLoginOrganization() !== ""
+
+				Item {
+					width: parent.width
+					height: Style.marginS
+				}
 
 				GroupHeaderView {
 					width: signInSection.width
 					title: qsTr("Space on sign-in")
 				}
 
-				Button {
-					id: resetChoice
-					objectName: "ResetLoginSpace"
-					text: qsTr("Ask me on next sign-in")
-					decorator: Component {
-						ButtonDecorator {
-							widthDefault: Style.sizeHintXS
-						}
-					}
+				GroupElementView {
+					width: signInSection.width
 
-					onClicked: {
-						AuthorizationController.forgetLoginOrganization()
-						signInSection.hasChoice = false
-						banner.show(qsTr("You can choose a space next time you sign in."), false)
+					ElementView {
+						name: qsTr("Remembered choice")
+						description: qsTr("On this device you enter the space you chose without being asked")
+						controlComp: Component {
+							Button {
+								objectName: "ResetLoginSpace"
+								text: qsTr("Ask me on next sign-in")
+								decorator: Component {
+									ButtonDecorator {
+										widthDefault: Style.buttonWidthXXL
+									}
+								}
+								onClicked: {
+									AuthorizationController.forgetLoginOrganization()
+									signInSection.hasChoice = false
+									banner.show(qsTr("You can choose a space next time you sign in."), false)
+								}
+							}
+						}
 					}
 				}
 			}
@@ -302,14 +296,7 @@ ViewBase {
 				// and against double-submitting while a request is in flight.
 				property bool submitting: false
 
-				// Functions, not properties: these read Items declared later in this file.
-				function passwordsFilled() {
-					return newPasswordInput.text !== "" && confirmPasswordInput.text !== ""
-				}
-
-				function passwordsMatch() {
-					return newPasswordInput.text === confirmPasswordInput.text
-				}
+				readonly property bool isMismatch: confirmPasswordInput.text !== "" && newPasswordInput.text !== confirmPasswordInput.text
 
 				// PasswordPolicyController instance, supplied by the injected transport.
 				readonly property var policy: generalPage.apiClient ? generalPage.apiClient.passwordPolicy : null
@@ -324,7 +311,7 @@ ViewBase {
 				}
 
 				function canSubmit() {
-					return !passwordSection.submitting && (!passwordSection.policy || passwordSection.policy.loaded) && newPasswordInput.text !== "" && passwordSection.passwordsMatch()
+					return !passwordSection.submitting && (!passwordSection.policy || passwordSection.policy.loaded) && newPasswordInput.text !== "" && newPasswordInput.text === confirmPasswordInput.text
 						&& (!needsCurrentPassword || currentPasswordInput.text !== "")
 						&& passwordSection.policyViolations().length === 0
 				}
@@ -346,6 +333,20 @@ ViewBase {
 					confirmPasswordInput.text = ""
 				}
 
+				function startEditing() {
+					passwordSection.reset()
+					passwordSection.editing = true
+					let firstInput = passwordSection.needsCurrentPassword ? currentPasswordInput : newPasswordInput
+					firstInput.forceActiveFocus()
+				}
+
+				// The pressed button is hidden: the focus goes to the button that opened the fields
+				function finishEditing() {
+					passwordSection.reset()
+					passwordSection.editing = false
+					passwordElement.forceActiveFocus()
+				}
+
 				function submit() {
 					if (!passwordSection.canSubmit())
 						return
@@ -359,9 +360,9 @@ ViewBase {
 						if (!passwordSection.submitting)
 							return
 						passwordSection.submitting = false
-						banner.show(qsTr("Password changed"), false)
-						passwordSection.reset()
-						passwordSection.editing = false
+						// AuthorizationController tells the success; a refusal shown before is over
+						banner.hide()
+						passwordSection.finishEditing()
 					}
 					function onChangePasswordFailed(message, violatedRules) {
 						if (!passwordSection.submitting)
@@ -369,9 +370,16 @@ ViewBase {
 						passwordSection.submitting = false
 
 						let fallback = qsTr("Unable to change the password. Check your current password and try again.")
-						banner.show(passwordSection.policy
-									? passwordSection.policy.describeFailure(violatedRules, fallback)
-									: fallback, true)
+						let reason = passwordSection.policy
+							? passwordSection.policy.describeFailure(violatedRules, fallback)
+							: fallback
+						if (currentPasswordInput.visible && violatedRules && violatedRules.indexOf("InvalidCredentials") >= 0) {
+							currentPasswordInput.refusalText = reason
+							currentPasswordInput.forceActiveFocus()
+							return
+						}
+
+						banner.show(reason, true)
 					}
 				}
 
@@ -385,48 +393,15 @@ ViewBase {
 					title: qsTr("Password")
 				}
 
-				Rectangle {
+				GroupElementView {
 					width: parent.width
-					height: passwordRows.height
-					radius: Style.radiusM
-					color: Style.baseColor
-					border.width: 1
-					border.color: Style.borderColor
 
-					Column {
-						id: passwordRows
-						width: parent.width
-
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-							visible: !passwordSection.editing
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("Password")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-							}
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: generalPage.labelWidth + 2 * Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								text: "••••••••••"
-								color: Style.subtitleColor
-								font.pixelSize: Style.fontSizeM
-							}
-
+					ElementView {
+						id: passwordElement
+						name: qsTr("Password")
+						visible: !passwordSection.editing
+						controlComp: Component {
 							Button {
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Change")
 								decorator: Component {
 									ButtonDecorator {
@@ -434,148 +409,57 @@ ViewBase {
 									}
 								}
 								onClicked: {
-									passwordSection.reset()
-									passwordSection.editing = true
+									passwordSection.startEditing()
 								}
 							}
 						}
+					}
 
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-							visible: passwordSection.editing && passwordSection.needsCurrentPassword
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("Current password")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								elide: Text.ElideRight
-							}
-
-							CustomTextField {
-								id: currentPasswordInput
-								objectName: "CurrentPasswordInput"
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: parent.width - generalPage.labelWidth - 3 * Style.marginL
-								height: Style.controlHeightM
-								echoMode: TextInput.Password
-								placeHolderText: qsTr("Enter your current password")
-							}
+					TextInputElementView {
+						id: currentPasswordInput
+						objectName: "CurrentPasswordInput"
+						name: qsTr("Current password")
+						visible: passwordSection.editing && passwordSection.needsCurrentPassword
+						echoMode: TextInput.Password
+						placeHolderText: qsTr("Enter your current password")
+						onTextChanged: {
+							currentPasswordInput.refusalText = ""
 						}
-
-						Rectangle {
-							x: Style.marginL
-							width: parent.width - 2 * Style.marginL
-							height: 1
-							color: Style.borderColor
-							visible: passwordSection.editing && passwordSection.needsCurrentPassword
+						onAccepted: {
+							passwordSection.submit()
 						}
+					}
 
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-							visible: passwordSection.editing
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("New password")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								elide: Text.ElideRight
-							}
-
-							CustomTextField {
-								id: newPasswordInput
-								objectName: "NewPasswordInput"
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: parent.width - generalPage.labelWidth - 3 * Style.marginL
-								height: Style.controlHeightM
-								echoMode: TextInput.Password
-								placeHolderText: qsTr("Enter a new password")
-							}
-						}
-
-						Rectangle {
-							x: Style.marginL
-							width: parent.width - 2 * Style.marginL
-							height: 1
-							color: Style.borderColor
-							visible: passwordSection.editing
-						}
-
-						Item {
-							width: parent.width
-							height: Style.controlHeightM + 2 * Style.marginM
-							visible: passwordSection.editing
-
-							Text {
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: generalPage.labelWidth
-								text: qsTr("Confirm new password")
-								color: Style.textColor
-								font.family: Style.fontFamilyBold
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								elide: Text.ElideRight
-							}
-
-							CustomTextField {
-								id: confirmPasswordInput
-								objectName: "ConfirmPasswordInput"
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginL
-								anchors.verticalCenter: parent.verticalCenter
-								width: parent.width - generalPage.labelWidth - 3 * Style.marginL
-								height: Style.controlHeightM
-								echoMode: TextInput.Password
-								placeHolderText: qsTr("Re-enter the new password")
-							}
-						}
-
-						Column {
-							x: Style.marginL
-							width: parent.width - 2 * Style.marginL
-							spacing: Style.marginXS
-							// Not from the children's visible: a hidden parent reports its children hidden too.
-							visible: passwordSection.editing && ((passwordSection.passwordsFilled() && !passwordSection.passwordsMatch()) || policyChecklist.hasRequirements)
-
-							Text {
-								id: mismatchText
-								text: qsTr("Passwords don't match")
-								visible: passwordSection.passwordsFilled() && !passwordSection.passwordsMatch()
-								font.pixelSize: Style.fontSizeS
-								color: Style.errorTextColor
-							}
-
+					TextInputElementView {
+						id: newPasswordInput
+						objectName: "NewPasswordInput"
+						name: qsTr("New password")
+						visible: passwordSection.editing
+						echoMode: TextInput.Password
+						placeHolderText: qsTr("Enter a new password")
+						bottomComp: Component {
 							PasswordRequirementsView {
-								id: policyChecklist
 								width: parent.width
 								policy: passwordSection.policy
 								login: generalPage.profileData ? generalPage.profileData.m_username : ""
 								password: newPasswordInput.text
 							}
+						}
+						onAccepted: {
+							passwordSection.submit()
+						}
+					}
 
-							Item {
-								width: 1
-								height: Style.marginS
-							}
+					TextInputElementView {
+						id: confirmPasswordInput
+						objectName: "ConfirmPasswordInput"
+						name: qsTr("Confirm new password")
+						visible: passwordSection.editing
+						echoMode: TextInput.Password
+						placeHolderText: qsTr("Re-enter the new password")
+						refusalText: passwordSection.isMismatch ? qsTr("Passwords don't match") : ""
+						onAccepted: {
+							passwordSection.submit()
 						}
 					}
 				}
@@ -613,8 +497,7 @@ ViewBase {
 							}
 						}
 						onClicked: {
-							passwordSection.reset()
-							passwordSection.editing = false
+							passwordSection.finishEditing()
 						}
 					}
 				}

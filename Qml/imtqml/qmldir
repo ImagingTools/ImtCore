@@ -7,3 +7,4 @@ RemoteFileController 1.0 RemoteFileController.qml
 FileIO 1.0 FileIO.qml
 Process 1.0 Process.qml
 ClientUserContext 1.0 ClientUserContext.qml
+singleton KeyboardFocus 1.0 KeyboardFocus.qml

@@ -52,8 +52,8 @@ bool CUserGroupChangeGeneratorComp::CompareDocuments(
 				"RemoveUser",
 				"UserId",
 				QT_TRANSLATE_NOOP("Attribute", "User"),
-				oldUserGroupInfoPtr->GetUsers(),
-				newUserGroupInfoPtr->GetUsers());
+				CUserGroupInfo::GetOwnUsers(*oldUserGroupInfoPtr),
+				CUserGroupInfo::GetOwnUsers(*newUserGroupInfoPtr));
 
 	CompareProductRoles(*oldUserGroupInfoPtr, *newUserGroupInfoPtr, documentChangeCollection);
 

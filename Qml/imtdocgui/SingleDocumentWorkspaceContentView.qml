@@ -155,7 +155,7 @@ Item {
 				contentView.stopLoading(documentId)
 			}
 
-			if(message !==""){
+			if (message !== "" && !contentView.documentManager.isLoadErrorShown(documentId)){
 				PopupManager.addErrorMessage(message, true)
 			}
 		}

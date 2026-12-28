@@ -326,6 +326,9 @@
                     <AttributeInfo Id="AssignmentCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignmentRepository"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TagUsageCounter" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TagAssignmentDatabaseDelegate"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="AssignmentFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignment"/>
                     </AttributeInfo>
@@ -359,6 +362,9 @@
         <Element Id="TagCollectionController" PackageId="ImtTagGqlPck" ComponentId="TagCollectionController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AssignmentManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TagAssignmentManager"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="CollectionObjectFactory" Type="Factory[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
