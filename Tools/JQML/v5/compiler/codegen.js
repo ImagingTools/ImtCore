@@ -1475,6 +1475,8 @@ class Codegen {
         }
         let start = this.out.length
         this.emitClass(file, root, className, true)
+        // the name of the component, for window.qmlTest (Runtime/QmlTest/TestApi.js)
+        if(!document) this.out.push(className + '.$typeName=' + JSON.stringify(file.name) + ';')
         if(file.usesScopedQt) this.out.push('const ' + className + '$qt=JQ.Qt.$at(' + url + ');')
         if(file.singleton) this.out.push(className + '.$singleton=true;')
         this.prepareBody(file, root)

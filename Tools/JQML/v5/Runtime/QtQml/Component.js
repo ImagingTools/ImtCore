@@ -57,6 +57,11 @@ function incubate(build){
     engine.postFunction(runPending)
 }
 
+// an asynchronous creation is under way
+function isIncubating(){
+    return scheduled
+}
+
 function runPending(){
     const start = Date.now()
     try {
@@ -201,4 +206,4 @@ defineType(Component, {
 })
 Object.assign(Component, { Null: 0, Ready: 1, Loading: 2, Error: 3, PreferSynchronous: 0, Asynchronous: 1 })
 
-module.exports = { Component, setInitialProperties, validateRequired, buildClass, startIncubation }
+module.exports = { Component, setInitialProperties, validateRequired, buildClass, startIncubation, isIncubating }
