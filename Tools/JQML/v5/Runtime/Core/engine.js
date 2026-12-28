@@ -350,9 +350,16 @@ function flushErroredBindings(){
     for(let message of list) console.error(message)
 }
 
+// the last errors, for window.qmlTest
+const reportedErrors = []
+const MAX_REPORTED_ERRORS = 200
+
 function reportError(error, where){
     let at = error && error.stack ? String(error.stack).split('\n')[1] : ''
-    console.error('JQML: ' + where + ': ' + (error && error.message ? error.message : error) + (at ? ' ' + at.trim() : ''))
+    let text = where + ': ' + (error && error.message ? error.message : error)
+    reportedErrors.push(text)
+    if(reportedErrors.length > MAX_REPORTED_ERRORS) reportedErrors.shift()
+    console.error('JQML: ' + text + (at ? ' ' + at.trim() : ''))
 }
 
 // ---- update phase -------------------------------------------------------------
@@ -588,6 +595,11 @@ function requestFrame(){
     }
     frameHandle = requestAnimationFrame(onFrame)
     frameTimer = setTimeout(onFrame, HIDDEN_FRAME_INTERVAL)
+}
+
+// a frame, a posted event or a change not written yet is outstanding (timers are not looked at)
+function hasWork(){
+    return frameRequested || postedEvents.length > 0 || callLater.length > 0 || dirty.length > 0 || polish.length > 0 || polishNextFrame.length > 0 || frameItems.length > 0
 }
 
 function queueFrame(item){
@@ -1248,6 +1260,6 @@ module.exports = {
     postCall,
     timerScheduled, timerDone,
     beginCreate, suspendCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
-    reportError,
+    reportError, reportedErrors, hasWork,
     writeError, bindingError
 }

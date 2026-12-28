@@ -40,9 +40,11 @@ function page(body, globals = {}){
         open(method, url){ this.method = method; this.url = url }
         setRequestHeader(name, value){ this.headers[name] = name in this.headers ? this.headers[name] + ', ' + value : value }
         send(body){ this.body = body }
+        addEventListener(name, listener){ this.listeners = { ...this.listeners, [name]: listener } }
         answer(status, text = ''){
             Object.assign(this, { readyState: 4, status, responseText: text })
             this.onreadystatechange()
+            if(this.listeners && this.listeners.loadend) this.listeners.loadend()
         }
     }
     Request.DONE = 4

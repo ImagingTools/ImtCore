@@ -63,7 +63,7 @@ test('runtime folds Item indices only for the imported binding', () => {
 // them gets a runtime without them (compiler/runtimeOutput.js)
 test('runtime stays within the raw and gzip budgets', () => {
     const core = fs.readFileSync(CORE)
-    assert.ok(core.length < 1265000, String(core.length))
+    assert.ok(core.length < 1275000, String(core.length))
     const packed = zlib.gzipSync(core).length
-    assert.ok(packed < 380000, String(packed))
+    assert.ok(packed < 385000, String(packed))
 })
