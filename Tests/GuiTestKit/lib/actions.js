@@ -236,7 +236,7 @@ async function clickButton(page, pathOrName) {
 const TEXT_INPUT_SELECTOR = '[objectName="TextInput"] input, input[objectName="TextInput"], [objectName="TextInput"]';
 
 /**
- * The text editor inside the control `container` (a locator from dom.byPath). On JQML v4 it is the first
+ * The text editor inside the control `container` (a locator from dom.byPath). On JQML v4 and v5 it is the first
  * TextInput (or multi-line TextEdit) item below the control, by type.
  */
 async function textInputOf(page, container) {
@@ -253,7 +253,7 @@ function withoutInvisible(value) {
   return value === null ? null : value.replace(INVISIBLE_CHARACTERS, '');
 }
 
-// On JQML v4 the editor's `text` property is its value (a read-only field is a TextInput too).
+// On JQML v4 and v5 the editor's `text` property is its value (a read-only field is a TextInput too).
 async function readQmlValue(input) {
   return withoutInvisible(await input.run('value').catch(() => null));
 }
@@ -337,8 +337,7 @@ async function fill(page, path, text, opts = {}) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 
   if (input instanceof KitLocator && (await input.isQml())) {
-    // JQML v4: qmlTest selects the text and types through the scene, so the handlers of the editor run as for keys.
-    await input.run('fill', { text, clear });
+    await input.typeText(text, { clear });
   } else {
     if (clear) {
       await page.keyboard.press('Control+A');

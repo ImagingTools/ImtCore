@@ -129,8 +129,20 @@ test('the editor tags become qmlTest type searches', () => {
   assert.deepEqual(compoundToQml('', ''), [{ selector: '*', names: [] }]);
 });
 
+test('direct qmlTest selectors find the items of any of them', async () => {
+  const page = createQmlPage([
+    { id: 'field', objectName: 'LoginInput', type: 'Rectangle', visible: true },
+    { id: 'icon', objectName: '', type: 'Image', visible: true, parent: 'field' },
+    { id: 'editor', objectName: '', type: 'TextEdit', visible: true, parent: 'field', text: 'su' },
+  ]);
+  const editor = locatorForName(page, 'LoginInput').locator({ qml: ['@TextInput', '@TextEdit'] }).first();
+
+  assert.equal(await editor.run('count'), 1);
+  assert.equal(await editor.run('value'), 'su');
+});
+
 test('unsupported selectors fail with the original selector in the message', () => {
-  assert.throws(() => qmlSelectors('div[objectName="X"]'), /not supported on JQML v4: div/);
+  assert.throws(() => qmlSelectors('div[objectName="X"]'), /not supported on JQML v4 and v5: div/);
   assert.throws(() => qmlSelectors('[text="OK"]'), /not supported on JQML v4/);
   assert.throws(() => qmlSelectors('[objectName]'), /not supported on JQML v4/);
 });

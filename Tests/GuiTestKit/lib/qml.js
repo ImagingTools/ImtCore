@@ -1,9 +1,10 @@
-// JQML v4 support.
+// JQML v4 and v5 support.
 //
 // JQML v3 builds a DOM tree, so the kit finds the items of an application with CSS on `[objectName="..."]`. JQML v4
-// draws the application on a canvas and has no such tree; instead every v4 build publishes `window.qmlTest` (see
-// ImtCore Docs/JQML/TestApi.md), which finds the items by their objectName and reads them. This module picks the
-// backend of a page and gives the rest of the kit a locator that speaks to either.
+// draws the application on a canvas and has no such tree, and the elements v5 builds do not tell their items; instead
+// every build of both publishes `window.qmlTest` (see ImtCore Docs/JQML/TestApi.md), which finds the items by their
+// objectName and reads them. This module picks the backend of a page and gives the rest of the kit a locator that
+// speaks to either.
 //
 // The kit addresses items with a small CSS subset: `[objectName="X"]`, `[objectName^="X"]`, `[objectName$="X"]`,
 // `[objectName*="X"]`, `[visible]`, the tags `input`/`textarea`, the descendant combinator and a list of selectors
@@ -12,7 +13,8 @@
 // after its type; the kit therefore also checks unnamed items by type for those legacy names.
 //
 // Clicks stay real mouse clicks at the middle of the item, as on v3, so the item on top at that point takes them
-// just as it does for a user. Text goes in through qmlTest.fill, which focuses the editor, selects its text and types.
+// just as it does for a user. Text goes in with the real keyboard on v5, whose editors are native controls
+// (`qmlTest.nativeInput`), and through qmlTest on v4: a select-all shortcut of Playwright is not reliable on its canvas.
 
 const backendByPage = new WeakMap();
 // The address of a page where the application was not found in time, so the next look at it does not wait again.
@@ -74,7 +76,7 @@ async function isQml(page) {
 }
 
 function unsupported(selector, part) {
-  return new Error(`GUI selector is not supported on JQML v4: ${selector} (at ${part})`);
+  return new Error(`GUI selector is not supported on JQML v4 and v5: ${selector} (at ${part})`);
 }
 
 function splitSelectorList(selector) {
@@ -410,11 +412,14 @@ async function inPage({ op, steps, args, notReady }) {
       return typeof value === 'string' ? value : null;
     }
     case 'fill':
+      // Returns 'keyboard' when the editor has the focus and the caller types the text with the real keyboard.
       if (!first) return false;
-      if (args.clear) return t.fill(first.id, args.text);
+      if (args.clear && t.nativeInput !== true) return t.fill(first.id, args.text);
       await t.focus(first.id);
-      t.set(first.id, 'cursorPosition', (property(first.id, 'text') || '').length);
-      return t.type(args.text);
+      if (!args.clear) t.set(first.id, 'cursorPosition', (property(first.id, 'text') || '').length);
+      if (t.nativeInput !== true) return t.type(args.text);
+      await t.whenIdle({ timeout: 1000 });
+      return 'keyboard';
     case 'cellTexts':
       return list
         .map((row) => t.find(row.id, '*').find((handle) => handle.objectName === args.cell))
@@ -433,9 +438,9 @@ function timeoutError(what, timeout) {
 
 /**
  * A locator of the kit's CSS subset that works on both backends: on v3 every method goes to the Playwright locator
- * of the same selectors, on v4 to window.qmlTest. It has the part of the Playwright Locator API the kit and the specs
+ * of the same selectors, on v4 and v5 to window.qmlTest. It has the part of the Playwright Locator API the kit and the specs
  * use; a locator made before the backend of the page is known is one of these on v3 too.
- * A step is { css: string | { qml: string[] }, pick }; `{ qml }` gives qmlTest selectors directly (v4 only).
+ * A step is { css: string | { qml: string[] }, pick }; `{ qml }` gives qmlTest selectors directly (not on v3).
  */
 class KitLocator {
   constructor(page, steps) {
@@ -471,7 +476,7 @@ class KitLocator {
   playwright() {
     let locator = null;
     for (const step of this.steps) {
-      if (typeof step.css !== 'string') throw new Error(`GUI locator ${this} has qmlTest selectors and works on JQML v4 only`);
+      if (typeof step.css !== 'string') throw new Error(`GUI locator ${this} has qmlTest selectors and does not work on JQML v3`);
       locator = locator === null ? this.page.locator(step.css) : locator.locator(step.css);
       if (step.pick === -1) locator = locator.last();
       else if (step.pick !== null) locator = locator.nth(step.pick);
@@ -489,7 +494,7 @@ class KitLocator {
       sel:
         typeof step.css === 'string'
           ? qmlSelectors(step.css)
-          : [[...step.css.qml.map((selector) => ({ selector, names: [] }))]],
+          : [[step.css.qml.map((selector) => ({ selector, names: [] }))]],
       pick: step.pick,
     }));
     return this.page.evaluate(inPage, { op, steps, args, notReady: NOT_READY_MESSAGE });
@@ -573,12 +578,22 @@ class KitLocator {
   async fill(text, options = {}) {
     if (!(await this.isQml())) return this.playwright().fill(text, options);
     await this.waitFor({ state: 'visible', timeout: options.timeout });
-    await this.run('fill', { text, clear: true });
+    await this.typeText(text, { clear: true });
+  }
+
+  /** Types into the editor this finds (v4 and v5): over its text with `clear`, at the end of it without. */
+  async typeText(text, { clear }) {
+    if ((await this.run('fill', { text, clear })) !== 'keyboard') return;
+    if (clear) {
+      await this.page.keyboard.press('ControlOrMeta+A');
+      await this.page.keyboard.press('Delete');
+    }
+    await this.page.keyboard.type(text);
   }
 
   /** v3 only: the kit reads the DOM itself in a few places. */
   async evaluate(fn, arg, options) {
-    if (await this.isQml()) throw new Error(`GUI locator ${this}: evaluate() reads the DOM, which JQML v4 does not have`);
+    if (await this.isQml()) throw new Error(`GUI locator ${this}: evaluate() reads the DOM, which does not name its items on JQML v4 and v5`);
     return this.playwright().evaluate(fn, arg, options);
   }
 }
@@ -593,7 +608,7 @@ function locate(page, css) {
   return knownBackend(page) === 'dom' ? page.locator(css) : new KitLocator(page, [{ css, pick: null }]);
 }
 
-/** Calls a method of window.qmlTest in the page (v4 only); fails with a "not ready" error while there is none. */
+/** Calls a method of window.qmlTest in the page (v4 and v5); fails with a "not ready" error while there is none. */
 function callQmlTest(page, method, ...args) {
   return page.evaluate(([name, list, notReady]) => {
     if (window.qmlTest === undefined) throw new Error(notReady);
