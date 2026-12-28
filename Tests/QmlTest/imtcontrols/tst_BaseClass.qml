@@ -176,6 +176,26 @@ TestCase {
 		compare(testCase.changedNames, "m_logicalOperation")
 	}
 
+	// The list object stays, only its rows are others: an undo that changes nothing else was not reported
+	function test_fillingReportsOtherRows(){
+		let list = groupFilter.m_fieldFilters
+
+		verify(groupFilter.fromJSON(testCase.filterJson.replace(/"b"/, '"c"')))
+		compare(groupFilter.m_fieldFilters, list)
+		compare(testCase.changes, 1)
+		compare(testCase.changedNames, "m_fieldFilters")
+
+		verify(groupFilter.fromJSON(testCase.filterJson.replace(/"b"/, '"c"')))
+		compare(testCase.changes, 1)
+
+		verify(groupFilter.fromJSON('{"fieldFilters":[],"groupFilters":[],"logicalOperation":"And"}'))
+		compare(testCase.changes, 2)
+		compare(testCase.changedNames, "m_fieldFilters")
+
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		compare(testCase.changes, 3)
+	}
+
 	function test_changeOfANestedObject(){
 		groupFilter.m_fieldFilters.get(1).item.m_fieldId = "other"
 
@@ -205,6 +225,20 @@ TestCase {
 	function test_transaction(){
 		groupFilter.beginChanges()
 		groupFilter.m_logicalOperation = "Or"
+		groupFilter.m_fieldFilters.get(0).item.m_fieldId = "other"
+		compare(testCase.changes, 0)
+		groupFilter.endChanges()
+
+		compare(testCase.changes, 1)
+		compare(testCase.changedNames, "m_logicalOperation,m_fieldId")
+	}
+
+	// Filling the object inside a transaction ended the transaction of the caller
+	function test_fillingInsideATransaction(){
+		groupFilter.beginChanges()
+		verify(groupFilter.fromJSON(testCase.filterJson.replace(/And/, "Or")))
+		verify(groupFilter._internal.isTransaction)
+		verify(!groupFilter.fromJSON("{broken"))
 		groupFilter.m_fieldFilters.get(0).item.m_fieldId = "other"
 		compare(testCase.changes, 0)
 		groupFilter.endChanges()

@@ -460,7 +460,11 @@ QtObject {
 			}
 		}
 
-		beginChanges()
+		// A transaction the caller has started is the caller's to end
+		let isOwnTransaction = !this._internal.isTransaction
+		if (isOwnTransaction){
+			beginChanges()
+		}
 	
 		for(let objKey of this.getProperties()){
 			let jsonKey = this.getJSONKeyForProperty(objKey)
@@ -497,8 +501,14 @@ QtObject {
 					let component = this.createComponent(_key)
 					let model = this[_key]
 					let isNewModel = false
+					let previousCount = 0
+					let previousJson = ''
 	
 					if(model){
+						if (component && this.enableNotifications && model.count > 0){
+							previousCount = model.count
+							previousJson = model.toJson()
+						}
 						if(model.clear){
 							model.clear()
 						}
@@ -527,7 +537,9 @@ QtObject {
 								if (isNewModel){
 									model.destroy()
 								}
-								endChanges()
+								if (isOwnTransaction){
+									endChanges()
+								}
 								return false
 							}
 							model.append({ item: obj })
@@ -538,6 +550,10 @@ QtObject {
 						if (isNewModel){
 							this[_key] = model
 							model.owner = this
+						}
+						else if (this.enableNotifications && (model.count !== previousCount || previousCount > 0 && model.toJson() !== previousJson)){
+							// The property keeps its list, so nothing else tells that the content is another one
+							this._internal.internalModelChanged(_key, this)
 						}
 					}
 					else{
@@ -572,7 +588,9 @@ QtObject {
 	
 					if(obj){
 						if (!(isNewObj ? fillNewObject(obj, sourceObject[key]) : obj.fromObject(sourceObject[key]))){
-							endChanges()
+							if (isOwnTransaction){
+								endChanges()
+							}
 							return false
 						}
 						this[_key] = obj
@@ -593,7 +611,9 @@ QtObject {
 			this._internal.removeAt(_key)
 		}
 	
-		endChanges()
+		if (isOwnTransaction){
+			endChanges()
+		}
 		finished()
 	
 		return true
