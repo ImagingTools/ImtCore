@@ -105,9 +105,23 @@ RemoteCollectionView {
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_workflowStatus, workflowStatusCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_sourceKind, sourceKindCellDelegateComp)
 
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_projectId, container.getProjectTitle)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_createdAt, Functions.dateTimeText)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_status, enumNames.statusName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_priority, enumNames.priorityName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_ticketType, enumNames.ticketTypeName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_workflowStatus, enumNames.workflowStatusName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_sourceKind, enumNames.sourceKindName)
+
 		if (table.headers.getItemsCount() > 0){
 			container.applyColumnWidths()
 		}
+	}
+
+	function getProjectTitle(value){
+		let projectId = String(value || "")
+
+		return container.projectTitles[projectId] || projectId
 	}
 
 	// The number is short and the title is what people read: fixed widths for the rest, title takes what is left.
@@ -219,8 +233,7 @@ RemoteCollectionView {
 			id: projectDelegate
 
 			function updateText(){
-				let projectId = String(projectDelegate.getValue() || "")
-				projectLabel.text = container.projectTitles[projectId] || projectId
+				projectLabel.text = container.getProjectTitle(projectDelegate.getValue())
 			}
 
 			onReused: projectDelegate.updateText()

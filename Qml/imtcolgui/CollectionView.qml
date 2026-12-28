@@ -38,6 +38,8 @@ Item {
 	property alias pagination: container.pagination;
 	property alias metaInfoView: collectionMetaInfo;
 	property alias tableRowDelegate: container.tableRowDelegate;
+	//! The user can pick cells and columns and copy them, for example into a spreadsheet; off by default.
+	property alias cellSelectionEnabled: container.cellSelectionEnabled;
 	property alias scrollbarItem: container.scrollbarItem
 	property alias scrollbarItemHoriz: container.scrollbarItemHoriz
 
@@ -282,6 +284,20 @@ Item {
 		if (headerId !== "" && !contents[headerId]){
 			root.table.setColumnContentById(headerId, itemTagsCellComp)
 		}
+
+		if (root.table.getHeaderIndex("tags") >= 0){
+			root.table.setColumnTextFunction("tags", root.getItemTagsText)
+		}
+	}
+
+	function getItemTagsText(value, rowIndex){
+		let tags = itemTagsReader.readTags(root.table.elements, rowIndex)
+		let names = []
+		for (let i = 0; i < tags.length; i++){
+			names.push(tags[i].name)
+		}
+
+		return names.join(", ")
 	}
 
 	Timer {
@@ -679,15 +695,35 @@ Item {
 		}
 		
 		function openPopupMenu(x, y){
+			rowMenuModel.clear();
+
 			if (container.commandsDelegate){
 				let contextMenuModel = container.commandsDelegate.getContextMenuModel();
-				let count = contextMenuModel.getItemsCount();
-
-				if (count > 0){
-					let offset = 30 * count;
-					ModalDialogManager.openDialog(popupMenuDialog, {"x": x, "y": y - offset, "model": contextMenuModel});
+				for (let i = 0; i < contextMenuModel.getItemsCount(); i++){
+					let index = rowMenuModel.insertNewItem();
+					rowMenuModel.copyItemDataFromModel(index, contextMenuModel, i);
 				}
 			}
+
+			let parameters = {"model": rowMenuModel};
+			if (container.cellSelectionEnabled){
+				container.addCopyCommands(rowMenuModel);
+				parameters["shownItemsCount"] = rowMenuModel.getItemsCount();
+				parameters["itemWidth"] = container.copyMenuWidth;
+			}
+
+			let count = rowMenuModel.getItemsCount();
+			if (count > 0){
+				let offset = 30 * count;
+				parameters["x"] = x;
+				parameters["y"] = Math.max(0, y - offset);
+				ModalDialogManager.openDialog(popupMenuDialog, parameters);
+			}
+		}
+
+		// The commands of the delegate, which products replace, and the copying the view adds to them
+		TreeItemModel {
+			id: rowMenuModel;
 		}
 		
 		function removeElements(elementIds){
@@ -719,7 +755,7 @@ Item {
 			
 			PopupMenuDialog {
 				onFinished: {
-					if (commandId !== ""){
+					if (commandId !== "" && !container.handleCopyCommand(commandId)){
 						container.commandsDelegate.commandHandle(commandId);
 					}
 				}

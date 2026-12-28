@@ -27,6 +27,12 @@ Item{
 			&& headerDelegate.tableItem.hasSort
 			&& headerDelegate.tableItem.currentHeaderId === headerDelegate.headerId;
 
+	readonly property bool cellSelectionEnabled: headerDelegate.tableItem && headerDelegate.tableItem.cellSelectionEnabled;
+	// The column is picked for copying
+	readonly property bool columnSelected: headerDelegate.cellSelectionEnabled
+			&& headerDelegate.tableItem.cellSelectionManager.revision > 0
+			&& headerDelegate.tableItem.cellSelectionManager.isColumnSelected(headerDelegate.headerId);
+
 	property var rightMA: null;
 
 	Component.onCompleted: {
@@ -182,6 +188,13 @@ Item{
 
 			visible: headerDelegate.sortable && headerMa.containsMouse;
 			color: Style.hover;
+		}
+
+		Rectangle {
+			anchors.fill: parent;
+
+			visible: headerDelegate.columnSelected;
+			color: Style.selectedColor;
 		}
 
 		// The press itself. A wash that deepens under the finger and drains away
@@ -395,7 +408,7 @@ Item{
 		anchors.fill: parent;
 
 		hoverEnabled: true;
-		visible: headerDelegate.tableItem.hasSort || headerDelegate.textIsCropped || headerDelegate.tableItem.editableHeaderParams;
+		visible: headerDelegate.tableItem.hasSort || headerDelegate.textIsCropped || headerDelegate.tableItem.editableHeaderParams || headerDelegate.cellSelectionEnabled;
 		acceptedButtons: Qt.LeftButton | Qt.RightButton;
 		// A hand over a column that would reorder the rows, and nothing over one
 		// that would not - the wash alone left it to be found by clicking. The
@@ -424,9 +437,15 @@ Item{
 		}
 
 		onClicked: {
-			if(headerDelegate.tableItem.hasSort || headerDelegate.tableItem.editableHeaderParams){
+			if (headerDelegate.cellSelectionEnabled && mouse.button === Qt.LeftButton
+					&& headerDelegate.tableItem.cellSelectionManager.onHeaderClicked(headerDelegate.headerId, mouse.modifiers)){
+				headerDelegate.tableItem.elementsList.forceActiveFocus();
+				return;
+			}
+
+			if(headerDelegate.tableItem.hasSort || headerDelegate.tableItem.editableHeaderParams || headerDelegate.cellSelectionEnabled){
 				if (mouse.button === Qt.LeftButton){
-					if(!headerDelegate.tableItem.nonSortableColumns.includes(headerDelegate.headerId)){
+					if(headerDelegate.sortable || headerDelegate.tableItem.editableHeaderParams && !headerDelegate.tableItem.nonSortableColumns.includes(headerDelegate.headerId)){
 						let currentHeaderId = headerDelegate.tableItem.currentHeaderId;
 						let currentSortOrder = headerDelegate.tableItem.currentSortOrder;
 						
@@ -445,7 +464,8 @@ Item{
 					}
 				}
 				else if (mouse.button === Qt.RightButton){
-					headerDelegate.tableItem.headerRightMouseClicked(headerDelegate.headerId);
+					let point = headerMa.mapToItem(null, mouse.x, mouse.y);
+					headerDelegate.tableItem.headerRightMouseClicked(headerDelegate.headerId, point.x, point.y);
 				}
 			}
 		}
