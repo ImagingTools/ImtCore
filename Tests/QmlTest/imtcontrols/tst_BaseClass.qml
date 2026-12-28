@@ -1,0 +1,187 @@
+import QtQuick 2.12
+import QtTest 1.12
+import imtcontrols 1.0
+import imtbaseComplexCollectionFilterSdl 1.0
+
+/*
+	The same file runs in Qt (ImtCoreQmlTest) and in the browser runtime (Tools/JQML/v5/tests/unit/ImtQml.test.js).
+*/
+TestCase {
+	id: testCase
+
+	name: "BaseClass"
+
+	property int changes: 0
+	property string changedNames: ""
+
+	GroupFilter {
+		id: groupFilter
+
+		onModelChanged: {
+			testCase.changes++
+			testCase.changedNames = changeSet.map(function(change){ return change.name }).join()
+		}
+	}
+
+	GroupFilter {
+		id: otherFilter
+	}
+
+	// Without the functions the SDL generator writes
+	BaseClass {
+		id: plainObject
+
+		property string m_text: ""
+		property int m_count: 0
+		property real m_size: 0
+		property bool m_flag: false
+		property var m_values: null
+		property int notSerialized: 5
+
+		signal m_signal()
+
+		function m_method(){
+		}
+
+		function getJSONKeyForProperty(propertyId){
+			return propertyId.slice(2)
+		}
+	}
+
+	readonly property string filterJson: '{"fieldFilters":['
+				+ '{"__typename":"FieldFilter","fieldId":"name","filterValue":"a","filterValueType":"String","filterOperations":["Contains","Not"]},'
+				+ '{"__typename":"FieldFilter","fieldId":"type","filterValue":"b","filterValueType":"String","filterOperations":["Equal"]}],'
+				+ '"groupFilters":[],"logicalOperation":"And"}'
+
+	function init(){
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		testCase.changes = 0
+		testCase.changedNames = ""
+	}
+
+	function test_propertiesWithoutTheGenerator(){
+		compare(plainObject.getProperties().join(), "m_text,m_count,m_size,m_flag,m_values")
+	}
+
+	function test_propertiesOfAGeneratedType(){
+		compare(groupFilter.getProperties().join(), "__typename,m_fieldFilters,m_groupFilters,m_logicalOperation")
+	}
+
+	function test_scalarValues(){
+		verify(plainObject.fromJSON('{"text":"a\\"b\\\\c","count":3,"size":1.5,"flag":true,"values":["x","y"]}'))
+
+		compare(plainObject.m_text, 'a"b\\c')
+		compare(plainObject.m_count, 3)
+		compare(plainObject.m_size, 1.5)
+		compare(plainObject.m_flag, true)
+		compare(plainObject.m_values.length, 2)
+		compare(plainObject.toJson(), '{"text":"a\\"b\\\\c","count":3,"size":1.5,"flag":true,"values":["x", "y"]}')
+	}
+
+	// null of an int property threw and left the object half filled
+	function test_nullOfScalarProperties(){
+		verify(plainObject.fromJSON('{"text":"a","count":3,"size":1.5,"flag":true,"values":["x"]}'))
+
+		verify(plainObject.fromJSON('{"count":null,"text":null,"size":null,"flag":null,"values":null}'))
+
+		compare(plainObject.m_count, 0)
+		compare(plainObject.m_text, "")
+		compare(plainObject.m_size, 0)
+		compare(plainObject.m_flag, false)
+		compare(plainObject.m_values, null)
+		verify(!plainObject._internal.isTransaction)
+	}
+
+	function test_brokenJson(){
+		verify(!groupFilter.fromJSON("{broken"))
+	}
+
+	function test_fillingReportsOnce(){
+		verify(groupFilter.fromJSON(testCase.filterJson.replace(/And/, "Or")))
+
+		compare(testCase.changes, 1)
+		compare(testCase.changedNames, "m_logicalOperation")
+	}
+
+	function test_changeOfANestedObject(){
+		groupFilter.m_fieldFilters.get(1).item.m_fieldId = "other"
+
+		compare(testCase.changes, 1)
+		compare(testCase.changedNames, "m_fieldId")
+
+		groupFilter.m_fieldFilters.get(1).item.m_fieldId = "other"
+		compare(testCase.changes, 1)
+	}
+
+	function test_filledObjectsReportTheirChanges(){
+		let item = groupFilter.m_fieldFilters.get(0).item
+
+		compare(item.enableNotifications, true)
+		compare(item.owner, groupFilter)
+	}
+
+	function test_disabledNotifications(){
+		groupFilter.enableNotifications = false
+		groupFilter.m_logicalOperation = "Or"
+		groupFilter.m_fieldFilters.get(0).item.m_fieldId = "other"
+		groupFilter.enableNotifications = true
+
+		compare(testCase.changes, 0)
+	}
+
+	function test_transaction(){
+		groupFilter.beginChanges()
+		groupFilter.m_logicalOperation = "Or"
+		groupFilter.m_fieldFilters.get(0).item.m_fieldId = "other"
+		compare(testCase.changes, 0)
+		groupFilter.endChanges()
+
+		compare(testCase.changes, 1)
+		compare(testCase.changedNames, "m_logicalOperation,m_fieldId")
+	}
+
+	function test_copy(){
+		let copy = groupFilter.copyMe()
+		compare(copy.toJson(), groupFilter.toJson())
+
+		copy.m_fieldFilters.get(0).item.m_fieldId = "other"
+		verify(copy.toJson() !== groupFilter.toJson())
+		compare(groupFilter.m_fieldFilters.get(0).item.m_fieldId, "name")
+
+		verify(otherFilter.copyFrom(groupFilter))
+		compare(otherFilter.toJson(), groupFilter.toJson())
+	}
+
+	function test_removedKey(){
+		groupFilter.removeGroupFilters()
+
+		compare(groupFilter.m_groupFilters, null)
+		verify(groupFilter.toJson().indexOf("groupFilters") < 0)
+
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		verify(groupFilter.toJson().indexOf("groupFilters") > 0)
+	}
+
+	function test_missingKeysClearObjects(){
+		verify(groupFilter.fromJSON('{"logicalOperation":"Or"}'))
+
+		compare(groupFilter.m_groupFilters, null)
+		compare(groupFilter.m_logicalOperation, "Or")
+	}
+
+	function test_modelElements(){
+		let model = groupFilter.m_fieldFilters
+		let element = model.get(0).item.copyMe()
+
+		model.appendElement(element)
+		compare(model.count, 3)
+		compare(element.owner, groupFilter)
+		compare(testCase.changes, 1)
+
+		verify(model.swapItems(0, 1))
+		compare(model.getData("m_fieldId", 0), "type")
+		model.removeElement(0)
+		compare(model.getItemsCount(), 2)
+		compare(testCase.changes, 2)
+	}
+}

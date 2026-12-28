@@ -7,6 +7,7 @@ const fs = require('fs')
 const path = require('path')
 const U = require('uglify-js')
 const { colorWrites } = require('./valueWrites')
+const { forIn } = require('./forIn')
 
 // A script whose top level only declares (literals, functions, its own names, JavaScript globals) does nothing
 // observable when it is made: made on its first use, it cannot be told from one made with the document
@@ -131,7 +132,7 @@ function emitScript(ref, fileName, url, env){
             return undefined
         }))
     }
-    ast = colorWrites(ast)
+    ast = forIn(colorWrites(ast))
     let factory = ast.print_to_string({ beautify: false, comments: false, ascii_only: false }).replace(/;$/, '')
     if(usesPromise) factory = '(function(Promise){return ' + factory + '})(JQ.Promise)'
     let imports = '[' + script.imports.map(imp => env.importRef(imp, fileName)).join(',') + ']'

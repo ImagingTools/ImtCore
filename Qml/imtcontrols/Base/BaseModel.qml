@@ -19,25 +19,13 @@ ListModel {
 		if (item === null || item === undefined){
 			return list
 		}
-		if(Qt.platform.os === 'web'){
-			for(let key in item.$properties){
-				if(
-						key.indexOf('m_') >= 0
-						&& typeof item[key] !== "function"
-						&& item[key] !== undefined
-						&& item[key] !== null || key == '__typename'){
-					list.push(key)
-				}
-			}
-		} else {
-			for(let key in item){
-				if(
-						key.indexOf('m_') >= 0
-						&& typeof item[key] !== "function"
-						&& item[key] !== undefined
-						&& item[key] !== null || key == '__typename'){
-					list.push(key)
-				}
+		for (let key in item){
+			if (
+					key.indexOf('m_') >= 0
+					&& typeof item[key] !== "function"
+					&& item[key] !== undefined
+					&& item[key] !== null || key == '__typename'){
+				list.push(key)
 			}
 		}
 

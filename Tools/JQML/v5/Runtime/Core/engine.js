@@ -67,6 +67,7 @@ class DepLink {
 // Small objects only pay for the dense pairs. Index high-cardinality sources once
 // the linear scan exceeds 32 distinct signals (not 32 handlers of one signal).
 const INDEXED_SLOTS = 64
+const FEW_SLOTS = 8
 const slotIndexes = new WeakMap()
 
 function slotOf(subs, signal){
@@ -84,7 +85,7 @@ function headOf(obj, signal){
     return i < 0 ? null : subs[i + 1]
 }
 
-// push() would reserve about 16 slots on most objects, which have a few signals subscribed to
+// push() would reserve about 16 slots on most objects, which have a few signals subscribed to; an object with more gets them
 function addSlot(source, subs, signal, link){
     let size = subs ? subs.length : 0
     if(size >= INDEXED_SLOTS){
@@ -95,6 +96,10 @@ function addSlot(source, subs, signal, link){
             slotIndexes.set(subs, index)
         }
         index.set(signal, size)
+        subs.push(signal, link)
+        return
+    }
+    if(size >= FEW_SLOTS){
         subs.push(signal, link)
         return
     }

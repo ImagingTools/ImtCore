@@ -83,6 +83,10 @@ BaseClass {
 		removeKey('m_distinctFields')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_sortingInfo', 'm_fieldsFilter', 'm_timeFilter', 'm_textFilter', 'm_distinctFields']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_sortingInfo': return 'sortingInfo'

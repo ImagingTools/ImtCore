@@ -29,9 +29,10 @@ function colorScheme(){
 class Application extends QtObject {
     constructor(){
         super(null)
+        // the program of a page is its address
+        this.$v[Application.ARGUMENTS] = [typeof window !== 'undefined' && window.location ? String(window.location.href) : '']
         if(hasWindow()){
             this.$v[Application.DISPLAYNAME] = document.title || ''
-            this.$v[Application.ARGUMENTS] = [String(window.location && window.location.href || '')]
             this.$v[Application.STATE] = pageState()
             let update = () => engine.batch(() => this.$write(Application.STATE, pageState()))
             document.addEventListener('visibilitychange', update)

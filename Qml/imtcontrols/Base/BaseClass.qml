@@ -255,31 +255,12 @@ QtObject {
 		return propertyId
 	}
 
+	// for..in also gives the signals and the methods of the object: only a property has a change signal
 	function getProperties(){
 		let list = []
-		if(Qt.platform.os === 'web'){
-			for(let key in this.$properties){
-				if(key.indexOf('m_') >= 0
-						&& key !== 'owner'
-						&& key !== 's_keys'
-						&& key !== 'objectName'
-						&& key !== 'enableNotifications'
-						&& typeof this[key] !== "function"
-						|| key == '__typename'){
-					list.push(key)
-				}
-			}
-		} else {
-			for(let key in this){
-				if(key.indexOf('m_') >= 0
-						&& key !== 'objectName'
-						&& key !== 'owner'
-						&& key !== 's_keys'
-						&& key !== 'enableNotifications'
-						&& typeof this[key] !== "function"
-						|| key == '__typename'){
-					list.push(key)
-				}
+		for (let key in this){
+			if (key === '__typename' || key.indexOf('m_') >= 0 && (key + 'Changed') in this){
+				list.push(key)
 			}
 		}
 
@@ -461,6 +442,15 @@ QtObject {
 		.replace(/\f/g, "\\f");
 	}
 
+	// Nobody knows a new object yet: the changes that fill it are not collected
+	function fillNewObject(object, sourceObject){
+		object.enableNotifications = false
+		let retVal = object.fromObject(sourceObject)
+		object.enableNotifications = true
+
+		return retVal
+	}
+
 	function fromObject(sourceObject){
 		for(let key in sourceObject){
 			let propertyId = "m_" + key[0].toLowerCase() + key.slice(1, key.length)
@@ -498,7 +488,8 @@ QtObject {
 			let _key = "m_" + key[0].toLowerCase() + key.slice(1, key.length)
 	
 			if(sourceObject[key] === null){
-				this[_key] = null
+				// An int property takes no null, the other scalar types make their default of it
+				this[_key] = typeof this[_key] === "number" ? 0 : null
 			}
 			else if(typeof sourceObject[key] === "object"){
 				if(Array.isArray(sourceObject[key])){
@@ -530,7 +521,7 @@ QtObject {
 								sourceTypename = sourceObjectInner['__typename']
 							}
 							let obj = this.createElement(_key, sourceTypename).createObject(this)
-							if (!obj.fromObject(sourceObjectInner)){
+							if (!fillNewObject(obj, sourceObjectInner)){
 								obj.destroy()
 								if (isNewModel){
 									model.destroy()
@@ -554,6 +545,7 @@ QtObject {
 				}
 				else{
 					let obj
+					let isNewObj = false
 					if(!this[_key]){
 						let sourceData = sourceObject[key]
 						let sourceTypename
@@ -563,6 +555,7 @@ QtObject {
 						let component = this.createComponent(_key, sourceTypename)
 						if(component){
 							obj = component.createObject(this)
+							isNewObj = true
 						}
 						else{
 							console.log("component error", _key, sourceTypename, JSON.stringify(sourceObject))
@@ -573,7 +566,7 @@ QtObject {
 					}
 	
 					if(obj){
-						if (!obj.fromObject(sourceObject[key])){
+						if (!(isNewObj ? fillNewObject(obj, sourceObject[key]) : obj.fromObject(sourceObject[key]))){
 							endChanges()
 							return false
 						}

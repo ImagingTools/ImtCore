@@ -5,7 +5,7 @@ const { sharedName, fullRuntime, compactRuntime } = require('./runtimeOutput')
 const parser = require('./parser')
 const { FileModel } = require('./model')
 const { Codegen } = require('./codegen')
-const { loadConfig, loadIconTheme, loadTranslationDirs } = require('./config')
+const { loadConfig, loadIconTheme, loadTranslationDirs, loadContextProperties } = require('./config')
 const { loadTranslations, translationsCode } = require('./translations')
 
 // the icons of a theme: index.theme lists its directories (Size, Scale); a file <dir>/<name>.png|svg of one of them
@@ -212,6 +212,8 @@ function addDir(files, dir, module, modules, entryDir, all = false){
         model.url = qrcUrl(fileName) || (holder ? holder.name + '/' + relative : relative)
         model.urlAliases = qrcAliases(fileName)
         model.fromModule = !!module
+        // stands for a type of C++, whose methods have the names they have there (compiler/checks.js)
+        model.ofTypes = !!module && !!module.ofTypes
         files.set(model.url, model)
         if(module){
             if(!files.$modules.has(module.name)) files.$modules.set(module.name, new Map())
@@ -232,9 +234,10 @@ function collectFiles(entry, configPath, cache){
     files.$paths = new Set()
     files.$qrcUrl = qrcUrl
     files.$qrcFile = qrcFile
-    let dirs = configPath && fs.existsSync(configPath) ? loadConfig(configPath).filter(dir => fs.existsSync(dir)) : []
+    let configured = configPath && fs.existsSync(configPath) ? loadConfig(configPath) : []
+    let dirs = configured.filter(dir => fs.existsSync(dir))
     // a module may span several dirs with their own qmldir; urls are relative to the topmost one
-    let modules = dirs.map(dir => ({ name: readQmldir(dir).module || path.basename(dir), root: path.resolve(dir) }))
+    let modules = dirs.map(dir => ({ name: readQmldir(dir).module || path.basename(dir), root: path.resolve(dir), ofTypes: !!configured.types && configured.types.has(dir) }))
     for(let module of modules){
         for(let other of modules){
             if(other.name === module.name && other.root.length < module.root.length) module.root = other.root
@@ -366,6 +369,11 @@ function compile(options){
     let files = collectFiles(entry, options.config, cache)
     if(cache) cache.save()
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
+    let contextProperties = options.config && fs.existsSync(options.config) ? loadContextProperties(options.config) : {}
+    files.$contextNames = new Set(Object.keys(contextProperties))
+    for(let [name, [module, type]] of Object.entries(contextProperties)){
+        if(!files.$modules.has(module) || !files.$modules.get(module).has(type)) throw new Error('contextProperties of ' + options.config + ': ' + name + ': ' + module + ' has no type ' + type)
+    }
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
     code += require('./shaders').shaders(files)
@@ -392,7 +400,7 @@ function compile(options){
     }
     // the translations of the translation_dir of the config and its includes, in the bundle (compiler/translations.js)
     let translations = options.config && fs.existsSync(options.config)
-        ? loadTranslations(loadTranslationDirs(options.config), (message) => codegen.warnings.push(options.config + ': warning: ' + message))
+        ? loadTranslations([...new Set([...loadTranslationDirs(options.config), ...(options.translations || []).map(dir => path.resolve(dir))])], (message) => codegen.warnings.push(options.config + ': warning: ' + message))
         : { catalogs: {} }
     for(let warning of codegen.warnings) console.log(warning)
 
@@ -417,6 +425,7 @@ window.addEventListener('load', () => {
     window.addEventListener('resize', fit)
     content.$mount(document.body)
     ${iconTheme ? 'JQ.iconTheme = ' + JSON.stringify(iconTheme) : ''}
+    ${Object.entries(contextProperties).map(([name, [module, type]]) => 'JQ.setContextProperty(' + [name, module, type].map(text => JSON.stringify(text)).join(',') + ')').join('\n    ')}
     // a top-level Window made later (createObject(null)) is shown in it too
     JQ.types.Window.$pageContent = content
     const root = JQ.create(() => new (${entryFile.typeRef.ref}$())(content))

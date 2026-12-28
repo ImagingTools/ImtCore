@@ -1,4 +1,6 @@
 // Compiler config: { dirs: [...], includes: [...], translation_dir: "..." }, ${ENV} substitution, includes merged recursively.
+// typeDirs: module dirs too, of the types that the C++ of the application registers on the desktop (qmlRegisterType);
+// contextProperties: { name: "module/Type" }, the objects it sets in the root context (setContextProperty).
 // Same rules as loadCompilerConfig of compiler/compiler.js.
 const fs = require('fs')
 const path = require('path')
@@ -34,9 +36,10 @@ function resolveRef(baseDir, filePath, env){
     return path.resolve(baseDir, filled)
 }
 
-// Returns absolute module dirs: those of included configs first, like the old compiler
+// Returns absolute module dirs: those of included configs first, like the old compiler; dirs.types: the typeDirs of them
 function loadConfig(configPath, env = process.env){
     let read = (file) => JSON.parse(envFill(fs.readFileSync(file, 'utf8'), env))
+    let types = new Set()
     let collect = (config, baseDir) => {
         let dirs = []
         for(let include of config.includes || []){
@@ -44,9 +47,13 @@ function loadConfig(configPath, env = process.env){
             dirs.unshift(...collect(read(includePath), path.dirname(includePath)))
         }
         for(let dir of config.dirs || []) dirs.push(resolveRef(baseDir, dir, env))
+        for(let dir of config.typeDirs || []){
+            dirs.push(resolveRef(baseDir, dir, env))
+            types.add(dirs[dirs.length - 1])
+        }
         return dirs
     }
-    return collect(read(configPath), path.dirname(path.resolve(configPath)))
+    return Object.assign(collect(read(configPath), path.dirname(path.resolve(configPath))), { types })
 }
 
 // The folders of the translations (.ts) of a config and of its includes, as loadCompilerConfig of v4 gives them:
@@ -82,4 +89,13 @@ function loadIconTheme(configPath, env = process.env){
     return { name: config.iconTheme, paths: (config.iconThemePaths || ['icons']).map(dir => resolveRef(baseDir, dir, env)) }
 }
 
-module.exports = { loadConfig, loadIconTheme, loadTranslationDirs }
+// { name: [module, type] } of a config and of its includes, its own names last
+function loadContextProperties(configPath, env = process.env){
+    let config = JSON.parse(envFill(fs.readFileSync(configPath, 'utf8'), env))
+    let properties = {}
+    for(let include of config.includes || []) Object.assign(properties, loadContextProperties(resolveRef(path.dirname(path.resolve(configPath)), include, env), env))
+    for(let [name, type] of Object.entries(config.contextProperties || {})) properties[name] = String(type).split('/')
+    return properties
+}
+
+module.exports = { loadConfig, loadIconTheme, loadTranslationDirs, loadContextProperties }
