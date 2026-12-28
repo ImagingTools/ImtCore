@@ -43,8 +43,9 @@ QtObject {
 	signal emailChangeConfirmed()
 
 	// --- Organizations ---
-	// organizations: plain JS array of { id, name, role, isDelegated } of the active organizations of the user;
-	// role is the relation the server names in English: Owner, Creator or Member
+	// organizations: plain JS array of { id, name, role, isDelegated, icon } of the active organizations of the user;
+	// role is the relation the server names in English: Owner, Creator or Member;
+	// icon is a round PNG image as base64, empty without an icon
 	signal organizationsReceived(var organizations)
 	signal organizationsReceiveFailed(string message)
 

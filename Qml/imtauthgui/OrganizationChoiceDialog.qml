@@ -21,7 +21,7 @@ Dialog {
 
 	title: qsTr("Where would you like to work?")
 
-	// [{ id, name, role, isDelegated }]: the active organizations of the user
+	// [{ id, name, role, isDelegated, icon }]: the active organizations of the user
 	property var organizations: []
 	// The remembered organization is not among them any more
 	property bool rememberedUnavailable: false
@@ -38,7 +38,7 @@ Dialog {
 	readonly property int rowsThatFit: Math.max(1, Math.floor(choiceDialog.availableHeight / choiceDialog.rowHeight))
 	readonly property int rowHeight: Style.controlHeightL + Style.marginL
 
-	// [{ id, name, details }]: the personal space first
+	// [{ id, name, details, icon }]: the personal space first
 	property var rows: []
 	// The rows that match the search
 	property var shownRows: []
@@ -48,7 +48,8 @@ Dialog {
 		let list = [{ id: "" }]
 		for (let i = 0; i < choiceDialog.organizations.length; i++) {
 			let organization = choiceDialog.organizations[i]
-			list.push({ id: organization.id, name: organization.name, details: choiceDialog.roleText(organization.role, organization.isDelegated) })
+			list.push({ id: organization.id, name: organization.name, details: choiceDialog.roleText(organization.role, organization.isDelegated),
+						icon: organization.icon || "" })
 		}
 
 		choiceDialog.rows = list
@@ -261,6 +262,7 @@ Dialog {
 
 							tenantId: modelData.id
 							name: modelData.name
+							icon: modelData.icon
 							detail: modelData.details
 							selected: modelData.id === choiceDialog.chosenTenantId
 							highlighted: choiceRowMouseArea.containsMouse

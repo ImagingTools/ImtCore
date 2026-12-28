@@ -21,6 +21,8 @@ public:
 	QByteArray source();
 	void setSource(QByteArray source);
 	Q_INVOKABLE QByteArray read();
+	// Qt.btoa() encodes a text and changes binary data
+	Q_INVOKABLE QString readBase64();
 	Q_INVOKABLE qint64 size();
 	Q_INVOKABLE QByteArray readChunk(qint64 offset, qint64 length);
 	Q_INVOKABLE bool write(QByteArray data);

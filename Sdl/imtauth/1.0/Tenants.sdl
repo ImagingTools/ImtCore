@@ -78,6 +78,8 @@ type TenantData {
 	creatorTenantName: String
 	ownerName: String
 	creatorName: String
+	# A round PNG image as base64, empty without an icon
+	icon: String
 }
 
 input GetTenantListInput {

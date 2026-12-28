@@ -89,6 +89,7 @@ private slots:
 	void testCommonContract_SelectedByBothPartiesAndTheState();
 	void testEndingContracts_PortionsAfterACursor();
 	void testDates_EmptyReadAsBeforeAndValuesUnchanged();
+	void testTenantIcon_StoredAlsoInAnOlderDatabase();
 	void testBenchmark_LargeData();
 };
 

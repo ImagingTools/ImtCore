@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tenants"
     "CreatedAt"   TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
     "UpdatedAt"   TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
     "ParentTenantId" TEXT DEFAULT NULL,
-    "CreatorTenantId" TEXT DEFAULT NULL
+    "CreatorTenantId" TEXT DEFAULT NULL,
+    "Icon"        TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS "IX_Tenants_Name" ON "${TableScheme}"."Tenants" ("Name");
 CREATE INDEX IF NOT EXISTS "IX_Tenants_OwnerId" ON "${TableScheme}"."Tenants" ("OwnerId");

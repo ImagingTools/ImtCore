@@ -729,6 +729,8 @@ DocumentViewBase {
 			model: stateManager_.isNewTenant ? container.tenantData : null
 			tenantData: container.tenantData
 			stateManager: stateManager_
+			apiClient: container.apiClient
+			documentId: container.documentId
 
 			onHasUnsavedChangesChanged: {
 				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)

@@ -15834,6 +15834,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The audit log could not be read</source>
         <translation>Granskningsloggen kunde inte läsas</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml"/>
+        <source>Could not read the image</source>
+        <translation>Bilden kunde inte läsas</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -23149,6 +23154,41 @@ Indata-ID: </translation>
         <location line="+11"/>
         <source>Save</source>
         <translation>Spara</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose an image</source>
+        <translation>Välj en bild</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Images</source>
+        <translation>Bilder</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Icon</source>
+        <translation>Ikon</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>A PNG or JPEG image, cut to a circle</source>
+        <translation>En PNG- eller JPEG-bild, beskuren till en cirkel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Loading...</source>
+        <translation>Laddar...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose image...</source>
+        <translation>Välj bild...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
     </message>
 </context>
 <context>

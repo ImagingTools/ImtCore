@@ -22,6 +22,8 @@ type TenantProperties {
 	name: String
 	description: String
 	isActive: Boolean
+	# An image as base64, stored as the round icon GetTenantIconPreview gives for it; an empty text removes the icon
+	icon: String
 }
 
 type SetTenantPropertiesInput {
@@ -29,9 +31,21 @@ type SetTenantPropertiesInput {
 	properties: TenantProperties!
 }
 
+input TenantIconPreviewInput {
+	documentId: ID!
+	# A PNG or JPEG image as base64
+	image: String!
+}
+
+type TenantIconPreview {
+	# The icon the organization gets from the image: a round PNG image as base64
+	icon: String
+}
+
 type Query {
 	GetTenantRepresentation(input: DocumentId!): TenantData!
 	GetTenantProperties(input: DocumentId!): TenantProperties!
+	GetTenantIconPreview(input: TenantIconPreviewInput!): TenantIconPreview!
 }
 
 type Mutation {

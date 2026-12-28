@@ -49,6 +49,7 @@ Item {
 		: (AuthorizationController.currentTenantName || qsTr("Organization"));
 	readonly property string currentSpaceRole: userPanel.personalSpace ? qsTr("My documents and contracts")
 		: userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
+	readonly property string currentSpaceIcon: !userPanel.personalSpace && userPanel.__currentOrganization ? userPanel.__currentOrganization.icon || "" : "";
 	// An invitation to answer, or something waiting in the personal space, wherever the user works
 	readonly property bool somethingWaits: AuthorizationController.tenantsEnabled && (AuthorizationController.pendingInvitationsCount > 0
 		|| userPanel.personalPendingCount > 0);
@@ -291,6 +292,7 @@ Item {
 			"itemType": itemType,
 			"id": id,
 			"tenantId": itemType === "space" ? AuthorizationController.currentTenantId : "",
+			"spaceIcon": itemType === "space" ? userPanel.currentSpaceIcon : "",
 			"name": name,
 			"icon": icon,
 			"isEnabled": isEnabled,
@@ -654,6 +656,7 @@ Item {
 				"itemType": "action",
 				"id": "Organization:" + orgData.id,
 				"tenantId": orgData.id,
+				"spaceIcon": orgData.icon || "",
 				"name": name,
 				"icon": "",
 				"isEnabled": !isCurrent,
@@ -715,7 +718,8 @@ Item {
 									name: org.m_name || org.m_id || "",
 									role: userPanel.__roleText(String(org.m_role || ""), isDelegated),
 									scope: isDelegated ? "Delegated" : String(org.m_role || ""),
-									isDelegated: isDelegated
+									isDelegated: isDelegated,
+									icon: String(org.m_icon || "")
 								})
 								if (String(org.m_id) === AuthorizationController.currentTenantId)
 									current = list[list.length - 1]
@@ -1484,6 +1488,7 @@ Item {
 						visible: spaceRow.expandable || popupMenuDialog.isWorkspace(model.id)
 						tenantId: model.tenantId
 						name: model.name
+						icon: model.spaceIcon
 						detail: model.detail
 						selected: model.checked
 						highlighted: model.isEnabled === true && (spaceArea.containsMouse || popupMenuDialog.selectedId === String(model.id))

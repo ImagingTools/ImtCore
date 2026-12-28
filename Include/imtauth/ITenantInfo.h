@@ -159,6 +159,18 @@ public:
 		Set the ID of the organization that set this one up. It is stored with a new organization and never changes afterwards.
 	*/
 	virtual void SetCreatorTenantId(const QByteArray& creatorTenantId) = 0;
+
+	/**
+		Get the icon of the organization, a round PNG image as base64.
+		Empty if the organization has no icon.
+		\sa OrganizationIcon::CreateIcon
+	*/
+	virtual QByteArray GetTenantIcon() const = 0;
+
+	/**
+		Set the icon of the organization, a round PNG image as base64.
+	*/
+	virtual void SetTenantIcon(const QByteArray& icon) = 0;
 };
 
 

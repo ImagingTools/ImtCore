@@ -53,6 +53,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetTenantPropertiesGqlRequest& getTenantPropertiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CTenantIconPreview OnGetTenantIconPreview(
+				const sdl::V1_0::imtauth::CGetTenantIconPreviewGqlRequest& getTenantIconPreviewRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CDocumentOperationStatus OnSetTenantProperties(
 				const sdl::V1_0::imtauth::CSetTenantPropertiesGqlRequest& setTenantPropertiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

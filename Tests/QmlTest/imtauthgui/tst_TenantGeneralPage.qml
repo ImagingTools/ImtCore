@@ -31,8 +31,27 @@ TestCase {
 			property string m_name: ""
 			property string m_description: ""
 			property bool m_isActive: true
+			property string m_icon: ""
 		}
 	}
+
+	// Answers a picked image when the test says so
+	Component {
+		id: apiClientComp
+
+		QtObject {
+			id: apiClient
+
+			property var requests: []
+
+			function fetchIconPreview(documentId, image, callback){
+				apiClient.requests.push({"documentId": documentId, "image": image, "callback": callback})
+			}
+		}
+	}
+
+	// A green PNG image of 2 x 2 pixels
+	readonly property string iconData: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEElEQVR4nGNg2MDwH4xhDAA4FAa9HJp6OQAAAABJRU5ErkJggg=="
 
 	Component {
 		id: pageComp
@@ -56,6 +75,98 @@ TestCase {
 		let item = findChild(page, objectName)
 		verify(item !== null, objectName + " is found")
 		return item
+	}
+
+	function createIconPage(isNewTenant, icon){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": isNewTenant}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": isNewTenant ? "" : "t1", "m_name": "Beta", "m_icon": icon}),
+			"apiClient": createTemporaryObject(apiClientComp, testCase),
+			"documentId": "document"
+		})
+		page.updateGui()
+		return page
+	}
+
+	// The picked image is shown as the server cuts it, and stored with the other fields of the form
+	function test_thePickedImageIsAChangeOfTheForm(){
+		let page = createIconPage(false, "")
+		let preview = input(page, "IconPreview")
+		verify(!preview.hasIcon, "The organization shows its initials")
+		verify(!page.hasUnsavedChanges)
+		verify(!input(page, "RemoveIconButton").visible, "There is nothing to remove")
+
+		page.takeIconFromImage("picked")
+		compare(page.apiClient.requests.length, 1)
+		compare(page.apiClient.requests[0].documentId, "document")
+		compare(page.apiClient.requests[0].image, "picked")
+		verify(!input(page, "ChooseIconButton").enabled, "One image at a time")
+		page.takeIconFromImage("second")
+		compare(page.apiClient.requests.length, 1)
+
+		page.apiClient.requests[0].callback(testCase.iconData, "")
+		compare(preview.icon, testCase.iconData)
+		verify(preview.hasIcon)
+		compare(preview.radius, preview.width / 2, "The mark is a circle")
+		tryCompare(findChild(preview, "OrganizationIcon"), "status", Image.Ready)
+		verify(input(page, "ChooseIconButton").enabled)
+		verify(page.hasUnsavedChanges)
+		compare(page.model.m_icon, "", "It is saved with the form, not at once")
+
+		page.updateModel()
+		compare(page.model.m_icon, testCase.iconData)
+		page.setCommandInProgress(true)
+		verify(!input(page, "ChooseIconButton").enabled)
+		page.setCommandInProgress(false)
+		verify(!page.hasUnsavedChanges)
+	}
+
+	function test_theIconIsRemovedAndDiscarded(){
+		let page = createIconPage(false, testCase.iconData)
+		let preview = input(page, "IconPreview")
+		verify(preview.hasIcon)
+		verify(!page.hasUnsavedChanges)
+
+		input(page, "RemoveIconButton").clicked()
+		verify(!preview.hasIcon)
+		verify(page.hasUnsavedChanges)
+
+		page.discardChanges()
+		compare(preview.icon, testCase.iconData)
+		verify(!page.hasUnsavedChanges)
+
+		input(page, "RemoveIconButton").clicked()
+		page.updateModel()
+		compare(page.model.m_icon, "")
+	}
+
+	// A refused image keeps the icon
+	function test_aRefusedImageChangesNothing(){
+		let page = createIconPage(false, testCase.iconData)
+		page.takeIconFromImage("no image")
+		page.apiClient.requests[0].callback("", "The file is not a PNG or JPEG image")
+		compare(input(page, "IconPreview").icon, testCase.iconData)
+		verify(!page.hasUnsavedChanges)
+		verify(input(page, "ChooseIconButton").enabled)
+	}
+
+	// The model of a new organization takes the icon at once, as its other fields
+	function test_aNewOrganizationTakesTheIconAtOnce(){
+		let page = createIconPage(true, "")
+		page.takeIconFromImage("picked")
+		page.apiClient.requests[0].callback(testCase.iconData, "")
+		compare(page.model.m_icon, testCase.iconData)
+		page.updateGui()
+		compare(input(page, "IconPreview").icon, testCase.iconData)
+	}
+
+	// The icon goes with the name: who may not change the name only sees it
+	function test_withoutTheRightTheIconIsOnlyShown(){
+		let page = createIconPage(false, testCase.iconData)
+		page.stateManager.canChangeOrganizationName = false
+		verify(input(page, "IconPreview").visible)
+		verify(!input(page, "ChooseIconButton").visible)
+		verify(!input(page, "RemoveIconButton").visible)
 	}
 
 	// After the save the focus goes back to the field, not on to the next button of the dialog

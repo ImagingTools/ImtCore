@@ -16,11 +16,12 @@ FileDialog {
 	signal importDialogResult(string fileName, string fileNameWithExtension, string encodedData, string mimeType)
 	signal beginImport(string fileNameWithExt, string filePath, string fileSize)
 
+	// A filter may name several extensions, "Images (*.png *.jpg)", or all files, "All files (*)"
 	function getDialogNameFilterIndex(nameFilters, fileExt){
 		for (let i = 0; i < nameFilters.length; i++){
 			let nameFilter = nameFilters[i];
-			let filterExt = nameFilter.split("*.")[1].split(")")[0];
-			if (filterExt === fileExt){
+			let patterns = nameFilter.substring(nameFilter.lastIndexOf("(") + 1, nameFilter.lastIndexOf(")")).toLowerCase().split(" ");
+			if (patterns.indexOf("*") >= 0 || patterns.indexOf("*." + fileExt.toLowerCase()) >= 0){
 				return i;
 			}
 		}
@@ -38,8 +39,6 @@ FileDialog {
 		else {
 			filePath = importFileDialog_.file.toString()
 		}
-
-		filePath = filePath.replace('file:///', '')
 
 		let mimeType = ""
 		if (Qt.platform.os == "web"){
@@ -82,6 +81,9 @@ FileDialog {
 			}
 		}//web
 		else {
+			// A URL: its special characters are encoded, and on Windows a slash stands before the drive
+			filePath = decodeURIComponent(filePath.replace(/^file:\/\//, "")).replace(/^\/([A-Za-z]:)/, "$1")
+
 			let fileName = filePath
 			let fileNameWithExt = fileName;
 			let ext = "";
@@ -99,9 +101,7 @@ FileDialog {
 			}
 			if(!loadingInParts){
 				fileIO.source = filePath
-				let fileData = fileIO.read()
-				fileSize = fileData.length;
-				let encodedData = Qt.btoa(fileData);
+				let encodedData = fileIO.readBase64();
 				let index = getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 				if (index < 0){
 					console.error("Extension not found in namefilters");

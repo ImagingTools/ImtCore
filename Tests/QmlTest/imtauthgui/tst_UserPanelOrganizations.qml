@@ -201,6 +201,32 @@ TestCase {
 
 		tryCompare(AuthorizationController, "currentTenantName", "New name", 3000)
 	}
+
+	// The icons the server lists show in the panel, in the space menu and in the switcher; without one the initials stay
+	function test_theOrganizationsShowTheirIcons(){
+		let panel = createTemporaryObject(panelComp, testCase.parent, {"menuPanelRef": createTemporaryObject(railComp, testCase.parent)})
+		let switcher = createTemporaryObject(switcherComp, testCase.parent, {"userPanel": panel})
+		wait(300)
+		GqlTestTransport.reset()
+
+		GqlTestTransport.queueResponse("GetUserOrganizations", JSON.stringify({"data": {"GetUserOrganizations": {"organizations": [
+			{"id": "tenant-id", "name": "Old name", "isActive": true, "isOwner": true, "role": "Owner", "isDelegated": false, "icon": "aWNvbg=="},
+			{"id": "other-id", "name": "Other", "isActive": true, "isOwner": true, "role": "Owner", "isDelegated": false}]}}}))
+		AuthorizationController.notifyOrganizationsChanged()
+		tryCompare(panel, "currentSpaceIcon", "aWNvbg==", 3000)
+		compare(switcher.spaceIcon, "aWNvbg==")
+		compare(findChild(switcher, "OrganizationIcon").source, "data:image/png;base64,aWNvbg==")
+
+		compare(panel.__organizationsList.map(function(organization){ return organization.icon }), ["aWNvbg==", ""])
+		panel.openMenu()
+		compare(menuRow("SwitchSpace").spaceIcon, "aWNvbg==")
+		compare(menuRow("Logout").spaceIcon, "")
+		closeDialogs()
+
+		AuthorizationController.currentTenantId = ""
+		compare(panel.currentSpaceIcon, "", "The personal space has no icon")
+	}
+
 	// The pending invitations of the user, answered as the server does, reach the panel: the menu lists them and the account shows a mark
 	function test_thePendingInvitationsReachThePanel(){
 		let panel = createTemporaryObject(panelComp, testCase.parent, {"menuPanelRef": createTemporaryObject(railComp, testCase.parent)})

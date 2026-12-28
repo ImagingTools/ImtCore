@@ -272,10 +272,12 @@ void CSqlTextPlaceholderTest::testTenant_NameAndDescription()
 	imtauth::CTenantInfo tenant;
 	tenant.SetTenantName(MarkerText("name"));
 	tenant.SetTenantDescription(MarkerText("description"));
+	tenant.SetTenantIcon(MarkerText("icon").toUtf8());
 
 	for (const QByteArray& query : {delegate.Insert("Tenant", tenant), delegate.Update(tenant)}){
 		QVERIFY(HasLiteral(query, MarkerText("name")));
 		QVERIFY(HasLiteral(query, MarkerText("description")));
+		QVERIFY(HasLiteral(query, MarkerText("icon")));
 	}
 }
 

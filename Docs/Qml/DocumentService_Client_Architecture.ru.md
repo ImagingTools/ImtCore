@@ -867,7 +867,7 @@ observedChangeIds: ["licenses", "permissions"]
 
 Откат при отказе верен, только если сервер при отказе не меняет документ.
 
-Пример — `TenantPropertiesRepresentationController` (имя, описание и активность сохранённой организации,
+Пример — `TenantPropertiesRepresentationController` (имя, описание, иконка и активность сохранённой организации,
 команда `SetTenantProperties`).
 
 ---
