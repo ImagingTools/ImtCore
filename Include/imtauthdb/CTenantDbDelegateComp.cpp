@@ -168,7 +168,7 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 
 	result.query += QString(
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
-		"\"ParentTenantId\", \"CreatorTenantId\", \"Icon\") "
+		"\"Icon\", \"ParentTenantId\", \"CreatorTenantId\") "
 		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10', '%11', '%12');")
 		.arg(
 					*m_tableNameAttrPtr,
@@ -180,9 +180,9 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 					isActive ? "true" : "false",
 					now,
 					now,
+					icon,
 					parentTenantId,
-					creatorTenantId,
-					icon).toUtf8();
+					creatorTenantId).toUtf8();
 
 	// Append permissions insert if tenant has permissions
 	if (tenantPtr != nullptr){

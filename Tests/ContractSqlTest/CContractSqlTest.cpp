@@ -1989,7 +1989,7 @@ void CContractSqlTest::testRemovedTenant_ItsIdIsKnown()
 {
 	QVERIFY(Exec(QStringLiteral(
 				R"(CREATE TEMP TABLE "TestTenants" ("Id" UUID PRIMARY KEY, "Name" TEXT, "Description" TEXT, "OwnerId" TEXT, "CreatorId" TEXT, )"
-				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT))")));
+				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT, "Icon" TEXT))")));
 	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenants_ReservedIds" ("Id" TEXT PRIMARY KEY))")));
 	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "ProductId" TEXT, "PermissionId" TEXT))")));
 
@@ -5149,10 +5149,6 @@ void CContractSqlTest::testDates_EmptyReadAsBeforeAndValuesUnchanged()
 }
 
 
-/**
-	Before and after on a large base: the old way of reading next to the new one, the time and the queries of each.
-	Run with CONTRACT_BENCH=1; the numbers go to the log.
-*/
 void CContractSqlTest::testTenantIcon_StoredAlsoInAnOlderDatabase()
 {
 	const bool isPostgres = s_enginePtr->GetDatabaseDriverId() == QByteArrayLiteral("QPSQL");
@@ -5225,10 +5221,15 @@ void CContractSqlTest::testTenantIcon_StoredAlsoInAnOlderDatabase()
 	QCOMPARE(readTenant(2).GetTenantIcon(), QByteArrayLiteral("YmV0YQ=="));
 
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantPermissions")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "Tenants_ReservedIds")")));
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "Tenants")") + cascade));
 }
 
 
+/**
+	Before and after on a large base: the old way of reading next to the new one, the time and the queries of each.
+	Run with CONTRACT_BENCH=1; the numbers go to the log.
+*/
 void CContractSqlTest::testBenchmark_LargeData()
 {
 	if (qEnvironmentVariableIsEmpty("CONTRACT_BENCH")){
