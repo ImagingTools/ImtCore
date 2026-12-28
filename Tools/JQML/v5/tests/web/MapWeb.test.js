@@ -3,6 +3,8 @@ const test = require('node:test')
 const { browser, compilePage, playwright } = require('./lib')
 
 const SKIP = playwright() ? false : 'no Playwright (npm install playwright, or JQML_PLAYWRIGHT=<path>)'
+// a tile of one red pixel
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64')
 const QML = `
 import QtQuick
 import QtLocation
@@ -77,7 +79,6 @@ Map {
 })
 
 test('Map draws cached tiles and redraws vectors after center and zoom changes', { skip: SKIP }, async () => {
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+nAAAAABJRU5ErkJggg==', 'base64')
     const compiled = compilePage({ 'Main.qml': QML })
     const browser = await playwright().chromium.launch()
     try {
@@ -156,7 +157,6 @@ Item {
     try {
         const page = await browser.newPage({viewport:{width:800,height:300}})
         const requests=[]
-        const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+nAAAAABJRU5ErkJggg==','base64')
         await page.route('https://tiles.example.com/**',async route=>{
             requests.push(route.request().url())
             // Both maps subscribe before the same request completes.
@@ -193,7 +193,6 @@ test('OSM attribution is visible by default and respects copyrightsVisible', { s
     const browser=await playwright().chromium.launch()
     try {
         const page=await browser.newPage()
-        const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+nAAAAABJRU5ErkJggg==','base64')
         await page.route('https://tile.openstreetmap.org/**', route=>route.fulfill({status:200,contentType:'image/png',body:png}))
         await page.goto(compiled.url)
         const credit=page.locator('.jq2-map-attribution')

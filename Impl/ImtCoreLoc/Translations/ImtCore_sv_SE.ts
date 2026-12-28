@@ -9998,6 +9998,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>CollectionViewBase</name>
     <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Kopiera med rubriker</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Markera kolumn</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Kolumninställningar</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+419"/>
         <source>Unable to load the list</source>
         <translation>Det gick inte att läsa in listan</translation>

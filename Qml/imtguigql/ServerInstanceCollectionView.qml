@@ -106,6 +106,35 @@ RemoteCollectionView {
 		return Qt.formatDateTime(time, "dd.MM.yyyy hh:mm:ss")
 	}
 
+	// Another host at the last request than at the registration means a copied server
+	function isMoved(hostName, rowIndex){
+		let lastHostName = String(container.table.elements.getData("lastHostName", rowIndex) || "")
+
+		return lastHostName !== "" && lastHostName !== hostName
+	}
+
+	function getHostText(value, rowIndex){
+		let hostName = String(value || "")
+		if (!container.isMoved(hostName, rowIndex)){
+			return hostName
+		}
+
+		return qsTr("%1, now %2").arg(hostName).arg(String(container.table.elements.getData("lastHostName", rowIndex)))
+	}
+
+	function getLastSeenText(value){
+		return value ? container.getAgeText(value) : qsTr("Never")
+	}
+
+	// A server without a token has nothing to use; an issued token may still be unused
+	function getTokenUsedText(value, rowIndex){
+		if (String(container.table.elements.getData("status", rowIndex)) !== "Authorized"){
+			return qsTr("No token")
+		}
+
+		return value ? container.getAgeText(value) : qsTr("Never used")
+	}
+
 	function isOnline(value){
 		return value ? container.now - new Date(String(value)).getTime() < container.onlineTimeout : false
 	}
@@ -148,6 +177,12 @@ RemoteCollectionView {
 		table.setColumnContentById(ServerInstanceTypeMetaInfo.s_tokenLastUsedAt, tokenUsedCellComp)
 		table.setColumnContentById(ServerInstanceTypeMetaInfo.s_firstSeenAt, dateCellComp)
 		table.setColumnContentById(ServerInstanceTypeMetaInfo.s_verificationCode, codeCellComp)
+
+		table.setColumnTextFunction(ServerInstanceTypeMetaInfo.s_status, container.getStatusText)
+		table.setColumnTextFunction(ServerInstanceTypeMetaInfo.s_hostName, container.getHostText)
+		table.setColumnTextFunction(ServerInstanceTypeMetaInfo.s_lastSeenAt, container.getLastSeenText)
+		table.setColumnTextFunction(ServerInstanceTypeMetaInfo.s_tokenLastUsedAt, container.getTokenUsedText)
+		table.setColumnTextFunction(ServerInstanceTypeMetaInfo.s_firstSeenAt, Functions.dateTimeText)
 
 		if (table.headers.getItemsCount() > 0){
 			container.applyColumnWidths()
@@ -244,7 +279,6 @@ RemoteCollectionView {
 		}
 	}
 
-	// Another host at the last request than at the registration means a copied server
 	Component {
 		id: hostCellComp
 
@@ -252,12 +286,9 @@ RemoteCollectionView {
 			id: hostDelegate
 
 			onReused: {
-				let hostName = hostDelegate.getValue() ? String(hostDelegate.getValue()) : ""
-				let lastHostName = container.table.elements.getData("lastHostName", hostDelegate.rowIndex)
-				lastHostName = lastHostName ? String(lastHostName) : ""
-				let isMoved = lastHostName !== "" && lastHostName !== hostName
-				hostText.text = isMoved ? qsTr("%1, now %2").arg(hostName).arg(lastHostName) : hostName
-				hostText.color = isMoved ? Style.errorTextColor : Style.textColor
+				let hostName = String(hostDelegate.getValue() || "")
+				hostText.text = container.getHostText(hostName, hostDelegate.rowIndex)
+				hostText.color = container.isMoved(hostName, hostDelegate.rowIndex) ? Style.errorTextColor : Style.textColor
 			}
 
 			TableCellText {
@@ -281,7 +312,7 @@ RemoteCollectionView {
 
 			function updateText(){
 				let value = lastSeenDelegate.getValue()
-				lastSeenText.text = value ? container.getAgeText(value) : qsTr("Never")
+				lastSeenText.text = container.getLastSeenText(value)
 				lastSeenText.color = value ? Style.textColor : Style.inactiveTextColor
 				onlineDot.color = container.isOnline(value) ? Style.successColor : Style.inactiveTextColor
 			}
@@ -320,7 +351,6 @@ RemoteCollectionView {
 		}
 	}
 
-	// A server without a token has nothing to use; an issued token may still be unused
 	Component {
 		id: tokenUsedCellComp
 
@@ -330,12 +360,7 @@ RemoteCollectionView {
 			function updateText(){
 				let value = tokenUsedDelegate.getValue()
 				let status = String(container.table.elements.getData("status", tokenUsedDelegate.rowIndex))
-				if (status !== "Authorized"){
-					tokenUsedText.text = qsTr("No token")
-				}
-				else{
-					tokenUsedText.text = value ? container.getAgeText(value) : qsTr("Never used")
-				}
+				tokenUsedText.text = container.getTokenUsedText(value, tokenUsedDelegate.rowIndex)
 				tokenUsedText.color = status === "Authorized" && value ? Style.textColor : Style.inactiveTextColor
 			}
 

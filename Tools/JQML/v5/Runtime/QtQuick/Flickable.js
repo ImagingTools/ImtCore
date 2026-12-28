@@ -1,6 +1,7 @@
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
+const activity = require('../Core/activity')
 
 // ---- the flick engine (QQuickFlickablePrivate) -------------------------------------------------------------------
 //
@@ -23,7 +24,14 @@ const AUTO_FLICK_IF_NEEDED = 0xc
 // the clock and the frames of the animations; the tests drive them
 const clock = {
     now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
-    frame: (fn) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => fn()) : setTimeout(fn, 16)),
+    frame(fn){
+        let step = () => {
+            activity.frames--
+            fn()
+        }
+        activity.frames++
+        return typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(step) : setTimeout(step, 16)
+    },
 }
 
 const AXES = ['x', 'y']
