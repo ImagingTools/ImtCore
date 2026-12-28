@@ -595,17 +595,16 @@ bool CTenantDbDelegateComp::EnsureColumns()
 		return true;
 	}
 
-	const QString quotedTableName = QStringLiteral(R"("%1")").arg(tableName);
-	if (		!imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, quotedTableName, QStringLiteral("CreatorId"), QStringLiteral("TEXT"), QStringLiteral("''"))
-				|| !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, quotedTableName, QStringLiteral("ParentTenantId"), QStringLiteral("TEXT"))
-				|| !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, quotedTableName, QStringLiteral("CreatorTenantId"), QStringLiteral("TEXT"))){
+	if (!imtdb::AddColumnIfMissing(
+				*m_databaseEngineCompPtr,
+				QStringLiteral(R"("%1")").arg(tableName),
+				QStringLiteral("CreatorTenantId"),
+				QStringLiteral("TEXT"))){
 		return false;
 	}
 
 	const QStringList statements = {
 				QStringLiteral(R"(CREATE TABLE IF NOT EXISTS "%1_ReservedIds" ("Id" TEXT PRIMARY KEY))").arg(tableName),
-				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_%1_CreatorId" ON "%1" ("CreatorId"))").arg(tableName),
-				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_%1_ParentTenantId" ON "%1" ("ParentTenantId"))").arg(tableName),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_%1_CreatorTenantId" ON "%1" ("CreatorTenantId"))").arg(tableName)};
 	for (const QString& statement : statements){
 		QSqlError error;

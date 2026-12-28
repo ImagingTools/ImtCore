@@ -240,7 +240,7 @@ bool CUserGroupInfo::Serialize(iser::IArchive &archive)
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_userIds, "Users", "User");
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_parentGroupIds, "ParentGroups", "ParentGroup");
 
-	if (imtCoreVersion >= 23933){
+	if (imtCoreVersion >= 23930){
 		iser::CArchiveTag sidTag("Sid", "Windows SID", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(sidTag);
 		retVal = retVal && archive.Process(m_sid);
@@ -250,7 +250,7 @@ bool CUserGroupInfo::Serialize(iser::IArchive &archive)
 		m_sid.clear();
 	}
 
-	if (imtCoreVersion >= 24185){
+	if (imtCoreVersion >= 23950){
 		int count = m_systemInfos.size();
 
 		if (!archive.IsStoring()){

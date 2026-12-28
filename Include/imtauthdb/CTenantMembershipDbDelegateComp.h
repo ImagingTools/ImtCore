@@ -40,16 +40,6 @@ public:
 				const QSqlRecord& record,
 				idoc::IDocumentMetaInfo& metaInfo) const override;
 
-protected:
-	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual bool CreateTableIfNeeded() override;
-
-private:
-	/**
-		Turn the roles the members had until July 2026 into the organization permissions that replaced them.
-	*/
-	bool ReplaceRoles();
-
 private:
 	I_FACT(imtauth::ITenantMembership, m_membershipFactCompPtr);
 };

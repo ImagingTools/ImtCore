@@ -40,10 +40,6 @@ public:
 				const QSqlRecord& record,
 				idoc::IDocumentMetaInfo& metaInfo) const override;
 
-protected:
-	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual bool CreateTableIfNeeded() override;
-
 private:
 	I_FACT(imtauth::ITenantInvitation, m_invitationFactCompPtr);
 };

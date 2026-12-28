@@ -150,14 +150,14 @@ bool CSessionInfo::Serialize(iser::IArchive &archive)
 		retVal = retVal && archive.EndTag(expirationDateTag);
 	}
 
-	if (imtCoreVersion >= 21344){
+	if (imtCoreVersion >= 14580){
 		iser::CArchiveTag tenantIdTag("TenantId", "Tenant-ID", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(tenantIdTag);
 		retVal = retVal && archive.Process(m_tenantId);
 		retVal = retVal && archive.EndTag(tenantIdTag);
 	}
 
-	if (imtCoreVersion >= 23969){
+	if (imtCoreVersion >= 23896){
 		iser::CArchiveTag productIdTag("ProductId", "Product whose server opened the session", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(productIdTag);
 		retVal = retVal && archive.Process(m_productId);

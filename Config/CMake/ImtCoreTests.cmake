@@ -159,10 +159,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	add_dependencies(ContractTest imtbase imtauth)
 	add_tests(LABEL unit TARGETS ContractTest)
 
-	add_subdirectory("${TESTS_DIR}/StoredVersionsTest/CMake" "${AUX_INCLUDE_DIR}/StoredVersionsTest")
-	add_dependencies(StoredVersionsTest imtbase imtauth imtcom imtdesk imthype imtlic)
-	add_tests(LABEL unit TARGETS StoredVersionsTest)
-
 	add_subdirectory("${TESTS_DIR}/ContractSqlTest/CMake" "${AUX_INCLUDE_DIR}/ContractSqlTest")
 	add_dependencies(ContractSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb imttag imttagdb)
 	add_tests(LABEL unit TARGETS ContractSqlTest)

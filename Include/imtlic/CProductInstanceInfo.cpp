@@ -296,7 +296,7 @@ bool CProductInstanceInfo::Serialize(iser::IArchive& archive)
 		retVal = retVal && archive.EndTag(projectTag);
 	}
 
-	if (imtCoreVersion >= 19767){
+	if (imtCoreVersion >= 19722){
 		iser::CArchiveTag isMultiTag("IsMultiProduct", "Is multi product", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(isMultiTag);
 		retVal = retVal && archive.Process(m_isMultiProduct);

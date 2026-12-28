@@ -2,9 +2,6 @@
 #include <imtdesk/CSupportTicketComp.h>
 
 
-// STL includes
-#include <limits>
-
 // ACF includes
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
@@ -491,10 +488,9 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 {
 	istd::CChangeNotifier notifier(archive.IsStoring() ? nullptr : this);
 
-	// An archive without versions is a copy inside of the program and has all the fields
 	quint32 imtCoreVersion;
 	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
-		imtCoreVersion = std::numeric_limits<quint32>::max();
+		imtCoreVersion = 0;
 	}
 
 	bool retVal = true;
@@ -592,37 +588,37 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_entityReferences, "EntityReferences", "EntityReferenceId");
 
-	if (imtCoreVersion >= 24344){
-		iser::CArchiveTag workflowStatusTag("WorkflowStatus", "Workflow status", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(workflowStatusTag);
-		retVal = retVal && I_SERIALIZE_ENUM(WorkflowStatus, archive, m_workflowStatus);
-		retVal = retVal && archive.EndTag(workflowStatusTag);
+	iser::CArchiveTag workflowStatusTag("WorkflowStatus", "Workflow status", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(workflowStatusTag);
+	retVal = retVal && I_SERIALIZE_ENUM(WorkflowStatus, archive, m_workflowStatus);
+	retVal = retVal && archive.EndTag(workflowStatusTag);
 
-		iser::CArchiveTag startDateTag("StartDate", "Start date", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(startDateTag);
-		retVal = retVal && archive.Process(m_startDate);
-		retVal = retVal && archive.EndTag(startDateTag);
+	iser::CArchiveTag startDateTag("StartDate", "Start date", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(startDateTag);
+	retVal = retVal && archive.Process(m_startDate);
+	retVal = retVal && archive.EndTag(startDateTag);
 
-		iser::CArchiveTag dueDateTag("DueDate", "Due date", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(dueDateTag);
-		retVal = retVal && archive.Process(m_dueDate);
-		retVal = retVal && archive.EndTag(dueDateTag);
+	iser::CArchiveTag dueDateTag("DueDate", "Due date", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(dueDateTag);
+	retVal = retVal && archive.Process(m_dueDate);
+	retVal = retVal && archive.EndTag(dueDateTag);
 
-		iser::CArchiveTag plannedEffortTag("PlannedEffort", "Planned effort", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(plannedEffortTag);
-		retVal = retVal && archive.Process(m_plannedEffort);
-		retVal = retVal && archive.EndTag(plannedEffortTag);
+	iser::CArchiveTag plannedEffortTag("PlannedEffort", "Planned effort", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(plannedEffortTag);
+	retVal = retVal && archive.Process(m_plannedEffort);
+	retVal = retVal && archive.EndTag(plannedEffortTag);
 
-		iser::CArchiveTag sourceKindTag("SourceKind", "Source kind", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(sourceKindTag);
-		retVal = retVal && I_SERIALIZE_ENUM(SourceKind, archive, m_sourceKind);
-		retVal = retVal && archive.EndTag(sourceKindTag);
+	iser::CArchiveTag sourceKindTag("SourceKind", "Source kind", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(sourceKindTag);
+	retVal = retVal && I_SERIALIZE_ENUM(SourceKind, archive, m_sourceKind);
+	retVal = retVal && archive.EndTag(sourceKindTag);
 
-		iser::CArchiveTag connectorIdTag("ConnectorId", "Connector ID", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(connectorIdTag);
-		retVal = retVal && archive.Process(m_connectorId);
-		retVal = retVal && archive.EndTag(connectorIdTag);
+	iser::CArchiveTag connectorIdTag("ConnectorId", "Connector ID", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(connectorIdTag);
+	retVal = retVal && archive.Process(m_connectorId);
+	retVal = retVal && archive.EndTag(connectorIdTag);
 
+	if (imtCoreVersion >= 24100){
 		iser::CArchiveTag projectIdTag("ProjectId", "Project ID", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(projectIdTag);
 		retVal = retVal && archive.Process(m_projectId);
@@ -634,15 +630,6 @@ bool CSupportTicketComp::Serialize(iser::IArchive& archive)
 		retVal = retVal && archive.EndTag(installedProductIdTag);
 	}
 	else if (!archive.IsStoring()){
-		// As the server derives it for the stored tickets
-		m_workflowStatus = (m_status == TS_CLOSED)
-					? ((m_stateReason == SR_NOT_PLANNED) ? WS_REJECTED : WS_CLOSED)
-					: (m_assigneeIds.isEmpty() ? WS_NEW : WS_ASSIGNED);
-		m_startDate.clear();
-		m_dueDate.clear();
-		m_plannedEffort = 0;
-		m_sourceKind = SK_INTERNAL;
-		m_connectorId.clear();
 		m_projectId.clear();
 		m_installedProductId.clear();
 	}

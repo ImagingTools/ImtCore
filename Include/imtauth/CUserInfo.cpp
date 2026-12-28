@@ -302,7 +302,7 @@ bool CUserInfo::Serialize(iser::IArchive &archive)
 		retVal = retVal && archive.EndTag(sidTag);
 	}
 
-	if (imtCoreVersion >= 23245){
+	if (imtCoreVersion >= 23239){
 		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeContainer<QByteArrayList>(archive, m_passwordHistory, "PasswordHistory", "PasswordHash");
 
 		iser::CArchiveTag passwordChangedAtTag("PasswordChangedAt", "Timestamp of the last password change", iser::CArchiveTag::TT_LEAF);
@@ -321,7 +321,7 @@ bool CUserInfo::Serialize(iser::IArchive &archive)
 		m_mustChangePassword = false;
 	}
 
-	if (imtCoreVersion >= 23257){
+	if (imtCoreVersion >= 23245){
 		iser::CArchiveTag enabledTag("Enabled", "Account enabled", iser::CArchiveTag::TT_LEAF);
 		retVal = retVal && archive.BeginTag(enabledTag);
 		retVal = retVal && archive.Process(m_enabled);

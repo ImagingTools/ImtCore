@@ -26,7 +26,7 @@ namespace
 
 
 // Keep in sync with the version gate in CUserInfo::Serialize.
-const quint32 s_passwordFieldsVersion = 23245;
+const quint32 s_passwordFieldsVersion = 23239;
 
 
 class CFixedVersionInfo: virtual public iser::IVersionInfo

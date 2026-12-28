@@ -2,18 +2,12 @@
 #include <imtauth/CUserRecentAction.h>
 
 
-// STL includes
-#include <limits>
-
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <istd/CChangeNotifier.h>
 #include <iser/IArchive.h>
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
-
-// ImtCore includes
-#include <imtcore/Version.h>
 
 
 namespace imtauth
@@ -112,12 +106,6 @@ bool CUserRecentAction::Serialize(iser::IArchive &archive)
 {
 	istd::CChangeNotifier changeNotifier(archive.IsStoring() ? nullptr : this);
 
-	// An archive without versions is a copy inside of the program and has all the fields
-	quint32 imtCoreVersion;
-	if (!archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion)){
-		imtCoreVersion = std::numeric_limits<quint32>::max();
-	}
-
 	bool retVal = true;
 
 	UserInfo userInfo;
@@ -136,7 +124,7 @@ bool CUserRecentAction::Serialize(iser::IArchive &archive)
 	retVal = retVal && archive.EndTag(userNameTag);
 
 	iser::CArchiveTag scopeTag("Scope", "Action scope", iser::CArchiveTag::TT_LEAF, nullptr, true);
-	if (retVal && (imtCoreVersion >= 24780) && archive.BeginTag(scopeTag)){
+	if (retVal && archive.BeginTag(scopeTag)){
 		retVal = archive.Process(userInfo.scope) && archive.EndTag(scopeTag);
 	}
 
@@ -208,7 +196,7 @@ bool CUserRecentAction::Serialize(iser::IArchive &archive)
 	}
 
 	static iser::CArchiveTag paramsTag("ActionData", "Action Data", iser::CArchiveTag::TT_GROUP);
-	if (retVal && (imtCoreVersion >= 19950) && archive.BeginTag(paramsTag)){
+	if (retVal && archive.BeginTag(paramsTag)){
 		if (m_actionDataFactory && !archive.IsStoring() && !m_actionDataPtr.IsValid()){
 			m_actionDataPtr = m_actionDataFactory(m_actionTypeInfo.id);
 		}

@@ -1313,9 +1313,9 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureTenantBindingTableExists() cons
 		return;
 	}
 
-	if (!UpgradeTenantBindingTable(*m_databaseEngineCompPtr, CreateTenantBindingTableName())){
+	if (!AddColumnIfMissing(*m_databaseEngineCompPtr, CreateTenantBindingTableName(), QStringLiteral("TenantType"), QStringLiteral("INTEGER"), QStringLiteral("0"))){
 		qWarning() << __FILE__ << __LINE__
-					<< "\n\t| The columns of TenantEntityBindings could not be upgraded";
+					<< "\n\t| TenantType column could not be added to TenantEntityBindings";
 		return;
 	}
 

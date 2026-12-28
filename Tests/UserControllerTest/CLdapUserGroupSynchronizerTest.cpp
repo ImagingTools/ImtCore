@@ -32,7 +32,7 @@ namespace
 {
 
 
-const quint32 s_groupSystemInfosVersion = 24185;
+const quint32 s_groupSystemInfosVersion = 23950;
 
 
 class CFixedVersionInfo: virtual public iser::IVersionInfo

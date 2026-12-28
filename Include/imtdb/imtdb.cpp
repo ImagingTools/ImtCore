@@ -10,7 +10,6 @@
 #include <QtCore/QVariant>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
-#include <QtSql/QSqlRecord>
 
 
 namespace imtdb
@@ -440,61 +439,6 @@ bool AddColumnIfMissing(
 	databaseEngine.ExecSqlQuery(QStringLiteral(R"(ALTER TABLE %1 ADD COLUMN IF NOT EXISTS "%2" %3)").arg(tableName, columnName, definition).toUtf8(), &alterError);
 
 	return alterError.type() == QSqlError::NoError;
-}
-
-
-bool HasColumn(const IDatabaseEngine& databaseEngine, const QString& tableName, const QString& columnName, bool& hasColumn)
-{
-	QSqlError error;
-	const QSqlQuery query = databaseEngine.ExecSqlQuery(QStringLiteral("SELECT * FROM %1 LIMIT 0").arg(tableName).toUtf8(), &error);
-	if (error.type() != QSqlError::NoError){
-		return false;
-	}
-
-	hasColumn = query.record().contains(columnName);
-
-	return true;
-}
-
-
-bool UpgradeTenantBindingTable(const IDatabaseEngine& databaseEngine, const QString& tableName)
-{
-	if (!AddColumnIfMissing(databaseEngine, tableName, QStringLiteral("TenantType"), QStringLiteral("INTEGER"), QStringLiteral("0"))){
-		return false;
-	}
-
-	if (databaseEngine.GetDatabaseDriverId() != QByteArrayLiteral("QPSQL")){
-		return true;
-	}
-
-	bool hasUuids = false;
-	{
-		QSqlError error;
-		QSqlQuery query = databaseEngine.ExecSqlQuery(
-					QStringLiteral("SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('%1') AND attname = 'EntityId' AND atttypid = 'uuid'::regtype")
-								.arg(EscapeSql(tableName)).toUtf8(),
-					&error);
-		if (error.type() != QSqlError::NoError){
-			return false;
-		}
-
-		hasUuids = query.next();
-	}
-
-	if (!hasUuids){
-		return true;
-	}
-
-	// The foreign key needs the type of the organizations; the current table has none
-	QSqlError error;
-	databaseEngine.ExecSqlQuery(
-				QStringLiteral(
-							R"(ALTER TABLE %1 DROP CONSTRAINT IF EXISTS "FK_TenantEntityBindings_TenantId", )"
-							R"(ALTER COLUMN "Id" DROP DEFAULT, ALTER COLUMN "Id" TYPE TEXT, ALTER COLUMN "TenantId" TYPE TEXT, )"
-							R"(ALTER COLUMN "EntityId" TYPE TEXT, ALTER COLUMN "CreatedByUserId" TYPE TEXT)").arg(tableName).toUtf8(),
-				&error);
-
-	return error.type() == QSqlError::NoError;
 }
 
 
