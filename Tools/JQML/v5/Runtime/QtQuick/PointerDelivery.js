@@ -124,6 +124,8 @@ const scene = {
     y: -1,
     modifiers: 0,
     contextMenuGrabbed: false,
+    // the pointer events come from a touch screen (QPointingDevice::type), else from the mouse
+    touch: false,
     // the timestamp of the event being delivered (QInputEvent::timestamp, ms), null: the clock's time
     eventTime: null,
 }
@@ -611,6 +613,7 @@ function listen(element){
         engine.batch(() => {
             if(touchId !== null){
                 touchId = null
+                scene.touch = false
                 endPassive(true)
                 transferGrab(null)
                 scene.pressedButtons = NoButton
@@ -631,6 +634,7 @@ function listen(element){
         touchId = touch.identifier
         let p = pointOf(touch)
         let native = isNative(e) ? e.target.$item : null
+        scene.touch = true
         if(press(p.x, p.y, LeftButton, LeftButton, modifiersOf(e), false, native)) return
         if(e.cancelable) e.preventDefault()
     }, { passive: false })
@@ -649,6 +653,7 @@ function listen(element){
         touchId = null
         let p = pointOf(touch)
         release(p.x, p.y, LeftButton, NoButton, modifiersOf(e))
+        scene.touch = false
     }
     window.addEventListener('touchend', touchEnd)
     window.addEventListener('touchcancel', touchEnd)

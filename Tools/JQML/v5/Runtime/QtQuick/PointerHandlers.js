@@ -77,12 +77,13 @@ class PointerHandler extends QtObject {
         return this.$targetSet ? this.$v[PointerHandler.TARGET] : this.$item()
     }
 
-    // QQuickPointerHandler::wantsPointerEvent / parentContains: enabled, the mouse among the accepted devices and
+    // QQuickPointerHandler::wantsPointerEvent / parentContains: enabled, the device among the accepted devices and
     // pointer types, the modifiers, the point over the parent widened by the margin
     $wants(x, y, modifiers){
         let v = this.$v
         if(!v[PointerHandler.ENABLED]) return false
-        if(!(v[PointerHandler.ACCEPTEDDEVICES] & PointerDevice.Mouse)) return false
+        let device = require('./PointerDelivery').scene.touch ? PointerDevice.TouchScreen : PointerDevice.Mouse
+        if(!(v[PointerHandler.ACCEPTEDDEVICES] & device)) return false
         if(!(v[PointerHandler.ACCEPTEDPOINTERTYPES] & PointerDevice.GenericPointer)) return false
         let accepted = v[PointerHandler.ACCEPTEDMODIFIERS]
         if(accepted !== KeyboardModifierMask && (modifiers || 0) !== accepted) return false
