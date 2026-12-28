@@ -37,7 +37,7 @@ public:
 	CWorkerManagerComp();
 
 	IRequestServletPtr CreateServlet() const;
-	bool SendResponse(const QByteArray& requestId, ConstResponsePtr& response);
+	bool SendResponse(const IRequest& request, ConstResponsePtr& response);
 
 	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;

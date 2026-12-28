@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtauth/CollectionSelection.h>
 #include <imtbase/CCollectionInfo.h>
 #include <imtlic/IProductLicensingInfo.h>
 #include <imtlic/ILicenseDefinition.h>
@@ -26,25 +27,23 @@ const imtbase::ICollectionInfo& CLicenseInfoProviderComp::GetLicenseList() const
 
 istd::TUniqueInterfacePtr<imtlic::ILicenseDefinition> CLicenseInfoProviderComp::GetLicenseInfo(const QByteArray& licenseId) const
 {
-	imtbase::ICollectionInfo::Ids productIds = m_productCollectionCompPtr->GetElementIds();
-	for (const imtbase::ICollectionInfo::Id& productId : productIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_productCollectionCompPtr->GetObjectData(productId, dataPtr)){
-			const imtlic::IProductLicensingInfo* productPtr = dynamic_cast<const imtlic::IProductLicensingInfo*>(dataPtr.GetPtr());
-			if (productPtr != nullptr){
-				istd::TUniqueInterfacePtr<imtlic::ILicenseDefinition> licenseInfoPtr = productPtr->GetLicenseInfo(licenseId);
-				if (licenseInfoPtr.IsValid()){
-					istd::TUniqueInterfacePtr<imtlic::ILicenseDefinition> retVal;
+	istd::TUniqueInterfacePtr<imtlic::ILicenseDefinition> retVal;
+	imtauth::CollectionSelection::ReadObjects(
+				*m_productCollectionCompPtr,
+				imtauth::CollectionSelection::FilterExpression(),
+				[&](const QByteArray& /*productId*/, const imtbase::IObjectCollection::DataPtr& dataPtr){
+					const imtlic::IProductLicensingInfo* productPtr = dynamic_cast<const imtlic::IProductLicensingInfo*>(dataPtr.GetPtr());
+					if (productPtr != nullptr && !retVal.IsValid()){
+						istd::TUniqueInterfacePtr<imtlic::ILicenseDefinition> licenseInfoPtr = productPtr->GetLicenseInfo(licenseId);
+						if (licenseInfoPtr.IsValid()){
+							retVal.MoveCastedPtr(licenseInfoPtr->CloneMe());
+						}
+					}
 
-					retVal.MoveCastedPtr(licenseInfoPtr->CloneMe());
+					return true;
+				});
 
-					return retVal;
-				}
-			}
-		}
-	}
-
-	return nullptr;
+	return retVal;
 }
 
 

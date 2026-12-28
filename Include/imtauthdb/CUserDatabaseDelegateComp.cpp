@@ -359,7 +359,9 @@ bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
 		return false;
 	}
 
-	EnsureLoginIndex();
+	// A sign-in also asks for the exact login (UserIdentifiers::FindUsersByLogin), an LDAP sign-in for the SID as well
+	EnsureDocumentFieldIndex(QStringLiteral("Id"), QStringLiteral("_DocumentLogin"));
+	EnsureDocumentFieldIndex(QStringLiteral("Sid"), QStringLiteral("_DocumentSid"));
 	EnsureNameIndex();
 
 	// The creator lookup of the organization filter reads the bindings table
@@ -499,27 +501,26 @@ QString CUserDatabaseDelegateComp::OnOwnTable(const QString& statement) const
 }
 
 
-void CUserDatabaseDelegateComp::EnsureLoginIndex() const
+void CUserDatabaseDelegateComp::EnsureDocumentFieldIndex(const QString& fieldName, const QString& indexSuffix) const
 {
-	// A sign-in also asks for the exact login (UserIdentifiers::FindUsersByLogin): without the index every user is read
-	const QString loginExpression = CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("Id"));
-	if (loginExpression.isEmpty()){
+	const QString fieldExpression = CreateJsonExtractSql(QStringLiteral("Document"), fieldName);
+	if (fieldExpression.isEmpty()){
 		return;
 	}
 
 	// SQLite names an index with the schema and its table without it; PostgreSQL creates the index in the table's schema
 	const QString tableName = QString::fromUtf8(GetTableName());
 	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
-	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_DocumentLogin"));
+	const QString indexName = imtdb::QuoteIdentifier(tableName + indexSuffix);
 	const QString statement = IsSqliteDriver()
-				? QStringLiteral("CREATE INDEX IF NOT EXISTS %1%2 ON %3 ((%4))").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), loginExpression)
-				: OnOwnTable(QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), loginExpression));
+				? QStringLiteral("CREATE INDEX IF NOT EXISTS %1%2 ON %3 ((%4))").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), fieldExpression)
+				: OnOwnTable(QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), fieldExpression));
 
-	// Without it the sign-in is slower, not wrong: the table is still usable
+	// Without it the selections are slower, not wrong: the table is still usable
 	QSqlError error;
 	m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
 	if (error.type() != QSqlError::NoError){
-		SendWarningMessage(0, QStringLiteral("Cannot index the logins of the table '%1': %2").arg(tableName, error.text()));
+		SendWarningMessage(0, QStringLiteral("Cannot index the field '%1' of the table '%2': %3").arg(fieldName, tableName, error.text()));
 	}
 }
 

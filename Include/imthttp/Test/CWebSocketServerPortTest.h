@@ -31,6 +31,17 @@ private slots:
 	void ConnectionThreadsStopWhenComponentIsDestroyedTest();
 	void UnchangedSslSettingsKeepConnectionsOfNotListeningServerTest();
 	void SubscriptionsAreReleasedWhenComponentIsDestroyedTest();
+
+	// The address of a client
+	void ClientIdOfConnectedClientIsNotTakenTest();
+	void RequestIdDoesNotTakeClientIdTest();
+	void ClientIdIsFreeAfterDisconnectionTest();
+	void ConnectionHasOneClientIdTest();
+
+	// The address of a response
+	void SameRequestIdOfTwoClientsIsAnsweredToEachTest();
+	void RequestIdOfConnectedClientIsNotTakenTest();
+	void LateResponseDoesNotReachNextClientTest();
 };
 
 

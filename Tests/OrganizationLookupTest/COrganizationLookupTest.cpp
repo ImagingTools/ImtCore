@@ -1421,6 +1421,33 @@ void COrganizationLookupTest::testOwnedOrCreated_ReportsAFailedRead()
 }
 
 
+void COrganizationLookupTest::testExpiredVerifications_AreRemovedTogether()
+{
+	CVerificationFixture fixture;
+
+	for (int i = 0; i < 40; ++i){
+		const QByteArray userId = NewId();
+
+		imtauth::CIdentifiableUserVerificationInfo verification;
+		verification.SetObjectUuid(userId);
+		verification.SetUserId(userId);
+		verification.SetVerificationCode("123456");
+		verification.SetExpirationDate(QDateTime::currentDateTime().addSecs(-60));
+		QCOMPARE(fixture.Collection().AddObject("UserVerification", verification, userId), userId);
+	}
+
+	// The first code starts the check of the expired ones
+	const QByteArray userId = NewId();
+	const int removalCount = fixture.Collection().GetRemovalCount();
+	const QByteArray code = fixture.Generate(userId);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.Collection().GetElementIds(), imtbase::ICollectionInfo::Ids({userId}), 5000);
+
+	// One removal of the previous code of the user, one of all the expired codes
+	QCOMPARE(fixture.Collection().GetRemovalCount() - removalCount, 2);
+	QVERIFY(fixture.Controller().VerifyUser(userId, code));
+}
+
+
 void COrganizationLookupTest::testRemoveVerificationData_UnreadableCodeIsRemovedAnyway()
 {
 	CVerificationFixture fixture;

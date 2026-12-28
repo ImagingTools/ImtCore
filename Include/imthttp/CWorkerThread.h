@@ -42,7 +42,7 @@ public:
 		doing that from CWorkerThread logs the one-shot affinity warning.
 	*/
 	void SetServlet(IRequestServletPtr&& servletPtr);
-	bool SendResponse(const QByteArray& requestId, ConstResponsePtr& response);
+	bool SendResponse(const IRequest& request, ConstResponsePtr& response);
 
 	/**
 		Post \a requestPtr to this worker's CWorker on the worker thread. Uses a

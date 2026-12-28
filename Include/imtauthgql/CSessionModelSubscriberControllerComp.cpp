@@ -63,7 +63,7 @@ void CSessionModelSubscriberControllerComp::OnSessionModelChanged(const istd::IC
 
 				imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imthttp::IProtocolEngine::SC_OK, body, responseTypeId).PopInterfacePtr());
 				if (responsePtr.IsValid()){
-					m_requestManagerCompPtr->SendResponse(networkRequest->GetRequestId(), responsePtr);
+					m_requestManagerCompPtr->SendResponseToRequest(*networkRequest, responsePtr);
 				}
 			}
 		}

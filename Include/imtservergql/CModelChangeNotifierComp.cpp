@@ -57,7 +57,7 @@ void CModelChangeNotifierComp::OnUpdate(const istd::IChangeable::ChangeSet& /*ch
 
 				imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imthttp::IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
 				if (responsePtr.IsValid()){
-					m_requestManagerCompPtr->SendResponse(networkRequest->GetRequestId(), responsePtr);
+					m_requestManagerCompPtr->SendResponseToRequest(*networkRequest, responsePtr);
 				}
 			}
 		}

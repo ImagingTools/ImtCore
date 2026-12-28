@@ -1,16 +1,30 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #pragma once
 
+
+// Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QSet>
+
+// ACF includes
+#include <istd/TInterfacePtr.h>
 #include <iprm/CParamsSet.h>
+
+// ImtCore includes
+#include <imtbase/IObjectCollection.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtcol/CObjectIdFilter.h>
 
 
-namespace imtauthgql
+namespace imtcol
 {
 
 
-// The repository may ignore an ID filter. Never deserialize a row outside the requested IDs.
+/**
+	Read the objects of the element IDs (as GetElementIds() returns them) in portions, each with one query of an SQL collection.
+	An object that is missing in the result was not found or could not be read. The repository may ignore an ID filter: a row outside
+	the requested IDs is never deserialized.
+*/
 inline QHash<QByteArray, imtbase::IObjectCollection::DataPtr> ReadObjectsById(
 			const imtbase::IObjectCollection& collection,
 			const QByteArrayList& ids)
@@ -60,4 +74,4 @@ inline QHash<QByteArray, imtbase::IObjectCollection::DataPtr> ReadObjectsById(
 }
 
 
-} // namespace imtauthgql
+} // namespace imtcol

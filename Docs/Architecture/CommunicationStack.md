@@ -49,6 +49,23 @@ processes the requests asks for the pattern instead of the type of the protocol.
 | `PP_PUBLISH_SUBSCRIBE` | Messages go to the subscribers of a topic | none yet, for example MQTT |
 | `PP_DATAGRAM` | Independent messages without a connection | none yet |
 
+## Client ID of a WebSocket connection
+
+A client names its ID in the `clientid` field of `connection_init`. `IResponseDispatcher::SendRequest` sends the requests of the server to the connection that has the ID; the responses are sent by the request (see below). The two kinds of IDs are kept apart.
+
+- A connection has one client ID.
+- The ID of a connected client stays with its connection. Another connection that names it goes on without it, a warning is logged and the first one is pinged.
+- A connection that does not answer the ping within 30 seconds is aborted.
+- When the ID becomes free, the connections that were refused it are closed: their clients connect again and name it again.
+
+## Responses to WebSocket clients
+
+The client chooses the ID of a request, so two connections can use the same one.
+
+- `IResponseDispatcher::SendResponseToRequest` sends the response to the connection of the request. Use it whenever the request is known.
+- `IResponseDispatcher::SendResponse` knows only the ID of the request. If several connections use the ID, the response goes to the one that used it first; that one is pinged when another connection names the ID, so a lost connection is aborted within 30 seconds.
+- A connection has its own ID, a new one for each socket. A late response to a closed connection is dropped.
+
 ## Migration of dependent projects
 
 There are no aliases for the old names. The IDs of the interfaces in the `.acc` files are the C++ names, so they

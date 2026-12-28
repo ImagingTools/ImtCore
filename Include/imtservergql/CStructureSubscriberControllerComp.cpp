@@ -55,7 +55,7 @@ void CStructureSubscriberControllerComp::OnUpdate(const istd::IChangeable::Chang
 
 			imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 			if (responsePtr.IsValid()){
-				m_requestManagerCompPtr->SendResponse(networkRequest->GetRequestId(), responsePtr);
+				m_requestManagerCompPtr->SendResponseToRequest(*networkRequest, responsePtr);
 			}
 			}
 		}

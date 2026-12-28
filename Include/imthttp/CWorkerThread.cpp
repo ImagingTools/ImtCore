@@ -53,13 +53,13 @@ void CWorkerThread::SetRequestPtr(const IRequest* requestPtr)
 }
 
 
-bool CWorkerThread::SendResponse(const QByteArray& requestId, ConstResponsePtr& response)
+bool CWorkerThread::SendResponse(const IRequest& request, ConstResponsePtr& response)
 {
 	if (m_workerManager == nullptr){
 		return false;
 	}
 
-	return m_workerManager->SendResponse(requestId, response);
+	return m_workerManager->SendResponse(request, response);
 }
 
 
@@ -133,7 +133,7 @@ void CWorkerThread::RejectRequest(const IRequest* requestPtr, const QByteArray& 
 	if (requestPtr != nullptr){
 		ConstResponsePtr responsePtr = CWorker::CreateInternalErrorResponse(*requestPtr);
 		if (responsePtr.IsValid()){
-			SendResponse(requestPtr->GetRequestId(), responsePtr);
+			SendResponse(*requestPtr, responsePtr);
 		}
 	}
 

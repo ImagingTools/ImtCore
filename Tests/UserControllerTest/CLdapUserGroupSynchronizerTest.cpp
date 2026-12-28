@@ -126,8 +126,20 @@ public:
 	QSet<QByteArray> m_loadFailingIds;
 	QSet<QByteArray> m_writeFailingIds;
 	bool m_isListReadFailing = false;
+	mutable int m_iteratorCount = 0;
 
 	// reimplemented (imtbase::IObjectCollection)
+	virtual imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId = QByteArray(),
+				int offset = 0,
+				int count = -1,
+				const iprm::IParamsSet* selectionParamsPtr = nullptr) const override
+	{
+		++m_iteratorCount;
+
+		return imtbase::CObjectCollectionBase::CreateObjectCollectionIterator(objectId, offset, count, selectionParamsPtr);
+	}
+
 	virtual bool SetObjectData(
 				const Id& objectId,
 				const istd::IChangeable& object,
@@ -1061,6 +1073,50 @@ void CLdapUserGroupSynchronizerTest::testSynchronize_RejectsInvalidUserSnapshot(
 	synchronizer->InitComponent();
 	QVERIFY(!synchronizer->SynchronizeGroups(ldapGroups, &ldapUsers));
 	QVERIFY(synchronizer->SynchronizeGroups(ldapGroups));
+}
+
+
+void CLdapUserGroupSynchronizerTest::testSynchronize_ReadsUsersInPortions()
+{
+	CFixture fixture;
+	for (int i = 0; i < 130; ++i){
+		fixture.AddInternalUser("user" + QByteArray::number(i));
+	}
+	const QByteArray memberId = fixture.AddInternalUser("member", "S-1-5-21-100");
+
+	imtauth::CLdapUserGroupSynchronizerComp::LdapGroups ldapGroups;
+	ldapGroups << MakeLdapGroup("S-1-5-21-1", "Root");
+	imtauth::CLdapUserGroupSynchronizerComp::LdapUsers ldapUsers;
+	ldapUsers << MakeLdapUser("S-1-5-21-100", "member", {"S-1-5-21-1"});
+
+	fixture.users->m_iteratorCount = 0;
+	QVERIFY(fixture.synchronizer->SynchronizeGroups(ldapGroups, &ldapUsers));
+
+	// 131 users: two queries, not one for each user
+	QCOMPARE(fixture.users->m_iteratorCount, 2);
+
+	const imtauth::IUserInfo* memberPtr = fixture.GetUser(memberId);
+	QVERIFY(memberPtr != nullptr);
+	QCOMPARE(memberPtr->GetGroups(), QByteArrayList({imtauth::CLdapUserGroupSynchronizerComp::GetGroupObjectId("S-1-5-21-1")}));
+}
+
+
+void CLdapUserGroupSynchronizerTest::testSynchronize_UnreadUserChangesNothing()
+{
+	CFixture fixture;
+	fixture.AddInternalUser("member", "S-1-5-21-100");
+	const QByteArray unreadUserId = fixture.AddInternalUser("unread");
+
+	imtauth::CLdapUserGroupSynchronizerComp::LdapGroups ldapGroups;
+	ldapGroups << MakeLdapGroup("S-1-5-21-1", "Root");
+	imtauth::CLdapUserGroupSynchronizerComp::LdapUsers ldapUsers;
+	ldapUsers << MakeLdapUser("S-1-5-21-100", "member", {"S-1-5-21-1"});
+
+	fixture.users->m_loadFailingIds.insert(unreadUserId);
+	QVERIFY(!fixture.synchronizer->SynchronizeGroups(ldapGroups, &ldapUsers));
+
+	QVERIFY(fixture.groups->GetElementIds().isEmpty());
+	QCOMPARE(fixture.users->GetElementIds().size(), 2);
 }
 
 

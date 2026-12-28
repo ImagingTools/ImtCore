@@ -851,7 +851,7 @@ void CWebSocketServletComp::DropTokenSubscriptionLocked(const TokenSubscription&
 	if (m_requestManagerCompPtr.IsValid()){
 		imthttp::ConstResponsePtr responsePtr = CreateErrorResponse(QStringLiteral("Forbidden: %1").arg(reason).toUtf8(), *subscription.requestPtr, false, reasonCode);
 		if (responsePtr.IsValid()){
-			m_requestManagerCompPtr->SendResponse(subscription.requestPtr->GetRequestId(), responsePtr);
+			m_requestManagerCompPtr->SendResponseToRequest(*subscription.requestPtr, responsePtr);
 		}
 	}
 }

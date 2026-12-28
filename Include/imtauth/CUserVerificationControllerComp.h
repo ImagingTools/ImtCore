@@ -55,6 +55,8 @@ private:
 	bool RemoveVerification(const QByteArray& userId) const;
 	/// Drops the events older than the limit window. The caller holds m_lifecycleMutex.
 	void PruneLimitEvents(qint64 nowMs) const;
+	/// Removes the expired codes. Returns false if there were no codes, a failed read returns true: the check must go on.
+	bool RemoveExpiredVerifications() const;
 
 	class CheckExpiredVerificationDataThread: public QThread
 	{

@@ -42,6 +42,8 @@ private slots:
 	void testSynchronize_CreatesUnknownUsers();
 	void testSynchronize_UpdatesMembers();
 	void testSynchronize_RejectsInvalidUserSnapshot();
+	void testSynchronize_ReadsUsersInPortions();
+	void testSynchronize_UnreadUserChangesNothing();
 	void testIsMatchingName();
 	void testGetSearchPath();
 	void testGetDomainSearchPath();

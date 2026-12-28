@@ -250,7 +250,7 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 		return false;
 	}
 
-	bool retVal = m_requestManagerCompPtr->SendResponse(networkRequest.GetRequestId(), responsePtr);
+	bool retVal = m_requestManagerCompPtr->SendResponseToRequest(networkRequest, responsePtr);
 	if (!retVal){
 		QString message = QStringLiteral("Unable to send response to subscriber. Data: '%1'").arg(data);
 		SendErrorMessage(0, message, "CGqlPublisherCompBase");

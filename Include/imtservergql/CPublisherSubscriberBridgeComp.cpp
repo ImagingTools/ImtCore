@@ -228,7 +228,7 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 							body,
 							QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
 				if (responsePtr.IsValid()){
-					m_requestManagerCompPtr->SendResponse(networkRequestPtr->GetRequestId(), responsePtr);
+					m_requestManagerCompPtr->SendResponseToRequest(*networkRequestPtr, responsePtr);
 				}
 			}
 
