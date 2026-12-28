@@ -419,8 +419,10 @@ window.addEventListener('load', () => {
     ${iconTheme ? 'JQ.iconTheme = ' + JSON.stringify(iconTheme) : ''}
     // a top-level Window made later (createObject(null)) is shown in it too
     JQ.types.Window.$pageContent = content
+    const test = JQ.publishTestApi(content)
     const root = JQ.create(() => new (${entryFile.typeRef.ref}$())(content))
     window.__root = root
+    test.markStarted()
 })`
     // Qt.createQmlObject compiles QML in the browser: the compiler joins the bundle only when an application uses it
     let usesQmlCompiler = [...files.values()].some(file => file.createsQmlObjects)

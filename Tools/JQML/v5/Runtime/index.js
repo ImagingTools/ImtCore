@@ -551,6 +551,8 @@ const JQ = {
     // the translation catalogs the compiler embeds into a bundle (compiler/translations.js)
     addTranslations: Translations.addEmbedded,
     textLayout: require('./QtQuick/TextLayout'),
+    // window.qmlTest, the API of the tests: the start-up code of a bundle publishes it (compiler/index.js)
+    publishTestApi: (root) => require('./QmlTest/TestApi').publish(root, JQ.types),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }
 

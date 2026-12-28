@@ -125,7 +125,7 @@ async function waitForNetworkIdle(page, options = {}) {
 }
 
 /**
- * One quiet pass on JQML v4, where nothing mutates a DOM: the application says itself when it is idle (no frame
+ * One quiet pass on JQML v4 (nothing mutates a DOM there) and v5: the application says itself when it is idle (no frame
  * wanted, no animation, picture or request in progress). It is asked again after `quietMs`, so a view that arrives
  * in chunks is not caught in the gap between two of them. Resolves after `timeout` regardless.
  */
@@ -203,7 +203,7 @@ async function waitForStable(page, options = {}) {
   trackNetwork(page);
 
   try {
-    // The backend decides what "quiet" means (DOM mutations or the idle state of JQML v4); one look, no waiting.
+    // The backend decides what "quiet" means (DOM mutations or the idle state of JQML v4 and v5); one look, no waiting.
     await detectBackend(page);
     for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
       await domQuietOnce(page, quietMs, Math.max(0, deadline - Date.now()));

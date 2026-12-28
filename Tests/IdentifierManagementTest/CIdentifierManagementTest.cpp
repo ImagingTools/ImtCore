@@ -623,7 +623,7 @@ void CIdentifierManagementTest::testKeyColumn()
 			QSqlQuery query = engine.ExecSqlQuery(QStringLiteral(R"(SELECT "Id" FROM "KeyColumnTestUsers" WHERE "LoginKey" = '%1' ORDER BY "Id")").arg(key).toUtf8());
 			QStringList rowIds;
 			while (query.next()){
-				rowIds << query.value(0).toString();
+				rowIds << imtdb::VariantToByteArray(query.value(0));
 			}
 
 			return rowIds;
