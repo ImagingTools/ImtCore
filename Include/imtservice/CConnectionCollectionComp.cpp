@@ -29,7 +29,13 @@ void CopyServerConnectionInterface(imtcom::IServerConnectionInterface& target, c
 	target.SetConnectionFlags(source.GetConnectionFlags());
 
 	const imtcom::IServerConnectionInterface::ProtocolTypes protocols = source.GetSupportedProtocols();
+	const imtcom::IServerConnectionInterface::ProtocolTypes targetProtocols = target.GetSupportedProtocols();
 	for (imtcom::IServerConnectionInterface::ProtocolType protocol : protocols){
+		// e.g. ZMQ interfaces register only HTTP; SetPort() asserts on unregistered protocols
+		if (!targetProtocols.contains(protocol)){
+			continue;
+		}
+
 		target.SetPort(protocol, source.GetPort(protocol));
 		target.SetPath(protocol, source.GetPath(protocol));
 	}
