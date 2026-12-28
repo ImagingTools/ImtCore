@@ -59,17 +59,15 @@ ConstResponsePtr CWorkerManagerComp::ProcessRequest(const IRequest& request, con
 
 	ConstResponsePtr retVal;
 
-	m_requestList << &request;
+	m_requestList.append({&request, subCommandId});
 
 	for (CWorkerThread* workerPtr: m_workerList){
 		if (workerPtr->GetStatus() == CWorkerThread::ST_CLOSE){
-			const IRequest* requestPtr = m_requestList.at(0);
-
-			m_requestList.removeAt(0);
+			const QueuedRequest queuedRequest = m_requestList.takeFirst();
 
 			workerPtr->SetStatus(CWorkerThread::ST_PROCESS);
 
-			workerPtr->PostRequest(requestPtr, subCommandId);
+			workerPtr->PostRequest(queuedRequest.requestPtr, queuedRequest.subCommandId);
 
 			return retVal;
 		}
@@ -80,15 +78,14 @@ ConstResponsePtr CWorkerManagerComp::ProcessRequest(const IRequest& request, con
 		// (defensive); no-op when already initialized on main.
 		imtcom::CRequestSender::InitializeNetworkBackend();
 
-		CWorkerThread* workerPtr = new CWorkerThread(this, subCommandId);
+		const QueuedRequest queuedRequest = m_requestList.takeFirst();
+		const IRequest* requestPtr = queuedRequest.requestPtr;
+
+		CWorkerThread* workerPtr = new CWorkerThread(this, queuedRequest.subCommandId);
 		// The worker notifies completion by calling OnFinish via a queued lambda
 		// (CWorkerThread::NotifyFinished) - no FinishProcess signal / raw-pointer
 		// queued metatype involved.
 		m_workerList.append(workerPtr);
-
-		// Pop request from the queue:
-		const IRequest* requestPtr = m_requestList.at(0);
-		m_requestList.removeAt(0);
 
 		// Create servlet on THIS (manager/app) thread — not inside CWorkerThread::run().
 		IRequestServletPtr servletPtr = CreateServlet();
@@ -123,7 +120,7 @@ bool CWorkerManagerComp::IsCommandSupported(const QByteArray& /*commandId*/) con
 }
 
 
-void CWorkerManagerComp::OnFinish(const IRequest* request, const QByteArray& subCommandId)
+void CWorkerManagerComp::OnFinish(const IRequest* request)
 {
 	QMutexLocker loc(&m_requestListMutex);
 
@@ -135,11 +132,10 @@ void CWorkerManagerComp::OnFinish(const IRequest* request, const QByteArray& sub
 
 	for (CWorkerThread* workerPtr : m_workerList){
 		if (workerPtr->GetStatus() == CWorkerThread::ST_CLOSE){
-			const IRequest* requestPtr = m_requestList.at(0);
-			m_requestList.removeAt(0);
+			const QueuedRequest queuedRequest = m_requestList.takeFirst();
 
 			workerPtr->SetStatus(CWorkerThread::ST_PROCESS);
-			workerPtr->PostRequest(requestPtr, subCommandId);
+			workerPtr->PostRequest(queuedRequest.requestPtr, queuedRequest.subCommandId);
 
 			return;
 		}
@@ -151,11 +147,16 @@ void CWorkerManagerComp::AboutToQuit()
 {
 	for (CWorkerThread* workerPtr : m_workerList){
 		workerPtr->quit();
+	}
+
+	for (CWorkerThread* workerPtr : m_workerList){
 		workerPtr->wait(1000);
 		workerPtr->deleteLater();
 	}
 
-	qDeleteAll(m_requestList);
+	for (const QueuedRequest& queuedRequest : std::as_const(m_requestList)){
+		delete queuedRequest.requestPtr;
+	}
 	m_requestList.clear();
 }
 

@@ -2,16 +2,23 @@
 #include <imtdb/CDatabaseEngineComp.h>
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDataStream>
+#include <QtCore/QDateTime>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlDriver>
 
 // ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
 #include <imtdb/imtdb.h>
 
 
@@ -19,8 +26,19 @@ namespace imtdb
 {
 
 
-// The connection can be shared by several engine components on the same thread.
-constexpr char s_transactionActive[] = "imtdbTransactionActive";
+// The connection can be shared by several engine components on the same thread, so the state of the transaction belongs to the connection.
+constexpr const char* s_transactionActive = CDatabaseConnectionPool::s_transactionProperty;
+
+// A message about the exhausted connections is written once in this time
+constexpr qint64 s_exhaustedMessageIntervalMs = 10000;
+
+constexpr int s_idleConnectionsCheckIntervalMs = 10000;
+
+// The settings can be changed again while a connection is opened
+constexpr int s_maxOpenAttempts = 3;
+
+// The engine whose changed database is checked by the current thread: it uses the new database there, whatever its work has begun with
+static thread_local const CDatabaseEngineComp* s_checkedEnginePtr = nullptr;
 
 
 // public methods
@@ -52,6 +70,12 @@ bool CDatabaseEngineComp::BeginTransaction() const
 
 bool CDatabaseEngineComp::FinishTransaction() const
 {
+	if (IsTransactionLost()){
+		GetThreadPool()->Discard();
+
+		return false;
+	}
+
 	if (!EnsureDatabaseConnected()){
 		return false;
 	}
@@ -71,13 +95,38 @@ bool CDatabaseEngineComp::FinishTransaction() const
 
 bool CDatabaseEngineComp::CancelTransaction() const
 {
+	if (IsTransactionLost()){
+		// The server has rolled it back
+		GetThreadPool()->Discard();
+
+		return true;
+	}
+
 	if (!EnsureDatabaseConnected()){
 		return false;
 	}
 
-	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
-	const bool isRolledBack = database.rollback();
-	database.driver()->setProperty(s_transactionActive, false);
+	// Taken before the rollback: after a change of the settings only the transaction holds a thread at the previous database
+	const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetThreadPool();
+
+	bool isRolledBack = false;
+	bool isStateKnown = true;
+	{
+		QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
+		const bool wasActive = database.driver()->property(s_transactionActive).toBool();
+
+		isRolledBack = database.rollback();
+		database.driver()->setProperty(s_transactionActive, false);
+
+		// SQLite also refuses a rollback without a transaction, a database server only when something is wrong with the connection
+		const bool isSqlite = GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+		isStateKnown = isRolledBack || (isSqlite && !wasActive);
+	}
+
+	// The transaction can still be open there: neither this work nor the next thread may use such a connection
+	if (!isStateKnown){
+		poolPtr->Discard();
+	}
 
 	return isRolledBack;
 }
@@ -346,23 +395,31 @@ void CDatabaseEngineComp::DrectBindValueUpdateDefault(QByteArray* string, const 
 
 bool CDatabaseEngineComp::OpenDatabase() const
 {
-	bool retVal = false;
+	for (int attempt = 0; attempt < s_maxOpenAttempts; ++attempt){
+		if (!AcquireConnection()){
+			return false;
+		}
 
-	QSqlDatabase databaseConnection = QSqlDatabase::database(GetConnectionName());
-	if (databaseConnection.isOpen()){
-		databaseConnection.close();
+		// A connection is opened with the settings of now, so it must be of the pool of these settings: in another one the next thread
+		// would get a connection to a wrong database
+		const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetThreadPool();
+		if (poolPtr == GetConnectionPool(true)){
+			bool isOpened = false;
+			{
+				QSqlDatabase databaseConnection = InitDatabase(*m_dbTypeAttrPtr);
+
+				isOpened = databaseConnection.open() && ConfigureConnection(databaseConnection);
+			}
+
+			if (poolPtr == GetConnectionPool(true)){
+				return isOpened;
+			}
+		}
+
+		poolPtr->Discard();
 	}
 
-	QByteArray databaseDriverTypeId = *m_dbTypeAttrPtr;
-
-	databaseConnection = InitDatabase(databaseDriverTypeId);
-
-	retVal = databaseConnection.open();
-	if (retVal){
-		retVal = ConfigureConnection(databaseConnection);
-	}
-
-	return retVal;
+	return false;
 }
 
 
@@ -480,7 +537,26 @@ void CDatabaseEngineComp::OnDatabaseAccessChanged(
 		const istd::IChangeable::ChangeSet& /*changeSet*/,
 		const imtdb::IDatabaseLoginSettings* databaseAccessSettingsPtr)
 {
-	EnsureDatabaseCreated();
+	const std::shared_ptr<CDatabaseConnectionPool> previousPoolPtr = GetThreadPool();
+	const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetConnectionPool(true);
+
+	// The connection to the previous database is not needed any more, only an open transaction is finished there
+	const bool isTransactionKept = (previousPoolPtr != nullptr) && (previousPoolPtr != poolPtr) && HasTransaction(*previousPoolPtr);
+	if ((previousPoolPtr != nullptr) && (previousPoolPtr != poolPtr) && !isTransactionKept){
+		previousPoolPtr->Release();
+	}
+
+	// The connection is opened anew for the check, a transaction would be lost with it: then the database is the same as before
+	if (!HasTransaction(*poolPtr)){
+		const bool hadConnection = !poolPtr->GetConnectionName().isEmpty();
+		const QScopedValueRollback<const CDatabaseEngineComp*> checkedEngine(s_checkedEnginePtr, this);
+
+		EnsureDatabaseCreated();
+
+		if (isTransactionKept && !hadConnection){
+			poolPtr->Release();
+		}
+	}
 
 	Q_ASSERT(databaseAccessSettingsPtr != nullptr);
 	if (databaseAccessSettingsPtr != nullptr){
@@ -491,7 +567,14 @@ void CDatabaseEngineComp::OnDatabaseAccessChanged(
 
 QSqlDatabase CDatabaseEngineComp::InitDatabase(const QByteArray& databaseDriverTypeId) const
 {
-	QSqlDatabase databaseConnection = QSqlDatabase::addDatabase(databaseDriverTypeId, GetConnectionName());
+	const QString connectionName = GetConnectionName();
+	Q_ASSERT(!connectionName.isEmpty());
+
+	if (QSqlDatabase::contains(connectionName)){
+		QSqlDatabase::removeDatabase(connectionName);
+	}
+
+	QSqlDatabase databaseConnection = QSqlDatabase::addDatabase(databaseDriverTypeId, connectionName);
 
 	databaseConnection.setConnectOptions(GetConnectionOptionsString(databaseDriverTypeId));
 
@@ -518,9 +601,21 @@ QSqlDatabase CDatabaseEngineComp::InitDatabase(const QByteArray& databaseDriverT
 
 void CDatabaseEngineComp::OnComponentCreated()
 {
-	m_shuttingDown = false;
-
 	BaseClass::OnComponentCreated();
+
+	// The connection of the migrations is given back
+	imtbase::CThreadWorkScope workScope;
+
+	const QCoreApplication* applicationPtr = QCoreApplication::instance();
+	if ((applicationPtr != nullptr) && (applicationPtr->thread() == QThread::currentThread()) && (thread() == QThread::currentThread())){
+		connect(&m_idleConnectionsTimer, &QTimer::timeout, this, [this](){
+			const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetConnectionPool(false);
+			if (poolPtr != nullptr){
+				poolPtr->CloseExpired();
+			}
+		});
+		m_idleConnectionsTimer.start(s_idleConnectionsCheckIntervalMs);
+	}
 
 	if (m_databaseAccessSettingsCompPtr.IsValid()){
 		m_databaseAccessObserver.RegisterObject(m_databaseAccessSettingsCompPtr.GetPtr(), &CDatabaseEngineComp::OnDatabaseAccessChanged);
@@ -533,9 +628,24 @@ void CDatabaseEngineComp::OnComponentCreated()
 
 void CDatabaseEngineComp::OnComponentDestroyed()
 {
-	m_shuttingDown = true;
+	m_idleConnectionsTimer.stop();
 
 	m_databaseAccessObserver.UnregisterAllObjects();
+
+	std::shared_ptr<CDatabaseConnectionPool> poolPtr;
+	{
+		std::lock_guard lock(m_connectionPoolMutex);
+
+		poolPtr = std::move(m_connectionPoolPtr);
+		m_connectionPoolPtr.reset();
+		m_replacedPools.clear();
+		m_connectionPoolKey.clear();
+	}
+
+	// The free connections are closed with the last engine of the database. Without the application the drivers of Qt are gone
+	if ((poolPtr != nullptr) && (QCoreApplication::instance() != nullptr) && !HasTransaction(*poolPtr)){
+		poolPtr->Release();
+	}
 
 	BaseClass::OnComponentDestroyed();
 }
@@ -569,44 +679,244 @@ bool CDatabaseEngineComp::ConfigureConnection(QSqlDatabase& databaseConnection) 
 
 bool CDatabaseEngineComp::EnsureDatabaseConnected(QSqlError* sqlError) const
 {
-	QString databaseConnectionName = GetConnectionName();
-	QSqlDatabase databaseConnection = QSqlDatabase::database(databaseConnectionName);
+	QSqlError connectionError;
 
-	{
-		std::lock_guard lock(m_connectedThreadsMutex);
-		QThread* threadPtr = QThread::currentThread();
-		quintptr threadId = reinterpret_cast<quintptr>(QThread::currentThreadId());
-
-		if (m_connectedThreads.count(threadId) == 0) {
-			connect(threadPtr, &QThread::finished, this, &CDatabaseEngineComp::OnThreadFinished, Qt::DirectConnection);
-			m_connectedThreads.insert(threadId);
-		}
-	}
-
-	bool isOpened = databaseConnection.isOpen();
+	bool isOpened = AcquireConnection();
 	if (!isOpened){
-		databaseConnection.close();
+		connectionError = QSqlError(QString(), QStringLiteral("No connection to the database '%1' has become free in time").arg(GetDatabaseName()), QSqlError::ConnectionError);
+	}
+	else if (IsTransactionLost()){
+		// The next statements of the transaction would be executed without it
+		isOpened = false;
+		connectionError = QSqlError(QString(), QStringLiteral("The connection to the database '%1' was lost during a transaction").arg(GetDatabaseName()), QSqlError::ConnectionError);
 
-		isOpened = OpenDatabase();
+		SendErrorMessage(0, connectionError.text(), __FILE__);
+	}
+	else{
+		const QString connectionName = GetConnectionName();
+
+		isOpened = QSqlDatabase::database(connectionName, false).isOpen();
 		if (!isOpened){
-			qCritical() << __FILE__ << __LINE__
-						<< "\n\t| Unable to open database"
-						<< "\n\t| Error: " << databaseConnection.lastError().text();
+			isOpened = OpenDatabase();
+		}
 
-			SendErrorMessage(0, QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), __FILE__);
+		// The object of the connection (and after a change of the settings its name) is another one after it was opened: the reason of a
+		// failure is in the new one
+		connectionError = QSqlDatabase::database(GetConnectionName(), false).lastError();
+
+		if (!isOpened){
+			if (connectionError.type() == QSqlError::NoError){
+				connectionError = QSqlError(QString(), QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), QSqlError::ConnectionError);
+			}
+
+			const CDatabaseConnectionPool::State state = GetConnectionState();
+
+			SendErrorMessage(
+						0,
+						QStringLiteral("Database '%1' could not be connected: %2. The server has %3 connections of this database, %4 of them are free")
+									.arg(GetDatabaseName(), connectionError.text())
+									.arg(state.connectionCount - 1)
+									.arg(state.freeCount),
+						__FILE__);
+
+			// Its place is free for another thread, the next query of this one tries it again
+			GetThreadPool()->Discard();
 		}
 	}
 
-	if(sqlError != nullptr){
-		*sqlError = databaseConnection.lastError();
-
-		// The caller must see that the connection is not available, the reason is in the log
-		if (!isOpened && (sqlError->type() == QSqlError::NoError)){
-			*sqlError = QSqlError(QString(), QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), QSqlError::ConnectionError);
-		}
+	if (sqlError != nullptr){
+		*sqlError = connectionError;
 	}
 
 	return isOpened;
+}
+
+
+bool CDatabaseEngineComp::AcquireConnection() const
+{
+	// The connection that the thread has already stays the same during its work, also if the settings are changed meanwhile
+	std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetThreadPool();
+	if ((poolPtr != nullptr) && !poolPtr->GetConnectionName().isEmpty()){
+		return true;
+	}
+
+	poolPtr = GetConnectionPool(true);
+
+	bool isNew = false;
+	if (!poolPtr->Acquire(isNew)){
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		qint64 lastTime = m_exhaustedMessageTime;
+		if ((now - lastTime >= s_exhaustedMessageIntervalMs) && m_exhaustedMessageTime.compare_exchange_strong(lastTime, now)){
+			const CDatabaseConnectionPool::Limits limits = poolPtr->GetLimits();
+
+			SendErrorMessage(
+						0,
+						QStringLiteral("All %1 connections to the database '%2' are in use, none has become free in %3 ms. %4 more threads are waiting. The limit is the attribute 'MaxConnections'")
+									.arg(limits.maxConnections)
+									.arg(GetDatabaseName())
+									.arg(limits.waitTimeoutMs)
+									.arg(poolPtr->GetState().waitingThreadCount),
+						__FILE__);
+		}
+
+		return false;
+	}
+
+	if (!isNew){
+		return true;
+	}
+
+	// The settings were changed while the thread got the connection: it begins with the new database
+	if (GetThreadPool() != poolPtr){
+		poolPtr->Release();
+
+		return AcquireConnection();
+	}
+
+	if (imtbase::CThreadWorkScope::IsActive()){
+		const QString databaseName = GetDatabaseName();
+
+		// The engine can be destroyed before the end of the work, so it is not used here
+		imtbase::CThreadWorkScope::CallAtEnd([poolPtr, databaseName](){
+			if (!poolPtr->Release()){
+				qCritical() << "A work has ended without finishing its transaction in the database" << databaseName << ", it is rolled back";
+			}
+		});
+
+		return true;
+	}
+
+	// Outside of a work the connection belongs to the thread until it ends. A QThread can be started again, so the function is called once
+	const Qt::HANDLE threadId = QThread::currentThreadId();
+	const QThread* threadPtr = QThread::currentThread();
+	const auto finishedConnectionPtr = std::make_shared<QMetaObject::Connection>();
+	*finishedConnectionPtr = connect(threadPtr, &QThread::finished, [poolPtr, threadId, threadPtr, finishedConnectionPtr](){
+		QObject::disconnect(*finishedConnectionPtr);
+
+		if (QCoreApplication::instance() == nullptr){
+			return;
+		}
+
+		// A thread that is not of Qt has ended already, its end is reported by another thread
+		if (QThread::currentThreadId() == threadId){
+			poolPtr->Release();
+		}
+		else{
+			poolPtr->DiscardThread(threadId, threadPtr);
+		}
+	});
+
+	return true;
+}
+
+
+std::shared_ptr<CDatabaseConnectionPool> CDatabaseEngineComp::GetConnectionPool(bool isUpdated) const
+{
+	if (!isUpdated){
+		std::lock_guard lock(m_connectionPoolMutex);
+
+		return m_connectionPoolPtr;
+	}
+
+	const QByteArray driverId = GetDatabaseDriverId();
+	const bool isFile = driverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+
+	QStringList keyParts;
+	keyParts << QString::fromUtf8(driverId) << GetDatabaseName() << GetConnectionOptionsString(driverId);
+	if (isFile){
+		keyParts << GetDatabasePath();
+	}
+	else{
+		keyParts << GetHostName() << QString::number(GetPort()) << GetUserName();
+	}
+
+	// Another setup makes the connections different
+	const imtdb::IDatabaseConnectionConfigurator* configuratorPtr = m_connectionConfiguratorCompPtr.IsValid() ? m_connectionConfiguratorCompPtr.GetPtr() : nullptr;
+	keyParts << QString::number(reinterpret_cast<quintptr>(configuratorPtr));
+
+	const QString key = keyParts.join(QChar(0x1F));
+
+	std::lock_guard lock(m_connectionPoolMutex);
+
+	if ((m_connectionPoolPtr == nullptr) || (m_connectionPoolKey != key)){
+		CDatabaseConnectionPool::Limits limits;
+		limits.maxConnections = *m_maxConnectionsAttrPtr;
+		limits.idleTimeoutMs = *m_connectionIdleTimeoutAttrPtr;
+		limits.waitTimeoutMs = *m_connectionWaitTimeoutAttrPtr;
+
+		if (m_connectionPoolPtr != nullptr){
+			const std::shared_ptr<CDatabaseConnectionPool> replacedPoolPtr = m_connectionPoolPtr;
+			m_replacedPools.erase(
+						std::remove_if(m_replacedPools.begin(), m_replacedPools.end(), [&replacedPoolPtr](const ReplacedPool& replacedPool){
+							const std::shared_ptr<CDatabaseConnectionPool> otherPoolPtr = replacedPool.poolPtr.lock();
+
+							return (otherPoolPtr == nullptr) || (otherPoolPtr == replacedPoolPtr);
+						}),
+						m_replacedPools.end());
+			m_replacedPools.push_back({replacedPoolPtr, CDatabaseConnectionPool::GetNextNumber()});
+		}
+
+		m_connectionPoolPtr = CDatabaseConnectionPool::GetPool(key, GetDatabaseName(), limits);
+		m_connectionPoolKey = key;
+	}
+
+	return m_connectionPoolPtr;
+}
+
+
+std::shared_ptr<CDatabaseConnectionPool> CDatabaseEngineComp::GetThreadPool() const
+{
+	std::shared_ptr<CDatabaseConnectionPool> retVal;
+	std::vector<ReplacedPool> replacedPools;
+	{
+		std::lock_guard lock(m_connectionPoolMutex);
+
+		retVal = m_connectionPoolPtr;
+		if (s_checkedEnginePtr != this){
+			replacedPools = m_replacedPools;
+		}
+	}
+
+	for (const ReplacedPool& replacedPool : replacedPools){
+		const std::shared_ptr<CDatabaseConnectionPool> poolPtr = replacedPool.poolPtr.lock();
+		if (poolPtr == nullptr){
+			continue;
+		}
+
+		// A thread outside of a work keeps its connection for ever, only a transaction holds it at the previous database
+		const CDatabaseConnectionPool::Lease lease = poolPtr->GetLease();
+		if (!lease.connectionName.isEmpty() && (lease.number < replacedPool.replacementNumber) && (lease.isOfWork || HasTransaction(*poolPtr))){
+			return poolPtr;
+		}
+	}
+
+	return retVal;
+}
+
+
+bool CDatabaseEngineComp::HasTransaction(const CDatabaseConnectionPool& pool)
+{
+	const QString connectionName = pool.GetConnectionName();
+	if (connectionName.isEmpty()){
+		return false;
+	}
+
+	const QSqlDatabase database = QSqlDatabase::database(connectionName, false);
+
+	return database.isValid() && database.driver()->property(s_transactionActive).toBool();
+}
+
+
+bool CDatabaseEngineComp::IsTransactionLost() const
+{
+	const QString connectionName = GetConnectionName();
+	if (connectionName.isEmpty()){
+		return false;
+	}
+
+	const QSqlDatabase database = QSqlDatabase::database(connectionName, false);
+
+	return database.isValid() && !database.isOpen() && database.driver()->property(s_transactionActive).toBool();
 }
 
 
@@ -743,9 +1053,17 @@ bool CDatabaseEngineComp::CreateDatabaseMetaInfo() const
 
 QString CDatabaseEngineComp::GetConnectionName() const
 {
-	quintptr threadId = reinterpret_cast<quintptr>(QThread::currentThreadId());
+	const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetThreadPool();
 
-	return GetDatabaseName() + QStringLiteral(" - %1").arg(threadId);
+	return (poolPtr != nullptr) ? poolPtr->GetConnectionName() : QString();
+}
+
+
+CDatabaseConnectionPool::State CDatabaseEngineComp::GetConnectionState() const
+{
+	const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetConnectionPool(false);
+
+	return (poolPtr != nullptr) ? poolPtr->GetState() : CDatabaseConnectionPool::State();
 }
 
 
@@ -945,38 +1263,6 @@ bool CDatabaseEngineComp::ExecuteTransaction(const QByteArray& sqlQuery) const
 		return false;
 	}
 	return true;
-}
-
-
-// private slots
-
-void CDatabaseEngineComp::OnThreadFinished()
-{
-	// Called on the finishing thread itself (the connection is a direct one), so
-	// GetConnectionName() and currentThreadId() still describe that thread.
-	QThread* threadPtr = QThread::currentThread();
-
-	{
-		std::lock_guard lock(m_connectedThreadsMutex);
-
-		// The key is an operating system thread id, and the system reuses it once the thread
-		// is gone. Leaving it behind made EnsureDatabaseConnected() take its "already known"
-		// branch for the next thread that inherits the id, so that thread never connected to
-		// its own finished() and its connection was never removed.
-		m_connectedThreads.erase(reinterpret_cast<quintptr>(QThread::currentThreadId()));
-	}
-
-	// A QThread object may be started again after it has finished; without this the restarted
-	// thread would be connected a second time and remove its connection twice.
-	disconnect(threadPtr, &QThread::finished, this, &CDatabaseEngineComp::OnThreadFinished);
-
-	if (m_shuttingDown){
-		return;
-	}
-
-	QString connectionName = GetConnectionName();
-
-	QSqlDatabase::removeDatabase(connectionName);
 }
 
 

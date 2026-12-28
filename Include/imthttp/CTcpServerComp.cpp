@@ -62,6 +62,12 @@ int CTcpServerComp::GetThreadsLimit()
 }
 
 
+int CTcpServerComp::GetConnectionsLimit() const
+{
+	return qMax(1, *m_connectionsLimitAttrPtr);
+}
+
+
 CConnectionTimeoutConfig CTcpServerComp::GetConnectionTimeoutConfig() const
 {
 	CConnectionTimeoutConfig retVal;

@@ -45,7 +45,7 @@ public:
 
 	// Called (via a queued lambda) by CWorkerThread when a request finishes: frees the
 	// request and dispatches the next queued one. Runs on this component's thread.
-	void OnFinish(const IRequest* request, const QByteArray& subCommandId);
+	void OnFinish(const IRequest* request);
 
 protected Q_SLOTS:
 	void AboutToQuit();
@@ -57,12 +57,18 @@ private:
 	void RespondWithInternalError(const IRequest& request) const;
 
 private:
+	struct QueuedRequest
+	{
+		const IRequest* requestPtr = nullptr;
+		QByteArray subCommandId;
+	};
+
 	I_FACT(imthttp::IRequestServlet, m_requestHandlerCompPtr);
 	I_REF(imthttp::IResponseDispatcher, m_requestManagerCompPtr);
 	I_ATTR(int, m_threadsLimitAttrPtr);
 
 	mutable QList<CWorkerThread*> m_workerList;
-	mutable QList<const IRequest*> m_requestList;
+	mutable QList<QueuedRequest> m_requestList;
 	mutable QMutex m_requestListMutex;
 };
 

@@ -24,16 +24,17 @@ QPointer<QWebSocket> CWebSocketSender::GetSocket() const
 }
 
 
-bool CWebSocketSender::IsSocketValid() const
+void CWebSocketSender::Close()
 {
-	return !m_webSocketPtr.isNull() && m_webSocketPtr->isValid();
+	m_isClosed = true;
 }
+
 
 // reimplemented (ITransport)
 
 bool CWebSocketSender::SendData(const QByteArray& data) const
 {
-	if (!IsSocketValid()){
+	if (m_isClosed){
 		return false;
 	}
 
@@ -45,7 +46,7 @@ bool CWebSocketSender::SendData(const QByteArray& data) const
 
 void CWebSocketSender::OnSendTextMessage(const QByteArray& data) const
 {
-	if (IsSocketValid()){
+	if (!m_isClosed && !m_webSocketPtr.isNull() && m_webSocketPtr->isValid()){
 		m_webSocketPtr->sendTextMessage(data);
 	}
 }

@@ -22,7 +22,7 @@ namespace imthttp
 
 
 class CMultiThreadServer;
-class CSocketThread;
+class CTcpConnection;
 class CSocketTimeoutWatcher;
 
 
@@ -30,7 +30,7 @@ class CSocket: public QObject
 {
 	Q_OBJECT
 public:
-	CSocket(CSocketThread* rootSocket, imthttp::IRequest* request, bool secureConnection, const QSslConfiguration& sslConfiguration, qintptr socketDescriptor);
+	CSocket(CTcpConnection* connectionPtr, imthttp::IRequest* request, bool secureConnection, const QSslConfiguration& sslConfiguration, qintptr socketDescriptor);
 	~CSocket();
 
 public Q_SLOTS:
@@ -80,7 +80,7 @@ private:
 	void RejectRequest(const QByteArray& message);
 
 private:
-	CSocketThread* m_rootSocket;
+	CTcpConnection* m_connectionPtr;
 	QPointer<QTcpSocket> m_socket;
 	istd::TDelPtr<IRequest> m_requestPtr;
 

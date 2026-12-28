@@ -49,8 +49,16 @@ public:
 	*/
 	void OnAccessChanged(qint64 nowMs, const QByteArray& key = QByteArray());
 
-	/// The sets due, marked as being checked.
-	QByteArrayList TakeDue(qint64 nowMs);
+	/**
+		The sets due, marked as being checked. The attempt of a set begins here, so only as many are taken as can be checked soon: a set
+		that waits for its turn must not use up its grace period.
+		\param maxCount	The biggest number of the sets, the ones that are due longest are taken first; -1 for all. With 0 none is
+						taken, the time that the due sets wait is counted all the same: it should be called also when nothing can be checked.
+	*/
+	QByteArrayList TakeDue(qint64 nowMs, int maxCount = -1);
+
+	/// Some sets are due, but the last TakeDue has not taken them.
+	bool HasWaitingDue() const;
 
 	/**
 		The id of the attempt of a set being checked: an answer is used only while its attempt is the current one, so the late
@@ -62,7 +70,10 @@ public:
 	/// The result of a check of a set taken by TakeDue; nothing for a set removed meanwhile.
 	void OnChecked(const QByteArray& key, CheckResult result, qint64 nowMs, qint64 deadlineMs = -1);
 
-	/// The sets whose access was not confirmed within the grace period, removed.
+	/**
+		The sets whose access was not confirmed within the grace period, removed. A set that nobody has begun to check for the time of a
+		control check and the grace period is one of them: the server is too slow to tell whether the access still exists.
+	*/
 	QByteArrayList TakeExpired(qint64 nowMs);
 
 	/// When a set is due or its grace period ends next; -1 when nothing is scheduled.
@@ -75,6 +86,8 @@ private:
 		/// The start of the first attempt that did not confirm the access; -1 while it is confirmed.
 		qint64 graceStartMs = -1;
 		qint64 attemptStartMs = -1;
+		/// Since when a set that is due waits for its turn; -1 when it does not.
+		qint64 waitingSinceMs = -1;
 		qint64 retryMs = 0;
 		qint64 attemptId = -1;
 		bool isChecking = false;
@@ -89,6 +102,7 @@ private:
 	qint64 m_gracePeriodMs;
 	QHash<QByteArray, Entry> m_entries;
 	qint64 m_lastAttemptId = 0;
+	bool m_hasWaitingDue = false;
 };
 
 

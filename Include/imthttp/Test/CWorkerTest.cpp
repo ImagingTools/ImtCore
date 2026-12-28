@@ -3,14 +3,27 @@
 
 
 // STL includes
+#include <atomic>
 #include <stdexcept>
+
+// Qt includes
+#include <QtCore/QMap>
+#include <QtCore/QMutex>
+#include <QtCore/QThread>
+
+// ACF includes
+#include <icomp/CComponentBase.h>
+#include <icomp/TSimComponentWrap.h>
+#include <icomp/TSimComponentsFactory.h>
 
 // ImtCore includes
 #include <imthttp/CHttpRequest.h>
 #include <imthttp/CHttpResponse.h>
 #include <imthttp/CTcpRequest.h>
 #include <imthttp/CWorker.h>
+#include <imthttp/CWorkerManagerComp.h>
 #include <imthttp/IProtocolEngine.h>
+#include <imthttp/IResponseDispatcher.h>
 #include <imthttp/ProtocolTypeIds.h>
 
 
@@ -153,6 +166,71 @@ private:
 
 
 const QByteArray s_subCommandId("sub");
+
+
+/**
+	Servlet that the manager of the workers creates for each of them. It remembers the requests with their sub-commands.
+*/
+class CRecordingServletComp: public icomp::CComponentBase, virtual public imthttp::IRequestServlet
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CRecordingServletComp);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
+	I_END_COMPONENT;
+
+	static QMutex s_mutex;
+	static QMap<QByteArray, QByteArray> s_subCommands; // Command-ID -> Sub-command-ID
+
+	// reimplemented (imthttp::IRequestServlet)
+	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
+	{
+		return true;
+	}
+
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId) const override
+	{
+		// The next requests are in the queue meanwhile
+		QThread::msleep(50);
+
+		QMutexLocker locker(&s_mutex);
+
+		s_subCommands.insert(request.GetCommandId(), subCommandId);
+
+		return imthttp::ConstResponsePtr(new imthttp::CHttpResponse(imthttp::IProtocolEngine::SC_OK, QByteArray(), QByteArray(), request.GetProtocolEngine()));
+	}
+};
+
+
+QMutex CRecordingServletComp::s_mutex;
+QMap<QByteArray, QByteArray> CRecordingServletComp::s_subCommands;
+
+
+class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imthttp::IResponseDispatcher
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CResponseDispatcherComp);
+		I_REGISTER_INTERFACE(imthttp::IResponseDispatcher);
+	I_END_COMPONENT;
+
+	mutable std::atomic<int> responseCount{0};
+
+	// reimplemented (imthttp::IResponseDispatcher)
+	bool SendResponse(const QByteArray& /*requestId*/, imthttp::ConstResponsePtr& /*response*/) const override
+	{
+		++responseCount;
+
+		return true;
+	}
+
+	bool SendRequest(const QByteArray& /*requestId*/, imthttp::ConstRequestPtr& /*request*/) const override
+	{
+		return false;
+	}
+};
 
 
 } // namespace
@@ -372,6 +450,40 @@ void CWorkerTest::CreateInternalErrorResponseOfOtherProtocolTest()
 
 	QVERIFY(!imthttp::CWorker::CreateInternalErrorResponse(request).IsValid());
 	QCOMPARE(engine.createResponseCount, 0);
+}
+
+
+// A request that waits is processed after another one ends: with its own sub-command, not with the one of the request that has ended
+void CWorkerTest::QueuedRequestKeepsItsSubCommandTest()
+{
+	CRecordingServletComp::s_subCommands.clear();
+
+	CProtocolEngineStub engine(imthttp::ProtocolTypeIds::s_http);
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	dispatcher->InitComponent();
+	icomp::TSimComponentsFactory<CRecordingServletComp> servletFactory;
+
+	icomp::TSimComponentWrap<imthttp::CWorkerManagerComp> manager;
+	manager.SetFactory("RequestHandler", &servletFactory);
+	manager.SetRef("RequestManager", dispatcher);
+	manager.SetIntAttr("ThreadsLimit", 1);
+	manager.InitComponent();
+
+	QMap<QByteArray, QByteArray> expected;
+	for (int index = 0; index < 4; ++index){
+		const QByteArray commandId = "/command" + QByteArray::number(index);
+		const QByteArray subCommandId = "sub" + QByteArray::number(index);
+		expected.insert(commandId, subCommandId);
+
+		// The manager deletes the request
+		imthttp::CHttpRequest* requestPtr = new imthttp::CHttpRequest(manager, engine);
+		requestPtr->SetCommandId(commandId);
+		manager.ProcessRequest(*requestPtr, subCommandId);
+	}
+
+	QTRY_COMPARE_WITH_TIMEOUT(dispatcher->responseCount.load(), 4, 10000);
+	QMutexLocker locker(&CRecordingServletComp::s_mutex);
+	QCOMPARE(CRecordingServletComp::s_subCommands, expected);
 }
 
 

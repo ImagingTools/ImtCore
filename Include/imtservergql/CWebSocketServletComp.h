@@ -147,7 +147,13 @@ private:
 	qint64 ToScheduleTime(const QDateTime& time, qint64 nowMs) const;
 
 	void AddTokenSubscription(const TokenSubscription& subscription, const QDateTime& sessionExpiresAt, quint64 accessGeneration) const;
-	void RemoveTokenSubscriptions(const std::function<bool(const TokenSubscription&)>& predicate) const;
+	/// Remove the subscriptions with this ID of a connection that the predicate accepts, all of them without a predicate.
+	void RemoveTokenSubscriptions(
+				const QByteArray& connectionId,
+				const QByteArray& subscriptionId,
+				const std::function<bool(const TokenSubscription&)>& predicate = nullptr) const;
+	/// Forget the credentials of a subscription that is removed; the lock of the subscriptions is held.
+	void RemoveFromIndexLocked(const TokenSubscription& subscription, const QByteArray& credentialKey) const;
 	/// The thread of the schedule: it starts the checks due and ends the subscriptions whose grace period is over.
 	void RunTokenChecks() const;
 	/// A check of a set of credentials, on a thread of the pool: it may wait for the network.
@@ -172,6 +178,11 @@ private:
 	I_ATTR(int, m_accessCheckTimeoutAttrPtr);
 
 	mutable QHash<QByteArray, QList<TokenSubscription>> m_tokenSubscriptions;
+	// Connection-ID and subscription-ID -> the key of the credentials: a client that disconnects must not search the subscriptions of all
+	// the others
+	mutable QMultiHash<QPair<QByteArray, QByteArray>, QByteArray> m_credentialKeys;
+	// The checks that are given to the pool and not finished yet
+	mutable int m_startedCheckCount = 0;
 	mutable QMutex m_tokenSubscriptionsMutex;
 	quint64 m_accessChangeGeneration = 0;
 	mutable QWaitCondition m_tokenCheckCondition;

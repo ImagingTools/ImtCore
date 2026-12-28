@@ -108,38 +108,13 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 	// Duplicate check
 	const QByteArray connectionId = GetConnectionId(networkRequest);
 	Q_ASSERT(!connectionId.isEmpty());
-	RequestNetworks* matchingEntryPtr = nullptr;
-	for (RequestNetworks& entry : m_registeredSubscribers) {
-		if (matchingEntryPtr == nullptr && entry.gqlRequest.IsEqual(gqlRequest)){
-			matchingEntryPtr = &entry;
-		}
+	if (m_registeredSubscribers.Contains(connectionId, subscriptionId)){
+		errorMessage = QStringLiteral("Subscription ID already in use.");
 
-		const QList<const imthttp::IRequest*> requests = entry.networkRequests.value(subscriptionId);
-		for (const imthttp::IRequest* requestPtr : requests) {
-			Q_ASSERT(requestPtr != nullptr);
-			if (requestPtr == nullptr) {
-				continue;
-			}
-
-			const QByteArray entryConnectionId = GetConnectionId(*requestPtr);
-			Q_ASSERT(!entryConnectionId.isEmpty());
-			if (entryConnectionId == connectionId) {
-				errorMessage = QStringLiteral("Subscription ID already in use.");
-				return false;
-			}
-		}
+		return false;
 	}
 
-	if (matchingEntryPtr != nullptr){
-		matchingEntryPtr->networkRequests[subscriptionId].append(&networkRequest);
-	}
-	else{
-		RequestNetworks newEntry;
-		newEntry.gqlRequest.CopyFrom(gqlRequest);
-		newEntry.networkRequests.insert(subscriptionId, QList<const imthttp::IRequest*>() << &networkRequest);
-
-		m_registeredSubscribers.append(newEntry);
-	}
+	m_registeredSubscribers.Add(subscriptionId, gqlRequest, networkRequest);
 
 	webSocketRequest->RegisterRequestEventHandler(this);
 
@@ -153,39 +128,7 @@ bool CGqlPublisherCompBase::UnregisterSubscription(const QByteArray& connectionI
 
 	QMutexLocker locker(&m_mutex);
 
-	for (int i = 0; i < m_registeredSubscribers.size(); ++i) {
-		RequestNetworks& entry = m_registeredSubscribers[i];
-		const auto found = entry.networkRequests.find(subscriptionId);
-		if (found == entry.networkRequests.end()) {
-			continue;
-		}
-
-		QList<const imthttp::IRequest*>& requests = found.value();
-		for (int j = 0; j < requests.size(); ++j) {
-			Q_ASSERT(requests[j] != nullptr);
-			if (requests[j] == nullptr) {
-				continue;
-			}
-
-			const QByteArray entryConnectionId = GetConnectionId(*requests[j]);
-			Q_ASSERT(!entryConnectionId.isEmpty());
-			if (entryConnectionId != connectionId) {
-				continue;
-			}
-
-			requests.removeAt(j);
-			if (requests.isEmpty()) {
-				entry.networkRequests.erase(found);
-			}
-			if (entry.networkRequests.isEmpty()) {
-				m_registeredSubscribers.removeAt(i);
-			}
-
-			return true;
-		}
-	}
-
-	return false;
+	return m_registeredSubscribers.Remove(connectionId, subscriptionId);
 }
 
 
@@ -338,6 +281,97 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 	}
 
 	return true;
+}
+
+
+// public methods of embedded class SubscriberList
+
+void CGqlPublisherCompBase::SubscriberList::append(const RequestNetworks& entry)
+{
+	const iterator entryIter = m_entries.insert(m_entries.end(), entry);
+
+	m_requestIndex.insert(GetRequestKey(entryIter->gqlRequest), entryIter);
+
+	for (auto iter = entryIter->networkRequests.cbegin(); iter != entryIter->networkRequests.cend(); ++iter){
+		for (const imthttp::IRequest* networkRequestPtr : iter.value()){
+			const auto* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(networkRequestPtr);
+			if (webSocketRequestPtr != nullptr){
+				m_subscriptionIndex.insert(SubscriptionKey(webSocketRequestPtr->GetConnectionId(), iter.key()), entryIter);
+			}
+		}
+	}
+}
+
+
+bool CGqlPublisherCompBase::SubscriberList::Contains(const QByteArray& connectionId, const QByteArray& subscriptionId) const
+{
+	return m_subscriptionIndex.contains(SubscriptionKey(connectionId, subscriptionId));
+}
+
+
+void CGqlPublisherCompBase::SubscriberList::Add(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imthttp::IRequest& networkRequest)
+{
+	const size_t requestKey = GetRequestKey(gqlRequest);
+	for (auto found = m_requestIndex.constFind(requestKey); (found != m_requestIndex.cend()) && (found.key() == requestKey); ++found){
+		const iterator entryIter = found.value();
+		if (entryIter->gqlRequest.IsEqual(gqlRequest)){
+			entryIter->networkRequests[subscriptionId].append(&networkRequest);
+			m_subscriptionIndex.insert(SubscriptionKey(GetConnectionId(networkRequest), subscriptionId), entryIter);
+
+			return;
+		}
+	}
+
+	RequestNetworks entry;
+	entry.gqlRequest.CopyFrom(gqlRequest);
+	entry.networkRequests.insert(subscriptionId, QList<const imthttp::IRequest*>() << &networkRequest);
+
+	append(entry);
+}
+
+
+bool CGqlPublisherCompBase::SubscriberList::Remove(const QByteArray& connectionId, const QByteArray& subscriptionId)
+{
+	const auto foundSubscription = m_subscriptionIndex.constFind(SubscriptionKey(connectionId, subscriptionId));
+	if (foundSubscription == m_subscriptionIndex.cend()){
+		return false;
+	}
+
+	const iterator entryIter = foundSubscription.value();
+	m_subscriptionIndex.erase(foundSubscription);
+
+	const auto foundRequests = entryIter->networkRequests.find(subscriptionId);
+	if (foundRequests != entryIter->networkRequests.end()){
+		foundRequests->removeIf([&connectionId](const imthttp::IRequest* networkRequestPtr){
+			return (networkRequestPtr != nullptr) && (GetConnectionId(*networkRequestPtr) == connectionId);
+		});
+
+		if (foundRequests->isEmpty()){
+			entryIter->networkRequests.erase(foundRequests);
+		}
+	}
+
+	if (entryIter->networkRequests.isEmpty()){
+		m_requestIndex.remove(GetRequestKey(entryIter->gqlRequest), entryIter);
+		m_entries.erase(entryIter);
+	}
+
+	return true;
+}
+
+
+// private methods of embedded class SubscriberList
+
+size_t CGqlPublisherCompBase::SubscriberList::GetRequestKey(const imtgql::CGqlRequest& gqlRequest)
+{
+	size_t retVal = qHash(gqlRequest.GetCommandId());
+
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr != nullptr){
+		retVal = qHashMulti(retVal, contextPtr->GetUserId(), contextPtr->GetTenantId(), contextPtr->GetToken());
+	}
+
+	return retVal;
 }
 
 

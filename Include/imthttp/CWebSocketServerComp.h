@@ -5,10 +5,16 @@
 // Qt includes
 #include <QtNetwork/QSslConfiguration>
 #include <QtWebSockets/QWebSocket>
+#include <QtCore/QHash>
+#include <QtCore/QReadWriteLock>
+#include <QtCore/QSet>
 #include <QtCore/QSharedPointer>
+#include <QtCore/QThreadPool>
 
 // STL includes
 #include <atomic>
+#include <functional>
+#include <memory>
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
@@ -33,16 +39,36 @@ namespace imthttp
 {
 
 
-class CWebSocketThread;
+class CWebSocketConnection;
+
+
+/**
+	Attributes of the server that are declared apart from CWebSocketServerComp: the compiler of Windows (MSVC) limits the size of the static
+	information of a component (error C2603), and CWebSocketServerComp is at this limit. A new attribute of the server is declared here.
+*/
+class CWebSocketServerAttr: public ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>
+{
+public:
+	typedef ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase> BaseClass;
+
+	I_BEGIN_COMPONENT(CWebSocketServerAttr);
+		I_ASSIGN(m_messageThreadsLimitAttrPtr, "MessageThreadsLimit", "Number of the threads that process the messages of the clients. A thread is busy while a subscription is registered, that is while the access of its user is read from the database or from the authorization server", true, 32);
+	I_END_COMPONENT;
+
+protected:
+	I_ATTR(int, m_messageThreadsLimitAttrPtr);
+};
 
 
 /**
 	WebSocket-based communication server.
 	The server uses the underlaying protocol engine for creation of requests and responses.
+	The sockets live in the thread of the server. The messages of all clients are processed by a limited number of threads, so an idle client
+	costs only its socket. The messages of one client are processed in their order (see CWebSocketConnection).
 */
 class CWebSocketServerComp:
 			public QObject,
-			public ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>,
+			public CWebSocketServerAttr,
 			private imod::CMultiModelDispatcherBase,
 			virtual public IResponseDispatcher,
 			virtual public imtcom::IConnectionStatusProvider,
@@ -50,7 +76,7 @@ class CWebSocketServerComp:
 {
 	Q_OBJECT
 public:
-	typedef ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase> BaseClass;
+	typedef CWebSocketServerAttr BaseClass;
 	typedef imod::CMultiModelDispatcherBase BaseClass2;
 
 	I_BEGIN_COMPONENT(CWebSocketServerComp);
@@ -96,19 +122,38 @@ public:
 	void SendVerboseMessage(const QString& message, const QString& messageSource = QString()) const;
 
 	/**
-		Remember the socket for SendResponse and SendRequest, until UnregisterSender is called or the socket is disconnected.
-		\param	senderId	ID of the client, or ID of the request (\c CWebSocketRequest::GetRequestId) of a subscription.
+		Send the responses with this ID to the client.
+		\param requestId	The ID of a request, or the ID that a client has told about itself. An ID of a subscription or of a query must not
+							be used: another client can have the same one.
 	*/
-	void RegisterSender(const QByteArray& senderId, QWebSocket* webSocketPtr);
-	void UnregisterSender(const QByteArray& senderId);
+	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
 
 	/**
-		Remember the socket that waits for the answer to a GraphQL query ("type": "query"), until SendResponse is called for the request.
-		\param	requestId	ID of the HTTP request that processes the query. It is created by the server: the ID of the query is chosen by the
-							client, so the queries of two clients can have the same one.
-		\param	queryId		ID of the query, the client finds its answer by it.
+		Send the response with this ID to the client as the answer to its query. The registration ends with the response.
+		\param requestId	The unique ID of the request that is made for the query.
+		\param queryId		The ID that the client has given to the query, it finds the answer by it. Without it the client gets the data
+							of the response alone.
 	*/
-	void RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr);
+	void RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, const CWebSocketConnection& connection);
+	void UnregisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
+
+	/**
+		Call a function in one of the threads of the server.
+		\param isAnswer	The function processes an answer of a client that another thread can be waiting for (see IsAnswerMessage()). It gets a
+						thread also when all the others are waiting.
+	*/
+	void StartProcessing(std::function<void()> function, bool isAnswer);
+
+	/**
+		The message is an answer to a request of this server, that a thread waits for. Only the type of the message is read, not the
+		whole message: it is called in the thread of all sockets.
+	*/
+	static bool IsAnswerMessage(const QString& textMessage);
+
+	/**
+		Number of the connected clients. It should be called in the thread of the server.
+	*/
+	int GetConnectionCount() const;
 
 
 	// reimplemented (imthttp::IResponseDispatcher)
@@ -135,22 +180,11 @@ protected:
 	virtual ServerStatus GetServerStatus() const override;
 
 private:
-	/**
-		GraphQL query of a client that is not answered yet.
-	*/
-	struct PendingQuery
-	{
-		QByteArray queryId;
-		QSharedPointer<CWebSocketSender> senderPtr;
-	};
-
 	enum ModelId
 	{
 		MI_SSL_CONFIGURATION,
 		MI_SERVER_CONNECTION
 	};
-
-	static QSharedPointer<CWebSocketSender> CreateSender(QWebSocket* webSocketPtr);
 
 	/**
 		Get the message "query_data" with the answer to a query. A failed response has the member "status" (the HTTP status) and always an
@@ -204,26 +238,44 @@ private:
 	*/
 	void StopConnectionThreads();
 
+	/// Add an ID of a sender; the lock of the senders is held for writing.
+	void InsertSenderLocked(const QByteArray& requestId, const QSharedPointer<CWebSocketSender>& senderPtr);
+
+	/// Remove an ID of a sender; the lock of the senders is held for writing.
+	void RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const;
+	QSharedPointer<CWebSocketSender> GetSender(const QByteArray& requestId) const;
+
 	/**
 		Listen on another port with the same server object: the sockets of the established connections belong to it.
 	*/
 	bool ListenAgain(quint16 port);
 
+	void OnSocketDisconnected(QWebSocket* webSocketPtr);
+
 private Q_SLOTS:
 	void HandleNewConnections();
-	void OnSocketDisconnected();
 	void OnTimeout();
 	void OnAcceptError(QAbstractSocket::SocketError socketError);
 	void OnSslErrors(const QList<QSslError> &errors);
 
 protected:
 	QTimer m_timer;
+
+	// The clients that the running round of the pings has not reached yet
+	QList<QWebSocket*> m_pingQueue;
+	int m_pingPortion = 0;
+	int m_pingTickCount = 0;
 	istd::TDelPtr<QWebSocketServer> m_webSocketServerPtr;
-	QList<CWebSocketThread*> m_webSocketThreadList;
-	QMap <QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
-	// By the ID of the HTTP request, a query is removed when it is answered. Guarded by m_sendersLock
-	mutable QMap <QByteArray, PendingQuery> m_pendingQueries;
-	QMap <QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
+
+	// Used only in the thread of the server
+	QHash<QWebSocket*, std::shared_ptr<CWebSocketConnection>> m_connections;
+
+	mutable QHash<QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
+	// The IDs of every sender: a client that disconnects must not search the IDs of all the others
+	mutable QHash<const CWebSocketSender*, QSet<QByteArray>> m_senderIds;
+	// The queries that wait for a response: the ID of the request -> the ID that the client has given. Their senders are in m_senders
+	mutable QHash<QByteArray, QByteArray> m_queryIds;
+	QHash<QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
 	mutable QReadWriteLock m_sendersLock;
 private:
 	I_REF(imthttp::IRequestServlet, m_requestServerHandlerCompPtr);
@@ -240,6 +292,9 @@ private:
 	I_REF(IProtocolEngine, m_httpProtocolEngineCompPtr);
 	I_ATTR(QByteArray, m_productId);
 	I_REF(iprm::IOptionsList, m_subprotocolListCompPtr);
+
+	QThreadPool m_messagePool;
+	QThreadPool m_answerPool;
 
 	bool m_isInitialized = false;
 

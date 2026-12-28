@@ -2,6 +2,10 @@
 #include "CSubscriptionCheckScheduleTest.h"
 
 
+// STL includes
+#include <algorithm>
+
+
 #include <itest/CStandardTestExecutor.h>
 #include <imtservergql/CSubscriptionCheckSchedule.h>
 
@@ -13,8 +17,8 @@ namespace
 typedef imtservergql::CSubscriptionCheckSchedule Schedule;
 
 const QByteArray s_key = "credentials";
-const qint64 s_control = 300000;
-const qint64 s_grace = 60000;
+constexpr qint64 s_control	= 300000;
+constexpr qint64 s_grace	= 60000;
 
 
 // The first check at t0 does not confirm the access
@@ -336,6 +340,63 @@ void CSubscriptionCheckScheduleTest::NextWakeTime()
 	// A failed one at its repetition, before the end of its grace period
 	schedule.OnChecked(s_key, Schedule::CR_UNAVAILABLE, 200);
 	QCOMPARE(schedule.GetNextWakeTime(), qint64(100 + 10000));
+}
+
+
+// A change of the access makes thousands of sets due at once, they are checked in portions
+void CSubscriptionCheckScheduleTest::SetsWaitForTheirTurnWithoutUsingUpTheGrace()
+{
+	Schedule schedule;
+	for (int index = 0; index < 5; ++index){
+		schedule.Add(QByteArray::number(index), index);
+	}
+
+	// The ones that are due longest are the first
+	QByteArrayList keys = schedule.TakeDue(s_control + 10, 2);
+	std::sort(keys.begin(), keys.end());
+	QCOMPARE(keys, QByteArrayList({"0", "1"}));
+	QVERIFY(schedule.HasWaitingDue());
+
+	schedule.OnChecked("0", Schedule::CR_CONFIRMED, s_control + 20);
+	schedule.OnChecked("1", Schedule::CR_CONFIRMED, s_control + 20);
+
+	// Later than the grace period: nobody has begun to check the others, so nobody has failed to confirm them
+	const qint64 laterMs = s_control + 10 + s_grace + 1;
+	QVERIFY(schedule.TakeExpired(laterMs).isEmpty());
+	QCOMPARE(schedule.TakeDue(laterMs, 3).size(), 3);
+	QVERIFY(!schedule.HasWaitingDue());
+	QVERIFY(schedule.TakeExpired(laterMs + s_grace - 1).isEmpty());
+}
+
+
+// The access that nobody can check any more is not served for ever
+void CSubscriptionCheckScheduleTest::WaitingForTheTurnIsLimited()
+{
+	Schedule schedule;
+	schedule.Add("checked", 0);
+	schedule.Add("waiting", 1);
+	QCOMPARE(schedule.TakeDue(s_control + 1, 1), QByteArrayList({"checked"}));
+	schedule.OnChecked("checked", Schedule::CR_CONFIRMED, s_control + 2);
+
+	const qint64 endMs = s_control + 1 + s_control + s_grace;
+	QVERIFY(schedule.TakeExpired(endMs - 1).isEmpty());
+	QCOMPARE(schedule.TakeExpired(endMs), QByteArrayList({"waiting"}));
+}
+
+
+void CSubscriptionCheckScheduleTest::WaitingIsCountedWhenNothingCanBeChecked()
+{
+	Schedule schedule;
+	schedule.Add("waiting", 0);
+	QVERIFY(schedule.TakeDue(s_control, 0).isEmpty());
+	QVERIFY(schedule.HasWaitingDue());
+
+	// The time counts from the first call
+	QVERIFY(schedule.TakeDue(s_control + 1000, 0).isEmpty());
+
+	const qint64 endMs = s_control + s_control + s_grace;
+	QVERIFY(schedule.TakeExpired(endMs - 1).isEmpty());
+	QCOMPARE(schedule.TakeExpired(endMs), QByteArrayList({"waiting"}));
 }
 
 

@@ -109,6 +109,9 @@
                     <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedRemoteConnections">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ConnectionsLimit" Type="Integer" ExportId="ConnectionsLimit">
+                        <Data IsEnabled="true" Value="10000"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

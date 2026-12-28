@@ -85,7 +85,7 @@ void CWorkerThread::run()
 		SetStatus(ST_CLOSE);
 
 		if (m_requestPtr != nullptr){
-			RejectRequest(m_requestPtr, m_subCommandId);
+			RejectRequest(m_requestPtr);
 		}
 
 		return;
@@ -109,7 +109,7 @@ void CWorkerThread::PostRequest(const IRequest* requestPtr, const QByteArray& su
 	CWorker* workerPtr = m_workerPtr.GetPtr();
 	if (workerPtr == nullptr){
 		// The worker could not start, the request would be lost without an answer
-		RejectRequest(requestPtr, subCommandId);
+		RejectRequest(requestPtr);
 
 		return;
 	}
@@ -128,7 +128,7 @@ void CWorkerThread::PostRequest(const IRequest* requestPtr, const QByteArray& su
 }
 
 
-void CWorkerThread::RejectRequest(const IRequest* requestPtr, const QByteArray& subCommandId)
+void CWorkerThread::RejectRequest(const IRequest* requestPtr)
 {
 	if (requestPtr != nullptr){
 		ConstResponsePtr responsePtr = CWorker::CreateInternalErrorResponse(*requestPtr);
@@ -137,11 +137,11 @@ void CWorkerThread::RejectRequest(const IRequest* requestPtr, const QByteArray& 
 		}
 	}
 
-	NotifyFinished(requestPtr, subCommandId);
+	NotifyFinished(requestPtr);
 }
 
 
-void CWorkerThread::NotifyFinished(const IRequest* requestPtr, const QByteArray& subCommandId)
+void CWorkerThread::NotifyFinished(const IRequest* requestPtr)
 {
 	CWorkerManagerComp* workerManager = m_workerManager;
 	if (workerManager == nullptr){
@@ -152,8 +152,8 @@ void CWorkerThread::NotifyFinished(const IRequest* requestPtr, const QByteArray&
 	// manager's OnFinish frees the request and dispatches the next queued one.
 	QMetaObject::invokeMethod(
 				workerManager,
-				[workerManager, requestPtr, subCommandId]() {
-					workerManager->OnFinish(requestPtr, subCommandId);
+				[workerManager, requestPtr]() {
+					workerManager->OnFinish(requestPtr);
 				},
 				Qt::QueuedConnection);
 }

@@ -34,6 +34,9 @@ private slots:
 	void FailureOfOtherProtocolHasNoResponseTest();
 	void ResponseOfOtherProtocolIsReturnedTest();
 	void CreateInternalErrorResponseOfOtherProtocolTest();
+
+	// The requests that wait for a worker
+	void QueuedRequestKeepsItsSubCommandTest();
 };
 
 

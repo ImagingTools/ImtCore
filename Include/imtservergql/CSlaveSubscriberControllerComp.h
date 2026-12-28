@@ -41,7 +41,7 @@ protected:
 	// Key: connection-ID and subscription-ID
 	typedef QPair<QByteArray, QByteArray> PublisherKey;
 	typedef QMap<PublisherKey, imtgql::IGqlSubscriberController*> PublisherMap;
-	// Shared across WebSocket threads (CWebSocketThread per connection) — must be locked.
+	// Shared across WebSocket threads (the messages of the clients are processed in parallel) — must be locked.
 	mutable QMutex m_publisherMapMutex;
 	PublisherMap m_publisherMap;
 };

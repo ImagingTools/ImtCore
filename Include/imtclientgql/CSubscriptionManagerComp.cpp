@@ -913,10 +913,9 @@ void CSubscriptionManagerComp::CompletePending(const QString& key, const QByteAr
 	IAsyncGqlClient::GqlResponsePtr responsePtr;
 	responsePtr.SetPtr(responseRawPtr);
 
-	// query_data is delivered on the WebSocket socket thread (CWebSocketThread).
-	// Completing the promise there could run continuations which re-enter the
-	// same socket while m_isProcessingMessage is true. Always hop to this
-	// component's thread first.
+	// query_data is delivered in a thread of the WebSocket server (CWebSocketConnection).
+	// Completing the promise there could run continuations that hold this thread, the
+	// other answers wait for it. Always hop to this component's thread first.
 	//
 	// Taking the map entry above is the single atomic terminalization point:
 	// a racing FailPending (cancel watcher / timeout) finds no entry and does

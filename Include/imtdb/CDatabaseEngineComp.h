@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QTimer>
 #include <QtSql/QSqlDatabase>
 
 // ACF includes
@@ -12,6 +13,7 @@
 
 // ImtCore includes
 #include <imtbase/TModelUpdateBinder.h>
+#include <imtdb/CDatabaseConnectionPool.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/IDatabaseConnectionConfigurator.h>
 #include <imtdb/IDatabaseServerConnectionChecker.h>
@@ -20,7 +22,9 @@
 
 // std includes
 #include <atomic>
-#include <set>
+#include <memory>
+#include <mutex>
+#include <vector>
 
 
 namespace imtdb
@@ -37,18 +41,30 @@ class CDatabaseEngineAttr: public ilog::CLoggerComponentBase
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CDatabaseEngineAttr);
-		I_ASSIGN(m_connectionConfiguratorCompPtr, "ConnectionConfigurator", "Sets up every connection that the engine opens (the engine has a connection for every thread), for example the settings of a concrete database. Without it the connections keep the defaults of the driver", false, "ConnectionConfigurator");
+		I_ASSIGN(m_connectionConfiguratorCompPtr, "ConnectionConfigurator", "Sets up every connection that the engine opens (the engine has many of them), for example the settings of a concrete database. Without it the connections keep the defaults of the driver", false, "ConnectionConfigurator");
 		I_ASSIGN(m_connectOptionsAttrPtr, "ConnectOptions", "Additional driver-specific connection options separated by ';'. For QPSQL these are libpq parameters, e.g. 'sslmode=verify-full;sslrootcert=/etc/<PRODUCT-NAME>/db-ca.crt'. They follow the options from the connection flags and take precedence over them", false, "");
 		I_ASSIGN(m_migrationControllerCompPtr, "MigrationController", "Migration controller", false, "MigrationController");
+		I_ASSIGN(m_maxConnectionsAttrPtr, "MaxConnections", "The biggest number of the connections to the database that the server has at the same time. The threads share them: a thread that finds no free connection waits for it. The sum over all programs must be less than max_connections of the database server", true, 25);
+		I_ASSIGN(m_connectionIdleTimeoutAttrPtr, "ConnectionIdleTimeoutMs", "Time in milliseconds after which a connection that nobody uses is closed", true, 60000);
+		I_ASSIGN(m_connectionWaitTimeoutAttrPtr, "ConnectionWaitTimeoutMs", "Time in milliseconds that a thread waits for a free connection, then its query fails", true, 10000);
 	I_END_COMPONENT;
 
 protected:
 	I_REF(imtdb::IDatabaseConnectionConfigurator, m_connectionConfiguratorCompPtr);
 	I_ATTR(QString, m_connectOptionsAttrPtr);
 	I_REF(imtdb::IMigrationController, m_migrationControllerCompPtr);
+	I_ATTR(int, m_maxConnectionsAttrPtr);
+	I_ATTR(int, m_connectionIdleTimeoutAttrPtr);
+	I_ATTR(int, m_connectionWaitTimeoutAttrPtr);
 };
 
 
+/**
+	Engine of a SQL database that uses the drivers of Qt.
+	The threads share the connections (see CDatabaseConnectionPool). A thread keeps the connection that it has got with its first query until
+	its work ends (see imtbase::CThreadWorkScope), or until the thread ends, if it works outside of a scope. All queries of a work go
+	through the same connection, so its transactions work as if the thread had a connection of its own.
+*/
 class CDatabaseEngineComp:
 			public QObject,
 			virtual public CDatabaseEngineAttr,
@@ -100,7 +116,15 @@ public:
 	static void DrectBindValueInsertDefault(QByteArray* string, const QByteArray& what);
 	static void DrectBindValueUpdateDefault(QByteArray* string, const QByteArray& what);
 
+	/**
+		The name of the connection of the current thread, empty if it has none.
+	*/
 	QString GetConnectionName() const;
+
+	/**
+		The state of the connections that the engine shares with the other engines of the same database.
+	*/
+	CDatabaseConnectionPool::State GetConnectionState() const;
 
 protected:
 	enum DatabaseCreationFlags
@@ -135,6 +159,34 @@ private:
 		\return \c true if the database could not be connected successfully or \c false otherwise.
 	 */
 	bool EnsureDatabaseConnected(QSqlError* sqlError = nullptr) const;
+
+	/**
+		Let the current thread have a connection of the pool, it is given back at the end of the work or of the thread. The connection
+		may be not open yet.
+	*/
+	bool AcquireConnection() const;
+
+	/**
+		Get the pool of the database of the settings.
+		\param isUpdated	The settings are read again, otherwise it is the pool of the last reading, \c nullptr if there was none.
+	*/
+	std::shared_ptr<CDatabaseConnectionPool> GetConnectionPool(bool isUpdated) const;
+
+	/**
+		Get the pool that the current thread works with. After a change of the settings it is still the previous one for a work that has
+		begun before, and for an open transaction: their next statements must not go to another database.
+	*/
+	std::shared_ptr<CDatabaseConnectionPool> GetThreadPool() const;
+
+	/**
+		The current thread has a transaction on its connection of the pool, also a lost one.
+	*/
+	static bool HasTransaction(const CDatabaseConnectionPool& pool);
+
+	/**
+		The transaction of the current thread is lost with its connection: the rest of its statements must not be executed one by one.
+	*/
+	bool IsTransactionLost() const;
 
 	/**
 		Set up the connection that is just opened by the configurator (if the engine has it). If the connection cannot be set up, the reason
@@ -180,10 +232,15 @@ private:
 		return &component.m_workingAccessSettings;
 	}
 
-private Q_SLOTS:
-	void OnThreadFinished();
-
 private:
+	struct ReplacedPool
+	{
+		// It lives as long as a thread has a connection of it, or as another engine uses it
+		std::weak_ptr<CDatabaseConnectionPool> poolPtr;
+		// The connections with a smaller number were taken before the change of the settings
+		quint64 replacementNumber = 0;
+	};
+
 	I_REF(imtdb::IDatabaseLoginSettings, m_databaseAccessSettingsCompPtr);
 	I_ATTR(QByteArray, m_dbTypeAttrPtr);
 	I_ATTR(QByteArray, m_dbNameAttrPtr);
@@ -201,9 +258,15 @@ private:
 
 	imod::TModelWrap<imtdb::CDatabaseAccessSettings> m_workingAccessSettings;
 
-	mutable std::mutex m_connectedThreadsMutex;
-	mutable std::set<quintptr> m_connectedThreads;
-	mutable std::atomic<bool> m_shuttingDown{false};
+	mutable std::mutex m_connectionPoolMutex;
+	mutable QString m_connectionPoolKey;
+	mutable std::shared_ptr<CDatabaseConnectionPool> m_connectionPoolPtr;
+	mutable std::vector<ReplacedPool> m_replacedPools;
+
+	// The time of the last message about the exhausted connections, it is not repeated for every waiting thread
+	mutable std::atomic<qint64> m_exhaustedMessageTime{0};
+
+	QTimer m_idleConnectionsTimer;
 };
 
 

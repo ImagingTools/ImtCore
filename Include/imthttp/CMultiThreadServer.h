@@ -3,7 +3,10 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QReadWriteLock>
+#include <QtCore/QSet>
+#include <QtCore/QThread>
 
 #if QT_VERSION >= 0x060400
 #include <QtNetwork/QSslServer>
@@ -13,13 +16,17 @@
 // ImtCore  includes
 #include <imthttp/CTcpServerComp.h>
 #include <imthttp/IResponseDispatcher.h>
-#include <imthttp/CSocketThread.h>
+#include <imthttp/CTcpConnection.h>
 
 
 namespace imthttp
 {
 
 
+/**
+	Server of the connections. The sockets are read and written by a few threads, each of them serves many connections (CTcpConnection).
+	The number of the threads does not depend on the number of the clients, it is limited by \c ThreadsLimit of the server component.
+*/
 class CMultiThreadServer :
 #if QT_VERSION >= 0x060400
 		public QSslServer,
@@ -68,6 +75,22 @@ public:
 	*/
 	[[nodiscard]] QSslConfiguration GetSslConfiguration() const;
 
+	/**
+		Send the responses with this ID to the connection. It is called in the thread of the connection.
+	*/
+	void RegisterRequest(const QByteArray& requestId, const CTcpConnection& connection);
+	void UnregisterRequest(const QByteArray& requestId, const CTcpConnection& connection);
+
+	/**
+		Number of the connections that are served now. It should be called in the thread of the server.
+	*/
+	[[nodiscard]] int GetConnectionCount() const;
+
+	/**
+		Close a connection that is not served: the client is not left waiting for an answer.
+	*/
+	static void CloseSocketDescriptor(qintptr socketDescriptor);
+
 	// reimplemented (imthttp::IResponseDispatcher)
 	virtual bool SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const override;
 	virtual bool SendRequest(const QByteArray& requestId, ConstRequestPtr& request) const override;
@@ -76,27 +99,38 @@ Q_SIGNALS:
 	void NewThreadConnection(const IRequest* request, const QByteArray& subCommandId);
 
 public Q_SLOTS:
-	void Disconnected(QByteArray requestId);
-
 	/**
-		Stop the threads of the connections and wait for them. It can be called again, then it does nothing. The connections that wait
-		for a thread are closed, and so are the new ones: the server serves nothing after it.
+		Close the connections, stop their threads and wait for them. It can be called again, then it does nothing. The new connections
+		are closed: the server serves nothing after it.
 	*/
 	void ShutdownServer();
 
 protected:
-	void AddSocketDescriptor(qintptr socketDescriptor);
-	qintptr PopSocketDescriptor();
-
 	// reimplemented (QTcpServer)
 	virtual void incomingConnection(qintptr socketDescriptor) override;
 
-protected:
-	QList<QPointer<CSocketThread>> m_threadSocketList;
+private:
+	void StartConnection(qintptr socketDescriptor);
+	void OnConnectionFinished(CTcpConnection* connectionPtr);
+
+	/**
+		Get the thread for the next connection.
+	*/
+	QThread* GetNextThread();
+
+private:
 	CTcpServerComp& m_rootServer;
-	mutable QList<qintptr> m_descriptorList;
-	mutable QMutex m_descriptorListMutex;
-	mutable QReadWriteLock m_threadSocketListGuard;
+
+	// Used only in the thread of the server
+	QList<QThread*> m_threads;
+	int m_nextThreadIndex = 0;
+	QSet<CTcpConnection*> m_connections;
+	// The value of QTcpServer for the time when the server accepts the clients
+	const int m_acceptedConnectionsLimit;
+
+	QHash<QByteArray, const CTcpConnection*> m_requestConnections;
+	mutable QReadWriteLock m_requestConnectionsLock;
+
 	bool m_isActive;
 	bool m_isSecureConnection;
 	QSslConfiguration m_sslConfiguration;

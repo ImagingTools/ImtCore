@@ -25,6 +25,9 @@
         <Element Id="TcpServer" PackageId="ImtHttpPck" ComponentId="TcpServer">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ConnectionsLimit" Type="Integer" ExportId="ConnectionsLimit">
+                        <Data IsEnabled="true" Value="10000"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="">
                         <Data IsEnabled="true" Value="true"/>
                     </AttributeInfo>

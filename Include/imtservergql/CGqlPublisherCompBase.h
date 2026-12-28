@@ -2,6 +2,14 @@
 #pragma once
 
 
+// STL includes
+#include <list>
+
+// Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+#include <QtCore/QPair>
+
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <iqt/ITranslationManager.h>
@@ -81,7 +89,50 @@ protected:
 		}
 	};
 
-	mutable QList<RequestNetworks> m_registeredSubscribers;
+	/**
+		The subscribers in the order of their registration. They are found by their subscription and by their request without a search
+		through all of them: thousands of users register at the same time, each with a request of its own.
+		The network requests of an element are changed only by the methods, not through the iterators.
+	*/
+	class SubscriberList
+	{
+	public:
+		typedef std::list<RequestNetworks>::iterator iterator;
+		typedef std::list<RequestNetworks>::const_iterator const_iterator;
+
+		iterator begin() { return m_entries.begin(); }
+		iterator end() { return m_entries.end(); }
+		const_iterator begin() const { return m_entries.cbegin(); }
+		const_iterator end() const { return m_entries.cend(); }
+		bool isEmpty() const { return m_entries.empty(); }
+		qsizetype size() const { return qsizetype(m_entries.size()); }
+		const RequestNetworks& first() const { return m_entries.front(); }
+
+		/**
+			Add an element as it is, with all its network requests.
+		*/
+		void append(const RequestNetworks& entry);
+
+		bool Contains(const QByteArray& connectionId, const QByteArray& subscriptionId) const;
+
+		/**
+			Add a subscription. The subscriptions with equal requests share one element.
+		*/
+		void Add(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imthttp::IRequest& networkRequest);
+		bool Remove(const QByteArray& connectionId, const QByteArray& subscriptionId);
+
+	private:
+		typedef QPair<QByteArray, QByteArray> SubscriptionKey;
+
+		/// Equal requests have equal keys, different ones can have equal keys as well.
+		static size_t GetRequestKey(const imtgql::CGqlRequest& gqlRequest);
+
+		std::list<RequestNetworks> m_entries;
+		QMultiHash<size_t, iterator> m_requestIndex;
+		QHash<SubscriptionKey, iterator> m_subscriptionIndex; // Connection-ID and subscription-ID
+	};
+
+	mutable SubscriberList m_registeredSubscribers;
 	mutable QMutex m_mutex;
 };
 

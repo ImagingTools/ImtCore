@@ -5,7 +5,6 @@
 // Qt includes
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDebug>
-#include <QtCore/QMutableListIterator>
 #include <QtNetwork/QTcpSocket>
 
 // ImtCore includes
@@ -17,27 +16,16 @@
 #include <imthttp/IStreamingResponse.h>
 
 
-namespace
-{
-
-
-/**
-	Close a connection that is not served: the client is not left waiting for an answer.
-*/
-void CloseSocketDescriptor(qintptr socketDescriptor)
-{
-	QTcpSocket socket;
-	if (socket.setSocketDescriptor(socketDescriptor)){
-		socket.abort();
-	}
-}
-
-
-} // namespace
-
-
 namespace imthttp
 {
+
+
+// A thread does only the reading, the parsing and the writing of the data: more of them than cores are useless, but one of them can be
+// busy with the encryption of a big response
+constexpr int s_minThreadCount = 4;
+
+// The clients that wait to be accepted: after a restart of the server all of them connect again at once
+constexpr int s_listenBacklogSize = 1000;
 
 
 CMultiThreadServer::CMultiThreadServer(CTcpServerComp* rootServer)
@@ -47,10 +35,14 @@ CMultiThreadServer::CMultiThreadServer(CTcpServerComp* rootServer)
 	:QTcpServer(rootServer),
 #endif
 	m_rootServer(*rootServer),
-	m_threadSocketListGuard(QReadWriteLock::Recursive),
+	m_acceptedConnectionsLimit(maxPendingConnections()),
 	m_isActive(true),
 	m_isSecureConnection(false)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
+	setListenBacklogSize(s_listenBacklogSize);
+#endif
+
 	connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &CMultiThreadServer::ShutdownServer, Qt::DirectConnection);
 }
 
@@ -123,6 +115,40 @@ QSslConfiguration CMultiThreadServer::GetSslConfiguration() const
 }
 
 
+void CMultiThreadServer::RegisterRequest(const QByteArray& requestId, const CTcpConnection& connection)
+{
+	QWriteLocker locker(&m_requestConnectionsLock);
+
+	m_requestConnections.insert(requestId, &connection);
+}
+
+
+void CMultiThreadServer::UnregisterRequest(const QByteArray& requestId, const CTcpConnection& connection)
+{
+	QWriteLocker locker(&m_requestConnectionsLock);
+
+	const auto found = m_requestConnections.constFind(requestId);
+	if ((found != m_requestConnections.cend()) && (found.value() == &connection)){
+		m_requestConnections.erase(found);
+	}
+}
+
+
+int CMultiThreadServer::GetConnectionCount() const
+{
+	return int(m_connections.size());
+}
+
+
+void CMultiThreadServer::CloseSocketDescriptor(qintptr socketDescriptor)
+{
+	QTcpSocket socket;
+	if (socket.setSocketDescriptor(socketDescriptor)){
+		socket.abort();
+	}
+}
+
+
 // reimplemented (imthttp::IResponseDispatcher)
 
 bool CMultiThreadServer::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
@@ -131,44 +157,56 @@ bool CMultiThreadServer::SendResponse(const QByteArray& requestId, ConstResponse
 		return false;
 	}
 
-	QReadLocker threadListLock(&m_threadSocketListGuard);
+	CHttpSender::ResponseOptions options;
+	bool isChunkedAllowed = false;
+	{
+		QReadLocker locker(&m_requestConnectionsLock);
 
-	for (CSocketThread* socket : m_threadSocketList){
-		if ((socket != nullptr) && (socket->GetRequestId() == requestId)){
-			// The body of a streaming response is read by parts in the thread of the connection, only its head is built here
-			if (dynamic_cast<const IStreamingResponse*>(response.GetPtr()) != nullptr){
-				return socket->SendStreamingResponse(
-							response,
-							socket->IsConnectionClosing(),
-							socket->IsResponseBodyOmitted(),
-							socket->IsChunkedResponseAllowed());
+		const CTcpConnection* connectionPtr = m_requestConnections.value(requestId, nullptr);
+		if (connectionPtr == nullptr){
+			return false;
+		}
+
+		options.isConnectionClosing = connectionPtr->IsConnectionClosing();
+		options.isBodyOmitted = connectionPtr->IsResponseBodyOmitted();
+		isChunkedAllowed = connectionPtr->IsChunkedResponseAllowed();
+	}
+
+	// The response is built without the lock: a big one would stop all the connections meanwhile. The hints belong to the request that is
+	// being processed, they do not change before its response.
+	// The body of a streaming response is read by parts in the thread of the connection, only its head is built here
+	const bool isStreaming = (dynamic_cast<const IStreamingResponse*>(response.GetPtr()) != nullptr);
+	QByteArray data;
+
+	if (!isStreaming){
+		const auto* httpResponsePtr = dynamic_cast<const CHttpResponse*>(response.GetPtr());
+		if (httpResponsePtr != nullptr){
+			if (!CHttpSender::BuildResponseData(*response, data, options)){
+				// The response cannot be built, for example the engine does not know its status. The client still gets
+				// a response, otherwise it waits for it and the connection does not accept the next request.
+				qWarning() << "The response cannot be built, the status code is" << response->GetStatusCode();
+
+				data = CConnectionTimeoutBehavior::CreateHttpInternalServerErrorResponse(QDateTime::currentDateTimeUtc(), options.isConnectionClosing);
 			}
-
-			QByteArray data;
-
-			const auto* httpResponsePtr = dynamic_cast<const CHttpResponse*>(response.GetPtr());
-			if (httpResponsePtr != nullptr){
-				CHttpSender::ResponseOptions options;
-				options.isConnectionClosing = socket->IsConnectionClosing();
-				options.isBodyOmitted = socket->IsResponseBodyOmitted();
-
-				if (!CHttpSender::BuildResponseData(*response, data, options)){
-					// The response cannot be built, for example the engine does not know its status. The client still gets
-					// a response, otherwise it waits for it and the connection does not accept the next request.
-					qWarning() << "The response cannot be built, the status code is" << response->GetStatusCode();
-
-					data = CConnectionTimeoutBehavior::CreateHttpInternalServerErrorResponse(QDateTime::currentDateTimeUtc(), options.isConnectionClosing);
-				}
-			}
-			else{
-				data = response->GetData();
-			}
-
-			return socket->SendData(data);
+		}
+		else{
+			data = response->GetData();
 		}
 	}
 
-	return false;
+	// A connection removes itself from the list before it is deleted, so it exists while the lock is held
+	QReadLocker locker(&m_requestConnectionsLock);
+
+	const CTcpConnection* connectionPtr = m_requestConnections.value(requestId, nullptr);
+	if (connectionPtr == nullptr){
+		return false;
+	}
+
+	if (isStreaming){
+		return connectionPtr->SendStreamingResponse(response, options.isConnectionClosing, options.isBodyOmitted, isChunkedAllowed);
+	}
+
+	return connectionPtr->SendData(data);
 }
 
 
@@ -183,127 +221,125 @@ bool CMultiThreadServer::SendRequest(const QByteArray& requestId, ConstRequestPt
 }
 
 
-void CMultiThreadServer::Disconnected(QByteArray requestId)
-{
-	QWriteLocker threadListLock(&m_threadSocketListGuard);
-
-	QMutableListIterator threadSocketIterator(m_threadSocketList);
-	while(threadSocketIterator.hasNext()){
-		QPointer<CSocketThread>& socketPtr = threadSocketIterator.next();
-		if(socketPtr.isNull()){
-			// socket is already removed. Stop tracking and go to next
-			threadSocketIterator.remove();
-
-			continue;
-		}
-		if (socketPtr->GetRequestId() == requestId){
-			socketPtr->quit();
-			socketPtr->wait();
-			socketPtr->deleteLater();
-			threadSocketIterator.remove();
-		}
-	}
-
-	// The stopped server starts no thread: the waiting connections are closed by ShutdownServer()
-	if (!m_isActive || m_descriptorList.isEmpty()){
-		return;
-	}
-
-	qintptr descriptor = PopSocketDescriptor();
-	auto* threadSocket = new CSocketThread(descriptor, m_isSecureConnection, m_sslConfiguration, this);
-
-	m_threadSocketList.append(threadSocket);
-
-	// The signal comes from the thread of the connection. A direct call would run in that thread: it would wait for itself, delete its
-	// own running thread and create the next thread there, with this object as the parent that lives in another thread.
-	connect(threadSocket, &CSocketThread::SocketDisconnected, this, &CMultiThreadServer::Disconnected, Qt::QueuedConnection);
-
-	threadSocket->start();
-}
-
+// public slots
 
 void CMultiThreadServer::ShutdownServer()
 {
 	m_isActive = false;
 
-	QWriteLocker threadListLock(&m_threadSocketListGuard);
+	// The connections are deleted in their threads, as their sockets need it
+	QHash<QThread*, QList<CTcpConnection*>> connections;
+	for (CTcpConnection* connectionPtr : std::as_const(m_connections)){
+		connections[connectionPtr->thread()].append(connectionPtr);
+	}
 
-	QMutableListIterator threadSocketIterator(m_threadSocketList);
-	while(threadSocketIterator.hasNext()){
-		QPointer<CSocketThread>& socketPtr = threadSocketIterator.next();
-		if(!socketPtr.isNull()){
-			socketPtr->quit();
-			socketPtr->wait();
-			socketPtr->deleteLater();
+	m_connections.clear();
+
+	for (QThread* threadPtr : std::as_const(m_threads)){
+		const QList<CTcpConnection*> threadConnections = connections.value(threadPtr);
+		if (threadConnections.isEmpty()){
+			threadPtr->quit();
 		}
+		else{
+			// The object of the call is not one of the deleted ones
+			QObject* contextPtr = new QObject();
+			contextPtr->moveToThread(threadPtr);
 
-		threadSocketIterator.remove();
+			QMetaObject::invokeMethod(contextPtr, [threadConnections, threadPtr, contextPtr](){
+				qDeleteAll(threadConnections);
+
+				contextPtr->deleteLater();
+
+				threadPtr->quit();
+			}, Qt::QueuedConnection);
+		}
 	}
 
-	QMutexLocker lock(&m_descriptorListMutex);
+	for (QThread* threadPtr : std::as_const(m_threads)){
+		threadPtr->wait();
 
-	for (qintptr socketDescriptor : std::as_const(m_descriptorList)){
-		CloseSocketDescriptor(socketDescriptor);
+		delete threadPtr;
 	}
 
-	m_descriptorList.clear();
+	m_threads.clear();
 }
 
 
-void CMultiThreadServer::AddSocketDescriptor(qintptr socketDescriptor)
-{
-	QMutexLocker lock(&m_descriptorListMutex);
+// protected methods
 
-	m_descriptorList << socketDescriptor;
-}
-
-
-qintptr CMultiThreadServer::PopSocketDescriptor()
-{
-	QMutexLocker lock(&m_descriptorListMutex);
-
-	Q_ASSERT(!m_descriptorList.isEmpty());
-
-	qintptr retVal = m_descriptorList.front();
-
-	m_descriptorList.pop_front();
-
-	return retVal;
-}
-
+// reimplemented (QTcpServer)
 
 void CMultiThreadServer::incomingConnection(qintptr socketDescriptor)
 {
-	if (!m_isActive){
+	// At the limit nothing is accepted, it is checked for the case that Qt does it nevertheless
+	if (!m_isActive || (m_connections.size() >= m_rootServer.GetConnectionsLimit())){
 		CloseSocketDescriptor(socketDescriptor);
 
 		return;
 	}
 
-	QWriteLocker threadListLock(&m_threadSocketListGuard);
+	StartConnection(socketDescriptor);
 
-	AddSocketDescriptor(socketDescriptor);
+	// The next clients stay in the queue of the system, that is limited (s_listenBacklogSize): they take nothing of this process.
+	// QTcpServer::pauseAccepting() alone does not end the loop of Qt that accepts all waiting clients, the limit of 0 does
+	if (m_connections.size() >= m_rootServer.GetConnectionsLimit()){
+		setMaxPendingConnections(0);
+		pauseAccepting();
+	}
+}
 
-	CSocketThread* threadSocket = nullptr;
 
-	if (threadSocket == nullptr){
-		int threadsLimit = m_rootServer.GetThreadsLimit();
-		if (threadsLimit < 1){
-			threadsLimit = 1;
-		}
+// private methods
 
-		if (m_threadSocketList.count() < threadsLimit){
-			// Every new connection will be run in a newly created thread
-			qintptr descriptor = PopSocketDescriptor();
+void CMultiThreadServer::StartConnection(qintptr socketDescriptor)
+{
+	CTcpConnection* connectionPtr = new CTcpConnection(socketDescriptor, m_isSecureConnection, m_sslConfiguration, *this);
+	connectionPtr->moveToThread(GetNextThread());
 
-			threadSocket = new CSocketThread(descriptor, m_isSecureConnection, m_sslConfiguration, this);
-			connect(threadSocket, &CSocketThread::SocketDisconnected, this, &CMultiThreadServer::Disconnected, Qt::QueuedConnection);
+	m_connections.insert(connectionPtr);
 
-			m_threadSocketList.append(threadSocket);
+	// The signal comes from the thread of the connection, the connections belong to the thread of the server
+	connect(connectionPtr, &CTcpConnection::Finished, this, [this, connectionPtr](){ OnConnectionFinished(connectionPtr); }, Qt::QueuedConnection);
 
-			threadSocket->start();
+	QMetaObject::invokeMethod(connectionPtr, [connectionPtr](){ connectionPtr->Start(); }, Qt::QueuedConnection);
+}
+
+
+void CMultiThreadServer::OnConnectionFinished(CTcpConnection* connectionPtr)
+{
+	// The connections of the stopped server are deleted already
+	if (!m_connections.remove(connectionPtr)){
+		return;
+	}
+
+	connectionPtr->deleteLater();
+
+	if ((maxPendingConnections() == 0) && (m_connections.size() < m_rootServer.GetConnectionsLimit())){
+		setMaxPendingConnections(m_acceptedConnectionsLimit);
+
+		if (m_isActive && isListening()){
+			resumeAccepting();
 		}
 	}
+}
+
+
+QThread* CMultiThreadServer::GetNextThread()
+{
+	const int threadCount = qBound(1, m_rootServer.GetThreadsLimit(), qMax(s_minThreadCount, QThread::idealThreadCount()));
+	if (m_threads.size() < threadCount){
+		QThread* threadPtr = new QThread(this);
+		threadPtr->setObjectName(QStringLiteral("Connections %1").arg(m_threads.size() + 1));
+		threadPtr->start();
+
+		m_threads.append(threadPtr);
+
+		return threadPtr;
+	}
+
+	m_nextThreadIndex = (m_nextThreadIndex + 1) % int(m_threads.size());
+
+	return m_threads[m_nextThreadIndex];
 }
 
 

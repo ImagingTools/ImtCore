@@ -275,8 +275,8 @@ exactly that, not a verified conclusion.
   ProcessGqlRequest()`'s bare `m_workerManagerCompPtr->ProcessRequest(request)` call
   looks like in isolation (forwarding the raw `CWebSocketRequest` with no headers/
   commandId set - looks broken on its own). In production,
-  `imthttp::CWebSocketThread::OnWebSocketTextMessage()`
-  (`Include/imthttp/CWebSocketThread.cpp:179-203`) intercepts `MT_QUERY` **before**
+  `imthttp::CWebSocketConnection::ProcessTextMessage()`
+  (`Include/imthttp/CWebSocketConnection.cpp`) intercepts `MT_QUERY` **before**
   it reaches the servlet and converts it into a real `CHttpRequest` with headers
   copied in from the WS envelope's `"headers"` JSON field, *then* hands that off to
   the worker pool. So for the WS path, the token travels as data on the request
