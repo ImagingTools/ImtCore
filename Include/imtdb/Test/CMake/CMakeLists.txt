@@ -5,17 +5,26 @@ project(imtdbTest)
 # Partitura/SettingsPersistenceTest.acc: the classes of them (CDatabaseEnginesTest, CSettingsPersistenceTest) are generated here by ARXC,
 # the packages of the compositions are searched in the directories of the configuration
 set(ARXC_CONFIG "${PROJECT_SOURCE_DIR}/../../../../Config/ImtCore.awc")
-set(ARXC_FILES
+set(ARXC_OUTDIR "${AUX_INCLUDE_DIR}")
+
+set(ACC_FILES
 	"${PROJECT_SOURCE_DIR}/../Partitura/DatabaseEnginesTest.acc"
 	"${PROJECT_SOURCE_DIR}/../Partitura/SettingsPersistenceTest.acc"
 )
-set(ARXC_OUTDIR "${AUX_INCLUDE_DIR}")
 
-# The dependencies of the composition and the generated files are written here, the directory of the target is another one
+# The dependencies of the compositions and the generated files are written here, the directory of the target is another one
 file(MAKE_DIRECTORY "${AUX_INCLUDE_DIR}/${PROJECT_NAME}")
 
-include(${ACFDIR}/Config/CMake/CustomBuild.cmake)
 include(${ACFDIR}/Config/CMake/ApplicationConfig.cmake)
+
+# CustomBuild.cmake compiles one composition
+foreach(ACC_FILE ${ACC_FILES})
+	set(ARXC_FILES "${ACC_FILE}")
+	include(${ACFDIR}/Config/CMake/CustomBuild.cmake)
+
+	target_sources(${PROJECT_NAME} PRIVATE "${SOURCES_FILE_AUX}" "${HEADER_FILE_AUX}")
+endforeach()
+
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 

@@ -153,5 +153,11 @@
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces/>
-    <ExportedComponents/>
+    <ExportedComponents>
+        <Component ExportedId="DatabasePassword" ComponentId="DatabasePassword"/>
+        <Component ExportedId="IsMailEnabled" ComponentId="IsMailEnabled"/>
+        <Component ExportedId="Log" ComponentId="Log"/>
+        <Component ExportedId="MailHost" ComponentId="MailHost"/>
+        <Component ExportedId="ServerName" ComponentId="ServerName"/>
+    </ExportedComponents>
 </Acf>
