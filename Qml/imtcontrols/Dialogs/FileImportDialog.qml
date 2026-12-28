@@ -15,6 +15,8 @@ FileDialog {
 
 	signal importDialogResult(string fileName, string fileNameWithExtension, string encodedData, string mimeType)
 	signal beginImport(string fileNameWithExt, string filePath, string fileSize)
+	// The file chosen has none of the extensions of nameFilters: "All files" of the system dialog offers it anyway
+	signal unsupportedFileChosen(string fileNameWithExtension)
 
 	// A filter may name several extensions, "Images (*.png *.jpg)", or all files, "All files (*)"
 	function getDialogNameFilterIndex(nameFilters, fileExt){
@@ -50,10 +52,16 @@ FileDialog {
 				ext = data[data.length -1]
 				fileName = data[0]
 				for(let i = 1; i < (data.length - 1); i++){
-					fileName = "." + data[i]
+					fileName += "." + data[i]
 				}
 			}
 			if (!loadingInParts){
+				let index = getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
+				if (index < 0){
+					importFileDialog_.unsupportedFileChosen(fileNameWithExt)
+					return
+				}
+
 				let reader = new FileReader()
 
 				reader.readAsDataURL(filePath)
@@ -61,12 +69,6 @@ FileDialog {
 				reader.onload = function(){
 					let encodedContentWithHeader = reader.result
 					let encodedContent = encodedContentWithHeader.replace(/^.{0,}base64,/, '')
-
-					let index = getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
-					if (index < 0){
-						console.error("Extension not found in name filters");
-						return;
-					}
 
 					mimeType = index < mimeTypes.length ? mimeTypes[index] : ""
 
@@ -95,18 +97,20 @@ FileDialog {
 					ext = data[data.length - 1]
 					fileName = data[0]
 					for(let i = 1; i < (data.length - 1); i++){
-						fileName = "." + data[i]
+						fileName += "." + data[i]
 					}
 				}
 			}
 			if(!loadingInParts){
-				fileIO.source = filePath
-				let encodedData = fileIO.readBase64();
 				let index = getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 				if (index < 0){
-					console.error("Extension not found in namefilters");
-					return;
+					importFileDialog_.unsupportedFileChosen(fileNameWithExt)
+					return
 				}
+				fileIO.source = filePath
+				let fileData = fileIO.read()
+				fileSize = fileData.length;
+				let encodedData = Qt.btoa(fileData);
 				mimeType = index < mimeTypes.length ? mimeTypes[index] : ""
 
 				let fileNameWithExtension = fileName + "." + ext;

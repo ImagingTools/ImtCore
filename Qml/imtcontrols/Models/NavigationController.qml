@@ -214,10 +214,18 @@ QtObject {
 	}
 
 	/*!
-		Clears the navigation stack completely.
+		Clears the navigation stack, e.g. when the organization of the session changes: its pages and documents are left.
+		A path waiting for its page stays, see \c setPendingPath().
+	*/
+	function clearHistory() {
+		__internal.clear()
+	}
+
+	/*!
+		Clears the navigation stack and the waiting paths.
 	*/
 	function clear() {
-		__internal.clear()
+		clearHistory()
 		pending = ({})
 		__pendingPath = null
 	}

@@ -8,6 +8,7 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <istd/CChangeNotifier.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
 #include <ilog/CMessageContainer.h>
@@ -139,6 +140,48 @@ TenantUserAccess ReadTenantUserAccess(
 	}
 
 	return access;
+}
+
+
+QSet<QByteArray> FilterUsersHolding(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArrayList& userIds,
+			const QByteArray& tenantId,
+			const QByteArrayList& requestedPermissions)
+{
+	QSet<QByteArray> retVal;
+	const imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
+	for (const QByteArray& userId : userIds){
+		if (tenantPtr.IsValid() && !userId.isEmpty() && (userId == tenantPtr->GetOwnerId() || userId == tenantPtr->GetCreatorId())){
+			retVal.insert(userId);
+		}
+	}
+
+	std::vector<imtauth::ITenantMembershipUniquePtr> memberships;
+	if (membershipManagerPtr != nullptr){
+		membershipManagerPtr->FindMemberships(userIds, tenantId, memberships);
+	}
+
+	for (const imtauth::ITenantMembershipUniquePtr& membershipPtr : memberships){
+		if (membershipPtr->IsActive() && HasAnyOrganizationPermission(membershipPtr->GetOrganizationPermissions(), requestedPermissions)){
+			retVal.insert(membershipPtr->GetUserId());
+		}
+	}
+
+	return retVal;
+}
+
+
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId)
+{
+	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
+	if (!tenantId.isEmpty()){
+		changeSet += imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED;
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, tenantId);
+	}
+
+	istd::CChangeNotifier changeNotifier(&model, &changeSet);
 }
 
 

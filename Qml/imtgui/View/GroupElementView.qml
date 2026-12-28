@@ -13,7 +13,8 @@ Rectangle {
 	// an unrelated relayout (e.g. toggling a Switch) forces a recompute. Collapsing
 	// is expressed through 'opened' (see GroupHeaderView) so the expanded height stays
 	// reactive to content changes even after a collapse/expand cycle.
-	readonly property int expandedHeight: contentHeight > 0 ? contentHeight : Style.sizeHintBXS
+	// A group without a visible row takes no place, otherwise an empty frame would stay.
+	readonly property int expandedHeight: contentHeight >= 0 ? contentHeight : Style.sizeHintBXS
 	height: opened ? expandedHeight : 0
 
 	property bool opened: true

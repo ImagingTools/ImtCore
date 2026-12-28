@@ -10,6 +10,7 @@ FilterDelegateBase {
 
 	property bool canTimeRangeEdit: true
 	property bool showFilterDetails: false
+	maximumValueWidth: showFilterDetails ? Style.sizeHintXS : Style.sizeHintXXXS
 
 	property TimeFilter timeFilter: TimeFilter{}
 
@@ -99,8 +100,8 @@ FilterDelegateBase {
 			timeDelegateFilter.isActive = true
 		
 			if (timeDelegateFilter.timeFilter.hasTimeRange()){
-				let begin = new Date(timeDelegateFilter.timeFilter.m_timeRange.m_begin)
-				let end = new Date(timeDelegateFilter.timeFilter.m_timeRange.m_end)
+				let begin = _internal.dayFromText(timeDelegateFilter.timeFilter.m_timeRange.m_begin)
+				let end = _internal.dayFromText(timeDelegateFilter.timeFilter.m_timeRange.m_end)
 				timeDelegateFilter.mainButtonText = _internal.formatShortMonth(begin) + " - " + _internal.formatShortMonth(end)
 				return
 			}
@@ -133,12 +134,19 @@ FilterDelegateBase {
 					timeDelegateFilter.mainButtonText = baseText + " (" + range.begin.getFullYear() + ")"
 				}
 				else{
-					let startStr = _internal.formatShortMonth(range.begin)
+					let isSameMonth = range.begin.getMonth() === range.end.getMonth()
+					let startStr = isSameMonth ? String(range.begin.getDate()).padStart(2, '0') : _internal.formatShortMonth(range.begin)
 					let endStr = _internal.formatShortMonth(range.end)
 		
 					timeDelegateFilter.mainButtonText = baseText + " (" + startStr + " - " + endStr + ")"
 				}
 			}
+		}
+
+		// A bound of the range is a calendar day, its text has no meaning in another time zone
+		function dayFromText(text){
+			let parts = text.split("T")[0].split("-")
+			return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
 		}
 
 		function formatShortMonth(date){
@@ -169,9 +177,10 @@ FilterDelegateBase {
 			let now = new Date()
 	
 			if (unit === "Week" && mode === "For"){
-				let end = new Date(now)
-				let begin = new Date(now)
-				begin.setDate(begin.getDate() - 7)
+				// Display the UTC calendar date used by the server, even across local midnight.
+				let end = _internal.dayFromText(now.toISOString())
+				let begin = new Date(end)
+				begin.setDate(begin.getDate() - 6)
 				return{ begin: begin, end: end }
 			}
 	

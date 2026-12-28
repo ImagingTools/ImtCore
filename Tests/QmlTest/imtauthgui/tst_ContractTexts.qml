@@ -14,6 +14,14 @@ TestCase {
 		compare(ContractTexts.dateText(iso), "05.03.2027")
 	}
 
+	// The last day of a contract counts whole, and it is still shown as that day
+	function test_aLastDayEndsAtItsMidnight(){
+		let end = ContractTexts.pickerEndIso({"getDateAsString": function(){ return "05.03.2027" }})
+		compare(ContractTexts.dateText(end), "05.03.2027")
+		compare(new Date(end).getTime() + 1000, new Date(ContractTexts.isoOfDate("06.03.2027")).getTime())
+		compare(ContractTexts.pickerEndIso({"getDateAsString": function(){ return "" }}), "")
+	}
+
 	function test_anEmptyDateIsNone(){
 		compare(ContractTexts.isoOfDate(""), "")
 		compare(ContractTexts.isoOfDate("   "), "")

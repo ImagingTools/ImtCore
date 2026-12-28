@@ -79,11 +79,10 @@ Item {
 					source: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 				}
 
-				MouseArea {
+				ClickArea {
 					id: removeMouse
 					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
+					radius: parent.radius
 					onClicked: root.removeClicked()
 				}
 			}

@@ -119,7 +119,8 @@ Rectangle {
 						font.bold: true;
 						color: Style.textColor;
 						elide: Text.ElideRight;
-						wrapMode: Text.WrapAnywhere;
+						wrapMode: Text.WrapAtWordBoundaryOrAnywhere;
+						textFormat: Text.PlainText;
 						text: model.item.m_name;
 					}
 

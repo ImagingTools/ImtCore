@@ -24,6 +24,7 @@
 	<file alias="imtdocgui/SingleDocumentCollectionView.qml">SingleDocumentCollectionView.qml</file>
 	<file alias="imtdocgui/DocumentDecorator.qml">DocumentDecorator.qml</file>
 	<file alias="imtdocgui/DocCollectionViewDelegate.qml">DocCollectionViewDelegate.qml</file>
+	<file alias="imtdocgui/ObjectAccessFollower.qml">ObjectAccessFollower.qml</file>
 	<file alias="imtdocgui/DocumentRepresentationController.qml">DocumentRepresentationController.qml</file>
 	<file alias="imtdocgui/CommandRepresentationController.qml">CommandRepresentationController.qml</file>
 	<file alias="imtdocgui/DocumentRevisionDialog.qml">DocumentRevisionDialog.qml</file>

@@ -511,13 +511,13 @@ class TextField extends Item {
                 this.$updateCursorRectangle()
             }))
             listenMouse()
-            input.addEventListener('mousedown', (event) => this.$mouseDown(event))
         }
         this.$updateImplicitSize()
     }
 
     // QQuickTextInput::mousePressEvent: no focus by a press unless activeFocusOnPress; no selection by the mouse
-    // unless selectByMouse (a double click does not select a word, a drag does not select)
+    // unless selectByMouse (a double click does not select a word, a drag does not select). Called by PointerDelivery
+    // when no item above the field has taken the press
     $mouseDown(event){
         selectionDrag = null
         if(event.button !== 0) return
@@ -878,8 +878,12 @@ class TextField extends Item {
         this.$editing = true
         try {
             // a binding of text stays (checked)
-            this.$write(C.TEXT, input.value)
-            this.$syncSelection()
+            let typed = input.value
+            this.$write(C.TEXT, typed)
+            // onTextChanged set another text: like after setText, the cursor goes to its end
+            let cursor = this.$content() === typed ? -1 : this.$cursorAfterSetText(this.$content())
+            if(cursor < 0) this.$syncSelection()
+            else this.$applySelection(cursor, cursor, true)
         } finally {
             this.$editing = false
             this.$syncing = false

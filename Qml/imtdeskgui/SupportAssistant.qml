@@ -55,6 +55,11 @@ Item {
 			return
 		}
 
+		// The previous request is with support already: the next opening is about something new
+		if (internal.step === "done"){
+			internal.restart()
+		}
+
 		internal.opened = true
 		composerInput.forceActiveFocus()
 	}
@@ -98,6 +103,9 @@ Item {
 
 		// Kind picked from a suggestion before writing
 		property string presetType: ""
+
+		// The words the picked suggestion began the text with
+		property string presetStart: ""
 
 		// The context follows the user while they click around the application.
 		readonly property var liveContext: {
@@ -145,10 +153,18 @@ Item {
 			}
 
 			if (context.kind === "page"){
-				return qsTr("Page: %1").arg(context.displayName || context.pageName)
+				return qsTr("Page: %1").arg(internal.contextName(context))
 			}
 
-			// The name the user sees in the application; type ids are technical and stay out.
+			return internal.contextName(context)
+		}
+
+		// The name the user sees in the application; type ids are technical and stay out.
+		function contextName(context){
+			if (context.kind === "page"){
+				return context.displayName || context.pageName
+			}
+
 			return context.displayName !== "" ? context.displayName : context.entityId
 		}
 
@@ -249,16 +265,14 @@ Item {
 			internal.draft = draft
 		}
 
+		// In words only: the ticket is linked to the item, its ID and path say nothing to a reader
 		function describeContext(context){
 			let lines = []
 			if (context.pageName){
 				lines.push(qsTr("Page") + ": " + context.pageName)
 			}
 			if (context.kind === "document" || context.kind === "selection"){
-				lines.push(internal.contextLabel(context) + (context.entityId !== context.displayName ? " (" + context.entityId + ")" : ""))
-			}
-			if (context.entityUrl){
-				lines.push(qsTr("Link") + ": " + context.entityUrl)
+				lines.push(internal.contextName(context))
 			}
 
 			return lines.join("\n")
@@ -277,7 +291,7 @@ Item {
 
 			createInput.m_entityType = entityType
 			createInput.m_entityId = entityId
-			createInput.m_entityDisplayName = context ? internal.contextLabel(context) : ""
+			createInput.m_entityDisplayName = context && context.kind ? internal.contextName(context) : ""
 			createInput.m_entityUrl = context ? context.entityUrl : ""
 			createInput.m_title = title
 			createInput.m_ticketType = draft.ticketType
@@ -305,6 +319,7 @@ Item {
 			internal.draft = null
 			internal.created = null
 			internal.presetType = ""
+			internal.presetStart = ""
 			internal.detachedKey = ""
 			internal.step = "compose"
 			composerInput.text = ""
@@ -398,7 +413,7 @@ Item {
 			color: Style.baseColor
 			border.width: 1
 			border.color: Style.borderColor
-			opacity: launcherMouse.containsMouse ? 1 : 0
+			opacity: launcherMouse.containsMouse || launcherMouse.activeFocus ? 1 : 0
 			visible: opacity > 0
 
 			Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -449,11 +464,11 @@ Item {
 				dotColor: root.accentColor
 			}
 
-			MouseArea {
+			ClickArea {
 				id: launcherMouse
 				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				anchors.margins: -3
+				radius: width / 2
 				onClicked: root.open()
 			}
 		}
@@ -502,7 +517,10 @@ Item {
 			onWheel: wheel.accepted = true
 		}
 
-		Keys.onEscapePressed: root.close()
+		Keys.onEscapePressed: {
+			root.close()
+			launcherMouse.forceActiveFocus()
+		}
 
 		// -------- header
 
@@ -580,11 +598,10 @@ Item {
 					source: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 				}
 
-				MouseArea {
+				ClickArea {
 					id: closeMouse
 					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
+					radius: parent.radius
 					onClicked: root.close()
 				}
 			}
@@ -666,16 +683,16 @@ Item {
 								color: Style.textColor
 							}
 
-							MouseArea {
+							ClickArea {
 								id: suggestionMouse
 								anchors.fill: parent
-								hoverEnabled: true
-								cursorShape: Qt.PointingHandCursor
+								radius: parent.radius
 								onClicked: {
 									internal.presetType = modelData.type
-									if (composerInput.text.trim() === ""){
+									if (composerInput.text.trim() === "" || composerInput.text === internal.presetStart){
 										composerInput.text = modelData.start
 									}
+									internal.presetStart = modelData.start
 									composerInput.forceActiveFocus()
 									composerInput.cursorPosition = composerInput.text.length
 								}
@@ -757,7 +774,17 @@ Item {
 								wrapMode: TextEdit.Wrap
 								readOnly: internal.step === "sending"
 								selectByMouse: true
+								activeFocusOnTab: !draftTitleInput.readOnly
 								Keys.onReturnPressed: draftSendButton.forceActiveFocus()
+
+								// Tab leaves the text instead of typing a tab character
+								Keys.onTabPressed: {
+									let next = draftTitleInput.nextItemInFocusChain(true)
+									if (next) {
+										event.accepted = true
+										next.forceActiveFocus()
+									}
+								}
 							}
 
 							MouseArea {
@@ -799,12 +826,11 @@ Item {
 										color: parent.checked ? Style.highlightedTextColor : Style.textColor
 									}
 
-									MouseArea {
+									ClickArea {
 										id: typeMouse
 										anchors.fill: parent
-										hoverEnabled: true
+										radius: parent.radius
 										enabled: internal.step !== "sending"
-										cursorShape: Qt.PointingHandCursor
 										onClicked: internal.setDraftType(modelData.type)
 									}
 								}
@@ -839,8 +865,6 @@ Item {
 									: (internal.step === "error" ? qsTr("Try again") : qsTr("Send to support"))
 								enabled: internal.step !== "sending" && internal.draft !== null && internal.draft.text.trim() !== ""
 								onClicked: internal.send()
-								Keys.onReturnPressed: internal.send()
-								Keys.onEnterPressed: internal.send()
 							}
 
 							SupportAssistantButton {
@@ -911,6 +935,7 @@ Item {
 
 							Text {
 								width: parent.width
+								textFormat: Text.PlainText
 								text: draftTitleInput.text
 								font.pixelSize: Style.fontSizeS
 								font.family: Style.fontFamily
@@ -1001,6 +1026,8 @@ Item {
 							anchors.bottom: parent.bottom
 							contentWidth: width
 							contentHeight: composerInput.height
+							// Without it a text that fits is not put back after the input got its height
+							flickableDirection: Flickable.VerticalFlick
 							clip: true
 							boundsBehavior: Flickable.StopAtBounds
 
@@ -1026,14 +1053,21 @@ Item {
 									}
 								}
 
+								activeFocusOnTab: true
+
+								// Tab leaves the text instead of typing a tab character
+								Keys.onTabPressed: {
+									let next = composerInput.nextItemInFocusChain(true)
+									if (next) {
+										event.accepted = true
+										next.forceActiveFocus()
+									}
+								}
+
 								// Enter sends, Shift+Enter starts a new line - as in every chat.
 								Keys.onPressed: {
 									if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)){
 										internal.submitText()
-										event.accepted = true
-									}
-									else if (event.key === Qt.Key_Escape){
-										root.close()
 										event.accepted = true
 									}
 								}
@@ -1099,12 +1133,11 @@ Item {
 								}
 							}
 
-							MouseArea {
+							ClickArea {
 								id: sendMouse
 								anchors.fill: parent
-								hoverEnabled: true
+								radius: parent.radius
 								enabled: sendButton.canSend
-								cursorShape: Qt.PointingHandCursor
 								onClicked: internal.submitText()
 							}
 						}

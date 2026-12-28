@@ -73,13 +73,12 @@ Rectangle {
 		indicatorSize: 14;
 	}
 
-	MouseArea {
+	ClickArea {
 		id: mouseArea;
 
 		anchors.fill: parent;
-		hoverEnabled: true;
+		radius: root.radius;
 		enabled: root.enabled;
-		cursorShape: Qt.PointingHandCursor;
 
 		onClicked: {
 			root.clicked();

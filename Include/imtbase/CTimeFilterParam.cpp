@@ -2,6 +2,9 @@
 #include <imtbase/CTimeFilterParam.h>
 
 
+// Qt includes
+#include <QtCore/QTimeZone>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <istd/CChangeNotifier.h>
@@ -21,6 +24,14 @@ CTimeFilterParam::CTimeFilterParam()
 	m_interpretationMode(IM_FOR),
 	m_timeUnitMultiplier(1)
 {
+}
+
+
+CTimeRange CTimeFilterParam::GetLastWeeksRange(const QDate& today, int multiplier)
+{
+	const QDate firstDay = today.addDays(1 - qint64(7) * qMax(1, multiplier));
+
+	return CTimeRange(firstDay.startOfDay(QTimeZone::UTC), today.endOfDay(QTimeZone::UTC));
 }
 
 
@@ -61,8 +72,7 @@ imtbase::CTimeRange CTimeFilterParam::GetTimeRange() const
 			Q_ASSERT(false);
 			break;
 		case IM_FOR:
-			return imtbase::CTimeRange(QDateTime::currentDateTime().addDays(-7 * m_timeUnitMultiplier), QDateTime::currentDateTime());
-			break;
+			return GetLastWeeksRange(QDateTime::currentDateTimeUtc().date(), m_timeUnitMultiplier);
 		case IM_LAST:
 			Q_ASSERT(false);
 			break;

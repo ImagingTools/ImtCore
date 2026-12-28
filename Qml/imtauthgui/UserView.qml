@@ -22,8 +22,12 @@ DocumentViewBase {
 	// Path a link to a role opens, the role ID appended; empty shows no link
 	property string roleNavigationPath: ""
 
-	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
+	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName, requirements}]}].
 	property var permissionGroups: []
+
+	onPermissionGroupsChanged: {
+		container.updateBadges()
+	}
 
 	// PasswordPolicyController instance, injected by the owning api client.
 	property var passwordPolicy: null;
@@ -35,9 +39,14 @@ DocumentViewBase {
 	// A user the organization created outside of it: it has no roles and groups there, contracts with people give it permissions
 	property bool isExternal: false
 
+	// The second factor belongs to the account and not to an organization
+	property bool canResetMfa: false
+
 	onIsExternalChanged: {
 		multiPageView.updatePages()
 	}
+	// The account belongs to another creator: only the roles and groups can be changed here
+	readonly property bool accountReadOnly: container.userData ? container.userData.m_accountReadOnly === true : false
 	readonly property bool hasValidUserId: container.userData && container.userData.m_id && container.userData.m_id !== ""
 	readonly property string contextEntityDisplayName: container.userData
 		? (container.userData.m_name || container.userData.m_username || container.userData.m_id)
@@ -121,7 +130,7 @@ DocumentViewBase {
 
 		multiPageView.setPageBadge("Roles", String(container.userData.m_roles ? container.userData.m_roles.count : 0))
 		multiPageView.setPageBadge("Groups", String(container.userData.m_groups ? container.userData.m_groups.count : 0))
-		multiPageView.setPageBadge("Permissions", String(container.userData.m_permissions ? container.userData.m_permissions.count : 0))
+		multiPageView.setPageBadge("Permissions", String(PermissionRequirements.count(container.userData.m_permissions, container.permissionGroups)))
 	}
 
 	function getHeaders(){
@@ -149,6 +158,7 @@ DocumentViewBase {
 			return true
 		}
 
+		multiPageView.currentIndex = 0
 		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
@@ -164,6 +174,10 @@ DocumentViewBase {
 		var generalPageInstance = multiPageView.getPageByIndex(0)
 		if (generalPageInstance)
 			generalPageInstance.checkSystemId()
+	}
+
+	onAccessUpdated: {
+		multiPageView.updateHistoryPage()
 	}
 
 	MultiPageView {
@@ -183,11 +197,14 @@ DocumentViewBase {
 				multiPageView.addPage("Groups", qsTr("Group Membership"), groupsPageComp, "Icons/Organization")
 			}
 			multiPageView.addPage("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
-			if (PermissionsController.checkPermission("/Administration/Users/Revisions/View")){
-				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
-			}
+			multiPageView.updateHistoryPage()
 			multiPageView.currentIndex = 0
 			container.updateBadges()
+		}
+
+		function updateHistoryPage() {
+			multiPageView.setPageAvailable(PermissionsController.checkPermission("/Administration/Users/Revisions/View"),
+				"History", qsTr("History"), historyPageComp, "Icons/History")
 		}
 
 		Component.onCompleted: {
@@ -214,7 +231,7 @@ DocumentViewBase {
 		pageView: multiPageView
 		pageId: "General"
 		name: qsTr("Email Address")
-		isMissing: !container.userData || container.userData.m_email.trim() === ""
+		isMissing: !container.accountReadOnly && (!container.userData || container.userData.m_email.trim() === "")
 	}
 
 	PageRequirement {
@@ -254,6 +271,7 @@ DocumentViewBase {
 
 			function revealValidationErrors(){
 				userGeneralEditor.revealValidationErrors();
+				userGeneralEditor.focusFirstError();
 			}
 
 			function handleUserDataChanged(){
@@ -263,7 +281,7 @@ DocumentViewBase {
 				if (systemInfoTable.table && container.userData.hasSystemInfos()){
 					let systemInfosModel = container.userData.m_systemInfos;
 					systemInfoTable.table.elements = systemInfosModel;
-					ok = systemInfoTable.table.elementsCount > 1
+					ok = systemInfoTable.table.elementsCount > 1 && !container.accountReadOnly
 				}
 
 				if (!ok){
@@ -287,7 +305,6 @@ DocumentViewBase {
 				userGeneralEditor.changePasswordButton.visible = !container.isNew &&
 							(AuthorizationController.loggedUserIsSuperuser() ||
 							 container.userData.m_username === AuthorizationController.getLoggedUserId());
-				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 
 			function checkSystemId(){
@@ -300,24 +317,24 @@ DocumentViewBase {
 					return;
 				}
 
-				userGeneralEditor.usernameInput.readOnly = false;
-				userGeneralEditor.passwordInput.readOnly = false;
+				userGeneralEditor.usernameReadOnly = false;
+				userGeneralEditor.passwordReadOnly = false;
 
 				for (let i = 0; i < container.userData.m_systemInfos.count; i++){
 					let systemId = container.userData.m_systemInfos.get(i).item.m_id;
 					if (systemId !== ""){
 						userGeneralEditor.changePasswordButton.visible = false;
-						userGeneralEditor.usernameInput.readOnly = true;
+						userGeneralEditor.usernameReadOnly = true;
 					}
 					
 					let enabled = container.userData.m_systemInfos.get(i).item.m_enabled;
 					if (enabled && systemId !== ""){
-						userGeneralEditor.usernameInput.readOnly = true;
-						userGeneralEditor.passwordInput.readOnly = true;
+						userGeneralEditor.usernameReadOnly = true;
+						userGeneralEditor.passwordReadOnly = true;
 						userGeneralEditor.changePasswordButton.visible = false;
 					}
 					else if (enabled && systemId === ""){
-						userGeneralEditor.passwordInput.readOnly = false;
+						userGeneralEditor.passwordReadOnly = false;
 					}
 				}
 			}
@@ -360,6 +377,8 @@ DocumentViewBase {
 					id: bodyColumn;
 					
 					anchors.horizontalCenter: parent.horizontalCenter;
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2;
 					width: Math.min(parent.width, Style.contentWidthMax);
 					
 					spacing: Style.marginXL;
@@ -385,6 +404,7 @@ DocumentViewBase {
 						userData: container.userData;
 						showAccountEnabled: true;
 						passwordPolicy: container.passwordPolicy;
+						canResetMfa: container.canResetMfa && !container.isNew && container.hasValidUserId;
 						
 						onEmitUpdateModel: {
 							container.doUpdateModel();
@@ -572,12 +592,10 @@ DocumentViewBase {
 								font.bold: true
 								color: rolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
+									anchors.margins: -Style.spacingXS
 									enabled: rolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 									onClicked: {
 										rolesTable.removeSelected()
 									}
@@ -593,11 +611,9 @@ DocumentViewBase {
 								font.bold: true
 								color: Style.linkColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
+									anchors.margins: -Style.spacingXS
 									onClicked: {
 										roleSelectableCollectionEditor.items = rolesTable.directItems()
 										roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
@@ -720,12 +736,10 @@ DocumentViewBase {
 								font.bold: true
 								color: groupsTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
+									anchors.margins: -Style.spacingXS
 									enabled: groupsTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 									onClicked: {
 										groupsTable.removeSelected()
 									}
@@ -741,11 +755,9 @@ DocumentViewBase {
 								font.bold: true
 								color: Style.linkColor
 
-								MouseArea {
-									objectName: "MouseArea"
+								ClickArea {
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
+									anchors.margins: -Style.spacingXS
 									onClicked: {
 										groupSelectableCollectionEditor.items = groupsTable.directItems()
 										groupSelectableCollectionEditor.openSelector(groupsTableAddLink)

@@ -18,6 +18,7 @@ const OPTIONS = [
     ['', 'cache', '<dir>', 'reuse unchanged QML parse results and minified applications in a local build directory'],
     ['', 'shared-runtime', '', 'write a separate versioned runtime (pass for both html and js)'],
     ['', 'compact', '', 'omit optional runtime modules unused by static QML applications'],
+    ['', 'translations', '<dir>', 'a folder of .ts files to embed besides those of the config (may be given several times)'],
     ['', 'minify', '', 'minify the compiled QML (names of functions and classes are kept)'],
 ]
 
@@ -45,7 +46,8 @@ function parse(args){
             if(i + 1 >= args.length) throw new Error("option '" + arg + "' needs a value")
             value = args[++i]
         }
-        options[key] = value
+        if(key === 'translations') (options.translations || (options.translations = [])).push(value)
+        else options[key] = value
     }
     if(options.mode !== undefined && options.mode !== 'js' && options.mode !== 'html')
         throw new Error("option '-m, --mode' argument '" + options.mode + "' is invalid; allowed: js, html")

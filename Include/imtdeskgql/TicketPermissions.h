@@ -237,17 +237,18 @@ inline bool IsCurrentUserRelatedToTicket(
 
 
 /**
-Returns true if the current user shares at least one group with the
-reporter identified by \a reporterId. Requires a valid user collection
-(to look up the reporter's groups) and a user-group info provider.
+Returns true if the current user shares at least one group with the reporter
+or an assignee of the ticket: the list shows the ticket by the same rule
+(imtdeskdb::CSupportTicketDbDelegateComp::CreateVisibilityCondition()).
+Requires a valid user collection (to look up the groups) and a user-group info provider.
 */
-inline bool IsCurrentUserInSameGroupAsReporter(
+inline bool IsCurrentUserColleague(
 		const imtgql::IGqlContext* contextPtr,
-		const QByteArray& reporterId,
+		const imtdesk::ISupportTicket& ticket,
 		const imtbase::IObjectCollection* userCollectionPtr,
 		const imtauth::IUserGroupInfoProvider* userGroupInfoProviderPtr)
 {
-	if (reporterId.isEmpty() || userCollectionPtr == nullptr || userGroupInfoProviderPtr == nullptr){
+	if (userCollectionPtr == nullptr || userGroupInfoProviderPtr == nullptr){
 		return false;
 	}
 
@@ -265,22 +266,20 @@ inline bool IsCurrentUserInSameGroupAsReporter(
 		return false;
 	}
 
-	QByteArrayList reporterGroups;
-	imtbase::IObjectCollection::DataPtr reporterDataPtr;
-	if (userCollectionPtr->GetObjectData(reporterId, reporterDataPtr)){
-		const imtauth::IUserInfo* reporterInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(reporterDataPtr.GetPtr());
-		if (reporterInfoPtr != nullptr){
-			reporterGroups = reporterInfoPtr->GetGroups();
+	QByteArrayList relatedUserIds = ticket.GetAssigneeIds();
+	relatedUserIds.prepend(ticket.GetReporterId());
+	for (const QByteArray& relatedUserId : std::as_const(relatedUserIds)){
+		imtbase::IObjectCollection::DataPtr relatedDataPtr;
+		if (relatedUserId.isEmpty() || !userCollectionPtr->GetObjectData(relatedUserId, relatedDataPtr)){
+			continue;
 		}
-	}
 
-	if (reporterGroups.isEmpty()){
-		return false;
-	}
-
-	for (const QByteArray& groupId : std::as_const(reporterGroups)){
-		if (userGroups.contains(groupId)){
-			return true;
+		const imtauth::IUserInfo* relatedInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(relatedDataPtr.GetPtr());
+		const QByteArrayList relatedGroups = relatedInfoPtr != nullptr ? relatedInfoPtr->GetGroups() : QByteArrayList();
+		for (const QByteArray& groupId : relatedGroups){
+			if (userGroups.contains(groupId)){
+				return true;
+			}
 		}
 	}
 
@@ -290,7 +289,7 @@ inline bool IsCurrentUserInSameGroupAsReporter(
 
 /**
 Returns true if the current user can see the given ticket: admin, reporter,
-assignee, a user in the same group as the reporter, or a holder of \a viewAllPermissionId.
+assignee, a user in the same group as the reporter or an assignee, or a holder of \a viewAllPermissionId.
 */
 inline bool HasTicketVisibility(
 		const imtgql::IGqlContext* contextPtr,
@@ -317,8 +316,7 @@ inline bool HasTicketVisibility(
 		return true;
 	}
 
-	return IsCurrentUserInSameGroupAsReporter(
-			contextPtr, ticketPtr->GetReporterId(), userCollectionPtr, userGroupInfoProviderPtr);
+	return IsCurrentUserColleague(contextPtr, *ticketPtr, userCollectionPtr, userGroupInfoProviderPtr);
 }
 
 
@@ -413,7 +411,7 @@ inline sdl::V1_0::imtdesk::TicketAccessLevel GetTicketAccessLevel(
 		return sdl::V1_0::imtdesk::TicketAccessLevel::LimitedAccess;
 	}
 
-	if (IsCurrentUserInSameGroupAsReporter(contextPtr, ticketPtr->GetReporterId(), userCollectionPtr, userGroupInfoProviderPtr)){
+	if (IsCurrentUserColleague(contextPtr, *ticketPtr, userCollectionPtr, userGroupInfoProviderPtr)){
 		return sdl::V1_0::imtdesk::TicketAccessLevel::CommentOnly;
 	}
 

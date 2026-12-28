@@ -25,6 +25,7 @@ private slots:
 	void TokenBoundariesAreCompared_data();
 	void TokenBoundariesAreCompared();
 	void OrganizationOwnerPermissionsRespectTokenBoundary();
+	void MembershipMakesTheDistributorOfReceivedDocuments();
 	// A user stored with the token of a server does not act through it
 	void ServerTokenActsWithoutUser();
 	void ExpiredAccessToken_data();
@@ -72,6 +73,7 @@ private slots:
 	void SessionOfAnotherProductIsRefused();
 	void SessionAuthorizationSyncTransportFailure_data();
 	void SessionAuthorizationSyncTransportFailure();
+	void RemoteOrganizationChangeIsNotified();
 	void RemoteTenantRefusal_data();
 	void RemoteTenantRefusal();
 	void SessionAuthorizationHttpTransportFailure_data();

@@ -68,6 +68,7 @@ RemoteCollectionView {
 		DocumentRepresentationController {
 			id: dataController
 
+			waitForUpdatesBeforeSave: true
 			representationModel: ProductData {}
 
 			function updateRepresentationFromDocument(){

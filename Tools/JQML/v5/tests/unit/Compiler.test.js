@@ -40,7 +40,7 @@ Item {
 test('a function of a Connections is called by its name from another one, as a method', () => {
     let { warnings, code } = build(connections(''))
     assert.deepEqual(warnings, [])
-    assert.match(code, /\$self\.onPing\(0\)/)
+    assert.match(code, /\$self\.\$q_onPing\(0\)/)
     assert.match(code, /\$handle\("ping"/)
     assert.match(code, /\$handle\("closed"/)
 })

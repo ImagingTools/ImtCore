@@ -181,6 +181,7 @@ FocusScope {
 						wrapMode: Text.WordWrap;
 						elide: Text.ElideRight;
 						
+						textFormat: Text.PlainText;
 						text: delegate.dataModel[model.id] || delegate.dataModel[model.Id] || ""
 					}
 				}

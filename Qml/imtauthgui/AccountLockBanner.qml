@@ -23,6 +23,17 @@ Rectangle {
 	border.width: 1
 	border.color: Style.attentionColor
 
+	// The page may stay open longer than the lock lasts
+	Timer {
+		interval: 60000
+		repeat: true
+		running: banner.locked && banner.remainingSecs >= 0
+		onTriggered: {
+			banner.remainingSecs = Math.max(0, banner.remainingSecs - 60)
+			banner.locked = banner.remainingSecs > 0
+		}
+	}
+
 	Image {
 		id: lockIcon
 

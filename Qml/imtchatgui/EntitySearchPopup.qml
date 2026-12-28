@@ -79,6 +79,7 @@ Rectangle {
 					anchors.verticalCenter: parent.verticalCenter
 
 					Text {
+						textFormat: Text.PlainText
 						text: modelData.displayName || modelData.entityId
 						font.pixelSize: Style.fontSizeS
 						color: Style.imagingToolsAccentColor
@@ -110,6 +111,7 @@ Rectangle {
 			visible: entitySearchPopupRoot.searchResults.length === 0
 				&& entitySearchPopupRoot.searchQuery.length > 0
 			anchors.centerIn: parent
+			textFormat: Text.PlainText
 			text: qsTr("No results for \"%1\"").arg(entitySearchPopupRoot.searchQuery)
 			font.pixelSize: Style.fontSizeXS
 			color: Style.buttonInactiveTextColor

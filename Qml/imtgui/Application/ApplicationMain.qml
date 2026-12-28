@@ -52,7 +52,8 @@ Item {
 			AUTH_SERVER_CONNECTION_ERROR: 1,
 			TRY_CONNECTING_TO_APP_SERVER: 2,
 			APP_SERVER_CONNECTION_ERROR: 3,
-			CONNECTION_SUCCESFUL: 4
+			CONNECTION_SUCCESFUL: 4,
+			AUTH_SERVER_NOT_AUTHORIZED: 5
 		})
 		readonly property bool isConnected: connectionState.totalStatus === connectionState.status.CONNECTION_SUCCESFUL
 
@@ -75,9 +76,13 @@ Item {
 			else if (connectionState.authConnectionState == 2){
 				connectionState.totalStatus = connectionState.status.AUTH_SERVER_CONNECTION_ERROR
 			}
+			else if (connectionState.authConnectionState == 3){
+				connectionState.totalStatus = connectionState.status.AUTH_SERVER_NOT_AUTHORIZED
+			}
 		}
 
 		onTotalStatusChanged: {
+			internal.progressText = ""
 			if (totalStatus == status.TRY_CONNECTING_TO_AUTH_SERVER){
 				internal.errorMessage = qsTr("Connecting to the authorization server...")
 				internal.errorDescription = ""
@@ -87,6 +92,16 @@ Item {
 			else if (totalStatus == status.AUTH_SERVER_CONNECTION_ERROR){
 				internal.errorMessage = qsTr("The authorization server is unavailable")
 				internal.errorDescription = qsTr("Sign-in, users and permissions come from the authorization server, so the application is paused until it is back. The open pages stay as they are; the server reconnects on its own.")
+				internal.retryVisible = false
+				internal.loadingVisible = false
+			}
+			else if (totalStatus == status.AUTH_SERVER_NOT_AUTHORIZED){
+				let authServerName = application.getAuthServerName()
+				internal.errorMessage = qsTr("%1 is not authorized at %2").arg(context.appName !== "" ? context.appName : qsTr("This server")).arg(authServerName !== "" ? authServerName : qsTr("the authorization server"))
+				internal.errorDescription = authServerName !== ""
+						? qsTr("Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page \"Servers\". The open pages stay as they are; the application goes on by itself after that.").arg(authServerName)
+						: qsTr("Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page \"Servers\". The open pages stay as they are; the application goes on by itself after that.")
+				internal.progressText = qsTr("Waiting for the authorization...")
 				internal.retryVisible = false
 				internal.loadingVisible = false
 			}
@@ -118,19 +133,35 @@ Item {
 				internal.loadingVisible = false
 			}
 			else if (totalStatus == status.CONNECTION_SUCCESFUL){
+				let isRestored = connectionState.wasConnected
 				connectionState.wasConnected = true
 				statusTimer.stop()
 				thumbnailDecorator.stackView.clear();
+				PopupManager.closeMessage("SuperuserCheckFailed");
 				ModalDialogManager.suspended = false;
 				Events.sendEvent("SearchVisible", true);
 				Events.sendEvent("SetUserPanelEnabled", true);
 				application.firstModelsInit()
+				if (isRestored){
+					Events.sendEvent("ServerConnectionRestored")
+				}
 				return
 			}
 
 			statusTimer.interval = totalStatus == status.APP_SERVER_CONNECTION_ERROR ? 3000 : 1000
 			statusTimer.restart()
 		}
+	}
+
+	// The web application loads its icons from the server: the one of the message about the lost connection is needed without it
+	Image {
+		id: connectionLostIcon
+		visible: false
+		width: Style.iconSizeM
+		height: width
+		sourceSize.width: width
+		sourceSize.height: height
+		source: "../../../" + Style.getIconPath("Icons/Alert", Icon.State.On, Icon.Mode.Normal)
 	}
 
 	Timer {
@@ -160,6 +191,22 @@ Item {
 		property string errorDescription: "";
 		property bool retryVisible: false;
 		property bool loadingVisible: false;
+		// What the page waits for instead of the connection
+		property string progressText: "";
+	}
+
+	// The name the authorization server gave itself, empty while it is not known
+	function getAuthServerName(){
+		let info = ApplicationInfoProvider.serverApplicationInfo
+		let count = info && info.m_dependencies ? info.m_dependencies.getItemsCount() : 0
+		for (let i = 0; i < count; ++i){
+			let dependency = info.m_dependencies.get(i).item
+			if (dependency.m_serviceId === "AuthServer" && dependency.m_applicationName){
+				return String(dependency.m_applicationName)
+			}
+		}
+
+		return ""
 	}
 
 	function showMessagePage(message, loadingVisible){
@@ -366,6 +413,7 @@ Item {
 			text: internal.errorMessage;
 			description: internal.errorDescription;
 			retryVisible: internal.retryVisible;
+			progressText: internal.progressText;
 
 			onRetryClicked: {
 				application.reconnect();
@@ -531,7 +579,9 @@ Item {
 			force = false
 		}
 
-		if (!force && firstModelsIsInit){
+		// The message about the lost connection has replaced the sign-in page: it is shown again, not only at the start
+		let loggedUserId = AuthorizationController.getLoggedUserId();
+		if (!force && firstModelsIsInit && loggedUserId !== ""){
 			return
 		}
 
@@ -541,9 +591,14 @@ Item {
 		// userMode/superuser status have already arrived from that same merged
 		// GetApplicationInfo response - just apply the routing decision now that
 		// the connection overlay machinery has settled (see routeUserManagementUi).
-		let loggedUserId = AuthorizationController.getLoggedUserId();
 		if (loggedUserId === ""){
-			application.routeUserManagementUi();
+			if (ApplicationInfoProvider.superuserStatus === "UNKNOWN"){
+				// Read while the authorization server could not answer: the new answer shows the sign-in or restores the session
+				ApplicationInfoProvider.updateModel();
+			}
+			else{
+				application.routeUserManagementUi();
+			}
 		}
 
 		firstModelsIsInit = true;
@@ -652,6 +707,7 @@ Item {
 		// The pages and commands the permissions open are read again; a change that leaves them keeps the open editors
 		function onAccessChanged(){
 			if (thumbnailDecorator.pagesPermissionsChanged()){
+				PopupManager.addInfoMessage(qsTr("Your permissions have been changed. Pages and commands are updated."), true);
 				application.updateAllModels();
 			}
 		}

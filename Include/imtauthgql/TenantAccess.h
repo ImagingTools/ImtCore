@@ -108,6 +108,23 @@ TenantUserAccess ReadTenantUserAccess(
 			const QByteArray& tenantId);
 
 /**
+	Which of the users hold any one of the permissions in the organization, or own or created it. The organization and the
+	memberships are read once. A user whose membership could not be read is left out.
+*/
+QSet<QByteArray> FilterUsersHolding(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArrayList& userIds,
+			const QByteArray& tenantId,
+			const QByteArrayList& requestedPermissions);
+
+/**
+	Notify a change of an organization as a collection notifies the change of an element.
+	\param tenantId	Empty when the change may concern other organizations too.
+*/
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId);
+
+/**
 	Access to the data of the organization: system administrators, and otherwise
 	the organization of the request context, or (without a context) its owner, creator and members.
 */

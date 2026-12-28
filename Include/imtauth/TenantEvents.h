@@ -28,7 +28,7 @@ static const inline QByteArray s_keyPrefix = QByteArrayLiteral("TenantEvent:");
 
 static const inline QString s_type = QStringLiteral("type");
 static const inline QString s_tenantId = QStringLiteral("tenantId");
-// The name of an organization that is no longer there to read it
+// The name of an organization that is no longer there to read it, or the new name of a renamed one
 static const inline QString s_tenantName = QStringLiteral("tenantName");
 static const inline QString s_userId = QStringLiteral("userId");
 static const inline QString s_userName = QStringLiteral("userName");
@@ -50,6 +50,7 @@ static const inline QString s_membershipPermissionsChanged = QStringLiteral("Mem
 static const inline QString s_invitationSent = QStringLiteral("InvitationSent");
 static const inline QString s_invitationStatusChanged = QStringLiteral("InvitationStatusChanged");
 static const inline QString s_ownershipTransferred = QStringLiteral("OwnershipTransferred");
+static const inline QString s_tenantRenamed = QStringLiteral("TenantRenamed");
 static const inline QString s_connectionRequestCreated = QStringLiteral("ConnectionRequestCreated");
 static const inline QString s_connectionRequestStatusChanged = QStringLiteral("ConnectionRequestStatusChanged");
 static const inline QString s_connectionRemoved = QStringLiteral("ConnectionRemoved");
@@ -106,17 +107,28 @@ static const inline QString s_reminderKey = QStringLiteral("reminderKey");
 /**
 	Announce an event of the model; inside a change block of the model it joins the notification of that block.
 */
-inline void Publish(istd::IChangeable* modelPtr, const QVariantMap& event)
+inline void PublishAll(istd::IChangeable* modelPtr, const QList<QVariantMap>& events)
 {
 	static QAtomicInteger<quint64> s_sequence;
 
-	// The keys sort in the order the events happened
-	const QByteArray key = s_keyPrefix + QByteArray::number(s_sequence.fetchAndAddOrdered(1)).rightJustified(20, '0');
+	if (events.isEmpty()){
+		return;
+	}
 
 	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
-	changeSet.SetChangeInfo(key, event);
+	for (const QVariantMap& event : events){
+		// The keys sort in the order the events happened
+		const QByteArray key = s_keyPrefix + QByteArray::number(s_sequence.fetchAndAddOrdered(1)).rightJustified(20, '0');
+		changeSet.SetChangeInfo(key, event);
+	}
 
 	istd::CChangeNotifier notifier(modelPtr, &changeSet);
+}
+
+
+inline void Publish(istd::IChangeable* modelPtr, const QVariantMap& event)
+{
+	PublishAll(modelPtr, {event});
 }
 
 

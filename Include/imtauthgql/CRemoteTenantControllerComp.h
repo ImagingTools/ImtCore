@@ -12,6 +12,10 @@ namespace imtauthgql
 {
 
 
+/**
+	The organizations of the authorization server at a product server.
+	A change of an organization that goes through this server is notified (\c istd::IChangeable): what its sessions may do can change with it.
+*/
 class CRemoteTenantControllerComp:
 			virtual public imtauth::ITenantManager,
 			public imtclientgql::TClientRequestManagerCompWrap<
@@ -153,6 +157,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+private:
+	/// \param tenantId	Empty when the change may concern other organizations too
+	void NotifyOrganizationChanged(const QByteArray& tenantId) const;
 
 private:
 	I_FACT(imtauth::ITenantInfo, m_tenantFactoryCompPtr);

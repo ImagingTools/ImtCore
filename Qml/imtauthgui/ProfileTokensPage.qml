@@ -24,8 +24,13 @@ ViewBase {
 	contentColor: Style.baseColor
 
 	property var apiClient: null
-	// PersonalAccessTokenList model (opaque), used as the table's elements source.
+	// PersonalAccessTokenList model (opaque), the rows of the table
 	property var tokenList: null
+	// The selected token; null for none
+	property var __selectedToken: null
+	// The open dialog of a new token, it tells a refusal of the server itself
+	property var __newTokenDialog: null
+	property string __createdToken: ""
 
 	// Same onCompleted + onApiClientChanged race as ProfileView — load once.
 	property bool __tokenListLoadDone: false
@@ -58,19 +63,91 @@ ViewBase {
 		target: tokensPage.apiClient ? tokensPage.apiClient : null
 		function onTokenListReceived(tokens) {
 			tokensPage.tokenList = tokens
+			tokensPage.__updateRows()
 		}
 		function onTokenCreated(token) {
-			ModalDialogManager.openDialog(tokenCreatedDialogComp, {"token": token})
+			if (tokensPage.__newTokenDialog)
+				tokensPage.__newTokenDialog.finished(Enums.ok)
+			// Opened after the dialog of the new token is closed
+			tokensPage.__createdToken = token
+			Qt.callLater(tokensPage.__showCreatedToken)
 		}
 		function onTokenDeleted(message) {
-			banner.show(message || qsTr("Token deleted"), false)
+			banner.show(qsTr("The token was deleted"), false)
 		}
 		function onTokenRevoked(message) {
-			banner.show(message || qsTr("Token revoked"), false)
+			banner.show(qsTr("The token was revoked"), false)
 		}
 		function onTokenOperationFailed(message) {
-			banner.show(message || qsTr("Unable to complete the request."), true)
+			let text = message || qsTr("Unable to complete the request.")
+			if (tokensPage.__newTokenDialog)
+				tokensPage.__newTokenDialog.showRefusal(text)
+			else
+				banner.show(text, true)
 		}
+	}
+
+	function __showCreatedToken() {
+		ModalDialogManager.openDialog(tokenCreatedDialogComp, {"token": tokensPage.__createdToken})
+		tokensPage.__createdToken = ""
+	}
+
+	function __tokenStatus(token) {
+		if (token.m_revoked)
+			return qsTr("Revoked")
+		if (token.m_expiresAt && new Date(token.m_expiresAt) < new Date())
+			return qsTr("Expired")
+		return qsTr("Active")
+	}
+
+	function __updateRows() {
+		let rows = []
+		for (let i = 0; i < tokensPage.__tokenCount; i++) {
+			let token = tokensPage.tokenList.m_tokens.get(i).item
+			rows.push({
+				id: token.m_id,
+				name: token.m_name,
+				description: token.m_description || "",
+				expires: token.m_expiresAt ? Functions.dateText(token.m_expiresAt) : qsTr("Never"),
+				lastUsed: token.m_lastUsedAt ? Functions.dateTimeText(token.m_lastUsedAt) : qsTr("Never"),
+				status: tokensPage.__tokenStatus(token)
+			})
+		}
+		tokenTable.model = rows
+	}
+
+	function __updateSelection() {
+		let selectedIds = tokenTable.selectionManager.selectedIds
+		tokensPage.__selectedToken = null
+		for (let i = 0; i < tokensPage.__tokenCount && selectedIds.length === 1; i++) {
+			let token = tokensPage.tokenList.m_tokens.get(i).item
+			if (token.m_id === selectedIds[0])
+				tokensPage.__selectedToken = token
+		}
+	}
+
+	function __confirmRevoke() {
+		let tokenId = tokensPage.__selectedToken.m_id
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Revoke the token?"),
+			qsTr("Scripts and integrations that use \"%1\" lose the access at once. This cannot be undone.").arg(tokensPage.__selectedToken.m_name),
+			function(result) {
+				if (result === Enums.yes && tokensPage.apiClient)
+					tokensPage.apiClient.revokeToken(tokenId)
+			}, true
+		)
+	}
+
+	function __confirmDelete() {
+		let tokenId = tokensPage.__selectedToken.m_id
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Delete the token?"),
+			qsTr("\"%1\" is removed from the list. Scripts and integrations that still use it lose the access at once. This cannot be undone.").arg(tokensPage.__selectedToken.m_name),
+			function(result) {
+				if (result === Enums.yes && tokensPage.apiClient)
+					tokensPage.apiClient.deleteToken(tokenId)
+			}, true
+		)
 	}
 
 	readonly property int __tokenCount: tokensPage.tokenList && tokensPage.tokenList.m_tokens ? tokensPage.tokenList.m_tokens.count : 0
@@ -130,7 +207,7 @@ ViewBase {
 
 					Text {
 						anchors.verticalCenter: parent.verticalCenter
-						width: parent.width - newTokenButton.width - parent.spacing
+						width: parent.width - tokenCommands.width - parent.spacing
 						text: qsTr("Tokens let scripts and integrations authenticate as you.")
 						font.pixelSize: Style.fontSizeM
 						font.family: Style.fontFamily
@@ -138,155 +215,65 @@ ViewBase {
 						wrapMode: Text.WordWrap
 					}
 
-					Button {
-						id: newTokenButton
+					Row {
+						id: tokenCommands
 						anchors.verticalCenter: parent.verticalCenter
-						text: qsTr("New Token")
-						decorator: Component {
-							ButtonDecorator {
-								widthDefault: Style.buttonWidthXXL
+						spacing: Style.marginM
+
+						Button {
+							visible: tokenTable.visible
+							enabled: tokensPage.__selectedToken !== null && !tokensPage.__selectedToken.m_revoked
+							text: qsTr("Revoke")
+							onClicked: {
+								tokensPage.__confirmRevoke()
 							}
 						}
-						onClicked: {
-							ModalDialogManager.openDialog(addTokenDialogComp, {})
+
+						Button {
+							visible: tokenTable.visible
+							enabled: tokensPage.__selectedToken !== null
+							text: qsTr("Delete")
+							onClicked: {
+								tokensPage.__confirmDelete()
+							}
+						}
+
+						Button {
+							text: qsTr("New Token")
+							decorator: Component {
+								ButtonDecorator {
+									widthDefault: Style.buttonWidthXXL
+								}
+							}
+							onClicked: {
+								ModalDialogManager.openDialog(addTokenDialogComp, {})
+							}
 						}
 					}
 				}
 			}
 
 			// --- Token list ---
-			Rectangle {
-				id: tokensCard
+			SimpleCollectionTable {
+				id: tokenTable
+				objectName: "TokenTable"
 				width: parent.width
-				height: tokenTable.height + 2 * Style.marginL
+				height: tokenTable.contentHeight + Style.marginM + Style.marginL
 				visible: tokensPage.__tokenCount > 0
-				border.width: 1
-				border.color: Style.borderColor
-				radius: Style.radiusL
-				color: Style.baseColor
+				filterEnabled: false
+				horizontalMargin: 0
+				columnIds: ["name", "description", "expires", "lastUsed", "status"]
+				columnNames: [qsTr("Name"), qsTr("Description"), qsTr("Expires"), qsTr("Last used"), qsTr("Status")]
+				columnWidthPercents: [26, 26, 14, 20, 14]
 
-				Table {
-					id: tokenTable
-					anchors.left: parent.left
-					anchors.right: parent.right
-					anchors.top: parent.top
-					anchors.margins: Style.marginL
-					height: contentHeight + headerHeight
-					property var tokenList: tokensPage.tokenList
+				Component.onCompleted: {
+					tokenTable.table.isMultiSelect = false
+				}
 
-					onTokenListChanged: {
-						if (tokenList)
-							tokenTable.elements = tokenList.m_tokens
-						else
-							tokenTable.elements = 0
-					}
-
-					TableHeaders {
-						Component.onCompleted: {
-							addHeader("name", "Name")
-							addHeader("description", "Description")
-							addHeader("expiresAt", "Expires At")
-							addHeader("revoked", "Revoked")
-							addHeader("remove", "")
-							tokenTable.headers = this
-						}
-					}
-
-					onHeadersChanged: {
-						setColumnContentById("expiresAt", timeColumnComp)
-						setColumnContentById("remove", removeColumnComp)
-						setColumnContentById("revoked", revokeColumnComp)
-					}
-
-					Component {
-						id: timeColumnComp
-						TableCellDelegateBase {
-							Text {
-								id: timeTextFromISO
-								anchors.verticalCenter: parent.verticalCenter
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginM
-								anchors.right: parent.right
-								font.pixelSize: Style.fontSizeM
-								font.family: Style.fontFamily
-								color: Style.textColor
-								elide: Text.ElideRight
-							}
-
-							onReused: {
-								if (rowIndex >= 0) {
-									let value = getValue()
-									if (value && value !== "")
-										timeTextFromISO.text = value.slice(0, 10)
-									else
-										timeTextFromISO.text = qsTr("No Expiration")
-								}
-							}
-						}
-					}
-
-					Component {
-						id: removeColumnComp // REMOVE
-						TableCellDelegateBase {
-							id: removeColumnDelegateBase
-							ToolButton {
-								// Test instrumentation: icon-only ToolButton (no text) falls back to
-								// the generic, non-unique "Button" objectName otherwise. Inert.
-								objectName: "DeleteTokenButton"
-								anchors.centerIn: parent
-								width: Style.buttonWidthM
-								height: width
-								iconSource: "qrc:/" + Style.getIconPath("Icons/Delete", Icon.State.On, Icon.Mode.Normal)
-								tooltipText: qsTr("Delete Token")
-								onClicked: {
-									let tokenId = tokenTable.elements.get(removeColumnDelegateBase.rowIndex).item.m_id
-									let tokenName = tokenTable.elements.get(removeColumnDelegateBase.rowIndex).item.m_name
-									ModalDialogManager.openDialog(confirmDeleteDialogComp, {"tokenId": tokenId, "tokenName": tokenName})
-								}
-							}
-						}
-					}
-
-					Component {
-						id: revokeColumnComp // REVOKE
-						TableCellDelegateBase {
-							id: revokeColumnDelegateBase
-							ToolButton {
-								id: revokeButton
-								objectName: "RevokeTokenButton"
-								anchors.centerIn: parent
-								width: Style.buttonWidthM
-								height: width
-								iconSource: enabled ? "qrc:/" + Style.getIconPath("Icons/Restore", Icon.State.On, Icon.Mode.Normal) :
-										"qrc:/" + Style.getIconPath("Icons/Restore", Icon.State.Off, Icon.Mode.Disabled)
-								tooltipText: enabled ? qsTr("Revoke Token") : qsTr("Revoked")
-								onClicked: {
-									let tokenId = tokenTable.elements.get(revokeColumnDelegateBase.rowIndex).item.m_id
-									if (tokensPage.apiClient)
-										tokensPage.apiClient.revokeToken(tokenId)
-								}
-							}
-							onReused: {
-								let revoked = tokenTable.elements.get(revokeColumnDelegateBase.rowIndex).item.m_revoked
-								revokeButton.enabled = !revoked
-							}
-						}
-					}
-
-					Component {
-						id: confirmDeleteDialogComp
-						MessageDialog {
-							title: qsTr("Are you sure you want to delete this token?")
-							message: qsTr("Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.")
-
-							property string tokenId
-							property string tokenName
-
-							onFinished: {
-								if (buttonId == Enums.yes && tokensPage.apiClient)
-									tokensPage.apiClient.deleteToken(tokenId)
-							}
-						}
+				Connections {
+					target: tokenTable.selectionManager
+					function onSelectionChanged() {
+						tokensPage.__updateSelection()
 					}
 				}
 			}
@@ -294,7 +281,7 @@ ViewBase {
 			// --- Empty state ---
 			Text {
 				width: parent.width
-				visible: !tokensCard.visible
+				visible: tokensPage.tokenList !== null && !tokenTable.visible
 				text: qsTr("You don't have any access tokens yet. Create one to let a script or integration authenticate as you.")
 				color: Style.inactiveTextColor
 				font.family: Style.fontFamily
@@ -311,8 +298,7 @@ ViewBase {
 			id: tokenCreatedDialog
 			title: qsTr("Token Created Successfully")
 			canMove: false
-			width: 500
-			height: 200
+			width: Style.sizeHintL
 			backgroundColor: Style.baseColor
 
 			Component.onCompleted: {
@@ -323,7 +309,7 @@ ViewBase {
 			contentComp: Component {
 				Item {
 					width: tokenCreatedDialog.width
-					height: tokenContent.height
+					height: tokenContent.height + 2 * Style.marginL
 					Column {
 						id: tokenContent
 						anchors.horizontalCenter: parent.horizontalCenter
@@ -333,7 +319,9 @@ ViewBase {
 						spacing: Style.marginL
 
 						BaseText {
-							text: qsTr("Please copy and save the token:")
+							width: parent.width
+							wrapMode: Text.WordWrap
+							text: qsTr("Copy the token now and keep it in a safe place. It is not shown again.")
 						}
 
 						CustomTextField {
@@ -382,8 +370,11 @@ ViewBase {
 			id: addDialog
 			title: qsTr("New Personal Access Token")
 			width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, 780))
-			height: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.height - 100, 720))
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, 900))
 			backgroundColor: Style.baseColor
+			// Open until the server has created the token: a refusal does not cost the typed data
+			notClosingButtons: Enums.apply
+			property bool isWaiting: false
 
 			property string tokenName: ""
 			property string tokenDescription: ""
@@ -402,11 +393,24 @@ ViewBase {
 				clearButtons()
 				addButton(Enums.apply, qsTr("Generate Token"), false)
 				addButton(Enums.cancel, qsTr("Cancel"), true)
+				tokensPage.__newTokenDialog = addDialog
+			}
+
+			Component.onDestruction: {
+				tokensPage.__newTokenDialog = null
+			}
+
+			function showRefusal(message) {
+				addDialog.isWaiting = false
+				addDialog.contentItem.showRefusal(message)
 			}
 
 			onFinished: {
-				if (buttonId === Enums.apply && tokensPage.apiClient)
-					tokensPage.apiClient.createToken(tokenName.trim(), tokenDescription, selectedScopes, computeExpiresAtIso())
+				if (buttonId !== Enums.apply || addDialog.isWaiting || !tokensPage.apiClient)
+					return
+
+				addDialog.isWaiting = true
+				tokensPage.apiClient.createToken(tokenName.trim(), tokenDescription, selectedScopes, computeExpiresAtIso())
 			}
 
 			contentComp: Component {
@@ -416,19 +420,25 @@ ViewBase {
 					height: addDialog.height - 120
 
 					function checkAddButtonEnabled() {
-						var hasName = nameInputElementView.text !== ""
+						var hasName = nameInputElementView.text.trim() !== ""
 						var hasExpiration = expirationCb.currentIndex >= 0
 						var checkedIds = scopesPermissionsView.getCheckedIds()
 						var hasScopes = checkedIds.length > 0
 						addDialog.selectedScopes = checkedIds
 						addDialog.setButtonEnabled(Enums.apply, hasName && hasExpiration && hasScopes)
 
+						validationHint.isRefusal = false
 						if (!hasName)
 							validationHint.text = qsTr("Enter a token name to continue")
 						else if (!hasScopes)
 							validationHint.text = qsTr("Select at least one permission")
 						else
 							validationHint.text = ""
+					}
+
+					function showRefusal(message) {
+						validationHint.isRefusal = true
+						validationHint.text = message
 					}
 
 					property bool scopesLoading: true
@@ -449,6 +459,7 @@ ViewBase {
 					}
 
 					Component.onCompleted: {
+						nameInputElementView.forceActiveFocus()
 						contentItem.scopesLoading = true
 						if (tokensPage.apiClient && tokensPage.apiClient.permissionsProvider)
 							tokensPage.apiClient.permissionsProvider.requestUserPermissions()
@@ -489,8 +500,8 @@ ViewBase {
 									height: Style.controlHeightM
 									placeHolderText: qsTr("e.g. CI/CD Pipeline, API Client...")
 									text: addDialog.tokenName
-									onEditingFinished: {
-										addDialog.tokenName = text
+									onTextChanged: {
+										addDialog.tokenName = nameInputElementView.text
 										contentItem.checkAddButtonEnabled()
 									}
 									RegularExpressionValidator {
@@ -579,9 +590,10 @@ ViewBase {
 								width: parent.width
 								height: Style.controlHeightM
 								placeHolderText: qsTr("What will this token be used for?")
+								id: descriptionInput
 								text: addDialog.tokenDescription
-								onEditingFinished: {
-									addDialog.tokenDescription = text
+								onTextChanged: {
+									addDialog.tokenDescription = descriptionInput.text
 								}
 							}
 						}
@@ -589,6 +601,9 @@ ViewBase {
 
 					BaseText {
 						id: validationHint
+						objectName: "TokenHint"
+						// The server refused the token; otherwise the text tells what is still missing
+						property bool isRefusal: false
 						anchors.left: parent.left
 						anchors.right: parent.right
 						anchors.top: formSection.bottom
@@ -596,7 +611,8 @@ ViewBase {
 						anchors.rightMargin: Style.marginXL
 						anchors.topMargin: Style.marginS
 						font.pixelSize: Style.fontSizeS
-						color: Style.errorTextColor
+						color: validationHint.isRefusal ? Style.errorTextColor : Style.inactiveTextColor
+						wrapMode: Text.WordWrap
 						text: qsTr("Enter a token name to continue")
 						height: text !== "" ? implicitHeight : 0
 						visible: text !== ""
@@ -686,6 +702,12 @@ ViewBase {
 								visible: !contentItem.scopesLoading && contentItem.scopesEmpty
 							}
 						}
+					}
+
+					Loading {
+						anchors.fill: parent
+						visible: addDialog.isWaiting
+						background.opacity: 0
 					}
 				}
 			}

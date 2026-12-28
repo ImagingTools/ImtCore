@@ -32,6 +32,10 @@ BaseClass {
 		removeKey('m_fieldIds')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_text', 'm_fieldIds']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_text': return 'text'

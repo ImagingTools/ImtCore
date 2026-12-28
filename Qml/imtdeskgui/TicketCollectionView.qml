@@ -105,9 +105,23 @@ RemoteCollectionView {
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_workflowStatus, workflowStatusCellDelegateComp)
 		table.setColumnContentById(TicketItemDataTypeMetaInfo.s_sourceKind, sourceKindCellDelegateComp)
 
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_projectId, container.getProjectTitle)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_createdAt, Functions.dateTimeText)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_status, enumNames.statusName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_priority, enumNames.priorityName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_ticketType, enumNames.ticketTypeName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_workflowStatus, enumNames.workflowStatusName)
+		table.setColumnTextFunction(TicketItemDataTypeMetaInfo.s_sourceKind, enumNames.sourceKindName)
+
 		if (table.headers.getItemsCount() > 0){
 			container.applyColumnWidths()
 		}
+	}
+
+	function getProjectTitle(value){
+		let projectId = String(value || "")
+
+		return container.projectTitles[projectId] || projectId
 	}
 
 	// The number is short and the title is what people read: fixed widths for the rest, title takes what is left.
@@ -219,8 +233,7 @@ RemoteCollectionView {
 			id: projectDelegate
 
 			function updateText(){
-				let projectId = String(projectDelegate.getValue() || "")
-				projectLabel.text = container.projectTitles[projectId] || projectId
+				projectLabel.text = container.getProjectTitle(projectDelegate.getValue())
 			}
 
 			onReused: projectDelegate.updateText()
@@ -456,6 +469,7 @@ RemoteCollectionView {
 
 					// The context types a new ticket can link to only come with the server representation.
 					requestRepresentationOnCreate: true
+					waitForUpdatesBeforeSave: true
 
 					representationModel: TicketData {
 						m_status: "Open"
@@ -463,6 +477,25 @@ RemoteCollectionView {
 						m_priority: "Medium"
 						m_stateReason: "None"
 						m_accessLevel: "FullAccess"
+					}
+
+					// The server refuses a ticket that was shown before, e.g. the user is no longer assigned to it
+					property bool accessLost: false
+					property bool __isShown: false
+
+					// The state the server knows, to see what an update changes
+					property string __knownStatus: ""
+					// The server completes the sent change: a new comment gets its ID, a status sets the fields that depend on it
+					property bool __isCompletedByServer: false
+
+					function __hasNewComments(){
+						let comments = representationModel.hasComments() ? representationModel.m_comments : null
+						for (let i = comments ? comments.count - 1 : -1; i >= 0; --i){
+							if (!comments.get(i).item.m_id){
+								return true
+							}
+						}
+						return false
 					}
 
 					function updateRepresentationFromDocument(){
@@ -477,6 +510,10 @@ RemoteCollectionView {
 					function updateDocumentFromRepresentation(){
 						startUpdateDocument(documentId)
 
+						if (root.__hasNewComments() || String(representationModel.m_workflowStatus) !== root.__knownStatus){
+							root.__isCompletedByServer = true
+						}
+
 						updateTicketInput.m_documentId = documentId
 						updateTicketInput.m_ticket = representationModel
 
@@ -490,13 +527,24 @@ RemoteCollectionView {
 						sdlObjectComp: Component {
 							TicketData {
 								onFinished: {
+									root.__isShown = true
+									root.accessLost = false
 									root.representationModel.copyFrom(this)
+									root.__knownStatus = String(m_workflowStatus)
 									root.representationUpdated(root.documentId, root.representationModel)
 								}
 							}
 						}
 
 						function onError(message, type){
+							// Only an answer of the server has a type, a lost connection says nothing about the access
+							if (root.__isShown && type !== ""){
+								// The editor tells the user
+								root.accessLost = true
+								root.updateRepresentationFailed(root.documentId, "")
+								return
+							}
+
 							root.updateRepresentationFailed(root.documentId, message)
 						}
 					}
@@ -511,9 +559,16 @@ RemoteCollectionView {
 								onFinished: {
 									if (m_status === "Success"){
 										root.documentUpdated(root.documentId)
+										// Any other change is in the representation already
+										if (root.__isCompletedByServer && updateTicketRequest.isLatestResponse()){
+											root.__isCompletedByServer = false
+											root.updateRepresentationFromDocument()
+										}
 									}
 									else{
 										root.updateDocumentFailed(root.documentId, m_message)
+										// The server refused the change and keeps the ticket as it was
+										root.updateRepresentationFromDocument()
 									}
 								}
 							}
@@ -521,6 +576,10 @@ RemoteCollectionView {
 
 						function onError(message, type){
 							root.updateDocumentFailed(root.documentId, message)
+							// The server refused the change and keeps the ticket as it was
+							if (type !== ""){
+								root.updateRepresentationFromDocument()
+							}
 						}
 					}
 				}

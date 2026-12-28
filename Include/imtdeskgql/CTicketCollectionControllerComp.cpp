@@ -9,6 +9,7 @@
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <iprm/CIdParam.h>
+#include <iprm/CParamsSet.h>
 
 // ImtCore includes
 #include <imtauth/CUserGroupFilter.h>
@@ -17,6 +18,8 @@
 #include <imtdeskgql/TicketPermissions.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtauth/imtauth.h>
+#include <imtbase/imtbase.h>
+#include <imtcol/CObjectIdFilter.h>
 
 
 namespace imtdeskgql
@@ -148,6 +151,44 @@ void CTicketCollectionControllerComp::SetAdditionalFilters(
 		}
 	}
 	filterParamsPtr->SetEditableParameter("GroupFilter", groupFilter.PopPtr(), true);
+}
+
+
+// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
+
+bool CTicketCollectionControllerComp::CheckObjectAccess(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArrayList& objectIds,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			QString& errorMessage) const
+{
+	if (!BaseClass::CheckObjectAccess(gqlRequest, objectIds, accessLevel, errorMessage)){
+		return false;
+	}
+
+	QByteArrayList ticketIds = imtbase::UniqueIds(objectIds);
+	ticketIds.removeAll(QByteArray());
+	if (ticketIds.isEmpty()){
+		return true;
+	}
+
+	// A ticket belongs to persons, not to an organization: only the tickets of the user's own list are accessible
+	imtcol::CObjectIdFilter ticketIdFilter;
+	ticketIdFilter.SetObjectIds(ticketIds);
+
+	iprm::CParamsSet filterParams;
+	SetAdditionalFilters(gqlRequest, imtgql::CGqlParamObject(), &filterParams);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &ticketIdFilter);
+
+	if (m_objectCollectionCompPtr->GetElementsCount(&filterParams) == ticketIds.size()){
+		return true;
+	}
+
+	errorMessage = ticketIds.size() > 1
+				? QStringLiteral("Some of the tickets do not exist or you do not have access to them.")
+				: QStringLiteral("The ticket does not exist or you do not have access to it.");
+
+	return false;
 }
 
 

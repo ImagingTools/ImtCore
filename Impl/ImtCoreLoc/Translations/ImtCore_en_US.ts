@@ -7219,7 +7219,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8655,7 +8655,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+6"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9750,7 +9750,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+9"/>
-        <source>%1 filters are narrowing this list down.</source>
+        <source>Active filters: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -21398,7 +21398,7 @@ Input-ID: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
