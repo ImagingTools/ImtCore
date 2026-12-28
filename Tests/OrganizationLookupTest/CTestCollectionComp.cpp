@@ -120,6 +120,12 @@ void CTestCollectionComp::SetStoreFailing(bool isFailing)
 }
 
 
+void CTestCollectionComp::SetReservedIds(const QSet<QByteArray>& objectIds)
+{
+	m_reservedIds = objectIds;
+}
+
+
 void CTestCollectionComp::SetAfterLoadHook(const std::function<void()>& hook)
 {
 	m_afterLoadHook = hook;
@@ -235,6 +241,11 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 		}
 
 		return Ids();
+	}
+
+	const iprm::TParamsPtr<iprm::IIdParam> reservedTenantIdParamPtr(selectionParamsPtr, "ReservedTenantId", false);
+	if (reservedTenantIdParamPtr.IsValid() && m_reservedIds.contains(reservedTenantIdParamPtr->GetId())){
+		return {reservedTenantIdParamPtr->GetId()};
 	}
 
 	if (selectionParamsPtr == nullptr || !m_isFilterSupported){
@@ -478,6 +489,11 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 	else if (const imtauth::IPersonalAccessToken* tokenPtr = dynamic_cast<const imtauth::IPersonalAccessToken*>(&object)){
 		isKnown = fieldId == "UserId" || fieldId == "TokenHash";
 		rawValue = fieldId == "UserId" ? tokenPtr->GetUserId() : tokenPtr->GetTokenHash();
+	}
+	// The login of a user is stored in the column "Id"
+	else if (const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(&object)){
+		isKnown = fieldId == "Id";
+		rawValue = userPtr->GetId();
 	}
 
 	if (isKnown){

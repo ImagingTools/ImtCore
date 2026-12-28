@@ -2,10 +2,15 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+
 // ImtCore includes
 #include <imtdoc/IDocumentService.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IAuditLog.h>
+#include <imtauth/IStandardRoleManager.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -37,6 +42,7 @@ public:
 		I_ASSIGN(m_tenantCollectionCompPtr, "TenantCollection", "Stored organizations, the source of the owner of an open organization document", false, "TenantCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager, checks the permission scope against the parent and narrows the sub-organizations", false, "TenantManager");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of a stored organization are written to", false, "AuditLog");
+		I_ASSIGN(m_standardRoleManagerCompPtr, "StandardRoleManager", "Creates the standard roles of the product in the new organizations", false, "StandardRoleManager");
 	I_END_COMPONENT
 
 protected:
@@ -109,6 +115,18 @@ private:
 	I_REF(imtbase::IObjectCollection, m_tenantCollectionCompPtr);
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+	I_REF(imtauth::IStandardRoleManager, m_standardRoleManagerCompPtr);
+
+	/// The product and the language a new organization is created with: the save itself knows neither
+	struct NewTenantContext
+	{
+		QByteArray productId;
+		QByteArray languageId;
+	};
+
+	mutable QMutex m_newTenantContextsMutex;
+	/// documentId -> context of the organization that is not saved yet
+	mutable QHash<QByteArray, NewTenantContext> m_newTenantContexts;
 };
 
 

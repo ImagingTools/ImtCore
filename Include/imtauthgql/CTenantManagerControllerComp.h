@@ -10,6 +10,7 @@
 #include <QtCore/QSet>
 
 // ImtCore includes
+#include <imtauth/IStandardRoleManager.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantInvitationManager.h>
@@ -40,6 +41,7 @@ public:
 		I_ASSIGN(m_addressBookProviderCompPtr, "AddressBookProvider", "Address book of an organization searched and cut into portions in the database", true, "AddressBookProvider");
 		I_ASSIGN(m_contractManagerCompPtr, "ContractManager", "Contracts of the organizations, concludes the contract with a partner organization set up here", false, "ContractManager");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: read by GetAuditMessages, written by the changes of the organizations", false, "AuditLog");
+		I_ASSIGN(m_standardRoleManagerCompPtr, "StandardRoleManager", "Creates the standard roles of the product in the new organizations", false, "StandardRoleManager");
 	I_END_COMPONENT;
 
 protected:
@@ -199,6 +201,7 @@ private:
 	I_REF(imtauth::IAddressBookProvider, m_addressBookProviderCompPtr);
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+	I_REF(imtauth::IStandardRoleManager, m_standardRoleManagerCompPtr);
 };
 
 

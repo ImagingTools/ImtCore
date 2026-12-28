@@ -44,6 +44,7 @@
 #include <imtauthgql/CPermissionsProviderComp.h>
 #include <imtauthgql/CPersonalAccessTokenControllerComp.h>
 #include <imtauthgql/CServerTokenControllerComp.h>
+#include <imtauthgql/CStandardRoleManagerComp.h>
 #include <imtauthgql/CProductPermissionCatalogComp.h>
 #include <imtauthgql/CAuthorizationServerProductInfoComp.h>
 #include <imtauthgql/CRemoteSessionComp.h>
@@ -134,6 +135,7 @@ typedef imtauthgql::CPermissionsProviderComp PermissionsProvider;
 typedef imtauthgql::CPersonalAccessTokenControllerComp PersonalAccessTokenController;
 typedef imtauthgql::CServerTokenControllerComp ServerTokenController;
 typedef imtauthgql::CProductPermissionCatalogComp ProductPermissionCatalog;
+using StandardRoleManager = imtauthgql::CStandardRoleManagerComp;
 typedef imtauthgql::CAuthorizationServerProductInfoComp AuthorizationServerProductInfo;
 typedef icomp::TModelCompWrap<imtauthgql::CRemoteSessionComp> RemoteSession;
 typedef imtauthgql::CPublishedPermissionsProviderComp PublishedPermissionsProvider;

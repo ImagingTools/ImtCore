@@ -29,7 +29,7 @@ namespace
 {
 
 
-const int s_retryDelay = 30000;
+constexpr int s_retryDelay = 30000;
 
 
 void CopyServerFeature(const sdl::V1_0::imtauth::CServerFeature& serverFeature, imtlic::CFeatureInfo& featureInfo)
@@ -336,7 +336,7 @@ void CAuthorizationServerProductInfoComp::Invalidate()
 }
 
 
-bool CAuthorizationServerProductInfoComp::Publish() const
+bool CAuthorizationServerProductInfoComp::Publish()
 {
 	const QByteArray productId = m_productInfoCompPtr->GetProductId();
 
@@ -353,6 +353,11 @@ bool CAuthorizationServerProductInfoComp::Publish() const
 				QByteArray(),
 				nullptr);
 	arguments.input->tree = tree;
+
+	sdl::V1_0::imtauth::CRoleTemplateSet sdlTemplates;
+	if (m_roleTemplateProviderCompPtr.IsValid() && GetSdlRoleTemplates(sdlTemplates)){
+		arguments.input->roleTemplates = sdlTemplates;
+	}
 
 	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
 	contextPtr->SetToken(m_serverCredentialCompPtr->GetServerToken());
@@ -371,6 +376,53 @@ bool CAuthorizationServerProductInfoComp::Publish() const
 
 		return false;
 	}
+
+	const QByteArray rootOrganizationId = payload.rootOrganizationId.value_or(QByteArray());
+	if (m_rootOrganizationIdCompPtr.IsValid() && !rootOrganizationId.isEmpty()){
+		// The parameter is read by the other components in the thread of the application
+		QMetaObject::invokeMethod(this, [this, rootOrganizationId](){
+			if (m_rootOrganizationIdCompPtr->GetId().isEmpty()){
+				m_rootOrganizationIdCompPtr->SetId(rootOrganizationId);
+			}
+		}, Qt::QueuedConnection);
+	}
+
+	return true;
+}
+
+
+bool CAuthorizationServerProductInfoComp::GetSdlRoleTemplates(sdl::V1_0::imtauth::CRoleTemplateSet& sdlTemplates) const
+{
+	imtauth::RoleTemplateSet templates;
+	QString errorMessage;
+	if (!m_roleTemplateProviderCompPtr->GetRoleTemplates(*m_productInfoCompPtr, templates, errorMessage)){
+		SendErrorMessage(0, QStringLiteral("The role templates of the product are not valid: %1").arg(errorMessage), QStringLiteral("CAuthorizationServerProductInfoComp"));
+
+		return false;
+	}
+
+	QList<sdl::V1_0::imtauth::CRoleTemplate> sdlRoles;
+	for (const imtauth::RoleTemplate& role : std::as_const(templates.roles)){
+		QList<sdl::V1_0::imtauth::CRoleTemplateName> sdlNames;
+		for (const imtauth::RoleTemplateName& name : role.names){
+			sdl::V1_0::imtauth::CRoleTemplateName sdlName;
+			sdlName.languageId = name.languageId;
+			sdlName.name = name.name;
+			sdlNames.append(sdlName);
+		}
+
+		sdl::V1_0::imtauth::CRoleTemplate sdlRole;
+		sdlRole.roleId = role.roleId;
+		sdlRole.names.Emplace().FromList(sdlNames);
+		sdlRole.permissions.Emplace().FromList(role.permissions);
+		sdlRole.rootPermissions.Emplace().FromList(role.rootPermissions);
+		sdlRole.rootOnly = role.isRootOnly;
+		sdlRoles.append(sdlRole);
+	}
+
+	sdlTemplates.roles.Emplace().FromList(sdlRoles);
+	sdlTemplates.defaultRoleId = templates.defaultRoleId;
+	sdlTemplates.rootOrganizationName = templates.rootOrganizationName;
 
 	return true;
 }

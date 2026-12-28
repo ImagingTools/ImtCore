@@ -18,6 +18,7 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtbase/TFilterableCollectionWrap.h>
+#include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/ITenantRelationshipProvider.h>
 
 
@@ -89,6 +90,11 @@ public:
 	void SetStoreFailing(bool isFailing);
 
 	/**
+		The IDs of removed organizations the database keeps: a selection by "ReservedTenantId" finds them.
+	*/
+	void SetReservedIds(const QSet<QByteArray>& objectIds);
+
+	/**
 		Runs once, right after the next object is loaded: a change of another request between two reads of the caller.
 	*/
 	void SetAfterLoadHook(const std::function<void()>& hook);
@@ -152,6 +158,7 @@ private:
 	QSet<QByteArray> m_wrongTypeIds;
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
+	QSet<QByteArray> m_reservedIds;
 	mutable std::function<void()> m_afterLoadHook;
 	UniqueKeyGetter m_uniqueKeyGetter;
 };
@@ -246,4 +253,103 @@ private:
 	mutable int m_readCount = 0;
 };
 
+
+/**
+	In-memory bindings of the roles and groups to the organizations.
+*/
+class CTestBindingManagerComp: public icomp::CComponentBase, virtual public imtauth::ITenantEntityBindingManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestBindingManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantEntityBindingManager);
+	I_END_COMPONENT;
+
+	void SetReadable(bool isReadable)
+	{
+		m_isReadable = isReadable;
+	}
+
+	// reimplemented (imtauth::ITenantEntityBindingManager)
+	virtual bool AddBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId) override
+	{
+		if (!HasBinding(tenantId, entityType, entityId)){
+			m_bindings.append({tenantId, entityType, entityId});
+		}
+
+		return true;
+	}
+
+	virtual bool RemoveBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId) override
+	{
+		m_bindings.removeAll(QByteArrayList({tenantId, entityType, entityId}));
+
+		return true;
+	}
+
+	virtual bool RemoveAllBindingsForEntity(const QByteArray& entityType, const QByteArray& entityId) override
+	{
+		for (const QByteArray& tenantId : GetTenantIds(entityType, entityId)){
+			RemoveBinding(tenantId, entityType, entityId);
+		}
+
+		return true;
+	}
+
+	virtual bool RemoveAllBindingsForTenant(const QByteArray& tenantId, const QByteArray& entityType) override
+	{
+		for (const QByteArray& entityId : GetEntityIds(tenantId, entityType)){
+			RemoveBinding(tenantId, entityType, entityId);
+		}
+
+		return true;
+	}
+
+	virtual bool HasBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = m_isReadable;
+		}
+
+		return m_isReadable && m_bindings.contains(QByteArrayList({tenantId, entityType, entityId}));
+	}
+
+	virtual QByteArrayList GetEntityIds(const QByteArray& tenantId, const QByteArray& entityType) const override
+	{
+		QByteArrayList retVal;
+		for (const QByteArrayList& binding : m_bindings){
+			if (binding[0] == tenantId && binding[1] == entityType){
+				retVal.append(binding[2]);
+			}
+		}
+
+		return retVal;
+	}
+
+	virtual QByteArrayList GetTenantIds(const QByteArray& entityType, const QByteArray& entityId) const override
+	{
+		QByteArrayList retVal;
+		for (const QByteArrayList& binding : m_bindings){
+			if (binding[1] == entityType && binding[2] == entityId){
+				retVal.append(binding[0]);
+			}
+		}
+
+		return retVal;
+	}
+
+	virtual bool HasOrganizationBinding(const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return !GetTenantIds(entityType, entityId).isEmpty();
+	}
+
+private:
+	QList<QByteArrayList> m_bindings;
+	bool m_isReadable = true;
+};
 

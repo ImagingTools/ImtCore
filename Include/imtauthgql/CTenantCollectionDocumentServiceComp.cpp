@@ -15,6 +15,8 @@
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/IUserManager.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
+#include <imtdoc/CDocumentClosedEvent.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
@@ -430,6 +432,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	if (isNewTenant){
 		tenantPtr->SetParentTenantId(contextTenantId);
+
+		QMutexLocker locker(&m_newTenantContextsMutex);
+		m_newTenantContexts.insert(documentId, {imtgql::GetRequestProductId(gqlRequest), imtgql::GetRequestLanguageId(gqlRequest)});
 	}
 
 	bool hasPermissionsChange = false;
@@ -638,6 +643,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventPtr)
 {
+	if (dynamic_cast<imtdoc::CDocumentClosedEvent*>(eventPtr) != nullptr){
+		QMutexLocker locker(&m_newTenantContextsMutex);
+		m_newTenantContexts.remove(eventPtr->GetDocumentId());
+
+		return true;
+	}
+
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
@@ -667,6 +679,20 @@ bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 				QByteArray ownerId = documentTicketPtr->GetOwnerId();
 				if (m_membershipManagerCompPtr.IsValid() && !ownerId.isEmpty()){
 					m_membershipManagerCompPtr->AddMembership(ownerId, objectId);
+				}
+
+				NewTenantContext context;
+				{
+					QMutexLocker locker(&m_newTenantContextsMutex);
+					context = m_newTenantContexts.take(documentId);
+				}
+
+				if (m_standardRoleManagerCompPtr.IsValid()){
+					m_standardRoleManagerCompPtr->SetUpOrganization(
+								objectId,
+								context.productId,
+								context.languageId,
+								!documentTicketPtr->GetTenantPermissions().isEmpty());
 				}
 			}
 		}

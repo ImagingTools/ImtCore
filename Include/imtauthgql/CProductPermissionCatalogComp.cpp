@@ -24,7 +24,7 @@ namespace
 {
 
 
-const qsizetype s_maxTreeSize = 16 * 1024 * 1024;
+constexpr qsizetype s_maxTreeSize = 16 * 1024 * 1024;
 
 
 } // namespace
@@ -58,6 +58,18 @@ sdl::V1_0::imtauth::CPublishProductPermissionsPayload CProductPermissionCatalogC
 		return response;
 	}
 
+	// Stored with the tree: a change of the templates is a new publication like a change of the tree
+	if (arguments.input->roleTemplates){
+		QJsonObject roleTemplatesObject;
+		if (!arguments.input->roleTemplates->WriteToJsonObject(roleTemplatesObject)){
+			errorMessage = QStringLiteral("The role templates are not valid");
+
+			return response;
+		}
+
+		treeObject.insert(imtauth::CProductPermissionSnapshot::s_roleTemplatesKey, roleTemplatesObject);
+	}
+
 	const QByteArray tree = QJsonDocument(treeObject).toJson(QJsonDocument::Compact);
 	if (tree.size() > s_maxTreeSize){
 		errorMessage = QStringLiteral("The permission tree is too large");
@@ -86,6 +98,7 @@ sdl::V1_0::imtauth::CPublishProductPermissionsPayload CProductPermissionCatalogC
 	if (storedPtr != nullptr && storedPtr->GetTreeHash() == hash && storedPtr->GetProductVersion() == version){
 		response.success = true;
 		response.changed = false;
+		response.rootOrganizationId = m_standardRoleManagerCompPtr.IsValid() ? m_standardRoleManagerCompPtr->EnsureRootOrganization(productId) : QByteArray();
 
 		return response;
 	}
@@ -109,6 +122,7 @@ sdl::V1_0::imtauth::CPublishProductPermissionsPayload CProductPermissionCatalogC
 				if (storedPtr->GetTreeHash() == hash && storedPtr->GetProductVersion() == version){
 					response.success = true;
 					response.changed = false;
+					response.rootOrganizationId = m_standardRoleManagerCompPtr.IsValid() ? m_standardRoleManagerCompPtr->EnsureRootOrganization(productId) : QByteArray();
 
 					return response;
 				}
@@ -132,6 +146,7 @@ sdl::V1_0::imtauth::CPublishProductPermissionsPayload CProductPermissionCatalogC
 
 	response.success = true;
 	response.changed = true;
+	response.rootOrganizationId = m_standardRoleManagerCompPtr.IsValid() ? m_standardRoleManagerCompPtr->EnsureRootOrganization(productId) : QByteArray();
 
 	return response;
 }

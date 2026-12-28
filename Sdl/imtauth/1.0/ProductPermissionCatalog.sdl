@@ -13,12 +13,41 @@ type PublishProductPermissionsInput {
 	productVersion: String
 	# The names are in the language of the product sources, the authorization server does not translate them.
 	tree: PermissionTree
+	# The roles every new organization of the product starts with; without them nothing is created.
+	roleTemplates: RoleTemplateSet
+}
+
+type RoleTemplateName {
+	languageId: ID!
+	name: String!
+}
+
+type RoleTemplate {
+	roleId: ID!
+	# The first name is used for a language that is not listed.
+	names: [RoleTemplateName!]!
+	# Full paths of leaves of the tree.
+	permissions: [ID!]!
+	# In the root organization the role gets these too.
+	rootPermissions: [ID!]
+	# The role is created in the root organization only.
+	rootOnly: Boolean
+}
+
+type RoleTemplateSet {
+	roles: [RoleTemplate!]!
+	# The role a new member gets who has none.
+	defaultRoleId: ID
+	# The name of the organization created on a server that has none.
+	rootOrganizationName: String
 }
 
 type PublishProductPermissionsPayload {
 	success: Boolean!
 	# False when the published tree is the stored one.
 	changed: Boolean
+	# The organization created for the product on a server that had none; empty if there is none.
+	rootOrganizationId: ID
 }
 
 

@@ -216,6 +216,11 @@ I_EXPORT_COMPONENT(
 			"Product Permission Catalog");
 
 I_EXPORT_COMPONENT(
+			StandardRoleManager,
+			"Creates the standard roles the products published in the new organizations and gives the default role to new members",
+			"Standard Role Manager");
+
+I_EXPORT_COMPONENT(
 			AuthorizationServerProductInfo,
 			"Publishes the permission tree of this product to the authorization server and adds the permissions the authorization server gives",
 			"Authorization Server Product Info");
