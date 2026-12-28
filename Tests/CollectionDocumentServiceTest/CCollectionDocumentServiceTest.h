@@ -807,6 +807,7 @@ private slots:
 	void ChangedObjectUpdatesUnchangedDocumentTest();
 	void ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest();
 	void ChangedObjectKeepsUnsavedChangesTest();
+	void ChangeDuringInitialLoadTest();
 	void SaveDuringRefreshKeepsSavedDocumentTest();
 	void OwnSaveDoesNotChangeTheDocumentTest();
 	void SaveDocumentNewDocumentUpdatesSourceRefTest();

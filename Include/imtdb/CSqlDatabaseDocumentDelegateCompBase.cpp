@@ -30,6 +30,7 @@
 #include <imtdb/imtdb.h>
 #include <imtcol/IObjectTypeIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CTimeFilterParam.h>
 #include <imtauth/IContractDocumentFilter.h>
 #include <imtauth/ITenantFilterParam.h>
 
@@ -2192,6 +2193,13 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentSetSelection(
 
 bool CSqlDatabaseDocumentDelegateCompBase::CreateTimeFilterQuery(const imtbase::ITimeFilterParam& timeFilter, QString& timeFilterQuery, const QString& timeFieldId) const
 {
+	const auto lastWeeksQuery = [&timeFilter](const QString& field){
+		const auto range = imtbase::CTimeFilterParam::GetLastWeeksRange(QDateTime::currentDateTimeUtc().date(), timeFilter.GetUnitMultiplier());
+
+		return QStringLiteral("(date(%1) BETWEEN '%2' AND '%3')").arg(
+					field, range.GetBeginTime().date().toString(Qt::ISODate), range.GetEndTime().date().toString(Qt::ISODate));
+	};
+
 	if (IsSQLite()){
 		QString addedStrQuery = QStringLiteral(R"((SELECT "TimeStamp" FROM "%1" as temp WHERE %2 = 1 AND root."DocumentId" = temp."DocumentId" LIMIT 1))")
 		.arg(
@@ -2237,7 +2245,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTimeFilterQuery(const imtbase::
 				timeFilterQuery += QStringLiteral(R"(strftime('%Y-%W', %1) = strftime('%Y-%W', datetime('now', '-7 days')))").arg(addedStrQuery);
 				break;
 			case imtbase::ITimeFilterParam::IM_FOR:
-				timeFilterQuery += QStringLiteral(R"((%1 >= datetime('now', '-7 days') AND %1 <= datetime('now')))").arg(addedStrQuery);
+				timeFilterQuery += lastWeeksQuery(addedStrQuery);
 				break;
 			}
 			break;
@@ -2318,9 +2326,9 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTimeFilterQuery(const imtbase::
 			timeFilterQuery += QStringLiteral(R"((date_trunc('week', %1) = date_trunc('week', current_timestamp at time zone 'utc') - interval '1 week'))").arg(timeFieldId);
 			break;
 		case imtbase::ITimeFilterParam::IM_FOR:
-				timeFilterQuery += QStringLiteral(R"((date(%1) >= current_date - interval '6 days' AND date(%1) <= current_date))").arg(timeFieldId);
-				break;
-			}
+			timeFilterQuery += lastWeeksQuery(timeFieldId);
+			break;
+		}
 		break;
 	case imtbase::ITimeFilterParam::TU_MONTH:
 		switch(timeFilter.GetInterpretationMode()){

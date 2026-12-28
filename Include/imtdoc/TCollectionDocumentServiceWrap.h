@@ -147,16 +147,17 @@ protected:
 private:
 	/**
 		Returns the IDs and save generations of the opened documents of the object \a objectId that can follow a change of the object:
-		editable, loaded, without unsaved changes and not opened from a revision.
+		editable, loaded, without unsaved changes and not opened from a revision. Marks pending loads for a fresh read.
 		\note \c m_mutex must be locked by the caller.
 	*/
-	QMap<QByteArray, quint64> FindUnchangedDocuments(const QByteArray& objectId) const;
+	QMap<QByteArray, quint64> FindUnchangedDocuments(const QByteArray& objectId);
 	void UpdateUnchangedDocuments(const QByteArray& objectId);
 	void OnDeferredDocumentDataLoaded(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 				const QByteArray& workspaceId,
 				const QByteArray& documentId);
 	void ClearReservedOpen(const QByteArray& workspaceId, const QByteArray& documentId);
+	void StartDocumentLoad(const QByteArray& objectId, int revision, const QByteArray& workspaceId, const QByteArray& documentId);
 	void OnOpenDocumentThreadStarted(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 				const QByteArray& objectId,
@@ -252,16 +253,21 @@ inline void TCollectionDocumentServiceWrap<Base>::OnCollectionObjectChanged(cons
 
 
 template<class Base>
-inline QMap<QByteArray, quint64> TCollectionDocumentServiceWrap<Base>::FindUnchangedDocuments(const QByteArray& objectId) const
+inline QMap<QByteArray, quint64> TCollectionDocumentServiceWrap<Base>::FindUnchangedDocuments(const QByteArray& objectId)
 {
 	QMap<QByteArray, quint64> result;
 
-	for (auto documentIt = this->m_documents.constBegin(); documentIt != this->m_documents.constEnd(); ++documentIt){
-		const WorkingDocument& document = documentIt.value();
-		if (!document.isDirty
-					&& !document.isLoading
-					&& !document.isReadOnly
-					&& document.documentSourceRef == imtdoc::ObjectIdToSourceRef(objectId)){
+	const QByteArray sourceRef = imtdoc::ObjectIdToSourceRef(objectId);
+	for (auto documentIt = this->m_documents.begin(); documentIt != this->m_documents.end(); ++documentIt){
+		WorkingDocument& document = documentIt.value();
+		if (document.isReadOnly || document.documentSourceRef != sourceRef){
+			continue;
+		}
+
+		if (document.isLoading){
+			document.reloadPending = true;
+		}
+		else if (!document.isDirty){
 			result.insert(documentIt.key(), document.saveGeneration);
 		}
 	}
@@ -407,7 +413,7 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 template<class Base>
 inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 			const std::weak_ptr<std::atomic<bool>>& aliveGuard,
-			const QByteArray& /*objectId*/,
+			const QByteArray& objectId,
 			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
@@ -424,6 +430,14 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 
 		auto documentIt = this->m_documents.find(documentId);
 		if (documentIt != this->m_documents.end() && documentIt.value().objectPtr.IsValid() && documentIt.value().isLoading){
+			// Coalesce changes during a load and publish only the fresh snapshot to the waiting workspaces.
+			if (documentIt.value().reloadPending){
+				documentIt.value().reloadPending = false;
+				locker.unlock();
+				StartDocumentLoad(objectId, -1, workspaceId, documentId);
+				return;
+			}
+
 			this->InitializeDocumentObservers(documentIt.value(), workspaceId, documentId);
 			workspaceIdsToNotify = this->GetDocumentWorkspaceIds(documentId);
 		}
@@ -658,7 +672,17 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 	// asynchronously and is reported through CDocumentDataLoadedEvent.
 	this->CompleteTask(taskId, TaskResult{IDocumentService::OS_OK, documentId, QString()});
 
-	// Load document data asynchronously in a separate thread
+	StartDocumentLoad(objectId, revision, workspaceId, documentId);
+}
+
+
+template<class Base>
+inline void TCollectionDocumentServiceWrap<Base>::StartDocumentLoad(
+			const QByteArray& objectId,
+			int revision,
+			const QByteArray& workspaceId,
+			const QByteArray& documentId)
+{
 	QThread* thread = new QThread();
 	QObject* worker = new QObject();
 	worker->moveToThread(thread);

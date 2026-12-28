@@ -1043,6 +1043,28 @@ void CCollectionDocumentServiceTest::ChangedObjectWithoutRevisionsUpdatesUnchang
 }
 
 
+void CCollectionDocumentServiceTest::ChangeDuringInitialLoadTest()
+{
+	m_managerPtr->SetSingleCopyMode(true);
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("before")));
+
+	// Queue the change after the worker took its snapshot but before it can post its completion.
+	collection.SetAfterReadCallback([this, &collection, firstRead = true]() mutable {
+		if (!firstRead){
+			return;
+		}
+		firstRead = false;
+		collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("after"));
+		m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	});
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY(!docId.isEmpty());
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("after"));
+}
+
+
 void CCollectionDocumentServiceTest::SaveDuringRefreshKeepsSavedDocumentTest()
 {
 	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();

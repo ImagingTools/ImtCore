@@ -52,10 +52,11 @@ Item {
 			filterDelegate.showFilterDetails = true
 			filterDelegate.setTimeUnit("For", "Week", true)
 
-			let begin = new Date()
-			begin.setDate(begin.getDate() - 6)
-			verify(filterDelegate.mainButtonText.indexOf("(" + String(begin.getDate()).padStart(2, "0")) > 0, filterDelegate.mainButtonText)
-			verify(filterDelegate.mainButtonText.indexOf("- " + String(new Date().getDate()).padStart(2, "0")) > 0, filterDelegate.mainButtonText)
+			let end = new Date()
+			let begin = new Date(end)
+			begin.setUTCDate(begin.getUTCDate() - 6)
+			verify(filterDelegate.mainButtonText.indexOf("(" + String(begin.getUTCDate()).padStart(2, "0")) > 0, filterDelegate.mainButtonText)
+			verify(filterDelegate.mainButtonText.indexOf("- " + String(end.getUTCDate()).padStart(2, "0")) > 0, filterDelegate.mainButtonText)
 		}
 	}
 }

@@ -17,6 +17,7 @@ TestCase {
 		property var connection: null
 		property var receivedTypes: []
 		property var stoppedIds: []
+		property var startIds: []
 		// The codes the next starts are refused with, one each
 		property var refusalCodes: []
 		// The access tokens the starts came with
@@ -49,6 +50,7 @@ TestCase {
 				}
 
 				if (request.type === "start"){
+					server.startIds.push(request.id)
 					let tokens = server.startTokens
 					tokens.push(request.headers ? request.headers["x-authentication-token"] : undefined)
 					server.startTokens = tokens
@@ -148,6 +150,7 @@ TestCase {
 		server.connection = null
 		server.receivedTypes = []
 		server.stoppedIds = []
+		server.startIds = []
 		server.refusalCodes = []
 		server.startTokens = []
 		server.holdStarts = false
@@ -204,7 +207,7 @@ TestCase {
 	}
 
 	function sendNotification(context){
-		server.connection.sendTextMessage(JSON.stringify({"type": "data", "id": context.client.subscriptionId,
+		server.connection.sendTextMessage(JSON.stringify({"type": "data", "id": server.startIds[server.startIds.length - 1],
 			"payload": {"data": {"OnTestChanged": {"id": "item"}}}}))
 	}
 
@@ -282,7 +285,7 @@ TestCase {
 	function test_errorThenRegistrationIsAResume(){
 		let context = connect()
 
-		server.connection.sendTextMessage(JSON.stringify({"type": "error", "id": context.client.subscriptionId}))
+		server.connection.sendTextMessage(JSON.stringify({"type": "error", "id": server.startIds[0]}))
 		tryCompare(context.client, "state", "Error", 5000)
 
 		// a refreshed token starts the failed subscription again
@@ -309,7 +312,7 @@ TestCase {
 
 		// Unavailable again at the next registration: it goes on asking, it does not give up
 		server.refusalCodes = ["AuthorizationUnavailable", "AuthorizationUnavailable"]
-		server.sendError(context.client.subscriptionId, "AuthorizationUnavailable")
+		server.sendError(server.startIds[0], "AuthorizationUnavailable")
 		tryCompare(context.client, "state", "Error", 5000)
 
 		tryVerify(function(){ return server.startCount() === 4 }, 5000, "Asked again after each unavailable answer")
@@ -327,7 +330,7 @@ TestCase {
 
 	function test_restoredConnectionStartsRefusedSubscriptionsAgain(data){
 		let context = connect()
-		server.sendError(context.client.subscriptionId, data.code)
+		server.sendError(server.startIds[0], data.code)
 		tryCompare(context.client, "state", "Error", 5000)
 
 		Events.sendEvent("ServerConnectionRestored")
@@ -339,7 +342,7 @@ TestCase {
 	function test_changedPermissionsSubscribeAgainAtOnce(){
 		let context = connect()
 
-		server.sendError(context.client.subscriptionId, "PermissionsChanged")
+		server.sendError(server.startIds[0], "PermissionsChanged")
 
 		waitStarted(context, 2)
 		compare(context.client.refreshCount, 1, "What happened meanwhile is read again")
@@ -358,7 +361,7 @@ TestCase {
 		context.manager.authorizationRetryInterval = 100
 		context.manager.authorizationRetryDelay = 100
 
-		server.sendError(context.client.subscriptionId, data.code)
+		server.sendError(server.startIds[0], data.code)
 		tryCompare(context.client, "state", "Error", 5000)
 
 		wait(700)
@@ -391,7 +394,7 @@ TestCase {
 			waitStarted(context, 1)
 
 			if (data.phase === "established"){
-				server.sendError(client.subscriptionId, "Unauthorized")
+				server.sendError(server.startIds[0], "Unauthorized")
 			}
 			else{
 				server.refusalCodes = ["Unauthorized"]
@@ -411,7 +414,7 @@ TestCase {
 		compare(server.startTokens[0], "old-token")
 
 		tokenModel.SetGlobalAccessToken("new-token")
-		server.sendError(context.client.subscriptionId, "Unauthorized")
+		server.sendError(server.startIds[0], "Unauthorized")
 
 		waitStarted(context, 2)
 		compare(server.startTokens[1], "new-token", "Started again with the current token")
@@ -428,6 +431,49 @@ TestCase {
 		compare(server.startTokens[0], undefined)
 	}
 
+	// A bridge retains its local registration when the server behind it refuses the start.
+	function test_tokenRefreshReleasesRefusedBridgeRegistration_data(){
+		return [
+			{"tag": "rejected", "code": "Unauthorized"},
+			{"tag": "retrying", "code": "AuthorizationUnavailable"}
+		]
+	}
+
+	function test_tokenRefreshReleasesRefusedBridgeRegistration(data){
+		tokenModel.SetGlobalAccessToken("old-token")
+		let context = connect()
+		server.sendError(server.startIds[0], data.code)
+		tryCompare(context.client, "state", "Error", 5000)
+
+		tokenModel.SetGlobalAccessToken("new-token")
+		context.manager.onAccessTokenRefreshed({})
+		waitStarted(context, 2)
+		compare(server.receivedTypes.slice(-2), ["stop", "start"])
+		compare(server.stoppedIds, [server.startIds[0]])
+		compare(server.startTokens[1], "new-token")
+	}
+
+	// A delayed start cancelled by a stop gets a complete frame but never a start_ack.
+	function test_cancelledStartDoesNotHideTheEndOfItsReplacement(){
+		let context = connect()
+		server.holdStarts = true
+		context.manager.onAccessTokenRefreshed({})
+		tryVerify(function(){ return server.startCount() === 2 })
+		server.connection.sendTextMessage(JSON.stringify({"type": "complete", "id": server.startIds[0]}))
+
+		context.manager.onAccessTokenRefreshed({})
+		tryVerify(function(){ return server.startCount() === 3 })
+		compare(server.stoppedIds, server.startIds.slice(0, 2))
+		verify(server.startIds[1] !== server.startIds[2])
+		server.connection.sendTextMessage(JSON.stringify({"type": "complete", "id": server.startIds[1]}))
+		server.connection.sendTextMessage(JSON.stringify({"type": "start_ack", "id": server.startIds[2]}))
+		waitStarted(context, 3)
+
+		server.sendEnd(server.startIds[2], "SessionForbidden")
+		tryCompare(authorization, "forbiddenCount", 1, 5000)
+		verify(!context.client.isRegistered)
+	}
+
 	// The refusal of a start sent with the old token arrives after the start with the new one was sent
 	function test_unauthorizedOfAnEarlierStartIsIgnored(){
 		tokenModel.SetGlobalAccessToken("old-token")
@@ -439,8 +485,8 @@ TestCase {
 		context.manager.onAccessTokenRefreshed({})
 		tryVerify(function(){ return server.startCount() === 3 }, 5000, "Both starts reach the server")
 
-		server.sendError(context.client.subscriptionId, "Unauthorized")
-		server.connection.sendTextMessage(JSON.stringify({"type": "start_ack", "id": context.client.subscriptionId}))
+		server.sendError(server.startIds[1], "Unauthorized")
+		server.connection.sendTextMessage(JSON.stringify({"type": "start_ack", "id": server.startIds[2]}))
 
 		waitStarted(context, 3)
 		compare(authorization.unauthorizedCount, 0, "The later start decides")
@@ -458,7 +504,7 @@ TestCase {
 	function test_otherRefusalsDoNotAskForANewToken(data){
 		let context = connect()
 
-		server.sendError(context.client.subscriptionId, data.code)
+		server.sendError(server.startIds[0], data.code)
 		// A changed permission is started again at once, so its error state may already be over
 		tryVerify(function(){ return context.client.state === "Error" || server.startCount() > 1 }, 5000, "The refusal reached the client")
 
@@ -472,7 +518,7 @@ TestCase {
 		tokenModel.SetGlobalAccessToken("closed-token")
 		let context = connect()
 
-		server.sendError(context.client.subscriptionId, "SessionForbidden")
+		server.sendError(server.startIds[0], "SessionForbidden")
 		tryCompare(authorization, "forbiddenCount", 1, 5000)
 		compare(authorization.unauthorizedCount, 0)
 		wait(300)
@@ -483,7 +529,7 @@ TestCase {
 		context.manager.onAccessTokenRefreshed({})
 		waitStarted(context, 2)
 		tokenModel.SetGlobalAccessToken("newer-token")
-		server.sendError(context.client.subscriptionId, "SessionForbidden")
+		server.sendError(server.startIds[1], "SessionForbidden")
 		waitStarted(context, 3)
 		compare(server.startTokens[2], "newer-token")
 		compare(authorization.forbiddenCount, 1)
@@ -496,7 +542,7 @@ TestCase {
 
 		tokenModel.SetGlobalAccessToken("new-token")
 		context.manager.onAccessTokenRefreshed({})
-		server.sendEnd(context.client.subscriptionId, "SessionForbidden")
+		server.sendEnd(server.startIds[0], "SessionForbidden")
 		waitStarted(context, 2)
 
 		wait(300)
@@ -510,7 +556,7 @@ TestCase {
 		tokenModel.SetGlobalAccessToken("closed-token")
 		let context = connect()
 
-		server.sendEnd(context.client.subscriptionId, "SessionForbidden")
+		server.sendEnd(server.startIds[0], "SessionForbidden")
 		tryCompare(authorization, "forbiddenCount", 1, 5000)
 		verify(!context.client.isRegistered)
 
@@ -523,7 +569,7 @@ TestCase {
 	// A sign-out clears the manager; the connection stays open for the next user, the subscriptions of this one must not
 	function test_clearStopsTheSubscriptionsAtTheServer(){
 		let context = connect()
-		let subscriptionId = context.client.subscriptionId
+		let subscriptionId = server.startIds[0]
 
 		context.manager.clear()
 
@@ -543,7 +589,7 @@ TestCase {
 
 	function test_clearDoesNotStopARefusedSubscription(){
 		let context = connect()
-		server.sendError(context.client.subscriptionId, "Forbidden")
+		server.sendError(server.startIds[0], "Forbidden")
 		tryCompare(context.client, "state", "Error", 5000)
 
 		context.manager.clear()

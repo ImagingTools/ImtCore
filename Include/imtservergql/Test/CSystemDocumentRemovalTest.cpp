@@ -396,12 +396,12 @@ void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWithoutTheSpacesTest()
 
 void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWhenTheDocumentsCannotBeReadTest()
 {
-	auto readAccess = [](CFixture& fixture, QString& errorMessage){
+	auto readAccess = [](CFixture& fixture, const QByteArray& documentId, QString& errorMessage){
 		sdl::V1_0::imtbase::GetDocumentAccessRequestArguments arguments;
 		arguments.input.Emplace();
 		arguments.input->collectionId = QByteArrayLiteral("Accounts");
 		arguments.input->objectIds.Emplace();
-		arguments.input->objectIds->append(QByteArrayLiteral("foreign-doc"));
+		arguments.input->objectIds->append(documentId);
 
 		imtgql::CGqlRequest request;
 		sdl::V1_0::imtbase::CGetDocumentAccessGqlRequest::SetupGqlRequest(request, arguments);
@@ -413,7 +413,7 @@ void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWhenTheDocumentsCannotBe
 	// Out of reach: told as no access
 	CFixture fixture;
 	QString errorMessage;
-	sdl::V1_0::imtbase::CGetDocumentAccessPayload payload = readAccess(fixture, errorMessage);
+	sdl::V1_0::imtbase::CGetDocumentAccessPayload payload = readAccess(fixture, QByteArrayLiteral("foreign-doc"), errorMessage);
 	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
 	QCOMPARE(payload.items->size(), 1);
 	QCOMPARE(*payload.items->at(0)->accessLevel, QStringLiteral("None"));
@@ -423,10 +423,18 @@ void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWhenTheDocumentsCannotBe
 		fixture.collection->succeedingSelections = succeedingSelections;
 		fixture.collection->selections = 0;
 		errorMessage.clear();
-		payload = readAccess(fixture, errorMessage);
+		payload = readAccess(fixture, QByteArrayLiteral("foreign-doc"), errorMessage);
 		QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
 		QVERIFY(payload.items->isEmpty());
 	}
+
+	// The count returned zero, but the verification can read the system document again.
+	CFixture inconsistent;
+	inconsistent.collection->selectedIds = {QByteArrayLiteral("system-doc")};
+	errorMessage.clear();
+	payload = readAccess(inconsistent, QByteArrayLiteral("system-doc"), errorMessage);
+	QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
+	QVERIFY(payload.items->isEmpty());
 }
 
 

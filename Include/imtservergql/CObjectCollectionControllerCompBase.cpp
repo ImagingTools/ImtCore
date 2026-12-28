@@ -2064,9 +2064,13 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 		response.items->push_back(accessInfo);
 	}
 
-	// CheckObjectAccess does not tell a refusal from a failed query: a refusal counts only while the collection can be read
+	// A failed count can look like a refusal. If the verification finds any of these documents, ask the client
+	// to retry the inconsistent read. Neither close the document nor grant access on the strength of this query.
 	if (isRead && !deniedObjectIds.isEmpty()){
-		SelectObjectsInScope(gqlRequest, deniedObjectIds, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW, &isRead);
+		const auto accessibleIds = SelectObjectsInScope(gqlRequest, deniedObjectIds, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW, &isRead);
+		if (!accessibleIds.isEmpty()){
+			isRead = false;
+		}
 	}
 
 	if (!isRead){

@@ -11,6 +11,9 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+// ImtCore includes
+#include <imtbase/CTimeFilterParam.h>
+
 
 namespace imtdb
 {
@@ -381,7 +384,14 @@ void GetTimeFilterBounds(const imtbase::ITimeFilterParam& timeFilter, const QDat
 
 	switch (timeFilter.GetInterpretationMode()){
 	case imtbase::ITimeFilterParam::IM_FOR:
-		begin = AddTimeUnits(now, unit, -qMax(1, timeFilter.GetUnitMultiplier()));
+		if (unit == imtbase::ITimeFilterParam::TU_WEEK){
+			const auto range = imtbase::CTimeFilterParam::GetLastWeeksRange(now.toUTC().date(), timeFilter.GetUnitMultiplier());
+			begin = range.GetBeginTime();
+			end = range.GetEndTime().addMSecs(1);
+		}
+		else{
+			begin = AddTimeUnits(now, unit, -qMax(1, timeFilter.GetUnitMultiplier()));
+		}
 		break;
 	case imtbase::ITimeFilterParam::IM_CURRENT:
 		begin = GetTimeUnitStart(now, unit);

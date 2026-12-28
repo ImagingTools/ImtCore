@@ -60,7 +60,7 @@ WebSocket {
 			for (let index = 0; index < subscriptionModel.length; index++){
 				container.markInterrupted(index)
 				container.__setSubscriptionStatus(index, "unregistered")
-				subscriptionModel[index]["pendingStarts"] = 0
+				subscriptionModel[index]["subscriptionId"] = ""
 			}
 		}
 	}
@@ -134,7 +134,6 @@ WebSocket {
 		else if (socketModel.getData("type") === "start_ack"){
 			for (let index = 0; index < subscriptionModel.length; index++){
 				if (subscriptionModel[index]["subscriptionId"] === socketModel.getData("id")){
-					container.__answerStart(index)
 					let subscription = subscriptionModel[index]["subscription"]
 					container.__setSubscriptionStatus(index, "registered")
 					subscription.state = "Registered"
@@ -206,16 +205,9 @@ WebSocket {
 		let isTokenRefused = false
 		for (let index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["subscriptionId"] == subscriptionId){
-				if (extensions["ended"] === true && subscriptionModel[index]["pendingStarts"] > 0){
-					// Ended before the server got the start sent after it, e.g. with the session of the organization left meanwhile
-					container.markInterrupted(index)
-					continue
-				}
-
-				let pendingStarts = container.__answerStart(index)
-				if (isSessionRefused && pendingStarts > 0){
-					// The refusal of an earlier start, e.g. one sent before an organization switch: the later start decides
-					continue
+				if (extensions["ended"] === true){
+					// The server has already removed this registration.
+					subscriptionModel[index]["subscriptionId"] = ""
 				}
 
 				container.markInterrupted(index)
@@ -257,15 +249,6 @@ WebSocket {
 		}
 	}
 
-	// A start of the subscription is answered; returns the starts still unanswered
-	function __answerStart(index){
-		let pendingStarts = container.subscriptionModel[index]["pendingStarts"]
-		pendingStarts = pendingStarts > 0 ? pendingStarts - 1 : 0
-		container.subscriptionModel[index]["pendingStarts"] = pendingStarts
-
-		return pendingStarts
-	}
-
 	// The session an access token was issued for, empty when it is no JWT
 	function __getTokenSession(token){
 		let parts = String(token).split(".")
@@ -303,11 +286,6 @@ WebSocket {
 
 	function onAccessTokenRefreshed(parameters) {
 		for (let index = 0; index < container.subscriptionModel.length; index++){
-			// The "stop" is sent first, because server side controllers append a new
-			// registration for a repeated "start" instead of replacing the old one.
-			// The socket keeps the message order, so the server drops the previous
-			// registration before the new one arrives.
-			container.__stopSubscription(index)
 			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
@@ -323,8 +301,6 @@ WebSocket {
 		for (let index = 0; index < container.subscriptionModel.length; index++){
 			let status = container.subscriptionModel[index]["status"]
 			if (status === "rejected" || status === "retrying"){
-				// The server may keep a subscription refused by the server behind it
-				container.unregisterSubscriptionOnServer(index)
 				container.__setSubscriptionStatus(index, "unregistered")
 			}
 		}
@@ -332,7 +308,7 @@ WebSocket {
 		container.registerSubscriptionToServer()
 	}
 
-	// A refused subscription is not known to the server
+	// On logout only active or unconfirmed subscriptions need a stop on a direct connection.
 	function __stopSubscription(index){
 		let status = container.subscriptionModel[index]["status"]
 		if (status === "registered" || status === "waiting"){
@@ -341,7 +317,7 @@ WebSocket {
 	}
 
 	function unregisterSubscriptionOnServer(index){
-		if (container.status != WebSocket.Open){
+		if (container.status != WebSocket.Open || container.subscriptionModel[index]["subscriptionId"] === ""){
 			return;
 		}
 
@@ -381,8 +357,17 @@ WebSocket {
 			return;
 		}
 
+		// A bridge can keep even a refused registration. Release all previous ids before restarting any of them.
 		for (let index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["status"] === "unregistered"){
+				container.unregisterSubscriptionOnServer(index)
+			}
+		}
+
+		for (let index = 0; index < subscriptionModel.length; index++){
+			if (subscriptionModel[index]["status"] === "unregistered"){
+				// Each start has its own id on the wire. A cancelled start can end without ever getting a start_ack.
+				subscriptionModel[index]["subscriptionId"] = UuidGenerator.generateUUID()
 				let request = {}
 				request["id"] = subscriptionModel[index]["subscriptionId"]
 
@@ -421,8 +406,6 @@ WebSocket {
 
 				container.__setSubscriptionStatus(index, "waiting")
 				subscriptionModel[index]["startToken"] = accessToken
-				let pendingStarts = subscriptionModel[index]["pendingStarts"]
-				subscriptionModel[index]["pendingStarts"] = pendingStarts > 0 ? pendingStarts + 1 : 1
 
 				// The session tells which token a refused start came with
 				console.log("SubscriptionManager: start", request["id"], "session", container.__getTokenSession(accessToken))
@@ -453,7 +436,7 @@ WebSocket {
 		subscriptionModel.push(
 					{
 						"commandId": commandId,
-						"subscriptionId": subscriptionClient.subscriptionId,
+						"subscriptionId": "",
 						"query": query,
 						"status": "unregistered",
 						"subscription": subscriptionClient,
@@ -468,16 +451,8 @@ WebSocket {
 		let index
 		for (index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["subscription"] === subscriptionClient){
-				let request = {}
-				request["id"] = subscriptionModel[index]["subscriptionId"]
-				request["headers"] = subscriptionModel[index]["headers"]
-				request["type"] = "stop"
-				let payload = {}
-				request["payload"] = payload
-
 				container.__setSubscriptionStatus(index, "waiting")
-				container.sendTextMessage(JSON.stringify(request))
-
+				container.unregisterSubscriptionOnServer(index)
 				subscriptionModel.splice(index, 1)
 
 				return;

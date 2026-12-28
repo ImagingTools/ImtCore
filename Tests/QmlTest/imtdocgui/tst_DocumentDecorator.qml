@@ -246,6 +246,26 @@ TestCase {
 		compare(document.service.calls, [["undo", "doc", 1]])
 	}
 
+	function test_undoIsDroppedIfAnEarlierUpdateFailed(){
+		let document = openDocument("Name", false)
+		let controller = controllerOf(document.service)
+		controller.waitForUpdatesBeforeSave = true
+
+		document.views[0].doUpdateModel()
+		document.views[0].doUpdateModel()
+		compare(controller.updateCount, 2)
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [])
+
+		controller.updateDocumentFailed("doc", "refused")
+		compare(document.service.calls, [])
+		controller.documentUpdated("doc")
+		compare(document.service.calls, [], "The last success cannot undo the earlier failure")
+
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [["undo", "doc", 1]], "A new command is independent")
+	}
+
 	function notifyChanged(service, sourceId, changeIds){
 		service.documentManagerChanged(EDocumentOperationEnum.s_documentChanged, "obj", "doc", "Name", sourceId, changeIds)
 	}

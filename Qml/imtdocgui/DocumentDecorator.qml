@@ -325,7 +325,8 @@ QtObject {
 	}
 
 	function flushPendingHistoryCommand(error){
-		if (!_internal.pendingHistoryCommand || hasPendingDocumentUpdates())
+		// A failure cancels the queued command even if other updates are still in flight.
+		if (!_internal.pendingHistoryCommand || (error === "" && hasPendingDocumentUpdates()))
 			return
 
 		let sendCommand = _internal.pendingHistoryCommand

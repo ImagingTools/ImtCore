@@ -1060,6 +1060,21 @@ TestCase {
 		compare(document.service.closedDocumentId, "")
 	}
 
+	// A change of the same object is already known when the old answer arrives, before the next request starts.
+	function test_oldDenialDuringRefreshDelayDoesNotCloseDocument(){
+		let document = followedDocument()
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 150)
+		queueAccess("None")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+		compare(document.service.closedDocumentId, "", "The document remained open throughout")
+	}
+
 	// The answer of the first request knows nothing of the document that changed while it was under way
 	function test_aChangeDuringTheRequestIsAskedToo(){
 		let document = followedDocument()

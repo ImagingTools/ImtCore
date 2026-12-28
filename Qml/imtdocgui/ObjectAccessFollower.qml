@@ -127,7 +127,10 @@ Item {
 					objectAccessFollower.__requestedIds = []
 					for (let i = 0; m_items && i < m_items.count; ++i){
 						let item = m_items.get(i).item
-						objectAccessFollower.applyAccess(item.m_objectId, item.m_accessLevel, item.m_isSystem === true)
+						// A newer change may be waiting for the request timer, before dropOutdatedResponses takes effect.
+						if (objectAccessFollower.__pendingIds.indexOf(item.m_objectId) < 0){
+							objectAccessFollower.applyAccess(item.m_objectId, item.m_accessLevel, item.m_isSystem === true)
+						}
 					}
 				}
 			}

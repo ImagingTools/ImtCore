@@ -177,9 +177,10 @@ FilterDelegateBase {
 			let now = new Date()
 	
 			if (unit === "Week" && mode === "For"){
-				let end = new Date(now)
-				let begin = new Date(now)
-				begin.setDate(begin.getDate() - 6) // today is one of the 7 days, as on the server
+				// Display the UTC calendar date used by the server, even across local midnight.
+				let end = _internal.dayFromText(now.toISOString())
+				let begin = new Date(end)
+				begin.setDate(begin.getDate() - 6)
 				return{ begin: begin, end: end }
 			}
 	
