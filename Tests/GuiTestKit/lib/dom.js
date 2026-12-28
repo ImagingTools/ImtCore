@@ -7,7 +7,7 @@
 // A "path" is an array of objectNames from an outer container to the target; the descendant combinator
 // means intermediate nesting is allowed, so you only list the meaningful anchors.
 //
-// On JQML v4 there is no DOM: locate() hands out a locator that runs the same selectors through window.qmlTest
+// On JQML v4 and v5 the DOM does not name the items: locate() hands out a locator that runs the same selectors through window.qmlTest
 // (see qml.js), so the functions below work on both.
 
 const { locate, isQml, callQmlTest, qmlSelector } = require('./qml');
@@ -259,7 +259,7 @@ function columnLayoutDom(ids) {
   };
 }
 
-/** Runs in the page (JQML v4): columnLayoutDom() read through window.qmlTest; the scope of rows in no dialog is the viewport. */
+/** Runs in the page (JQML v4 and v5): columnLayoutDom() read through window.qmlTest; the scope of rows in no dialog is the viewport. */
 function columnLayoutQml(ids) {
   const t = window.qmlTest;
   const edges = (handle) => {

@@ -3,6 +3,7 @@
 // dirty rect, painted() when the commands go to the canvas (after the polish, and at once when the pixels are read:
 // getImageData, toDataURL). The context is Qt's Context2D drawing on the DOM canvas (Context2D.js).
 const engine = require('../Core/engine')
+const activity = require('../Core/activity')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { QtObject } = require('../Core/QtObject')
@@ -26,6 +27,7 @@ function releaseImage(canvas, url, entry){
     if(entry.users > 0) return
     if(entry.status !== READY){
         pixmaps.delete(url)
+        activity.loading.delete(entry)
         if(entry.image) entry.image.onload = entry.image.onerror = null
         return
     }
@@ -323,7 +325,9 @@ class Canvas extends Item {
             if(typeof Image !== 'undefined'){
                 let image = new Image()
                 entry.image = image
+                activity.loading.add(entry)
                 let done = (status) => {
+                    activity.loading.delete(entry)
                     image.onload = image.onerror = null
                     entry.status = status
                     let waiting = Array.from(entry.waiting)
