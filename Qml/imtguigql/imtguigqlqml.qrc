@@ -9,7 +9,6 @@
         <file alias="imtguigql/ComboBoxGqlSimple.qml">ComboBoxGqlSimple.qml</file>
         <file alias="imtguigql/PopupMenuDialogGql.qml">PopupMenuDialogGql.qml</file>
         <file alias="imtguigql/PopupMenuDialogGqlLegacy.qml">PopupMenuDialogGqlLegacy.qml</file>
-        <file alias="imtguigql/RemoteFileController.qml">RemoteFileController.qml</file>
         <file alias="imtguigql/SubscriptionClient.qml">SubscriptionClient.qml</file>
         <file alias="imtguigql/SubscriptionManager.qml">SubscriptionManager.qml</file>
         <file alias="imtguigql/ClientStyle.qml">ClientStyle.qml</file>

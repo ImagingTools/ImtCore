@@ -48,6 +48,10 @@ BaseClass {
 		removeKey('m_logicalOperation')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_fieldFilters', 'm_groupFilters', 'm_logicalOperation']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_fieldFilters': return 'fieldFilters'

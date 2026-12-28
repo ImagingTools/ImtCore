@@ -3121,7 +3121,12 @@ ${js}
 			if (index !== undefined) proto = indexLayer(proto);
 			item = proto === cls.prototype ? new cls(...args) : Reflect.construct(cls, args, constructorFor(proto));
 			// The values of the properties the layers declare, in fields that are there from the start (see storeFor)
-			if (proto.$tProps !== undefined || index !== undefined) item.$custom = new (storeFor(proto))();
+			if (proto.$tProps !== undefined || index !== undefined) {
+				// What the class of the engine has defined itself (the state of a GqlRequest) goes into the new store
+				const own = item.$custom;
+				item.$custom = new (storeFor(proto))();
+				if (own !== null) for (const name in own) if (!(name in item.$custom)) item.$custom[name] = own[name];
+			}
 			if (type === 'FocusScope') item.$typeName = type;
 			else if (cls === Loader) this.loaders.add(item);
 			else if (cls === Repeater || cls === MapItemView || cls === Instantiator) this.repeaters.add(item);

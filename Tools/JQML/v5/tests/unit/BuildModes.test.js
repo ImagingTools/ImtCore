@@ -59,7 +59,7 @@ test('runtime folds Item indices only for the imported binding', () => {
     assert.deepEqual([...context.result], [Item.WIDTH, Item.HEIGHT, 19, 'Item.WIDTH', 42])
 })
 
-// the full runtime has the optional modules too (RemoteScreen, Map, TestCase...); an application that does not use
+// the full runtime has the optional modules too (Map, TestCase...); an application that does not use
 // them gets a runtime without them (compiler/runtimeOutput.js)
 test('runtime stays within the raw and gzip budgets', () => {
     const core = fs.readFileSync(CORE)
