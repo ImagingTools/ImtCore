@@ -173,6 +173,12 @@ QtObject {
 						return false;
 					}
 				}
+				else if (Array.isArray(this[key]) && Array.isArray(model[key])){
+					// The arrays hold scalars, each object has its own array
+					if (JSON.stringify(this[key]) !== JSON.stringify(model[key])){
+						return false;
+					}
+				}
 				else{
 					let ok = (this[key] === model[key]);
 					if (!ok){
@@ -324,13 +330,8 @@ QtObject {
 				if (value === undefined){
 					value = null
 				}
-				let safeValue = this[key]
-				if (typeof safeValue === 'string'){
-					safeValue = safeValue.replace(/\\/g, '\u005C\u005C')
-					safeValue = safeValue.replace(/\"/g,'\u005C"')
-				}
 
-				json += '"' + this.getJSONKeyForProperty(key) + '":' + (typeof this[key] === 'string' ? '"' + safeValue + '"' : value)
+				json += '"' + this.getJSONKeyForProperty(key) + '":' + (typeof value === 'string' ? JSON.stringify(value) : value)
 			}
 		}
 		json +='}'
@@ -546,23 +547,27 @@ QtObject {
 				else{
 					let obj
 					let isNewObj = false
-					if(!this[_key]){
-						let sourceData = sourceObject[key]
-						let sourceTypename
-						if(sourceData['__typename']){
-							sourceTypename = sourceData['__typename']
-						}
+					let sourceTypename = sourceObject[key]['__typename']
+					let currentObj = this[_key]
+					// A union property may get an object of another type, the old one cannot take its fields
+					if(!currentObj || sourceTypename && currentObj.__typename && currentObj.__typename !== sourceTypename){
 						let component = this.createComponent(_key, sourceTypename)
 						if(component){
 							obj = component.createObject(this)
 							isNewObj = true
+							if (currentObj && obj.__typename === currentObj.__typename){
+								// Not a union: the object in use stays
+								obj.destroy()
+								obj = currentObj
+								isNewObj = false
+							}
 						}
 						else{
 							console.log("component error", _key, sourceTypename, JSON.stringify(sourceObject))
 						}
 					}
 					else{
-						obj = this[_key]
+						obj = currentObj
 					}
 	
 					if(obj){
@@ -573,6 +578,9 @@ QtObject {
 						this[_key] = obj
 						obj.owner = this
 						obj.connectProperties()
+						if (isNewObj && currentObj && currentObj.destroy){
+							currentObj.destroy()
+						}
 					}
 				}
 			}

@@ -229,6 +229,11 @@ ListModel {
 							return false
 						}
 					}
+					else if (Array.isArray(item1[key]) && Array.isArray(item2[key])){
+						if (JSON.stringify(item1[key]) !== JSON.stringify(item2[key])){
+							return false
+						}
+					}
 					else if (item1[key] !== item2[key]){
 						return false
 					}

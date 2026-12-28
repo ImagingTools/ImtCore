@@ -48,6 +48,38 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: firstComponent
+
+		BaseClass {
+			readonly property string __typename: "First"
+			property string m_a: ""
+		}
+	}
+
+	Component {
+		id: secondComponent
+
+		BaseClass {
+			readonly property string __typename: "Second"
+			property string m_b: ""
+		}
+	}
+
+	BaseClass {
+		id: unionObject
+
+		property var m_value: null
+
+		function getJSONKeyForProperty(propertyId){
+			return propertyId.slice(2)
+		}
+
+		function createComponent(propertyId, typename){
+			return typename === "First" ? firstComponent : secondComponent
+		}
+	}
+
 	readonly property string filterJson: '{"fieldFilters":['
 				+ '{"__typename":"FieldFilter","fieldId":"name","filterValue":"a","filterValueType":"String","filterOperations":["Contains","Not"]},'
 				+ '{"__typename":"FieldFilter","fieldId":"type","filterValue":"b","filterValueType":"String","filterOperations":["Equal"]}],'
@@ -76,6 +108,47 @@ TestCase {
 		compare(plainObject.m_flag, true)
 		compare(plainObject.m_values.length, 2)
 		compare(plainObject.toJson(), '{"text":"a\\"b\\\\c","count":3,"size":1.5,"flag":true,"values":["x", "y"]}')
+	}
+
+	function test_specialCharactersAreEscaped(){
+		let text = 'a\nb\r\n\tc "d" \\e'
+		plainObject.m_text = text
+
+		compare(JSON.parse(plainObject.toJson()).text, text)
+
+		verify(plainObject.fromJSON(plainObject.toJson()))
+		compare(plainObject.m_text, text)
+	}
+
+	function test_equalArrays(){
+		let filter = groupFilter.m_fieldFilters.get(0).item
+		verify(filter.isEqualWithModel(filter.copyMe()))
+		verify(groupFilter.isEqualWithModel(groupFilter.copyMe()))
+
+		let copy = groupFilter.copyMe()
+		copy.m_fieldFilters.get(0).item.m_filterOperations = ["Contains"]
+		verify(!groupFilter.isEqualWithModel(copy))
+	}
+
+	// A union property: the object of the other type replaces the old one
+	function test_objectOfAnotherType(){
+		verify(unionObject.fromObject({"value": {"__typename": "First", "a": "1"}}))
+		let first = unionObject.m_value
+
+		verify(unionObject.fromObject({"value": {"__typename": "First", "a": "2"}}))
+		compare(unionObject.m_value, first)
+		compare(unionObject.m_value.m_a, "2")
+
+		verify(unionObject.fromObject({"value": {"__typename": "Second", "b": "3"}}))
+		compare(unionObject.m_value.__typename, "Second")
+		compare(unionObject.m_value.m_b, "3")
+		compare(unionObject.m_value.owner, unionObject)
+
+		// A name the property does not know as another type leaves the object in use
+		let second = unionObject.m_value
+		verify(unionObject.fromObject({"value": {"__typename": "Unknown", "b": "4"}}))
+		compare(unionObject.m_value, second)
+		compare(unionObject.m_value.m_b, "4")
 	}
 
 	// null of an int property threw and left the object half filled
