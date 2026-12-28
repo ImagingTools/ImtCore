@@ -20,6 +20,7 @@
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CRole.h>
+#include <imtauth/CTenantEntityBinding.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CTenantMembership.h>
@@ -117,6 +118,12 @@ void CTestCollectionComp::SetRemovalFailing(bool isFailing)
 void CTestCollectionComp::SetStoreFailing(bool isFailing)
 {
 	m_isStoreFailing = isFailing;
+}
+
+
+void CTestCollectionComp::SetReservedIds(const QSet<QByteArray>& objectIds)
+{
+	m_reservedIds = objectIds;
 }
 
 
@@ -237,6 +244,11 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 		return Ids();
 	}
 
+	const iprm::TParamsPtr<iprm::IIdParam> reservedTenantIdParamPtr(selectionParamsPtr, "ReservedTenantId", false);
+	if (reservedTenantIdParamPtr.IsValid() && m_reservedIds.contains(reservedTenantIdParamPtr->GetId())){
+		return {reservedTenantIdParamPtr->GetId()};
+	}
+
 	if (selectionParamsPtr == nullptr || !m_isFilterSupported){
 		return allIds.mid(offset, count);
 	}
@@ -262,6 +274,10 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 
 istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByteArray& typeId) const
 {
+	if (typeId == "TenantEntityBinding"){
+		return new imtauth::CIdentifiableTenantEntityBinding;
+	}
+
 	if (typeId == "Contract"){ return new imtauth::CIdentifiableContractInfo; }
 	if (typeId == "ContractEvent"){ return new imtauth::CIdentifiableContractEventInfo; }
 	if (typeId == "ContractType"){ return new imtauth::CIdentifiableContractTypeInfo; }
@@ -478,6 +494,11 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 	else if (const imtauth::IPersonalAccessToken* tokenPtr = dynamic_cast<const imtauth::IPersonalAccessToken*>(&object)){
 		isKnown = fieldId == "UserId" || fieldId == "TokenHash";
 		rawValue = fieldId == "UserId" ? tokenPtr->GetUserId() : tokenPtr->GetTokenHash();
+	}
+	// The login of a user is stored in the column "Id"
+	else if (const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(&object)){
+		isKnown = fieldId == "Id";
+		rawValue = userPtr->GetId();
 	}
 
 	if (isKnown){

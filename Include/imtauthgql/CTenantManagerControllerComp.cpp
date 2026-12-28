@@ -388,6 +388,15 @@ sdl::V1_0::imtauth::CCreateTenantPayload CTenantManagerControllerComp::OnCreateT
 		m_membershipManagerCompPtr->AddMembership(ownerId, tenantId);
 	}
 
+	// The organization exists already: a role that is missing is logged and can be made by hand
+	if (m_standardRoleManagerCompPtr.IsValid()){
+		m_standardRoleManagerCompPtr->SetUpOrganization(
+					tenantId,
+					imtgql::GetRequestProductId(gqlRequest),
+					imtgql::GetRequestLanguageId(gqlRequest),
+					false);
+	}
+
 	response.tenantId = tenantId;
 
 	return response;
@@ -2073,6 +2082,14 @@ QByteArray CTenantManagerControllerComp::CompletePartnerTenant(
 				imtauth::ApplicationAuditEvents::s_partnerOrganizationCreated,
 				partnerTenantId,
 				partnerTenant.GetTenantName());
+
+	if (m_standardRoleManagerCompPtr.IsValid()){
+		m_standardRoleManagerCompPtr->SetUpOrganization(
+					partnerTenantId,
+					imtgql::GetRequestProductId(gqlRequest),
+					imtgql::GetRequestLanguageId(gqlRequest),
+					true);
+	}
 
 	return contractId;
 }

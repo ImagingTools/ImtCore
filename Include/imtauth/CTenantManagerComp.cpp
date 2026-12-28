@@ -549,6 +549,68 @@ QByteArray CTenantManagerComp::GetSystemTenantId() const
 }
 
 
+bool CTenantManagerComp::EnsureRootTenant(
+			const QByteArray& tenantId,
+			const QString& tenantName,
+			const QByteArray& ownerId,
+			const QByteArrayList& permissions,
+			bool& isCreated)
+{
+	isCreated = false;
+
+	if (!m_tenantCollectionCompPtr.IsValid() || !m_tenantFactoryCompPtr.IsValid() || tenantName.isEmpty()){
+		return false;
+	}
+
+	// A storage that could not be read says nothing about its organizations: nothing is created then
+	bool isRead = false;
+	const ITenantInfoUniquePtr existingPtr = GetTenant(tenantId, &isRead);
+	if (existingPtr.IsValid()){
+		// A partner may have been created with a supplied ID. It is never the root of a product.
+		return existingPtr->GetParentTenantId().isEmpty() && existingPtr->GetCreatorTenantId().isEmpty();
+	}
+
+	if (!isRead){
+		return false;
+	}
+
+	// The System-Tenant and one more are enough to know that the server is in use
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList storedIds = m_tenantCollectionCompPtr->GetElementIds(0, 2, nullptr, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	const QByteArray systemTenantId = GetSystemTenantId();
+	for (const QByteArray& storedId : storedIds){
+		if (storedId != systemTenantId){
+			return false;
+		}
+	}
+
+	if (IsRemovedTenantId(tenantId, &isRead) || !isRead){
+		return false;
+	}
+
+	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.CreateInstance();
+	if (!tenantPtr.IsValid()){
+		SendErrorMessage(0, QStringLiteral("Failed to create tenant object"), QStringLiteral("CTenantManagerComp"));
+
+		return false;
+	}
+
+	tenantPtr->SetTenantId(tenantId);
+	tenantPtr->SetTenantName(tenantName);
+	tenantPtr->SetOwnerId(ownerId);
+	tenantPtr->SetCreatorId(ownerId);
+	tenantPtr->SetTenantPermissions(permissions);
+
+	isCreated = !InsertTenant(*tenantPtr).isEmpty();
+
+	return isCreated;
+}
+
+
 // private methods
 
 QByteArray CTenantManagerComp::InsertTenant(ITenantInfo& tenant)

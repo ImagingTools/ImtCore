@@ -11,6 +11,7 @@
 #include <imtauth/CRole.h>
 #include <imtauth/IPrincipal.h>
 #include <imtauth/imtauth.h>
+#include <imtauth/RoleTemplates.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
@@ -53,6 +54,9 @@ QByteArray CRoleDatabaseDelegateComp::CreateDeleteObjectsQuery(
 
 	// Users, groups and roles must not keep referencing the removed roles.
 	const QByteArrayList roleIds(objectIds.cbegin(), objectIds.cend());
+	if (!m_useTenantEntityBindingsAttrPtr.IsValid() || *m_useTenantEntityBindingsAttrPtr){
+		retVal += CreateTenantBindingDeleteQueryOfType(imtauth::s_defaultRoleEntityType, roleIds);
+	}
 
 	iprm::CParamsSet roleFilterParams;
 	SetFilterIds(roleFilterParams, s_roleFilterId, roleIds);

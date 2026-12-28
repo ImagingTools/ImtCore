@@ -110,6 +110,26 @@ public:
 		\return true if the System-Tenant exists or was successfully created.
 	*/
 	virtual bool EnsureSystemTenant() = 0;
+
+	/**
+		Create the first organization of a server that has no organization besides the System-Tenant.
+		A root organization that was removed is not created again.
+		\param tenantId The ID of the root organization, the same in every call.
+		\param isCreated True if this call created it.
+		\return False if there is no root organization with this ID: the server has other organizations, it was removed,
+			the organizations could not be read or stored, or the implementation does not support it (default).
+	*/
+	virtual bool EnsureRootTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArrayList& /*permissions*/,
+				bool& isCreated)
+	{
+		isCreated = false;
+
+		return false;
+	}
 };
 
 

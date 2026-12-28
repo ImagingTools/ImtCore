@@ -15,6 +15,8 @@
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/IUserManager.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
+#include <imtdoc/CDocumentClosedEvent.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
@@ -261,8 +263,10 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 
 	// availableRoles will be provided by the client-side RoleCollectionDataProvider
 
-	// Tenant-scoped permissions (selected subset of product permissions)
-	response.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	// A new document is sent back by the editor in full. Leave the field absent until a scope was chosen.
+	if (!tenantId.isEmpty() || !tenantPtr->GetTenantPermissions().isEmpty() || !m_standardRoleManagerCompPtr.IsValid()){
+		response.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	}
 
 	// Hierarchy fields
 	const QByteArray parentTenantId = tenantId.isEmpty() ? contextTenantId : tenantPtr->GetParentTenantId();
@@ -465,6 +469,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
+	if (isNewTenant && m_standardRoleManagerCompPtr.IsValid()){
+		// Only accepted edits count. Clearing the last permission is also an explicit choice.
+		QMutexLocker locker(&m_newTenantContextsMutex);
+		NewTenantContext& context = m_newTenantContexts[documentId];
+		context.productId = imtgql::GetRequestProductId(gqlRequest);
+		context.languageId = imtgql::GetRequestLanguageId(gqlRequest);
+		context.arePermissionsChosen = context.arePermissionsChosen || tenantData.tenantPermissions.has_value();
+	}
+
 	// A new organization has no audit log yet: its ID is given by the save
 	if (!tenantId.isEmpty() && hasPermissionsChange){
 		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
@@ -638,6 +651,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventPtr)
 {
+	if (dynamic_cast<imtdoc::CDocumentClosedEvent*>(eventPtr) != nullptr){
+		QMutexLocker locker(&m_newTenantContextsMutex);
+		m_newTenantContexts.remove(eventPtr->GetDocumentId());
+
+		return true;
+	}
+
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
@@ -667,6 +687,20 @@ bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 				QByteArray ownerId = documentTicketPtr->GetOwnerId();
 				if (m_membershipManagerCompPtr.IsValid() && !ownerId.isEmpty()){
 					m_membershipManagerCompPtr->AddMembership(ownerId, objectId);
+				}
+
+				NewTenantContext context;
+				{
+					QMutexLocker locker(&m_newTenantContextsMutex);
+					context = m_newTenantContexts.take(documentId);
+				}
+
+				if (m_standardRoleManagerCompPtr.IsValid()){
+					m_standardRoleManagerCompPtr->SetUpOrganization(
+								objectId,
+								context.productId,
+								context.languageId,
+								context.arePermissionsChosen || !documentTicketPtr->GetTenantPermissions().isEmpty());
 				}
 			}
 		}

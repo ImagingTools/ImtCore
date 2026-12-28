@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QLatin1StringView>
 
 // ACF includes
 #include <iser/ISerializable.h>
@@ -25,6 +26,11 @@ namespace imtauth
 class CProductPermissionSnapshot: virtual public iser::ISerializable
 {
 public:
+	/**
+		Key of the role templates of the product in the tree JSON. A tree published without templates has no such key.
+	*/
+	static constexpr QLatin1StringView s_roleTemplatesKey{"roleTemplates"};
+
 	QByteArray GetProductId() const;
 	void SetProductId(const QByteArray& productId);
 	QString GetProductVersion() const;

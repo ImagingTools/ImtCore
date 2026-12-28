@@ -16,12 +16,15 @@
 #include <ilog/TLoggerCompWrap.h>
 #include <imod/CSingleModelObserverBase.h>
 #include <imod/IModel.h>
+#include <iprm/IIdParam.h>
 
 // ImtCore includes
+#include <imtauth/IRoleTemplateProvider.h>
 #include <imtclientgql/IServerCredentialProvider.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IProductInfo.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ProductPermissionCatalog_fwd.h>
 
 
 namespace imtauthgql
@@ -35,6 +38,8 @@ namespace imtauthgql
 	permissions of the authorization server; a failed step is repeated. A fetched tree replaces the served one when it
 	changes, and every tree is kept until the end: a request may still read the one it got.
 	A server without a token only fetches: an authorization server that takes products without tokens gives its permissions to it.
+	The role templates of the product, if it has any, are published with its tree: the authorization server creates the roles
+	in the new organizations. Without the reference nothing is created there.
 */
 class CAuthorizationServerProductInfoComp:
 			public QObject,
@@ -54,6 +59,8 @@ public:
 		I_ASSIGN_TO(m_serverCredentialModelCompPtr, m_serverCredentialCompPtr, false);
 		I_ASSIGN(m_connectionStatusModelCompPtr, "ConnectionStatus", "Connection to the authorization server: a reconnection publishes and fetches again", false, "ConnectionStatus");
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Version of the product, published with its tree", false, "ApplicationInfo");
+		I_ASSIGN(m_roleTemplateProviderCompPtr, "RoleTemplateProvider", "Standard roles of the new organizations of this product; without it none are created", false, "RoleTemplateProvider");
+		I_ASSIGN(m_rootOrganizationIdCompPtr, "RootOrganizationId", "Takes the ID of the root organization of this product, if it is empty", false, "RootOrganizationId");
 	I_END_COMPONENT;
 
 	CAuthorizationServerProductInfoComp();
@@ -98,7 +105,11 @@ private:
 	imtlic::CProductInfo& GetCurrent() const;
 	ProductInfoPtr CreateTree() const;
 	void Invalidate();
-	bool Publish() const;
+	bool Publish();
+	/**
+		\return False if the templates of the product are not valid. The tree is published without them then.
+	*/
+	bool GetSdlRoleTemplates(sdl::V1_0::imtauth::CRoleTemplateSet& sdlTemplates) const;
 	QString GetProductVersion() const;
 	bool Fetch();
 	void Run();
@@ -126,6 +137,8 @@ private:
 	I_REF(imod::IModel, m_serverCredentialModelCompPtr);
 	I_REF(imod::IModel, m_connectionStatusModelCompPtr);
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
+	I_REF(imtauth::IRoleTemplateProvider, m_roleTemplateProviderCompPtr);
+	I_REF(iprm::IIdParam, m_rootOrganizationIdCompPtr);
 
 	mutable QMutex m_treeMutex;
 	mutable ProductInfoList m_trees;

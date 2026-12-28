@@ -12,6 +12,7 @@
 #include <imtdoc/IDocumentServiceEventHandler.h>
 #include <imtcrypt/IHashGenerator.h>
 #include <imtcrypt/IPasswordHasher.h>
+#include <imtauth/IStandardRoleManager.h>
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
@@ -62,6 +63,7 @@ public:
 		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: created users, passwords set by an administrator, changed rights", false, "SecurityAuditLog");
 		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Sessions of the users: a saved new password closes the other sessions of the user", false, "SessionCollection");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: a new user joining the organization on the first save is written as a new member", false, "AuditLog");
+		I_ASSIGN(m_standardRoleManagerCompPtr, "StandardRoleManager", "Gives the default role to a new user of an organization who was given none", false, "StandardRoleManager");
 	I_END_COMPONENT
 
 protected:
@@ -91,6 +93,7 @@ private:
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+	I_REF(imtauth::IStandardRoleManager, m_standardRoleManagerCompPtr);
 
 	/// Organization a new user joins on the first save, and who created the user there
 	struct PendingMembership

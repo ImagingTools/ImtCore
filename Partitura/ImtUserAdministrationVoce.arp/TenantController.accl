@@ -21,6 +21,8 @@
         <Element ComponentName="CheckPermissionOr" X="150" Y="950" Note=""/>
         <Element ComponentName="TenantPermissions" X="450" Y="950" Note=""/>
         <Element ComponentName="UsersForInvitationCollectionChangeNotifier" X="750" Y="950" Note=""/>
+        <Element ComponentName="StandardRoleManager" X="975" Y="425" Note=""/>
+        <Element ComponentName="SuperuserProvider" X="1050" Y="950" Note=""/>
     </PositionMap>
     <EmbeddedRegistries>
         <EmbededRegistry Id="UserFilterableSelectController">

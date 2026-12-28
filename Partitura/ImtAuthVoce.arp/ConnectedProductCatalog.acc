@@ -276,6 +276,9 @@
                     <AttributeInfo Id="SnapshotCollection" Type="Reference" ExportId="SnapshotRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="StandardRoleManager" Type="Reference" ExportId="StandardRoleManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>

@@ -58,6 +58,12 @@ public:
 	virtual bool SetTenantPermissionsWithStatus(const QByteArray& tenantId, const QByteArrayList& permissions, bool& rootStored) override;
 	virtual QByteArray GetSystemTenantId() const override;
 	virtual bool EnsureSystemTenant() override;
+	virtual bool EnsureRootTenant(
+				const QByteArray& tenantId,
+				const QString& tenantName,
+				const QByteArray& ownerId,
+				const QByteArrayList& permissions,
+				bool& isCreated) override;
 
 private:
 	/// Store a new organization that has its fields set: it becomes active now
