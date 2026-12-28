@@ -1,120 +1,137 @@
-// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import QtTest 1.12
-import Acf 1.0
+import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
-import imtgui 1.0
 import imtauthgui 1.0
 
-TestCase {
-	id: testCase
-	name: "ChangePasswordDialog"
-	when: windowShown
+/// A refused password change used to close the dialog: the reason was told in a corner and everything had to be typed again
+Item {
+	id: root
+	width: 900
+	height: 700
 
-	Component {
-		id: dialogViewComp
-		DialogManagerView {
-			width: 1000
-			height: 800
-		}
+	DialogManagerView {
+		id: dialogView
+		anchors.fill: parent
 	}
 
 	Component {
 		id: dialogComp
 		ChangePasswordDialog {
+			login: "user"
+		}
+	}
+
+	Component {
+		id: resetDialogComp
+		ChangePasswordDialog {
+			login: "user"
 			okText: "Reset password"
 			note: "The password changes at once."
 			currentPasswordInputVisible: false
 		}
 	}
 
-	// The body of a dialog is made by its decorator, which the test application has no style for
-	property var previousDialogDecorator: null
-	property var previousButtonDecorator: null
+	SignalSpy {
+		id: changedSpy
+		signalName: "passwordChanged"
+	}
 
-	Component {
-		id: dialogDecoratorComp
-		DialogDecorator {
+	TestCase {
+		name: "ChangePasswordDialog"
+		when: windowShown
+
+		function initTestCase(){
+			ModalDialogManager.activeView = dialogView
 		}
-	}
 
-	Component {
-		id: buttonDecoratorComp
-		ButtonDecorator {
+		function cleanup(){
+			while (ModalDialogManager.count > 0){
+				ModalDialogManager.closeDialog()
+			}
 		}
-	}
 
-	function initTestCase() {
-		previousDialogDecorator = Style.dialogDecorator
-		previousButtonDecorator = Style.buttonDecorator
-		Style.dialogDecorator = dialogDecoratorComp
-		Style.buttonDecorator = buttonDecoratorComp
-	}
-
-	function cleanupTestCase() {
-		Style.dialogDecorator = previousDialogDecorator
-		Style.buttonDecorator = previousButtonDecorator
-	}
-
-	function cleanup() {
-		while (ModalDialogManager.count > 0)
-			ModalDialogManager.closeDialog()
-	}
-
-	function findItem(item, check) {
-		if (check(item))
-			return item
-		for (let i = 0; i < item.children.length; ++i) {
-			let found = findItem(item.children[i], check)
-			if (found)
-				return found
+		function open(currentPasswordInputVisible){
+			ModalDialogManager.openDialog(dialogComp, {"currentPasswordInputVisible": currentPasswordInputVisible})
+			let dialog = ModalDialogManager.topItem
+			tryVerify(function(){ return findChild(dialog, "NewPasswordInput") !== null })
+			changedSpy.clear()
+			changedSpy.target = dialog
+			return dialog
 		}
-		return null
-	}
 
-	function okEnabled(dialog) {
-		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.ok)
-				return dialog.buttonsModel.get(i).enabled
+		function fill(dialog){
+			findChild(dialog, "CurrentPasswordInput").text = "the current one"
+			findChild(dialog, "NewPasswordInput").text = "a new password"
+			findChild(dialog, "ConfirmPasswordInput").text = "a new password"
+			verify(dialog.buttonIsEnabled(Enums.save))
 		}
-		return false
-	}
 
-	function openDialog(parameters) {
-		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
-		ModalDialogManager.openDialog(dialogComp, parameters)
-		let dialog = null
-		tryVerify(function() {
-			dialog = ModalDialogManager.topItem
-			return dialog !== null && dialog.contentItem !== null && dialog.buttonsModel.count > 0
-		}, 3000, "The dialog opens")
-		return {"view": dialogView, "dialog": dialog}
-	}
-
-	// The dialog confirms with Save
-	function okName(dialog) {
-		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.save)
-				return dialog.buttonsModel.get(i).name
+		function test_refusalKeepsTheDialogOpen_data(){
+			return [
+				{tag: "reused password", currentVisible: false, rules: ["PasswordReused"], field: "NewPasswordInput"},
+				{tag: "wrong current password", currentVisible: true, rules: ["InvalidCredentials"], field: "CurrentPasswordInput"},
+				{tag: "reset not allowed", currentVisible: false, rules: ["InvalidCredentials"], field: "NewPasswordInput"},
+				{tag: "no answer", currentVisible: false, rules: [], field: "NewPasswordInput"}
+			]
 		}
-		return ""
-	}
 
-	function okVariant(dialog) {
-		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.save)
-				return dialog.buttonsModel.get(i).variant
+		function test_refusalKeepsTheDialogOpen(data){
+			let dialog = open(data.currentVisible)
+			fill(dialog)
+
+			// The answer of the server, without the request
+			dialog.isWaiting = true
+			AuthorizationController.changePasswordFailed("", data.rules)
+
+			compare(ModalDialogManager.count, 1)
+			verify(!dialog.isWaiting)
+			let field = findChild(dialog, data.field)
+			verify(field.errorShown)
+			tryVerify(function(){ return field.controlItem.activeFocus })
+			compare(findChild(dialog, "NewPasswordInput").text, "a new password")
+
+			keyClick(Qt.Key_1)
+			verify(!field.errorShown, "the refusal belongs to the previous input")
 		}
-		return ""
-	}
 
-	// The reset names itself on its button and says what it does
-	function test_theResetSaysWhatItDoes() {
-		const ctx = openDialog({})
-		compare(okName(ctx.dialog), "Reset password")
-		compare(okVariant(ctx.dialog), "primary")
-		const note = findItem(ctx.view, function(item) { return item.objectName === "PasswordNote" })
-		verify(note !== null && note.visible)
-		compare(note.text, "The password changes at once.")
+		function test_successClosesTheDialog(){
+			let dialog = open(false)
+			fill(dialog)
+			dialog.isWaiting = true
+			AuthorizationController.changePasswordSuccessfully()
+			compare(changedSpy.count, 1)
+			compare(changedSpy.signalArguments[0][0], "a new password")
+			tryCompare(ModalDialogManager, "count", 0)
+		}
+
+		function saveButton(dialog){
+			for (let i = 0; i < dialog.buttonsModel.count; i++){
+				if (dialog.buttonsModel.get(i).id === Enums.save)
+					return dialog.buttonsModel.get(i)
+			}
+			return null
+		}
+
+		// The reset names itself on its button and says what it does
+		function test_theResetSaysWhatItDoes(){
+			ModalDialogManager.openDialog(resetDialogComp, {})
+			let dialog = ModalDialogManager.topItem
+			tryVerify(function(){ return findChild(dialog, "PasswordNote") !== null && saveButton(dialog) !== null })
+			compare(saveButton(dialog).name, "Reset password")
+			compare(saveButton(dialog).variant, "primary")
+			let note = findChild(dialog, "PasswordNote")
+			verify(note.visible)
+			compare(note.text, "The password changes at once.")
+		}
+
+		// A change started elsewhere, e.g. in the profile, is no answer for this dialog
+		function test_foreignAnswerIsIgnored(){
+			let dialog = open(false)
+			fill(dialog)
+			AuthorizationController.changePasswordFailed("", ["PasswordReused"])
+			verify(!findChild(dialog, "NewPasswordInput").errorShown)
+			compare(ModalDialogManager.count, 1)
+		}
 	}
 }

@@ -172,7 +172,11 @@ SimpleCollectionPage {
 	Connections {
 		target: partnersPage.apiClient
 
-		function onConnectionRequestCreated(requestId) { partnersPage.__done(qsTr("The request was sent to the partner")) }
+		function onConnectionRequestCreated(requestId) {
+			partnersPage.__sentCode = ""
+			partnersPage.__sentMessage = ""
+			partnersPage.__done(qsTr("The request was sent to the partner"))
+		}
 		function onConnectionRequestApproved(connectionId) { partnersPage.__done(qsTr("The partner was added to the address book")) }
 		function onConnectionRequestRejected() { partnersPage.__done(qsTr("The request was declined")) }
 		function onConnectionRequestCanceled() { partnersPage.__done(qsTr("The request was withdrawn")) }
@@ -211,11 +215,17 @@ SimpleCollectionPage {
 		partnersPage.openEdit(itemId, row.partner, "")
 	}
 
+	// The request being sent; kept after a refusal, so it is not typed again
+	property string __sentCode: ""
+	property string __sentMessage: ""
+
 	function invitePartner() {
 		ModalDialogManager.openDialog(addPartnerDialogComp, {
 			"directoryDataProvider": partnersPage.__canFindPartner ? partnersPage.contractsApiClient.directoryDataProvider : null,
 			"canInviteUsers": !!partnersPage.connectionsApiClient && partnersPage.__canConnect,
-			"canUseCode": partnersPage.__canUseCode})
+			"canUseCode": partnersPage.__canUseCode,
+			"initialCode": partnersPage.__sentCode,
+			"initialMessage": partnersPage.__sentMessage})
 	}
 
 	// The answer of AddPartnerDialog: a request to an organization by its code or from the directory, or an invitation of a user
@@ -237,10 +247,13 @@ SimpleCollectionPage {
 		if (!partnersPage.apiClient)
 			return
 		partnersPage.busyRowId = "invite"
-		if (kind === "Directory")
+		if (kind === "Directory") {
 			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, "", message, targetTenantId)
-		else
-			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, code, message, "")
+			return
+		}
+		partnersPage.__sentCode = code
+		partnersPage.__sentMessage = message
+		partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, code, message, "")
 	}
 
 	function answer(rowId, accept) {
@@ -316,6 +329,8 @@ SimpleCollectionPage {
 			readonly property string kind: actionsCell.rowData ? (actionsCell.rowData.kind || "") : ""
 			readonly property bool isSetUpByOrganization: actionsCell.rowData ? actionsCell.rowData.isSetUpByOrganization === true : false
 			readonly property bool free: partnersPage.busyRowId === ""
+			// Only the selected row has a Tab stop: the arrow keys move the selection
+			readonly property bool isSelected: actionsCell.rowDelegate !== null && actionsCell.rowDelegate.selected
 
 			Row {
 				anchors.verticalCenter: parent.verticalCenter
@@ -328,6 +343,7 @@ SimpleCollectionPage {
 					text: qsTr("Accept")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, true)
 					}
@@ -337,6 +353,7 @@ SimpleCollectionPage {
 					text: qsTr("Decline")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, false)
 					}
@@ -346,6 +363,7 @@ SimpleCollectionPage {
 					text: qsTr("Withdraw")
 					visible: actionsCell.kind === "outgoingRequest"
 					enabled: actionsCell.free && partnersPage.__canConnect
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.withdraw(actionsCell.rowId)
 					}
@@ -365,6 +383,7 @@ SimpleCollectionPage {
 					text: qsTr("Remove")
 					visible: actionsCell.kind === "partner"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.removePartner(actionsCell.rowId)
 					}

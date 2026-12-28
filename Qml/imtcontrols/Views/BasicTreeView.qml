@@ -334,6 +334,12 @@ Item {
             cacheBuffer: root.cacheBuffer
             boundsBehavior: Flickable.StopAtBounds
             focus: true
+            activeFocusOnTab: true
+
+            FocusRing {
+                parent: listView
+                active: listView.activeFocus
+            }
 
             model: visibleModel
             delegate: treeRowDelegate
@@ -589,6 +595,7 @@ Item {
                                 id: cellText
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(0, parent.width - cellRoot.leadingWidth)
+                                textFormat: Text.PlainText
                                 text: cellRoot.displayText
                                 visible: !cellRoot.isEditingHere && !cellRoot.isBoolColumn && !cellRoot.hasDelegate
                                 color: !delegateRoot.nodeIsEnabled ? root.disabledTextColor

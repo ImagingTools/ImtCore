@@ -338,12 +338,10 @@ Dialog {
 								color: modelData.isContract ? Style.alternateBaseColor
 									: (targetRow.selected ? Style.selectedColor : (targetRowMouseArea.containsMouse ? Style.hover : "transparent"))
 
-								MouseArea {
+								ClickArea {
 									id: targetRowMouseArea
 
 									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
 
 									onClicked: {
 										if (modelData.isContract){
@@ -413,10 +411,9 @@ Dialog {
 										color: Style.errorColor
 										font.pixelSize: Style.fontSizeS
 
-										MouseArea {
+										ClickArea {
 											anchors.fill: parent
-											cursorShape: Qt.PointingHandCursor
-
+											anchors.margins: -Style.spacingXS
 											onClicked: {
 												shareDialog.confirmRevokeShare(modelData.shareId, modelData.name)
 											}

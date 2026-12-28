@@ -125,7 +125,7 @@ Dialog {
 		}
 
 		function onError(message, type){
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 
@@ -143,7 +143,7 @@ Dialog {
 		}
 
 		function onError(message, type){
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 
@@ -206,9 +206,6 @@ Dialog {
 					text: tagEditorDialog.tagName
 					maximumLength: 50
 
-					KeyNavigation.tab: descriptionField
-					KeyNavigation.backtab: systemRow.visible ? systemRow : colorPalette.lastItem
-
 					onTextEdited: {
 						tagEditorDialog.tagName = nameField.text
 					}
@@ -230,9 +227,6 @@ Dialog {
 					text: tagEditorDialog.tagDescription
 					maximumLength: 200
 
-					KeyNavigation.tab: colorPalette.firstItem
-					KeyNavigation.backtab: nameField
-
 					onTextEdited: {
 						tagEditorDialog.tagDescription = descriptionField.text
 					}
@@ -250,8 +244,6 @@ Dialog {
 					id: colorPalette
 					width: parent.width
 					color: tagEditorDialog.tagColor
-					previousItem: descriptionField
-					nextItem: systemRow.visible ? systemRow : nameField
 
 					onColorEdited: {
 						tagEditorDialog.tagColor = color
@@ -268,8 +260,7 @@ Dialog {
 					visible: tagEditorDialog.isNew && tagEditorDialog.canCreateSystemTag
 					spacing: Style.spacingS
 
-					KeyNavigation.tab: nameField
-					KeyNavigation.backtab: colorPalette.lastItem
+					activeFocusOnTab: true
 
 					Keys.onSpacePressed: {
 						tagEditorDialog.toggleSystem()
@@ -278,6 +269,8 @@ Dialog {
 					CheckBox {
 						id: systemCheckBox
 						anchors.verticalCenter: parent.verticalCenter
+						// The row is the Tab stop
+						activeFocusOnTab: false
 						checkState: tagEditorDialog.isSystem ? Qt.Checked : Qt.Unchecked
 						borderColor: systemRow.activeFocus ? Style.textSelectedColor : Style.grayColor
 

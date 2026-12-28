@@ -165,6 +165,10 @@ ViewCommandsDelegateBase {
 				name = exportContextMenuItems[i];
 			}
 
+			if (name === "" && i < fileDialogSave.nameFilters.length){
+				name = fileDialogSave.nameFilters[i];
+			}
+
 			if (name === ""){
 				name = mimeType;
 			}
@@ -338,12 +342,13 @@ ViewCommandsDelegateBase {
 			}
 			else{
 				let target = params["target"]
-				let mX = params["x"]
-				let mY = params["y"]
-				
+				let view = collectionViewCommandsDelegate.collectionView
 				let point = target.mapToItem(null, 0, target.height)
 
-				ModalDialogManager.openDialog(extensionsPopupMenuDialog, {"x": point.x - collectionViewCommandsDelegate.exportContextMenuWidth, "y": point.y, "model": extensionModel});
+				// Under the button, but not over the right edge of the view
+				let maxX = view.mapToItem(null, view.width, 0).x - collectionViewCommandsDelegate.exportContextMenuWidth
+
+				ModalDialogManager.openDialog(extensionsPopupMenuDialog, {"x": Math.min(point.x, maxX), "y": point.y, "model": extensionModel});
 			}
 		}
 		else{
@@ -399,6 +404,10 @@ ViewCommandsDelegateBase {
 		}
 	}
 
+	function reportUnsupportedFile(nameFilters){
+		PopupManager.addErrorMessage(qsTr("This type of file cannot be imported. Choose one of: %1").arg(nameFilters.join(", ")), true);
+	}
+
 	function getDialogNameFilterIndex(nameFilters, fileExt){
 		for (let i = 0; i < nameFilters.length; i++){
 			let nameFilter = nameFilters[i];
@@ -449,7 +458,7 @@ ViewCommandsDelegateBase {
 					ext = data[data.length -1]
 					fileName = data[0]
 					for(let i = 1; i < (data.length - 1); i++){
-						fileName = "." + data[i]
+						fileName += "." + data[i]
 					}
 				}
 				if (!collectionViewCommandsDelegate.loadingInParts){
@@ -463,7 +472,7 @@ ViewCommandsDelegateBase {
 
 						let index = collectionViewCommandsDelegate.getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 						if (index < 0){
-							console.error("Extension not found in name filters");
+							collectionViewCommandsDelegate.reportUnsupportedFile(importFileDialog_.nameFilters);
 							return;
 						}
 
@@ -489,7 +498,7 @@ ViewCommandsDelegateBase {
 						ext = data[data.length - 1]
 						fileName = data[0]
 						for(let i = 1; i < (data.length - 1); i++){
-							fileName = "." + data[i]
+							fileName += "." + data[i]
 						}
 					}
 				}
@@ -500,7 +509,7 @@ ViewCommandsDelegateBase {
 					let encodedData = Qt.btoa(fileData);
 					let index = collectionViewCommandsDelegate.getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 					if (index < 0){
-						console.error("Extension not found in namefilters");
+						collectionViewCommandsDelegate.reportUnsupportedFile(importFileDialog_.nameFilters);
 						return;
 					}
 					mimeType = mimeTypes[index]

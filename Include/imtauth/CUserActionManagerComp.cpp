@@ -35,7 +35,7 @@ bool CUserActionManagerComp::CreateUserAction(
 	userRecentActionPtr->SetUserInfo(userInfo);
 	userRecentActionPtr->SetActionTypeInfo(actionTypeInfo);
 	userRecentActionPtr->SetTargetInfo(targetInfo);
-	userRecentActionPtr->SetTimestamp(QDateTime::currentDateTime());
+	userRecentActionPtr->SetTimestamp(QDateTime::currentDateTimeUtc());
 	userRecentActionPtr->SetActionData(actionDataPtr);
 
 	QByteArray retVal = m_userActionCollectionCompPtr->InsertNewObject(QByteArrayLiteral("UserAction"), actionTypeInfo.name, actionTypeInfo.description, userRecentActionPtr.GetPtr());

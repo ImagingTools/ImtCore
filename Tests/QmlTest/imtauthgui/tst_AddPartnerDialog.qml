@@ -67,6 +67,14 @@ TestCase {
 		compare(tabIds(context.tabs), ["Code", "Directory", "User"])
 	}
 
+	// A refused request is written again: the code and the message typed before are offered
+	function test_theTypedCodeIsOfferedAgain(){
+		let context = open({"initialCode": "abc", "initialMessage": "Hello"})
+		compare(context.dialog.contentItem.code, "abc")
+		compare(context.dialog.contentItem.message, "Hello")
+		verify(context.dialog.contentItem.isComplete)
+	}
+
 	// Without connection codes there is no tab By code; the dialog starts on the directory
 	function test_withoutConnectionCodesThereIsNoTabByCode(){
 		let context = open({"directoryDataProvider": directoryProvider, "canInviteUsers": true, "canUseCode": false})

@@ -48,6 +48,13 @@
         <Element Id="PublisherSubscriberBridge" PackageId="ImtServerGqlPck" ComponentId="PublisherSubscriberBridge">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AccessCommandIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>OnMembershipNotification</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
                     <AttributeInfo Id="CommandIds" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -229,6 +236,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RemoteTenantController"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
@@ -418,6 +428,7 @@
         <Interface InterfaceId="imtgql::IGqlSubscriberController" ComponentId="PublisherSubscriberBridge"/>
     </ExportedInterfaces>
     <ExportedComponents>
+        <Component ExportedId="PublisherSubscriberBridge" ComponentId="PublisherSubscriberBridge"/>
         <Component ExportedId="RemoteTenantController" ComponentId="RemoteTenantController"/>
         <Component ExportedId="RemoteContractController" ComponentId="RemoteContractController"/>
     </ExportedComponents>

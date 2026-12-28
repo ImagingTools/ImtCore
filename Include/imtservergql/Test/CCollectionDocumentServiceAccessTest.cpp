@@ -248,7 +248,10 @@ void CCollectionDocumentServiceAccessTest::testSave()
 	QFETCH(bool, isAllowed);
 
 	CFixture fixture;
-	QCOMPARE(fixture.Save(tenantId, objectId), isAllowed ? QString() : QStringLiteral("The organization may not change the document"));
+	// A document the space may not even view is answered like a removed one
+	QCOMPARE(fixture.Save(tenantId, objectId), isAllowed
+				? QString()
+				: QStringLiteral("The document was removed or is no longer available to you. Copy the changes you need and close it."));
 	QCOMPARE(fixture.service->m_tasks.size(), isAllowed ? 1 : 0);
 }
 

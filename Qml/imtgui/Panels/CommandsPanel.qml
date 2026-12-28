@@ -16,6 +16,8 @@ Item {
 	property alias centerCommandsWidth: centerCommands.width;
 	// False until the first commands model arrives; a skeleton stands in for the buttons meanwhile.
 	property bool commandsLoaded: false;
+	// False when no command of the loaded model is visible: an empty panel needs no place.
+	property bool hasVisibleCommands: true;
 	onCommandsModelChanged: {
 		updateGui()
 	}
@@ -45,7 +47,23 @@ Item {
 			}
 		}
 
+		commandsItem.updateHasVisibleCommands();
+
 		commandsReady()
+	}
+
+	// Commands with the priority -1 are never shown (see CommandsView)
+	function updateHasVisibleCommands(){
+		let found = false;
+		for (let i = 0; i < commandsModel.m_elements.count && !found; i++){
+			let group = commandsModel.m_elements.get(i).item;
+			let commands = group ? group.m_subElements : null;
+			for (let j = 0; commands && j < commands.count && !found; j++){
+				let command = commands.get(j).item;
+				found = command !== null && command.m_visible && command.m_priority !== -1;
+			}
+		}
+		commandsItem.hasVisibleCommands = found;
 	}
 	
 	function clearModel(){
@@ -74,6 +92,11 @@ Item {
 				commandsItem.layoutCommands();
 			}
 		}
+	}
+
+	function handleCommandsChanged(){
+		commandsItem.updateHasVisibleCommands();
+		timer.restart();
 	}
 
 	function layoutCommands(){
@@ -225,7 +248,7 @@ Item {
 		}
 
 		onUpdateWidth: {
-			timer.restart()
+			commandsItem.handleCommandsChanged()
 		}
 	}
 	
@@ -238,7 +261,7 @@ Item {
 		}
 
 		onUpdateWidth: {
-			timer.restart()
+			commandsItem.handleCommandsChanged()
 		}
 	}
 	
@@ -252,7 +275,7 @@ Item {
 		}
 
 		onUpdateWidth: {
-			timer.restart()
+			commandsItem.handleCommandsChanged()
 		}
 	}
 	

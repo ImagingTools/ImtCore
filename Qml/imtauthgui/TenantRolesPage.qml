@@ -22,6 +22,7 @@ SimpleCollectionPage {
 	documentManager: apiClient ? apiClient.roleDocumentManager : null
 	objectTypeId: apiClient ? apiClient.roleObjectTypeId : ""
 	dataProvider: apiClient ? apiClient.roleListDataProvider : null
+	deleteNote: qsTr("Members and groups lose the permissions of a deleted role at once.")
 	columnIds: ["title", "description"]
 	columnNames: [qsTr("Name"), qsTr("Description")]
 	managePermissionIds: ["/OrganizationManagement/Roles/Edit/Change", "/OrganizationManagement/Roles/Edit/Remove", "/OrganizationManagement/Roles/Edit/Add"]

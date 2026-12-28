@@ -79,7 +79,7 @@ Dialog {
 		var count = content.permissionIds.length
 		allocationDialog.setButtonName(Enums.ok, count > 0 ? qsTr("Give %n permission(s)", "", count) : qsTr("Give"))
 		allocationDialog.setButtonEnabled(Enums.ok, content.granteeTenantId !== "" && (content.templateRoleId !== "" || count > 0)
-			&& !content.untilIsPast)
+			&& !content.untilIsPast && !content.isDateWrong)
 	}
 
 	contentComp: Component {
@@ -95,8 +95,11 @@ Dialog {
 				&& allocationContent.partnerOf(allocationContent.granteeTenantId).isGroup === true
 			readonly property bool isAudienceGrantee: allocationContent.isGroupGrantee
 				&& allocationContent.partnerOf(allocationContent.granteeTenantId).isAudience === true
+			// The id of the choice without a template: ChoiceModel skips an item with an empty id
+			readonly property string ownChoiceId: "OwnChoice"
+			readonly property string sourceId: sourceModel.idAt(sourceCB.currentIndex)
 			// Empty for the permissions chosen one by one
-			readonly property string templateRoleId: sourceModel.idAt(sourceCB.currentIndex)
+			readonly property string templateRoleId: allocationContent.sourceId === allocationContent.ownChoiceId ? "" : allocationContent.sourceId
 			property var permissionIds: []
 			readonly property string comment: commentInput.text.trim()
 			property bool untilIsPast: false
@@ -107,9 +110,12 @@ Dialog {
 				allocationDialog.__updateOk(allocationContent)
 			}
 
+			// A text that is no date would give the permissions without an end
+			readonly property bool isDateWrong: untilInput.isDateWrong
+
 			// The time of the API of the end, empty while the contract is in force
 			function validUntil() {
-				return ContractTexts.pickerIso(untilInput)
+				return ContractTexts.pickerEndIso(untilInput)
 			}
 
 			function templateOf(roleId) {
@@ -137,7 +143,7 @@ Dialog {
 					if (roleIds.indexOf(allocationDialog.templateRoles[i].roleId) >= 0)
 						items.push({"id": allocationDialog.templateRoles[i].roleId, "name": qsTr("Template of the role %1").arg(allocationDialog.templateRoles[i].name)})
 				}
-				items.push({"id": "", "name": qsTr("Permissions chosen one by one")})
+				items.push({"id": allocationContent.ownChoiceId, "name": qsTr("Permissions chosen one by one")})
 				return items
 			}
 
@@ -152,7 +158,7 @@ Dialog {
 			// The templates follow the party receiving them: the one chosen stays while the party is in its role
 			function updateSources() {
 				var items = allocationContent.sourceItems()
-				var currentId = allocationContent.templateRoleId
+				var currentId = allocationContent.sourceId
 				var keptId = items[0].id
 				for (var i = 0; i < items.length; i++) {
 					if (items[i].id === currentId)
@@ -169,6 +175,10 @@ Dialog {
 			}
 
 			onPermissionIdsChanged: {
+				allocationDialog.__updateOk(allocationContent)
+			}
+
+			onIsDateWrongChanged: {
 				allocationDialog.__updateOk(allocationContent)
 			}
 

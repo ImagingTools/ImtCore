@@ -12,9 +12,60 @@ namespace imtrest
 {
 
 
+namespace
+{
+
+
+/**
+	\return True if the browser can show data of the type without running a script of it.
+*/
+bool IsSafeToShow(const QByteArray& mimeType)
+{
+	if (mimeType == "image/svg+xml"){
+		return false;
+	}
+
+	return mimeType.startsWith("image/")
+				|| mimeType.startsWith("audio/")
+				|| mimeType.startsWith("video/")
+				|| mimeType == "application/pdf"
+				|| mimeType == "text/plain";
+}
+
+
+} // anonymous namespace
+
+
 // protected methods
 
 // reimplemented (CHttpServletCompBase)
+
+imthttp::ConstResponsePtr CHttpFileControllerServletComp::OnGet(
+			const QByteArray& commandId,
+			const imthttp::IRequest::CommandParams& commandParams,
+			const HeadersMap& headers,
+			const imthttp::CHttpRequest& request) const
+{
+	const imthttp::ConstResponsePtr responsePtr = BaseClass::OnGet(commandId, commandParams, headers, request);
+
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
+	if (httpResponsePtr == nullptr){
+		return responsePtr;
+	}
+
+	imthttp::IResponse::Headers responseHeaders = httpResponsePtr->GetHeaders();
+	responseHeaders.insert("x-content-type-options", "nosniff");
+
+	const int statusCode = httpResponsePtr->GetStatusCode();
+	const bool isFile = (statusCode == imthttp::IProtocolEngine::SC_OK) || (statusCode == imthttp::IProtocolEngine::SC_NOT_MODIFIED);
+	if (isFile && !IsSafeToShow(httpResponsePtr->GetDataTypeId())){
+		responseHeaders.insert("content-disposition", "attachment");
+	}
+	httpResponsePtr->SetHeaders(responseHeaders);
+
+	return responsePtr;
+}
+
 
 imthttp::ConstResponsePtr CHttpFileControllerServletComp::OnPost(
 			const QByteArray& commandId,

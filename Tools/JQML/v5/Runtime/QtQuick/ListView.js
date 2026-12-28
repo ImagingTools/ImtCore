@@ -1377,7 +1377,8 @@ class ListView extends Item {
     $polish(){
         if(this.$pendingCompletedModelSync){
             this.$pendingCompletedModelSync = false
-            this.$sync('model')
+            // the first rows of a model make 0 current only when no index was set in the meantime (as componentComplete)
+            this.$sync('complete')
             return
         }
         let withBuffer = !!this.$fillBuffer

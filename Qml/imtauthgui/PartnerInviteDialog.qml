@@ -22,12 +22,17 @@ Dialog {
 	// Empty: the partner is reached by its code
 	property string targetTenantName: ""
 
+	// A refused request is written again: what was typed is offered
+	property string initialCode: ""
+	property string initialMessage: ""
+
 	readonly property bool showCode: inviteDialog.targetTenantName === ""
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
 		addButton(Enums.ok, qsTr("Send request"), !inviteDialog.showCode, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
+		inviteDialog.contentItem.setTexts(inviteDialog.initialCode, inviteDialog.initialMessage)
 	}
 
 	contentComp: Component {
@@ -39,6 +44,11 @@ Dialog {
 
 			readonly property string code: codeInput.text.trim()
 			readonly property string message: messageInput.text.trim()
+
+			function setTexts(code, message) {
+				codeInput.text = code
+				messageInput.text = message
+			}
 
 			Column {
 				id: inviteColumn

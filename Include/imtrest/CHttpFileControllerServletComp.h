@@ -11,6 +11,12 @@ namespace imtrest
 {
 
 
+/**
+	Servlet for the files the users upload (POST), read (GET) and delete (DELETE).
+
+	A user may store a web page. The browser saves such a file instead of opening it as a page of the application:
+	only the types that cannot run a script (pictures, PDF, plain text, audio, video) are shown in place.
+*/
 class CHttpFileControllerServletComp: public CHttpFileProviderBasedServletComp
 {
 public:
@@ -23,6 +29,11 @@ public:
 
 protected:
 	// reimplemented (CHttpServletCompBase)
+	imthttp::ConstResponsePtr OnGet(
+				const QByteArray& commandId,
+				const imthttp::IRequest::CommandParams& commandParams,
+				const HeadersMap& headers,
+				const imthttp::CHttpRequest& request) const override;
 	imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
 				const imthttp::IRequest::CommandParams& commandParams,

@@ -15,6 +15,9 @@ class CTimeFilterParam: virtual public ITimeFilterParam
 public:
 	CTimeFilterParam();
 
+	/** Whole UTC calendar days, including today, for the "Last 7 Days" preset and its multiples. */
+	static CTimeRange GetLastWeeksRange(const QDate& today, int multiplier);
+
 	// reimplemented (imtbase::ITimeFilterParam)
 	virtual imtbase::CTimeRange GetTimeRange() const override;
 	virtual void SetTimeRange(const imtbase::CTimeRange& timeRange) override;

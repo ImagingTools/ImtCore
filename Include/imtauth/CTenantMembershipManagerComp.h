@@ -31,7 +31,7 @@ public:
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager for add/remove bindings", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection for tenant-scoped role/group cleanup on membership removal", false, "UserCollection");
 		I_ASSIGN(m_roleBindingEntityTypeAttrPtr, "RoleBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound roles", false, "Roles");
-		I_ASSIGN(m_groupBindingEntityTypeAttrPtr, "GroupBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound groups", false, "Groups");
+		I_ASSIGN(m_groupBindingEntityTypeAttrPtr, "GroupBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound groups", false, "UserGroups");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantMembershipManager)
@@ -39,6 +39,7 @@ public:
 	virtual MembershipIds GetMembershipsByUser(const QByteArray& userId, bool* isReadPtr = nullptr) const override;
 	virtual ITenantMembershipUniquePtr GetMembership(const QByteArray& membershipId) const override;
 	virtual ITenantMembershipUniquePtr FindMembership(const QByteArray& userId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
+	virtual bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<ITenantMembershipUniquePtr>& memberships) const override;
 	virtual QByteArray AddMembership(const QByteArray& userId, const QByteArray& tenantId) override;
 	virtual bool RemoveMembership(const QByteArray& membershipId) override;
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& membershipId, const QByteArrayList& permissions) override;

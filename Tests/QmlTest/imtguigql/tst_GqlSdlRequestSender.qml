@@ -1,5 +1,8 @@
 import QtQuick 2.12
 import QtTest 1.12
+import com.imtcore.imtqml 1.0
+import imtgui 1.0
+import imtcontrols 1.0
 import imtguigql 1.0
 import imtqmltest 1.0
 import imtbaseFileSystemSdl 1.0
@@ -384,7 +387,7 @@ TestCase {
 
 		fileSystemSender.send(fileSystemInput)
 
-		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
+		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
 
 		let request = parseSentQuery()
 		compare(request.params.input.path, 'C:\\Data "x"\nnext')
@@ -652,9 +655,9 @@ TestCase {
 			{tag: "neither data nor errors", status: 200, body: '{}', result: -1, message: noDataMessage, type: ""},
 			{tag: "invalid json", status: 200, body: '{"data":', result: -1, message: "Unable to read the server response", type: ""},
 			{tag: "json null", status: 200, body: 'null', result: -1, message: "Unable to read the server response", type: ""},
-			{tag: "empty body", status: 200, body: '', result: -1, message: "Network error", type: ""},
-			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "Network error", type: ""},
-			{tag: "not found", status: 404, body: '', result: -1, message: "Network error", type: ""},
+			{tag: "empty body", status: 200, body: '', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
+			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
+			{tag: "not found", status: 404, body: '', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
 			{tag: "forbidden", status: 403, body: '', result: -1, message: "", type: ""}
 		]
 	}
@@ -671,6 +674,46 @@ TestCase {
 
 		compare(fileSystemSender.errorMessage, data.message)
 		compare(fileSystemSender.errorType, data.type)
+	}
+
+	Component {
+		id: actionSenderComp
+
+		GqlSdlRequestSender {
+			requestType: 1
+			gqlCommandId: "DoSomething"
+		}
+	}
+
+	PopupContainer {
+		id: messages
+
+		property int count: 0
+
+		function addMessage(type, message, autoClose, id, options){
+			messages.count++
+		}
+	}
+
+	// An action of the user must not end without a word, a request in the background must not disturb
+	function test_anActionWithoutAnswerIsReported(){
+		let previous = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(messages)
+		GqlTestTransport.responseStatus = 500
+
+		let sender = createTemporaryObject(actionSenderComp, testCase)
+		sender.send()
+		tryCompare(messages, "count", 1)
+
+		let backgroundSender = createTemporaryObject(actionSenderComp, testCase, {reportMissingAnswer: false})
+		backgroundSender.send()
+		let querySender = createTemporaryObject(actionSenderComp, testCase, {requestType: 0})
+		querySender.send()
+		tryCompare(querySender, "state", "Error")
+		wait(100)
+		compare(messages.count, 1)
+
+		PopupManager.registerPopupContainer(previous)
 	}
 
 	// A 401 is not the end: the authorization sends it again after the refresh, or ends it failed once

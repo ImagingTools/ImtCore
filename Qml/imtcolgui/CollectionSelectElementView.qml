@@ -62,7 +62,12 @@ ElementView {
 	property string selectedText
 
 	property string placeHolderText: qsTr("Select an item")
+	// The document still refers to an item, but it was removed or is out of reach: its name is not known
+	property string missingItemText: qsTr("No longer available")
+	readonly property string __emptyText: collectionSelectView.selectedId !== "" ? collectionSelectView.missingItemText : collectionSelectView.placeHolderText
 	property string filterPlaceholder: qsTr("Search")
+	// What to do when there is nothing to choose from yet; a filter that finds nothing says so itself
+	property string nothingToChooseText: ""
 	property bool changeable: true
 	property bool clearable: false
 	property bool isSelectionRequired: false
@@ -136,8 +141,7 @@ ElementView {
 		}
 
 		let point = collectionSelectView.controlItem.mapToItem(null, 0, 0)
-		let popupWidth = collectionSelectView.controlItem.width + 2 * Style.marginL
-		let maxX = ModalDialogManager.activeView.width - popupWidth - Style.marginL
+		let maxX = ModalDialogManager.activeView.width - collectionSelectView.controlItem.width - Style.marginL
 
 		internal.anchorTop = point.y
 		internal.anchorBottom = point.y + collectionSelectView.controlItem.height
@@ -238,8 +242,9 @@ ElementView {
 				anchors.rightMargin: Style.marginS
 				anchors.verticalCenter: parent.verticalCenter
 
-				text: collectionSelectView.selectedId !== "" ? collectionSelectView.selectedText : collectionSelectView.placeHolderText
-				color: collectionSelectView.selectedId !== "" ? Style.textColor : Style.placeHolderTextColor
+				textFormat: Text.PlainText
+				text: collectionSelectView.selectedText !== "" ? collectionSelectView.selectedText : collectionSelectView.__emptyText
+				color: collectionSelectView.selectedText !== "" ? Style.textColor : Style.placeHolderTextColor
 				font.family: Style.fontFamily
 				font.pixelSize: Style.fontSizeM
 				elide: Text.ElideRight
@@ -291,12 +296,14 @@ ElementView {
 			id: popup
 
 			dataProvider: collectionSelectView.dataProvider
-			itemWidth: collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth
+			// The popup adds its margins to the rows: together they are as wide as the control
+			itemWidth: (collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth) - 2 * Style.marginL
 			itemHeight: collectionSelectView.popupItemHeight
 			maxVisibleItems: collectionSelectView.popupMaxVisibleItems
 			showSelectedGroup: collectionSelectView.clearable
 			maxSelectedGroupItems: 1
 			filterPlaceholder: collectionSelectView.filterPlaceholder
+			nothingToChooseText: collectionSelectView.nothingToChooseText
 			preselectedIds: collectionSelectView.selectedId !== "" ? [collectionSelectView.selectedId] : []
 			knownItems: collectionSelectView.selectedId !== "" ? [{ "id": collectionSelectView.selectedId, "title": collectionSelectView.selectedText }] : []
 
@@ -333,6 +340,7 @@ ElementView {
 
 						Text {
 							width: parent.width
+							textFormat: Text.PlainText
 							text: popup.getItemText(rowDelegate.rowIndex)
 							color: Style.textColor
 							font.family: Style.fontFamily
@@ -343,6 +351,7 @@ ElementView {
 						Text {
 							width: parent.width
 							visible: collectionSelectView.descriptionField !== ""
+							textFormat: Text.PlainText
 							text: collectionSelectView.itemValue(popup.getItem(rowDelegate.rowIndex), collectionSelectView.descriptionField)
 							color: Style.subtitleColor
 							font.family: Style.fontFamily

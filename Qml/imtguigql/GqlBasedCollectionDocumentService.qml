@@ -51,6 +51,10 @@ DocumentServiceBase {
 			else if (operation === "DocumentRenamed"){
 				root.setDocumentName(documentId, documentName)
 			}
+			else if (operation === "DocumentSaved" && documentName !== ""){
+				// The name follows the saved data, also when the server or another user saved the document
+				root.setDocumentName(documentId, documentName)
+			}
 
 			// The source of a change is the request that made it, see GqlSdlRequestSender.send()
 			let sourceId = data.containsKey("requestId") ? String(data.getData("requestId")) : ""
@@ -638,6 +642,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender openDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_openDocument
 		releasePreviousResponse: true
@@ -677,6 +682,7 @@ DocumentServiceBase {
 	property var __resyncDocumentIds: ({})
 
 	property GqlSdlRequestSender createDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_createNewDocument
 		releasePreviousResponse: true
@@ -702,6 +708,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_saveDocument
 		releasePreviousResponse: true
@@ -759,6 +766,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender doUndoRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doUndo
 		releasePreviousResponse: true
@@ -784,6 +792,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doRedo
 		releasePreviousResponse: true

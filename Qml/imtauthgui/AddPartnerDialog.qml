@@ -29,13 +29,18 @@ Dialog {
 	property bool canInviteUsers: false
 	// Connection codes are on: the tab Code is shown
 	property bool canUseCode: true
+	// A refused request is written again: what was typed is offered
+	property string initialCode: ""
+	property string initialMessage: ""
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
 		addButton(Enums.ok, qsTr("Send request"), false, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
-		if (addDialog.contentItem)
+		if (addDialog.contentItem) {
+			addDialog.contentItem.setMessage(addDialog.initialMessage)
 			addDialog.contentItem.updatePages()
+		}
 	}
 
 	// The button names what it sends and is enabled once the tab has what it needs
@@ -70,6 +75,10 @@ Dialog {
 
 			onKindChanged: addDialog.updateButton(addContent.kind, addContent.isComplete)
 			onIsCompleteChanged: addDialog.updateButton(addContent.kind, addContent.isComplete)
+
+			function setMessage(text) {
+				messageInput.text = text
+			}
 
 			function updatePages() {
 				tabs.clear()
@@ -143,6 +152,7 @@ Dialog {
 							description: qsTr("Organizations do not see each other: the partner gives you its code")
 							placeHolderText: qsTr("Enter code...")
 							onTextChanged: addContent.code = text.trim()
+							Component.onCompleted: text = addDialog.initialCode
 						}
 					}
 				}

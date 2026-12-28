@@ -372,6 +372,7 @@ Item {
 					font.bold: false;
 					font.family: Style.fontFamily;
 					color:  diagram.valueColor;
+					textFormat: Text.PlainText;
 					text: model.text !== undefined ? model.text : "";
 
 				}

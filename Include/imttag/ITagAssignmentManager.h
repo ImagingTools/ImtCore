@@ -112,8 +112,23 @@ public:
 
 	/**
 		Get the number of entities each tag is assigned to.
+		\param operationContextPtr	With a tenant only the entities of this tenant are counted: a system tag is used
+									by every tenant and must not tell one of them about the others. All entities otherwise.
 	*/
-	virtual QMap<QByteArray, int> GetUsageCounts(const QByteArrayList& tagIds) const = 0;
+	virtual QMap<QByteArray, int> GetUsageCounts(
+				const QByteArrayList& tagIds,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) const = 0;
+
+	/**
+		Get the types of the entities at least one of the tags is assigned to.
+	*/
+	virtual QByteArrayList GetTaggedEntityTypes(const QByteArrayList& tagIds) const = 0;
+
+	/**
+		Announce to the collections of the entity types that the tags of their entities changed
+		without a call of this manager: a tag was renamed, recolored or removed together with its assignments.
+	*/
+	virtual void NotifyEntityTagsChanged(const QByteArrayList& entityTypes) const = 0;
 
 	/**
 		Check whether tags can be assigned to entities of the given type.

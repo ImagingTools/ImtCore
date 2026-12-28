@@ -217,7 +217,7 @@ Item {
 				row.targetTenantName = share.targetTenantName ? String(share.targetTenantName) : ""
 				row.accessLevel = String(share.accessLevel)
 				row.status = String(share.status)
-				row.validUntil = share.validUntil ? String(share.validUntil).substring(0, 10) : ""
+				row.validUntil = share.validUntil ? ContractTexts.dateText(String(share.validUntil)) : ""
 				row.validUntilValue = share.validUntil ? String(share.validUntil) : ""
 				row.message = share.message ? String(share.message) : ""
 				row.groupIds = groupIds
@@ -367,16 +367,21 @@ Item {
 	property var pendingOpenRow: null
 	property bool pendingOpenReadOnly: false
 
-	// The document gets the widest column, the menu button a fixed one, the other columns share the rest
+	// The document gets the widest column, the state holds its day, the menu button a fixed one, the other columns share the rest
 	function setColumnWidths(table){
 		table.setWidth()
 		let documentIndex = table.getHeaderIndex("objectName")
+		let stateIndex = table.getHeaderIndex("state")
+		let accessIndex = table.getHeaderIndex("access")
 		let actionsIndex = table.getHeaderIndex("actions")
-		if (documentIndex < 0 || actionsIndex < 0 || table.widthDecorator.getItemsCount() <= Math.max(documentIndex, actionsIndex)){
+		if (documentIndex < 0 || stateIndex < 0 || accessIndex < 0 || actionsIndex < 0
+				|| table.widthDecorator.getItemsCount() <= Math.max(documentIndex, stateIndex, accessIndex, actionsIndex)){
 			return
 		}
 
-		table.widthDecorator.setData("WidthPercent", 30, documentIndex)
+		table.widthDecorator.setData("WidthPercent", 27, documentIndex)
+		table.widthDecorator.setData("WidthPercent", 19, stateIndex)
+		table.widthDecorator.setData("WidthPercent", 7, accessIndex)
 		table.widthDecorator.setData("Width", Style.controlHeightM + Style.marginM, actionsIndex)
 		table.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 		table.setWidth()
@@ -749,6 +754,7 @@ Item {
 			readonly property bool canOpen: incomingDocumentCell.rowData ? incomingDocumentCell.rowData.status === "Active" : false
 
 			BaseText {
+				id: incomingNameText
 				anchors.verticalCenter: parent.verticalCenter
 				anchors.left: parent.left
 				anchors.leftMargin: Style.marginM
@@ -758,15 +764,39 @@ Item {
 				color: incomingDocumentCell.canOpen ? Style.linkColor : Style.textColor
 				elide: Text.ElideRight
 
-				MouseArea {
+				ClickArea {
 					id: incomingLinkArea
 					anchors.fill: parent
-					hoverEnabled: true
+					anchors.margins: -Style.spacingXS
 					enabled: incomingDocumentCell.canOpen
-					cursorShape: Qt.PointingHandCursor
 					onClicked: {
 						sharesPage.openDocument(incomingDocumentCell.rowData, incomingDocumentCell.rowData.accessLevel !== "Edit")
 					}
+				}
+			}
+
+			// The note of who shared the document
+			BaseText {
+				objectName: "ShareMessageText"
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: incomingNameText.right
+				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginM
+				text: incomingDocumentCell.rowData ? incomingDocumentCell.rowData.message : ""
+				color: Style.inactiveTextColor
+				elide: Text.ElideRight
+
+				MouseArea {
+					id: messageMouseArea
+					anchors.fill: parent
+					acceptedButtons: Qt.NoButton
+				}
+
+				TooltipArea {
+					anchors.fill: parent
+					text: incomingDocumentCell.rowData ? incomingDocumentCell.rowData.message : ""
+					mouseArea: messageMouseArea
 				}
 			}
 		}
@@ -784,6 +814,8 @@ Item {
 				objectName: "ShareActionsButton"
 				anchors.centerIn: parent
 				visible: incomingActionsCell.rowData !== null && incomingActionsCell.rowData !== undefined
+				// Only the selected row has a Tab stop: the arrow keys move the selection
+				activeFocusOnTab: incomingActionsCell.rowDelegate !== null && incomingActionsCell.rowDelegate.selected
 				tooltipText: qsTr("Actions")
 				iconSource: "qrc:/" + Style.getIconPath("Icons/More", Icon.State.On, Icon.Mode.Normal)
 				decorator: Component {
@@ -819,11 +851,10 @@ Item {
 				color: Style.linkColor
 				elide: Text.ElideRight
 
-				MouseArea {
+				ClickArea {
 					id: outgoingLinkArea
 					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						sharesPage.openDocument(outgoingDocumentCell.rowData, false)
 					}
@@ -844,6 +875,7 @@ Item {
 				objectName: "ShareActionsButton"
 				anchors.centerIn: parent
 				visible: outgoingActionsCell.rowData !== null && outgoingActionsCell.rowData !== undefined
+				activeFocusOnTab: outgoingActionsCell.rowDelegate !== null && outgoingActionsCell.rowDelegate.selected
 				tooltipText: qsTr("Actions")
 				iconSource: "qrc:/" + Style.getIconPath("Icons/More", Icon.State.On, Icon.Mode.Normal)
 				decorator: Component {

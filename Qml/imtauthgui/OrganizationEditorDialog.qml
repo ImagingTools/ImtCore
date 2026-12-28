@@ -58,6 +58,8 @@ Dialog {
 	signal organizationLeft(string tenantId)
 
 	property Item __shell: null
+	// The TenantEditor shown in the shell
+	property Item __editor: null
 	property bool __closing: false
 	property bool __busy: false
 	property bool __creationHandled: false
@@ -90,8 +92,20 @@ Dialog {
 			dialog.requestClose()
 	}
 
-	// Closes the dialog once the editor is closed; the user keeps it open by keeping the unsaved changes
+	// Closes the dialog once the editors are closed; the user keeps it open by keeping the unsaved changes.
+	// The editors of the sections (a member, a role, a group) hold documents of their own and are asked about first.
 	function requestClose() {
+		if (dialog.__editor && !dialog.__editor.isNewTenant) {
+			dialog.__editor.requestLeave(function(left) {
+				if (left)
+					dialog.__closeShell()
+			})
+			return
+		}
+		dialog.__closeShell()
+	}
+
+	function __closeShell() {
 		if (!dialog.__shell) {
 			dialog.closeNow()
 			return
@@ -102,11 +116,16 @@ Dialog {
 		})
 	}
 
-	// Closes without asking: the document goes with the shell
 	// The editor saved its organization. A dialog opened to create one is done with the first save: a stored
 	// organization is edited only from inside it. The editor may have read the stored organization again before
 	// the save is reported, so the dialog, not the editor, knows that it created the organization.
 	function documentSaved(savedTenantId, tenantName, isActive) {
+		// Deactivated by the user, see TenantGeneralPage: nobody works in it any more. The organizations are read with the new session
+		if (!isActive && dialog.tenantId !== "" && dialog.tenantId === AuthorizationController.currentTenantId) {
+			AuthorizationController.leaveClosedOrganization(dialog.tenantId, "")
+			return
+		}
+
 		// A new or renamed organization shows in the organization switcher
 		AuthorizationController.notifyOrganizationsChanged()
 
@@ -119,10 +138,13 @@ Dialog {
 		dialog.closeNow()
 	}
 
+	// Closes without asking: the document goes with the shell
 	function closeNow() {
 		if (dialog.__closing)
 			return
 		dialog.__closing = true
+		// The dialogs opened from the editor work with its transports
+		ModalDialogManager.closeAbove(dialog.uuid)
 		dialog.notClosingButtons = 0
 		dialog.finished(Enums.cancel)
 	}
@@ -174,6 +196,13 @@ Dialog {
 		function onCheckImplicitTenantSwitch(request) {
 			if (dialog.documentService && MainDocumentService.hasUnsavedDocuments(dialog.documentService))
 				request.blocked = true
+			if (dialog.__editor && dialog.__editor.hasUnsavedEditors())
+				request.blocked = true
+		}
+
+		function onTenantRenamed(tenantId, tenantName) {
+			if (tenantId === dialog.tenantId)
+				dialog.tenantName = tenantName
 		}
 
 		function onTenantSelected(tenantId) {
@@ -196,7 +225,7 @@ Dialog {
 						if (result === Enums.yes)
 							dialog.leave()
 					},
-					false,
+					true,
 					true
 					)
 	}
@@ -206,12 +235,13 @@ Dialog {
 			return
 		ModalDialogManager.showConfirmationDialog(
 					qsTr("Remove organization"),
-					qsTr("Remove the organization \"%1\" with its members, roles, groups and contracts? This cannot be undone.").arg(dialog.tenantName),
+					qsTr("Remove the organization \"%1\" with its members, roles, groups and contracts?").arg(dialog.tenantName)
+						+ "\n\n" + qsTr("Nobody can open its documents any more. This cannot be undone."),
 					function(result) {
 						if (result === Enums.yes)
 							dialog.remove()
 					},
-					false,
+					true,
 					true
 					)
 	}
@@ -230,6 +260,8 @@ Dialog {
 				anchors.left: parent.left
 				anchors.right: parent.right
 				anchors.bottom: parent.bottom
+				// The rounded corners of the dialog stay free
+				anchors.bottomMargin: Style.radiusM
 
 				active: dialog.__started
 
@@ -314,6 +346,12 @@ Dialog {
 				}
 			}
 			commandsPanelVisible: tenantEditor.isNewTenant
+
+			Component.onCompleted: dialog.__editor = tenantEditor
+			Component.onDestruction: {
+				if (dialog && dialog.__editor === tenantEditor)
+					dialog.__editor = null
+			}
 
 			onContractsPageOpenHandled: dialog.openContractsPage = false
 			onContractOpenHandled: dialog.contractToOpenId = ""

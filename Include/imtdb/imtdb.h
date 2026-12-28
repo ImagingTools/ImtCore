@@ -126,6 +126,17 @@ QStringList SplitSqlStatements(const QString& sqlQuery);
 
 
 /**
+ * \brief The pattern of a LIKE condition for a text at any place.
+ *
+ * The characters % and _ of the text are searched as they are. The condition needs ESCAPE '!'.
+ *
+ * \param text The text searched; it is encoded here.
+ * \return The pattern without its quotes, e.g. %50!%%.
+ */
+QString CreateContainsPattern(const QString& text);
+
+
+/**
  * \brief A condition that a text column contains a text, the case ignored.
  *
  * The characters % and _ of the text are searched as they are, not as wildcards. The case is ignored where the
@@ -289,7 +300,8 @@ QString SqlValue(double value, bool useDefaultIfEmpty = false);
 /**
  * \brief The UTC times a time filter selects: from \a begin (inclusive) to \a end (exclusive).
  *
- * An invalid time leaves that side open. The units are counted from \a now: "for" goes back by the multiplier,
+ * An invalid time leaves that side open. "For" goes back by the multiplier from \a now, except that weeks
+ * select whole UTC days including today (seven per week).
  * "current" starts at the beginning of the unit, "last" is the whole previous unit. A custom range takes whole days,
  * its end day included, as the time filter of the client chooses days.
  */

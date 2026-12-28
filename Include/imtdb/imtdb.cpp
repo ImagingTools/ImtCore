@@ -11,6 +11,9 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+// ImtCore includes
+#include <imtbase/CTimeFilterParam.h>
+
 
 namespace imtdb
 {
@@ -49,15 +52,21 @@ QString EscapeSql(const QString& value)
 }
 
 
-QString CreateContainsIgnoringCaseCondition(const QString& columnExpression, const QString& text)
+QString CreateContainsPattern(const QString& text)
 {
-	QString pattern = text.toLower();
+	QString pattern = text;
 	pattern.replace('!', QStringLiteral("!!"));
 	pattern.replace('%', QStringLiteral("!%"));
 	pattern.replace('_', QStringLiteral("!_"));
 
 	// A condition is selected by, never split: a ';' stays as it is, the quotes only are escaped
-	return QStringLiteral("LOWER(%1) LIKE '%%2%' ESCAPE '!'").arg(columnExpression, EscapeSql(pattern));
+	return '%' + EscapeSql(pattern) + '%';
+}
+
+
+QString CreateContainsIgnoringCaseCondition(const QString& columnExpression, const QString& text)
+{
+	return QStringLiteral("LOWER(%1) LIKE '%2' ESCAPE '!'").arg(columnExpression, CreateContainsPattern(text.toLower()));
 }
 
 
@@ -375,7 +384,14 @@ void GetTimeFilterBounds(const imtbase::ITimeFilterParam& timeFilter, const QDat
 
 	switch (timeFilter.GetInterpretationMode()){
 	case imtbase::ITimeFilterParam::IM_FOR:
-		begin = AddTimeUnits(now, unit, -qMax(1, timeFilter.GetUnitMultiplier()));
+		if (unit == imtbase::ITimeFilterParam::TU_WEEK){
+			const auto range = imtbase::CTimeFilterParam::GetLastWeeksRange(now.toUTC().date(), timeFilter.GetUnitMultiplier());
+			begin = range.GetBeginTime();
+			end = range.GetEndTime().addMSecs(1);
+		}
+		else{
+			begin = AddTimeUnits(now, unit, -qMax(1, timeFilter.GetUnitMultiplier()));
+		}
 		break;
 	case imtbase::ITimeFilterParam::IM_CURRENT:
 		begin = GetTimeUnitStart(now, unit);

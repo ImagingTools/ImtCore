@@ -186,7 +186,7 @@ Item {
 														  return
 													  contractsPage.__isGiving = true
 													  contractsPage.__client.givePermissionsToAllMatching(contractsPage.roleView.tenantId, contractsPage.__roleId, filter)
-												  })
+												  }, true)
 	}
 
 	Connections {

@@ -63,6 +63,8 @@ FilterableSelectDataProvider {
 	property GqlSdlRequestSender __request: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtbaseDocumentRevisionSdlCommandIds.s_getRevisionInfoList
+		// The answers are taken for the pending request, so an earlier one must not come through
+		dropOutdatedResponses: true
 
 		sdlObjectComp: Component {
 			RevisionInfoList {
@@ -145,7 +147,8 @@ FilterableSelectDataProvider {
 				revision: revision,
 				user: String(revisionsModel.getData("m_user", i) || ""),
 				timestamp: String(revisionsModel.getData("m_timestamp", i) || ""),
-				description: String(revisionsModel.getData("m_description", i) || ""),
+				// The end of the last paragraph would show as an empty line below the text
+				description: String(revisionsModel.getData("m_description", i) || "").replace(/<\/p>$/, ""),
 				isActive: revisionsModel.getData("m_isActive", i) === true
 			})
 		}

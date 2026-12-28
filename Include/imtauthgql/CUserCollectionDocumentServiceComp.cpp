@@ -85,13 +85,21 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delegatedPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
 
+	bool isComplete = true;
 	istd::IChangeableUniquePtr tenantAdapted = AdaptUserForTenant(
 				userPtr->GetObjectUuid(),
 				*static_cast<const istd::IChangeable*>(documentPtr.GetPtr()),
 				currentTenantId,
 				currentProductId,
 				bindingPtr,
-				delegatedPtr);
+				delegatedPtr,
+				&isComplete);
+	if (!isComplete){
+		// Shown without a part of them, the next save would take the missing roles and groups away
+		errorMessage = QStringLiteral("The roles and groups of the user could not be read. Please try again.");
+
+		return sdl::V1_0::imtauth::CUserData();
+	}
 
 	const imtauth::IUserInfo* effectiveUserPtr = userPtr;
 	if (tenantAdapted.IsValid()){
@@ -140,6 +148,12 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		}
 		response.accountLock = accountLock;
 	}
+
+	response.accountStateReadOnly = !IsSuperuserRequest(gqlRequest);
+
+	QString accountError;
+	response.accountReadOnly = !IsNewDocument(objectId)
+				&& !CheckSharedUserChange(gqlContextPtr, bindingPtr, userPtr->GetObjectUuid(), *userPtr, s_changeUserPermission, accountError);
 
 	return response;
 }
@@ -197,11 +211,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	// TenantEntityBindings.EntityType as GetTableName(), not the collection ID.
 	const QByteArray groupsEntity = QByteArrayLiteral("UserGroups");
 
-	auto shouldKeepForTenant = [&](const QByteArray& entityType, const QByteArray& entityId) -> bool {
-		if (tenantId.isEmpty() || bindingPtr == nullptr || entityId.isEmpty()){
-			return true;
-		}
-		return ShouldKeepEntityForTenant(bindingPtr, tenantId, entityType, entityId);
+	// What OnGetUserRepresentation shows, also outside of organizations: there the roles and groups of the organizations
+	// are hidden, so a save without them is no removal. A binding that could not be read counts as hidden.
+	auto selectShownInTenant = [&](const QByteArray& entityType, const QByteArrayList& entityIds){
+		return SelectEntitiesForTenant(bindingPtr, tenantId, entityType, entityIds);
 	};
 
 	istd::IChangeableSharedPtr documentPtr;
@@ -387,14 +400,16 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		// Tenant-isolated group sync: only add/remove groups that are visible
 		// for the current tenant. Assignments from other tenants are preserved.
 		imtauth::IUserGroupInfo::GroupIds currentGroups = userPtr->GetGroups();
+		const QByteArrayList directGroups = CAssignmentCollector::GetDirectIds(userData.groups);
+		const QSet<QByteArray> shownGroups = selectShownInTenant(groupsEntity, currentGroups + directGroups);
 		QList<QByteArray> newGroupsList;
-		for (const QByteArray& gid : CAssignmentCollector::GetDirectIds(userData.groups)){
-			if (shouldKeepForTenant(groupsEntity, gid)){
+		for (const QByteArray& gid : directGroups){
+			if (shownGroups.contains(gid)){
 				newGroupsList.append(gid);
 			}
 		}
 		for (const QByteArray& currentGroupId : currentGroups){
-			if (shouldKeepForTenant(groupsEntity, currentGroupId) && !newGroupsList.contains(currentGroupId)){
+			if (shownGroups.contains(currentGroupId) && !newGroupsList.contains(currentGroupId)){
 				userPtr->RemoveFromGroup(currentGroupId);
 			}
 		}
@@ -413,18 +428,20 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		if (!CheckAdministeredProduct(gqlRequest.GetRequestContext(), productId, errorMessage)){
 			return response;
 		}
-		imtauth::IPrincipal::RoleIds incomingRoles;
-		for (const QByteArray& rid : CAssignmentCollector::GetDirectIds(userData.roles)){
-			if (shouldKeepForTenant(rolesEntity, rid)){
-				incomingRoles.append(rid);
-			}
-		}
 		// Delta update only for tenant-visible roles to avoid overwriting
 		// role assignments that belong to other tenants for the same product.
 		imtauth::IPrincipal::RoleIds currentRoles = userPtr->GetRoles(productId);
+		const QByteArrayList directRoles = CAssignmentCollector::GetDirectIds(userData.roles);
+		const QSet<QByteArray> shownRoles = selectShownInTenant(rolesEntity, currentRoles + directRoles);
+		imtauth::IPrincipal::RoleIds incomingRoles;
+		for (const QByteArray& rid : directRoles){
+			if (shownRoles.contains(rid)){
+				incomingRoles.append(rid);
+			}
+		}
 		imtauth::IPrincipal::RoleIds finalRoles;
 		for (const QByteArray& cr : currentRoles){
-			if (!shouldKeepForTenant(rolesEntity, cr) || incomingRoles.contains(cr)){
+			if (!shownRoles.contains(cr) || incomingRoles.contains(cr)){
 				finalRoles.append(cr);
 			}
 		}
@@ -444,8 +461,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
-	// An unsaved new user has no other products yet, so the checks below only bind stored accounts
-	if (!CheckUserAccountChange(gqlRequest.GetRequestContext(), userPtr->GetObjectUuid(), *previousUserPtr, *userPtr, errorMessage)){
+	// The account of a new user belongs to its creator, but the creator is recorded only on the first save
+	if (!IsNewDocument(documentId)
+				&& !CheckUserAccountChange(gqlRequest.GetRequestContext(), bindingPtr, userPtr->GetObjectUuid(), *previousUserPtr, *userPtr, errorMessage)){
 		return response;
 	}
 
@@ -632,6 +650,14 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 
 
 // private methods
+
+bool CUserCollectionDocumentServiceComp::IsNewDocument(const QByteArray& documentId) const
+{
+	QMutexLocker locker(&m_pendingTenantIdsMutex);
+
+	return m_newDocumentIds.contains(documentId);
+}
+
 
 void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const
 {

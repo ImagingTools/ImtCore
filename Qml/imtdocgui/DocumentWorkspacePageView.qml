@@ -20,6 +20,7 @@ PageContainer {
 	
 	Component.onDestruction: {
 		Events.unSubscribeEvent("MenuModelChanged", root.onMenuModelChanged);
+		MainDocumentService.unregisterDocumentService(root.documentManager);
 	}
 	
 	onPageIdChanged: {

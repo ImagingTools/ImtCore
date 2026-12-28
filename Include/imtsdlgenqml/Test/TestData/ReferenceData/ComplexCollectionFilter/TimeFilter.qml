@@ -52,6 +52,10 @@ BaseClass {
 		removeKey('m_unitMultiplier')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_timeRange', 'm_timeUnit', 'm_interpretationMode', 'm_unitMultiplier']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_timeRange': return 'timeRange'

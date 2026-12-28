@@ -18,6 +18,7 @@ TableCellDelegateBase {
 	
 	Text {
 		id: textLabel;
+		textFormat: Text.PlainText;
 		
 		anchors.verticalCenter: parent.verticalCenter;
 		

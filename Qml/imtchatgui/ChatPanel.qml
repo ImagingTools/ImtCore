@@ -112,6 +112,7 @@ Rectangle {
 
 						Text {
 							anchors.centerIn: parent
+							textFormat: Text.PlainText
 							text: model.name ? model.name.charAt(0).toUpperCase() : "?"
 							font.pixelSize: Style.fontSizeS
 							color: Style.highlightedTextColor
@@ -124,6 +125,7 @@ Rectangle {
 						width: parent.width - Style.controlHeightL - Style.paddingS
 
 						Text {
+							textFormat: Text.PlainText
 							text: model.name || ""
 							font.pixelSize: Style.fontSizeS
 							font.bold: true
@@ -133,6 +135,7 @@ Rectangle {
 						}
 
 						Text {
+							textFormat: Text.PlainText
 							text: model.lastMessage || ""
 							font.pixelSize: Style.fontSizeXS
 							color: Style.buttonInactiveTextColor

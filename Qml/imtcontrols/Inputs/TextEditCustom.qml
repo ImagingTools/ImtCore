@@ -93,8 +93,6 @@ ControlBase {
     }
 
     onFocusChanged: {
-        console.log("CustomTextEdit onFocusChanged", textEdit.text, containerTextEdit.focus);
-
         if (containerTextEdit.focus){
             if (!containerTextEdit.readOnly){
                 textEdit.selectAll();
@@ -116,6 +114,18 @@ ControlBase {
         value: containerTextEdit.text;
     }
 
+
+    // Gives what was typed at once, without waiting for the pause after typing (event "CommitInput")
+    function commitInput(){
+        if (editingFinishedTimer.running){
+            editingFinishedTimer.stop();
+            containerTextEdit.editingFinished();
+        }
+    }
+
+    Component.onDestruction: {
+        Events.unSubscribeEvent("CommitInput", containerTextEdit.commitInput);
+    }
 
     Timer {
         id: editingFinishedTimer;
@@ -257,6 +267,7 @@ ControlBase {
                 containerTextEdit.textEdited();
 
                 editingFinishedTimer.restart();
+                Events.subscribeEvent("CommitInput", containerTextEdit.commitInput);
                 console.log("CustomTextEdit onTextEdited");
             }
         }

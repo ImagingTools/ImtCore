@@ -87,6 +87,8 @@ public:
 	void SetWrongTypeIds(const QSet<QByteArray>& objectIds);
 	void SetRemovalFailing(bool isFailing);
 	void SetStoreFailing(bool isFailing);
+	/// Only this object cannot be stored; empty for none
+	void SetFailingStoreId(const QByteArray& objectId);
 
 	/**
 		Runs once, right after the next object is loaded: a change of another request between two reads of the caller.
@@ -152,6 +154,7 @@ private:
 	QSet<QByteArray> m_wrongTypeIds;
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
+	QByteArray m_failingStoreId;
 	mutable std::function<void()> m_afterLoadHook;
 	UniqueKeyGetter m_uniqueKeyGetter;
 };
@@ -202,6 +205,8 @@ public:
 	int GetBoundAudienceReadCount() const;
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
+	/// A guest under a contract reads the partners of the organization without their names
+	void SetNamesHidden(bool areHidden);
 	int GetReadCount() const;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
@@ -243,6 +248,7 @@ private:
 	mutable int m_boundAudienceReadCount = 0;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
+	bool m_areNamesHidden = false;
 	mutable int m_readCount = 0;
 };
 

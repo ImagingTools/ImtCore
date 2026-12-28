@@ -89,6 +89,7 @@ public:
 	virtual bool UnregisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtclientgql::IGqlSubscriptionClient& subscriptionClient) override;
+	virtual IGqlSubscriptionClient::SubscriptionStatus GetSubscriptionStatus(const QByteArray& subscriptionId) const override;
 
 	// reimplemented (imod::CSingleModelObserverBase)
 	virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;

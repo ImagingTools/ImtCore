@@ -38,6 +38,7 @@ private slots:
 	void ActiveDocumentsAreSelectedByDefaultTest();
 	void DocumentFilterSelectsTheGivenStatesTest();
 	void TextFilterSelectsMatchingActiveDocumentsTest();
+	void LastSevenDaysIncludeTodayTest();
 	void FailingConditionFailsTheSelectionTest();
 	void ParameterOfAnotherTypeFailsTheSelectionTest();
 	void ObjectIdFilterInSelectsTheListedDocumentsTest();

@@ -352,6 +352,7 @@ QtObject {
 		DocumentRepresentationController {
 			id: roleReprController
 
+			waitForUpdatesBeforeSave: true
 			representationModel: RoleData {
 				m_id: UuidGenerator.generateUUID()
 			}
@@ -498,6 +499,7 @@ QtObject {
 		DocumentRepresentationController {
 			id: groupReprController
 
+			waitForUpdatesBeforeSave: true
 			representationModel: GroupData {
 				m_id: UuidGenerator.generateUUID()
 			}
@@ -625,6 +627,8 @@ QtObject {
 			roleNavigationPath: root.roleNavigationPath
 			passwordPolicy: root.passwordPolicy
 			isExternal: root.__externalUserDocumentIds.indexOf(userEditor.documentId) >= 0
+			// The permission the server asks for
+			canResetMfa: root.rolePermissionsTenantId === "" && PermissionsController.checkPermission("/Administration/Users/Edit/Change")
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions
 

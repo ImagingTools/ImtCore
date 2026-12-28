@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <vector>
+
 // ACF includes
 #include <istd/IChangeable.h>
 
@@ -49,6 +52,12 @@ public:
 		\param isReadPtr [optional] False when the storage could not be read: an invalid pointer then says nothing.
 	*/
 	virtual ITenantMembershipUniquePtr FindMembership(const QByteArray& userId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		Read the memberships of many users in a specific tenant at once. A user without one is left out.
+		\return False when the storage could not be read completely.
+	*/
+	virtual bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<ITenantMembershipUniquePtr>& memberships) const = 0;
 
 	/**
 		Add a user to a tenant.

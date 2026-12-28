@@ -1,5 +1,6 @@
 const engine = require('../../Core/engine')
 const { defineType } = require('../../Core/type')
+const { GroupObject } = require('../../Core/QtObject')
 const { Item } = require('../Item')
 
 // ---- Window: the page is the only window; a Window is an item filling it -----------------------
@@ -136,6 +137,26 @@ for(let [name, i] of [['x', 0], ['y', 1]]){
         configurable: true,
     })
 }
+
+// The attached Window.activeFocusItem (QQuickWindowAttached): the page is one window, so every item reads the same
+// value and it is kept on the type, as those of Screen
+class WindowAttached extends GroupObject {}
+defineType(WindowAttached, {
+    props: {
+        activeFocusItem: {
+            kind: 'var',
+            readonly: true,
+            get(){
+                engine.track(this, WindowAttached.SIGNAL_activeFocusItemChanged)
+                return require('../KeyDelivery').agent.activeFocusItem
+            },
+        },
+    },
+})
+const attached = new WindowAttached(null)
+Object.defineProperty(Window, 'activeFocusItem', { get: () => attached.activeFocusItem, configurable: true })
+Window.$activeFocusItemChanged = () => engine.emit(attached, WindowAttached.SIGNAL_activeFocusItemChanged)
+
 Object.assign(Window, { Windowed: 2, Minimized: 3, Maximized: 4, FullScreen: 5, AutomaticVisibility: 1, Hidden: 0 })
 
 module.exports = { Window }

@@ -2,6 +2,8 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import imtgui 1.0
+import imtdocgui 1.0
 import imtauthgui 1.0
 
 Item {
@@ -38,6 +40,15 @@ Item {
         function onAccessChanged(){
             container.__keepPages = true;
         }
+
+        // The content of the pages belongs to the previous organization: it is not read again with the session of the next one
+        function onCurrentTenantIdChanged(){
+            if (pagesData.count > 0){
+                pagesData.model = 0;
+                container.__pagesList.clear();
+                container.__isTenantChanging = true;
+            }
+        }
     }
 
 	LocalizationEvent {
@@ -67,6 +78,7 @@ Item {
 
     function clearModels(){
         pagesData.model = 0;
+        container.__isTenantChanging = false;
         container.__pagesList.clear();
         pagesProvider.clearModel();
         container.pagesPermissions = "";
@@ -77,6 +89,8 @@ Item {
     property TreeItemModel __pagesList: TreeItemModel {}
     property string __pagesTenantId: "";
     property bool __keepPages: false;
+    // The pages of the previous organization are gone, the page list of the next one is not received yet
+    property bool __isTenantChanging: false;
 
     property var __pageKeys: ["id", "name", "icon", "source", "startItem", "groupId", "groupName", "groupIcon", "alignment"];
 
@@ -99,6 +113,7 @@ Item {
         }
 
         container.__pagesTenantId = AuthorizationController.getTenantId();
+        container.__isTenantChanging = false;
         pagesData.model = container.__pagesList;
     }
 
@@ -149,8 +164,11 @@ Item {
         onPagesModelChanged: {
             // The page delegates (and their Loaders) follow the exact page list MenuPanel is using, in its order.
             // Another organization builds them again: their content belongs to the previous one.
-            let keepPages = container.__keepPages && container.__pagesTenantId === AuthorizationController.getTenantId();
+            let keepPages = container.__keepPages && !container.__isTenantChanging && container.__pagesTenantId === AuthorizationController.getTenantId();
             container.__keepPages = false;
+            if (keepPages){
+                container.__watchUnsavedChanges();
+            }
             if (!keepPages || !container.__updatePages(pagesProvider.pagesModel)){
                 container.__rebuildPages(pagesProvider.pagesModel);
             }
@@ -162,6 +180,29 @@ Item {
             // affected by the model replacement).
             if (container.activePageIndex >= 0) {
                 container.loadPageContent(container.activePageIndex);
+            }
+        }
+    }
+
+    // Tells the user when a page taken by a change of the access closes documents with unsaved changes
+    function __watchUnsavedChanges(){
+        lostChangesTimer.unsavedTypeIds = MainDocumentService.getUnsavedTypeIds();
+        lostChangesTimer.restart();
+    }
+
+    Timer {
+        id: lostChangesTimer;
+
+        property var unsavedTypeIds: [];
+
+        interval: 200;
+
+        onTriggered: {
+            let lostTypeIds = lostChangesTimer.unsavedTypeIds.filter(function(typeId){
+                return !MainDocumentService.documentManagers[typeId];
+            });
+            if (lostTypeIds.length > 0){
+                PopupManager.addWarningMessage(qsTr("A page with unsaved changes is no longer available to you and was closed. The changes are lost."), false);
             }
         }
     }
@@ -183,7 +224,7 @@ Item {
 
         anchors.fill: parent;
 
-        visible: container.userIsLoggedIn && !pagesProvider.pagesReceived && container.modelState !== "Error";
+        visible: container.userIsLoggedIn && (container.__isTenantChanging || !pagesProvider.pagesReceived) && container.modelState !== "Error";
     }
 
     // A user whose permissions open no page would otherwise see an empty window
@@ -191,7 +232,7 @@ Item {
         anchors.centerIn: parent;
         width: Math.min(parent.width - 2 * Style.marginXL, 480);
 
-        visible: container.userIsLoggedIn && pagesProvider.pagesReceived && pagesData.count === 0;
+        visible: container.userIsLoggedIn && pagesProvider.pagesReceived && !container.__isTenantChanging && pagesData.count === 0;
         horizontalAlignment: Text.AlignHCenter;
         wrapMode: Text.WordWrap;
         color: Style.textColor;
@@ -251,9 +292,10 @@ Item {
                 }
             }
 
-            Loader {
+            PageLoader {
                 id: loader;
                 anchors.fill: parent;
+                current: container.activePageIndex === model.index;
                 onLoaded: {
                     if (item.pageId !== undefined){
                         item.pageId = model.id;

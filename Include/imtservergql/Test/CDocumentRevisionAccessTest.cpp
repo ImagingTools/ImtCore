@@ -17,6 +17,7 @@
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtservergql/CDocumentRevisionControllerComp.h>
+#include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/DocumentRevision.h>
 
 
 namespace
@@ -101,6 +102,43 @@ private:
 };
 
 
+// The rules of a collection: only the documents of the list are the ones of the sender
+class CObjectCheckerComp: public icomp::CComponentBase, virtual public imtservergql::IObjectChangeChecker
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CObjectCheckerComp)
+		I_REGISTER_INTERFACE(imtservergql::IObjectChangeChecker);
+	I_END_COMPONENT
+
+	bool CheckObjectRead(const imtgql::CGqlRequest& /*gqlRequest*/, const QByteArray& objectId, QString& errorMessage) const override
+	{
+		return Check(objectId, errorMessage);
+	}
+
+	bool CheckObjectChange(
+				const imtgql::CGqlRequest& /*gqlRequest*/,
+				const QByteArray& objectId,
+				const istd::IChangeable* /*dataPtr*/,
+				QString& errorMessage) const override
+	{
+		return Check(objectId, errorMessage);
+	}
+
+private:
+	bool Check(const QByteArray& objectId, QString& errorMessage) const
+	{
+		if (objectId == QByteArrayLiteral("own-doc")){
+			return true;
+		}
+
+		errorMessage = QStringLiteral("refused by the collection");
+
+		return false;
+	}
+};
+
+
 class CRevisionControllerComp: public imtservergql::CDocumentRevisionControllerComp
 {
 public:
@@ -109,6 +147,8 @@ public:
 	I_END_COMPONENT
 
 	using BaseClass::CheckDocumentAccess;
+	using BaseClass::OnDeleteRevision;
+	using BaseClass::OnGetRevisionInfoList;
 };
 
 
@@ -320,6 +360,51 @@ void CDocumentRevisionAccessTest::SuperuserTokenDoesNotChangeTheRevisionsOfSyste
 
 	errorMessage.clear();
 	QVERIFY(fixture.Check(sessionRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage));
+}
+
+
+// Without the tenant filter the rules of the collection are the only ones that know the organization of a document
+void CDocumentRevisionAccessTest::RulesOfTheCollectionApplyToTheRevisionsTest()
+{
+	icomp::TSimSharedComponentPtr<CSpaceCollectionComp> collection;
+	collection->InitComponent();
+	icomp::TSimSharedComponentPtr<CObjectCheckerComp> checker;
+	checker->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CRevisionControllerComp> controller;
+	controller->InsertMultiAttr("CollectionIds", QByteArrayLiteral("Accounts"));
+	controller->InsertMultiRef("ObjectCollections", collection);
+	controller->InsertMultiRef("ObjectChangeCheckers", checker);
+	controller->InitComponent();
+
+	for (const QByteArray& documentId : {QByteArrayLiteral("own-doc"), QByteArrayLiteral("foreign-doc")}){
+		const bool isOwn = documentId == QByteArrayLiteral("own-doc");
+
+		sdl::V1_0::imtbase::GetRevisionInfoListRequestArguments listArguments;
+		listArguments.input.Emplace();
+		listArguments.input->collectionId = QByteArrayLiteral("Accounts");
+		listArguments.input->documentId = documentId;
+		imtgql::CGqlRequest listRequest;
+		QVERIFY(sdl::V1_0::imtbase::CGetRevisionInfoListGqlRequest::SetupGqlRequest(listRequest, listArguments));
+		CreateRequest(false, listRequest);
+
+		QString errorMessage;
+		controller->OnGetRevisionInfoList(sdl::V1_0::imtbase::CGetRevisionInfoListGqlRequest(listRequest, false), listRequest, errorMessage);
+		QCOMPARE(errorMessage.contains(QStringLiteral("refused by the collection")), !isOwn);
+
+		sdl::V1_0::imtbase::DeleteRevisionRequestArguments deleteArguments;
+		deleteArguments.input.Emplace();
+		deleteArguments.input->collectionId = QByteArrayLiteral("Accounts");
+		deleteArguments.input->objectId = documentId;
+		deleteArguments.input->revision = 1;
+		imtgql::CGqlRequest deleteRequest;
+		QVERIFY(sdl::V1_0::imtbase::CDeleteRevisionGqlRequest::SetupGqlRequest(deleteRequest, deleteArguments));
+		CreateRequest(false, deleteRequest);
+
+		errorMessage.clear();
+		controller->OnDeleteRevision(sdl::V1_0::imtbase::CDeleteRevisionGqlRequest(deleteRequest, false), deleteRequest, errorMessage);
+		QCOMPARE(errorMessage.contains(QStringLiteral("refused by the collection")), !isOwn);
+	}
 }
 
 

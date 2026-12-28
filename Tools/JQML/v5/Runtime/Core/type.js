@@ -81,11 +81,49 @@ function methodNames(types){
     return names
 }
 
+function connectSignal(obj, signal, receiver, fn){
+    if(typeof receiver === 'function') return engine.connect(obj, signal, receiver, null, undefined, ownerOf(receiver, null))
+    fn = typeof fn === 'string' ? receiver[fn] : fn
+    return engine.connect(obj, signal, fn, receiver, undefined, ownerOf(fn, receiver))
+}
+
+function disconnectSignal(obj, signal, receiver, fn){
+    if(typeof receiver === 'function') return engine.disconnect(obj, signal, receiver)
+    fn = typeof fn === 'string' ? receiver[fn] : fn
+    return engine.disconnect(obj, signal, fn, receiver)
+}
+
+// connect and disconnect of every signal: the facade has its object and the number of the signal
+const SignalFacade = Object.create(Function.prototype, {
+    connect: { value: function connect(receiver, fn){ return connectSignal(this.$receiver, this.$signal, receiver, fn) } },
+    disconnect: { value: function disconnect(receiver, fn){ return disconnectSignal(this.$receiver, this.$signal, receiver, fn) } },
+})
+
+// the number of the signal obj.name is, or undefined
+function signalOf(obj, name){
+    let type = obj && obj.$f !== undefined && obj.constructor.$type
+    return type ? type.signalByName.get(name) : undefined
+}
+
+// obj.name.connect(...) and obj.name.disconnect(...) of QML code (compiler/expr.js): most signals are connected once, a
+// facade made and kept on the object for it would cost more than the connection
+function connectTo(obj, name, ...args){
+    let signal = signalOf(obj, name)
+    return signal === undefined ? obj[name].connect(...args) : connectSignal(obj, signal, args[0], args[1])
+}
+
+function disconnectFrom(obj, name, ...args){
+    let signal = signalOf(obj, name)
+    return signal === undefined ? obj[name].disconnect(...args) : disconnectSignal(obj, signal, args[0], args[1])
+}
+
 // spec.props: { name: kindName | { kind, initial, effect, get, set, group } }
 // spec.signals: [names]; spec.handlers: { signalName: (obj, a, b) => {} } — chained after the base handler
 // obj.done(1, 'x') emits, obj.done.connect(fn) / disconnect(fn) subscribe; the callable is made on first use
 function defineSignalAccessor(Class, name, id){
     if(Object.getOwnPropertyDescriptor(Class.prototype, name)) return
+    // name(...) of the code of a QML file that knows the type of the object (directName): emitted without a facade
+    Object.defineProperty(Class.prototype, directName(name), { value(...args){ engine.emitArgs(this, id, args) }, configurable: true, writable: true })
     Object.defineProperty(Class.prototype, name, {
         get(){
             // Keep a single exported signal inline until a second one is used.
@@ -96,24 +134,12 @@ function defineSignalAccessor(Class, name, id){
                 this.$facades = facades = new Map([[facades.$signal, facades]])
             } else if(facades) facade = facades.get(id)
             if(!facade){
-                let obj = this
-                facade = function(...args){ engine.emitArgs(obj, id, args) }
-                facade.$receiver = obj
-                facade.connect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.connect(obj, id, receiver, null, undefined, ownerOf(receiver, null))
-                    fn = typeof fn === 'string' ? receiver[fn] : fn
-                    return engine.connect(obj, id, fn, receiver, undefined, ownerOf(fn, receiver))
-                }
-                facade.disconnect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver)
-                    fn = typeof fn === 'string' ? receiver[fn] : fn
-                    return engine.disconnect(obj, id, fn, receiver)
-                }
+                facade = function(...args){ engine.emitArgs(facade.$receiver, id, args) }
+                Object.setPrototypeOf(facade, SignalFacade)
+                facade.$receiver = this
+                facade.$signal = id
                 if(facades) facades.set(id, facade)
-                else {
-                    facade.$signal = id
-                    this.$facades = facade
-                }
+                else this.$facades = facade
             }
             return facade
         },
@@ -168,6 +194,17 @@ function listOf(owner, array, signal){
     })
     listViews.set(array, view)
     return view
+}
+
+// The code of a QML file calls a method of an object whose type it knows as obj.$q_name(...) (compiler/expr.js): the
+// function itself, not the value bound to the object that obj.name gives; the same for a signal. A property or a signal
+// of the name in a derived type hides the method: the direct call goes to it
+const directName = (name) => '$q_' + name
+
+function hideMethod(Class, name){
+    if(directName(name) in Class.prototype) Object.defineProperty(Class.prototype, directName(name), {
+        value(...args){ return this[name](...args) }, configurable: true, writable: true,
+    })
 }
 
 function defineType(Class, spec = {}){
@@ -286,6 +323,9 @@ function defineType(Class, spec = {}){
     }
 
     Class.$type = type
+    if(spec.qml){
+        for(let name of Object.keys(spec.props || {})) hideMethod(Class, name)
+    }
     if(typeof Class.$defined === 'function') Class.$defined(Class, type, Object.keys(spec.props || {}))
     return Class
 }
@@ -367,4 +407,43 @@ function contextType(owner, target){
     return (owner.$ctxType && owner.$ctxRoot === target ? owner.$ctxType : target.constructor).$type
 }
 
-module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType, isObjectMethod, methodValue, methodNames }
+// for..in over a QML object (QObjectWrapperOwnPropertyKeyIterator): the properties of every level from the base type on,
+// each level's aliases after them, then the signals and the methods of every level. What the runtime alone has ($...,
+// the parent of an object that is no item) is not there. The names of a class do not change: one object per class
+const classKeys = new WeakMap()     // Class -> { name: true }
+const RUNTIME_SIGNALS = new Set(['parentChanged', 'completed', 'destruction'])
+
+function keysOfClass(Class){
+    let keys = classKeys.get(Class)
+    if(keys) return keys
+    let levels = []
+    for(let C = Class; C && C.$type; C = Object.getPrototypeOf(C)) levels.unshift(C)
+    let isItem = !!Class.prototype.$isItem
+    let names = new Set()
+    let from = 0
+    for(let C of levels){
+        for(let prop of C.$type.props.slice(from)) if(isItem || prop.name !== 'parent') names.add(prop.name)
+        from = C.$type.props.length
+        for(let alias of C.$qmlAliases || []) names.add(alias)
+    }
+    from = 0
+    for(let C of levels){
+        for(let name of C.$type.signals.slice(from)) if(name.indexOf('.') < 0 && !RUNTIME_SIGNALS.has(name)) names.add(name)
+        from = C.$type.signals.length
+        for(let name of Object.getOwnPropertyNames(C.prototype)){
+            if(name === 'constructor' || name[0] === '$' || names.has(name)) continue
+            // a method of a type of the runtime is a value, one of a QML document an accessor (defineMethod)
+            if(typeof Object.getOwnPropertyDescriptor(C.prototype, name).value === 'function' || C.$qmlMethods && C.$qmlMethods.has(name)) names.add(name)
+        }
+    }
+    keys = Object.create(null)
+    for(let name of names) keys[name] = true
+    classKeys.set(Class, Object.freeze(keys))
+    return keys
+}
+
+function forIn(value){
+    return value && typeof value === 'object' && value.$f !== undefined && value.constructor.$type ? keysOfClass(value.constructor) : value
+}
+
+module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType, isObjectMethod, methodValue, methodNames, forIn, directName, hideMethod, connectTo, disconnectFrom }

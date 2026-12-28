@@ -89,6 +89,7 @@ ViewBase {
 				return
 			container.__receivedPermissions = permissions
 			container.__populatePermissionsTree()
+			container.updateBadges()
 		}
 	}
 
@@ -192,14 +193,14 @@ ViewBase {
 		multiPageView.setPageBadge("Permission", String(container.permissionsCount()))
 	}
 
-	// Same number as the header of the page once its tree is built, with the required permissions.
+	// Same number as the header of the permissions page, with the required permissions.
 	function permissionsCount(){
 		var permissionPageInstance = multiPageView.getPageById("Permission")
 		if (permissionPageInstance && permissionPageInstance.bottomItem && container.__receivedPermissions){
 			return permissionPageInstance.bottomItem.checkedCount
 		}
 
-		return container.roleData.m_permissions ? container.roleData.m_permissions.count : 0
+		return PermissionRequirements.count(container.roleData.m_permissions, container.__receivedPermissions)
 	}
 
 	function getHeaders(){
@@ -318,6 +319,10 @@ ViewBase {
 		}
 	}
 
+	onAccessUpdated: {
+		multiPageView.updateHistoryPage()
+	}
+
 	MultiPageView {
 		id: multiPageView
 		objectName: "RoleEditorPages"
@@ -331,11 +336,14 @@ ViewBase {
 			multiPageView.addPage("General", qsTr("General"), generalPageComp, "Icons/Settings")
 			multiPageView.addPage("ParentRoles", qsTr("Parent Roles"), parentRolesPageComp, "Icons/Role")
 			multiPageView.addPage("Permission", qsTr("Permissions"), permissionPageComp, "Icons/Key")
-			if (PermissionsController.checkPermission("/Administration/Roles/Revisions/View")){
-				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
-			}
+			multiPageView.updateHistoryPage()
 			multiPageView.currentIndex = 0
 			container.updateBadges()
+		}
+
+		function updateHistoryPage() {
+			multiPageView.setPageAvailable(PermissionsController.checkPermission("/Administration/Roles/Revisions/View"),
+				"History", qsTr("History"), historyPageComp, "Icons/History")
 		}
 
 		Component.onCompleted: {
@@ -380,6 +388,7 @@ ViewBase {
 
 			function revealValidationErrors(){
 				roleNameInput.revealError();
+				roleNameInput.forceActiveFocus();
 			}
 
 			CustomScrollbar {
@@ -410,6 +419,8 @@ ViewBase {
 				Column {
 					id: bodyColumn;
 					anchors.horizontalCenter: parent.horizontalCenter;
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2;
 					width: Math.min(parent.width, Style.contentWidthMax);
 					spacing: Style.marginXL;
 					
@@ -467,8 +478,8 @@ ViewBase {
 							// Test instrumentation - see roleNameInput's comment above. Inert.
 							objectName: "RoleIdInput";
 
+							// Made from the name: nothing to fill in here
 							readOnly: true;
-							isRequired: true;
 
 							name: qsTr("Role-ID");
 							description: container.isRoleIdFixed

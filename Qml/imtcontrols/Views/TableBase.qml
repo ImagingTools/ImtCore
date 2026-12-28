@@ -2,6 +2,7 @@ import QtQuick
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import QtQuick.Window 2.2
 
 Rectangle {
 	id: tableContainer;
@@ -104,6 +105,8 @@ Rectangle {
 
 	property bool readOnly: false;
 	property bool editableHeaderParams: false;
+	// Columns a wide table does not show until the user turns them on in its column settings
+	property var hiddenHeaderIds: [];
 	property bool canFitHeight : false;
 	property bool canMoveColumns : false;
 	property bool canSwapColumns : true;
@@ -112,6 +115,10 @@ Rectangle {
 
 	property string currentHeaderId;
 	property string currentSortOrder: "ASC";
+
+	// Set by setSortingInfo, clearSortingInfo returns to it
+	property string defaultHeaderId;
+	property string defaultSortOrder;
 	property var nonSortableColumns: [];
 
 	property bool isMultiSelect: true;
@@ -164,7 +171,8 @@ Rectangle {
 
 	property string maxLengthText: '';
 
-	property int textMarginHor: Style.marginM;
+	// The same as the margin of the cells (TableRowDelegateBase): the title stands exactly over its column
+	property int textMarginHor: Style.marginS;
 	property int textMarginVer: Style.marginM;
 
 	property bool emptyDecor: true;
@@ -216,10 +224,43 @@ Rectangle {
 		tableContainer.compl = true;
 	}
 
-	onFocusChanged: {
-		if (tableContainer.focus){
+	// The table is one Tab stop: the arrow keys move the selection inside it, Enter opens the selected row
+	// With cell selection the list is the Tab stop: it has the cursor of the cells
+	activeFocusOnTab: tableContainer.selectable && !tableContainer.cellSelectionEnabled;
+
+	onActiveFocusChanged: {
+		if (tableContainer.activeFocus && tableContainer.cellSelectionEnabled){
 			elementsListObj.forceActiveFocus();
 		}
+	}
+
+	Keys.onPressed: {
+		if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter){
+			let row = elementsListObj.itemAtIndex(tableContainer.selectionManager.focusedIndex);
+
+			// Not an Enter that finished the editing of a cell
+			if (row && (tableContainer.activeFocus || row.activeFocus || Window.activeFocusItem === elementsListObj)){
+				row.doubleClicked(0, 0);
+				event.accepted = true;
+			}
+
+			return;
+		}
+
+		if (tableContainer.selectable){
+			keySelectionManager.onKeysEvent(event);
+		}
+	}
+
+	TableSelectionManager {
+		id: keySelectionManager;
+		table: tableContainer;
+	}
+
+	FocusRing {
+		z: 1;
+		radius: tableContainer.radius;
+		active: tableContainer.activeFocus || (tableContainer.cellSelectionEnabled && elementsListObj.activeFocus);
 	}
 
 	onTableDecoratorChanged: {
@@ -285,6 +326,12 @@ Rectangle {
 	onSelectionChanged: {
 		if (selection.length > 0 && selectionManager.focusedIndex >= 0){
 			elementsListObj.positionViewAtIndex(selectionManager.focusedIndex, ListView.Contain)
+
+			// A table in its full height is scrolled by the page around it
+			let row = elementsListObj.itemAtIndex(selectionManager.focusedIndex)
+			if (row && tableContainer.activeFocus){
+				Functions.showInView(row, 0)
+			}
 		}
 	}
 
@@ -294,15 +341,22 @@ Rectangle {
 		}
 	}
 
+	// Sets the default sorting of the view, clearSortingInfo returns to it
 	function setSortingInfo(headerId, sortOrder){
+		defaultHeaderId = headerId
+		defaultSortOrder = sortOrder
+		changeSortingInfo(headerId, sortOrder)
+	}
+
+	function changeSortingInfo(headerId, sortOrder){
 		currentHeaderId = headerId
 		currentSortOrder = sortOrder
 		sortingChanged(currentHeaderId, currentSortOrder)
 	}
 
 	function clearSortingInfo(beQuiet){
-		currentHeaderId = ""
-		currentSortOrder = ""
+		currentHeaderId = defaultHeaderId
+		currentSortOrder = defaultSortOrder
 
 		if (!beQuiet){
 			sortingChanged(currentHeaderId, currentSortOrder)
@@ -1524,7 +1578,7 @@ Rectangle {
 			for (let i = 0; i < defaultHeadersModel.getItemsCount(); i++){
 				let headerId = defaultHeadersModel.get(i).item.m_id;
 				tableViewParams.setHeaderSize(headerId, -1);
-				tableViewParams.setHeaderVisible(headerId, true);
+				tableViewParams.setHeaderVisible(headerId, !tableContainer.hiddenHeaderIds.includes(headerId));
 				tableViewParams.setHeaderOrder(headerId, i)
 			}
 		}

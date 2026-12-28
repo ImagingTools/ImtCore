@@ -130,7 +130,8 @@ Item {
 					   "name": proposal.name || "",
 					   "organization": proposal.tenantName || "",
 					   "user": proposal.userName || "",
-					   "state": ContractTexts.proposalStatusText(proposal.status),
+					   "state": proposal.status === "Pending" && proposalsPage.canAnswer
+							? qsTr("Waiting for your answer") : ContractTexts.proposalStatusText(proposal.status),
 					   "message": proposal.message || "",
 					   "answer": proposal.reason || "",
 					   "since": ContractTexts.dateText(proposal.createdAt),
@@ -293,7 +294,7 @@ Item {
 				  ? qsTr("Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.")
 				  : qsTr("Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.")
 			font.pixelSize: Style.fontSizeM
-			color: Style.textColor
+			color: Style.inactiveTextColor
 		}
 
 		CustomTextField {

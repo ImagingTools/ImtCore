@@ -274,7 +274,7 @@ Item {
 		model: templatePage.__rows
 		columnIds: ["name", "description", "permissions", "excluded"]
 		columnNames: [qsTr("Role"), qsTr("Description"), qsTr("Permissions"), qsTr("Not given in contracts")]
-		emptyText: qsTr("No roles are given yet. Add roles of your organization.")
+		emptyText: rolesTable.filterText !== "" ? qsTr("No roles match the filter") : qsTr("No roles are given yet. Add roles of your organization.")
 		initialLoading: templatePage.__isLoading
 		errorMessage: templatePage.__errorText
 
@@ -351,9 +351,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: Style.linkColor
 
-						MouseArea {
+						ClickArea {
 							anchors.fill: parent
-							cursorShape: Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							onClicked: {
 								addRolesPopup.closePopup()
 								templatePage.roleView.requestOrganizationRoleCreation()

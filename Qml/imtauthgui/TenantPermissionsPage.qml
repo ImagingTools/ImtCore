@@ -194,7 +194,7 @@ ViewBase {
 			function(result) {
 				if (result === Enums.yes)
 					permissionsPage.__saveIds(checkedIds)
-			}
+			}, true
 		)
 	}
 

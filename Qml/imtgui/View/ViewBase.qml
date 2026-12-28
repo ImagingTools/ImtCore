@@ -31,6 +31,9 @@ Item {
 	property string contentColor: Style.baseColor
 
 	property bool commandsPanelVisible: true
+	// The panel takes its place only while it has something to show
+	readonly property bool commandsPanelShown: viewBase.commandsPanelVisible && viewBase.commandsController !== null
+											   && headerViewLoader.item !== null && headerViewLoader.item.hasVisibleCommands !== false
 	property bool commandsSeparatorVisible: true
 	property int commandsPanelHeight: Style.controlHeightM + 2 * Style.marginM
 
@@ -48,7 +51,11 @@ Item {
 		SkeletonFormView {}
 	}
 	property bool contentReady: true
-	readonly property bool skeletonVisible: viewBase.skeletonEnabled && !viewBase.contentReady
+	readonly property bool skeletonVisible: viewBase.skeletonEnabled && !viewBase.contentReady && viewBase.loadError === ""
+
+	// Why the content could not be read. It is shown instead of the content: an empty form would look like the data
+	property string loadError: ""
+	signal reloadRequested()
 
 	signal commandsModelChanged(var commandsModel)
 	signal commandActivated(string commandId)
@@ -118,7 +125,7 @@ Item {
 		visible: visibleState
 
 		objectName: "ViewBase";
-		property bool visibleState: !viewBase.commandsPanelVisible ? false : headerViewLoader.item && viewBase.commandsController != null;
+		property bool visibleState: viewBase.commandsPanelShown
 
 		Loader {
 			id: headerViewLoader;
@@ -141,7 +148,7 @@ Item {
 		color: Style.borderColor;
 		opacity: 0.5
 		visible: visibleState
-		property bool visibleState: !viewBase.commandsPanelVisible ? false : headerViewLoader.item && viewBase.commandsController != null;
+		property bool visibleState: viewBase.commandsPanelShown
 
 		objectName: "ViewBase";
 	}
@@ -181,6 +188,43 @@ Item {
 		sourceComponent: viewBase.skeletonComp
 	}
 
+	Rectangle {
+		id: loadErrorPanel
+		anchors.fill: skeletonLoader
+		z: 999
+		objectName: "ViewBase"
+		visible: viewBase.loadError !== ""
+		color: viewBase.contentColor
+
+		MouseArea {
+			anchors.fill: parent
+			hoverEnabled: true
+			onWheel: wheel.accepted = true
+		}
+
+		Column {
+			anchors.centerIn: parent
+			width: Math.min(parent.width - 2 * Style.marginXL, Style.sizeHintM)
+			spacing: Style.marginL
+
+			BaseText {
+				objectName: "LoadErrorText"
+				width: parent.width
+				horizontalAlignment: Text.AlignHCenter
+				wrapMode: Text.Wrap
+				text: viewBase.loadError
+			}
+
+			Button {
+				objectName: "ReloadButton"
+				anchors.horizontalCenter: parent.horizontalCenter
+				widthFromDecorator: true
+				text: qsTr("Try again")
+				onClicked: viewBase.reloadRequested()
+			}
+		}
+	}
+
 	// One more frame so the editor is shown only after it has been laid out.
 	Timer {
 		id: contentReadyTimer
@@ -197,8 +241,15 @@ Item {
 		viewBase.contentReady = true
 	}
 
+	function showLoadError(message){
+		contentReadyTimer.stop()
+		viewBase.contentReady = false
+		viewBase.loadError = message
+	}
+
 	function showSkeleton(){
 		contentReadyTimer.stop()
+		viewBase.loadError = ""
 		viewBase.contentReady = false
 	}
 
@@ -255,9 +306,9 @@ Item {
 		function onCommandsReceived(typeId, commands){
 			viewBase.commandsView.commandsModel = commands
 			
-			if (viewBase.visible || viewBase.internal__.localizationChanged){
+			if (viewBase.visible || viewBase.internal__.restoreCommandStates){
 				viewBase.internal__.updateStatesFromCache()
-				viewBase.internal__.localizationChanged = false
+				viewBase.internal__.restoreCommandStates = false
 			}
 		}
 	}
@@ -271,18 +322,35 @@ Item {
 		commandsController.getCommands()
 	}
 	
-	ApplicationEvents {
-		onLocalizationChanged: {
-			viewBase.internal__.cacheCommandsState();
-			
-			if (viewBase.visible && viewBase.commandsController){
-				viewBase.commandsController.getCommands();
-			}
-			else{
-				viewBase.internal__.localizationChanged = true
-			}
+	// The commands are read again for another language or other permissions, their states stay.
+	// A hidden view reads them when it is shown.
+	function refreshCommands(){
+		viewBase.internal__.cacheCommandsState()
+
+		if (viewBase.visible && viewBase.commandsController){
+			viewBase.commandsController.getCommands()
+		}
+		else{
+			viewBase.internal__.restoreCommandStates = true
+			viewBase.commandsRequested = false
 		}
 	}
+
+	// The permissions of the user have changed while the view is open
+	signal accessUpdated()
+
+	function updateAccess(){
+		viewBase.refreshCommands()
+		viewBase.setReadOnly(viewBase.readOnly)
+		viewBase.accessUpdated()
+	}
+
+	ApplicationEvents {
+		onLocalizationChanged: {
+			viewBase.refreshCommands()
+		}
+	}
+
 
 	function setReadOnly(readOnly){
 	}
@@ -365,7 +433,7 @@ Item {
 	}
 	
 	property QtObject internal__: QtObject {
-		property bool localizationChanged: false;
+		property bool restoreCommandStates: false;
 		property bool blockingUpdateGui: false;
 		property bool blockingUpdateModel: false;
 

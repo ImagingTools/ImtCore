@@ -25,6 +25,7 @@ private slots:
 	void UnreadableSpaceIsRefusedWithoutTheTenantFilterTest();
 	void CollectionWithoutSpacesHasNoSystemDocumentsTest();
 	void SuperuserTokenDoesNotChangeTheRevisionsOfSystemDocumentsTest();
+	void RulesOfTheCollectionApplyToTheRevisionsTest();
 };
 
 

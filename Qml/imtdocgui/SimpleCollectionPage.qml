@@ -48,6 +48,8 @@ ViewBase {
 	property string filterPlaceholder: ""
 	property string deleteSingleTitle: ""
 	property string deleteMultipleTitle: ""
+	// What a deletion means for others, shown in the question before it
+	property string deleteNote: ""
 
 	// --- backend configuration ---
 	property var documentManager: null
@@ -152,19 +154,28 @@ ViewBase {
 		console.warn("SimpleCollectionPage.removeItems() is not implemented; override it in the consumer.")
 	}
 
+	// Name of the only selected item as the first column shows it; empty for several items
+	function selectedItemTitle() {
+		var item = root.__selectedCount === 1 ? root.__findItemById(root.selectionManager.selectedIds[0]) : null
+		var title = item && root.columnIds.length > 0 ? item[root.columnIds[0]] : ""
+		return title ? String(title) : ""
+	}
+
 	function confirmRemoveItems(ids, itemTitle) {
 		var singleItem = ids.length === 1 && itemTitle && itemTitle !== ""
 		var title = singleItem ? root.__deleteSingleTitle : root.__deleteMultipleTitle
 		var message = singleItem
 			? qsTr("Are you sure you want to delete \"%1\"? This action cannot be undone.").arg(itemTitle)
 			: qsTr("Are you sure you want to delete %1 selected item(s)? This action cannot be undone.").arg(ids.length)
+		if (root.deleteNote !== "")
+			message += "\n\n" + root.deleteNote
 		ModalDialogManager.showConfirmationDialog(title, message, function(result) {
 			if (result === Enums.yes) {
 				root.removeItems(ids)
 				if (root.selectionManager)
 					root.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	// Row of the standard table for a list item; null takes the item's own fields of the columns
@@ -467,12 +478,16 @@ ViewBase {
 	}
 
 	// --- UI ---
+	// A document editor takes the whole width, so its header starts at the left above it; over the list the title lines
+	// up with the centered column (a header pads its name by marginXS)
+	readonly property bool __wideHeader: !root.__onListPage && !!root.documentManager
+
 	StackViewHeader {
 		id: stackViewHeader
 		anchors.top: parent.top
 		anchors.left: parent.left
-		anchors.leftMargin: root.contentLeftMargin
-		width: root.contentWidth
+		anchors.leftMargin: root.__wideHeader ? Style.marginM : root.contentLeftMargin - (root.__onListPage ? Style.marginXS : 0)
+		width: root.__wideHeader ? root.width - Style.marginM - Style.marginL : root.contentWidth + (root.__onListPage ? Style.marginXS : 0)
 		height: visible ? Style.controlHeightL : 0
 		visible: !root.headerHost
 		initialItemTitleVisible: true
@@ -544,7 +559,11 @@ ViewBase {
 		spacing: Style.marginS
 		visible: root.__onListPage && root.__useDefaultButtons
 
+		// The texts stand in the middle of the options beside them
+		readonly property real textHeight: Math.max(editBtn.implicitHeight, listOptionsLoader.item ? listOptionsLoader.height : 0)
+
 		Loader {
+			id: listOptionsLoader
 			sourceComponent: root.listOptionsComponent
 			visible: item !== null
 		}
@@ -560,7 +579,7 @@ ViewBase {
 				if (!root.canDelete || root.__selectedCount === 0)
 					return
 
-				root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
+				root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), root.selectedItemTitle())
 			}
 		}
 
@@ -615,7 +634,7 @@ ViewBase {
 		visible: root.__onListPage && root.descriptionText.length > 0
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
-		color: Style.inactiveTextColor
+		color: Style.subtitleColor
 		wrapMode: Text.WordWrap
 	}
 

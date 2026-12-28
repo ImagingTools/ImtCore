@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
+import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 import imtauthgui 1.0
 
@@ -68,6 +69,7 @@ TestCase {
 			property string memberOrganizationPermissionsTenantId: ""
 			property var permissionReads: []
 			property var sent: []
+			property var removedIds: []
 			// The members as the server keeps them
 			property var members: []
 
@@ -101,6 +103,9 @@ TestCase {
 				memberOrganizationPermissionsUserId = userId
 				memberOrganizationPermissions = permissions
 				organizationPermissionsReceived()
+			}
+			function removeMember(tenantId, userId){
+				removedIds.push(userId)
 			}
 			function setMemberOrganizationPermissionsByUser(tenantId, userId, permissions){
 				sent.push({"tenantId": tenantId, "userId": userId, "permissions": permissions})
@@ -166,6 +171,116 @@ TestCase {
 		apiClient.organizationPermissionsReceived()
 
 		return {"page": page, "apiClient": apiClient, "stateManager": stateManager}
+	}
+
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			anchors.fill: parent
+		}
+	}
+
+	// The choice of the permissions stays open until the server has stored it
+	function test_permissionsInDetail(){
+		let context = createPage()
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+		context.apiClient.organizationPermissions = [{"groupId": "Members", "groupName": "Members", "entries": [
+			{"permissionId": administratorPermissions[0], "displayName": "View"},
+			{"permissionId": administratorPermissions[1], "displayName": "Invite"}
+		]}]
+
+		context.page.showMemberPermissions(context.page.__findItemById("special").sourceData)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog)
+		tryVerify(function(){ return dialog.contentItem !== null })
+		verify(!dialog.buttonIsEnabled(Enums.apply))
+
+		// The answer about this member in this organization
+		context.apiClient.memberOrganizationPermissionsTenantId = "tenant"
+		context.apiClient.memberOrganizationPermissionsUserId = "special"
+		context.apiClient.memberOrganizationPermissions = [administratorPermissions[0]]
+		context.apiClient.organizationPermissionsReceived()
+		verify(dialog.buttonIsEnabled(Enums.apply))
+		compare(dialog.contentItem.getCheckedIds(), [administratorPermissions[0]])
+
+		findChild(dialog, "MemberPermissionsTable").checkAll()
+		compare(dialog.contentItem.checkedCount, 2)
+		// A later answer does not replace the choice
+		context.apiClient.organizationPermissionsReceived()
+		compare(dialog.contentItem.checkedCount, 2)
+
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 1)
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 1)
+
+		context.apiClient.requestFailed("refused")
+		compare(ModalDialogManager.topItem, dialog)
+		compare(dialog.contentItem.checkedCount, 2)
+
+		dialog.finished(Enums.apply)
+		compare(context.apiClient.sent.length, 2)
+		compare(context.apiClient.sent[1].permissions.length, 2)
+		context.apiClient.agree()
+		tryVerify(function(){ return ModalDialogManager.count === 0 })
+	}
+
+	function test_theQuestionNamesTheExcludedMembers_data(){
+		return [
+			{tag: "one", ids: ["plain"], title: "Exclude Member", names: "\"Plain\""},
+			{tag: "several", ids: ["plain", "special"], title: "Exclude Members", names: "Plain, Special"},
+			{tag: "many", ids: ["owner", "admin", "plain", "special", "external", "unknown", "other"], title: "Exclude Members", names: "Owner, Admin, Plain, Special, External and 2 more"}
+		]
+	}
+
+	// The question tells who is excluded and what it means
+	function test_theQuestionNamesTheExcludedMembers(data){
+		let context = createPage({"canExcludeOrganizationMember": true})
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+
+		context.page.confirmExcludeSelected(data.ids)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog)
+		compare(dialog.title, data.title)
+		verify(dialog.message.indexOf(data.names) >= 0, dialog.message)
+		verify(dialog.message.indexOf("comes back only with a new invitation") > 0, dialog.message)
+		compare(context.apiClient.removedIds, [])
+
+		dialog.finished(Enums.yes)
+		compare(context.apiClient.removedIds, data.ids)
+	}
+
+	function test_whyNobodyIsExcluded_data(){
+		return [
+			{tag: "the owner", currentUserId: "owner", ids: ["owner"], text: "transfer the ownership"},
+			{tag: "a member themselves", currentUserId: "plain", ids: ["plain"], text: "Leave organization"},
+			{tag: "others", currentUserId: "plain", ids: ["owner", "external"], text: "cannot be excluded here"}
+		]
+	}
+
+	function test_whyNobodyIsExcluded(data){
+		let context = createPage()
+		context.page.model = {"m_id": "tenant", "m_ownerId": "owner", "m_creatorId": "", "m_currentUserId": data.currentUserId}
+		let told = context.page.__getExclusionRefusal(data.ids)
+		verify(told.indexOf(data.text) >= 0, told)
+	}
+
+	function test_theTransferTellsWhatIsKept_data(){
+		return [
+			{tag: "the creator", creatorId: "owner", text: "As the creator"},
+			{tag: "a member", creatorId: "", text: "You stay a member"}
+		]
+	}
+
+	function test_theTransferTellsWhatIsKept(data){
+		let context = createPage()
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
+		context.page.model = {"m_id": "tenant", "m_ownerId": "owner", "m_creatorId": data.creatorId, "m_currentUserId": "owner"}
+
+		context.page.confirmTransferOwnership()
+		verify(ModalDialogManager.topItem)
+		verify(ModalDialogManager.topItem.message.indexOf(data.text) > 0, ModalDialogManager.topItem.message)
 	}
 
 	function roleOf(page, userId){
@@ -358,68 +473,71 @@ TestCase {
 
 	// The window of the permissions of a member, opened and not loaded yet
 	function openPermissions(userId, userName){
-		createTemporaryObject(testDialogViewComp, testCase.parent)
+		ModalDialogManager.activeView = createTemporaryObject(dialogViewComp, testCase.parent)
 		let context = createPage({})
 		context.apiClient.permissionReads = []
-		context.page.showMemberOrgPermissionsPopup({"id": userId, "name": userName, "organizationPermissions": ["/C"]})
-		context.popup = context.page.__permissionsPopup
-		context.table = findChild(context.page, "MemberPermissionsTable")
-		verify(context.popup.opened)
+		context.page.showMemberPermissions({"id": userId, "name": userName, "organizationPermissions": ["/C"]})
+		context.dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return context.dialog.contentItem !== null && findChild(context.dialog, "MemberPermissionsTable") !== null })
+		context.content = context.dialog.contentItem
+		context.table = findChild(context.dialog, "MemberPermissionsTable")
 		return context
 	}
 
-	// Escape asks before the changes are lost, a second one goes back to them; without changes the window closes at once
-	function test_escapeAsksAboutTheChangedPermissions(){
+	// Cancel and Escape ask before the changes are lost, No goes back to them; without changes the window closes at once
+	function test_cancelAsksAboutTheChangedPermissions(){
 		let context = openPermissions("plain", "Plain")
 		context.apiClient.givePermissions("tenant", "plain", ["/A"])
-		verify(context.popup.isLoaded)
-		compare(context.popup.changeCount, 0)
+		verify(context.content.isLoaded)
+		compare(context.content.changeCount, 0)
 
 		context.table.checkAll()
-		compare(context.popup.changeCount, 2, "Two permissions are given")
-		verify(context.popup._tryEscape())
-		verify(context.popup.isAskingToClose, "The question is asked")
-		verify(context.popup._tryEscape())
-		verify(!context.popup.isAskingToClose, "Escape goes back to the changes")
-		wait(200)
-		verify(context.popup.opened)
-		compare(context.popup.changeCount, 2, "The changes are kept")
+		compare(context.content.changeCount, 2, "Two permissions are given")
+		context.dialog.finished(Enums.cancel)
+		compare(ModalDialogManager.count, 2, "The question is asked")
+		ModalDialogManager.topItem.finished(Enums.no)
+		tryCompare(ModalDialogManager, "count", 1, 3000)
+		compare(context.content.changeCount, 2, "The changes are kept")
 
-		context.popup._tryEscape()
-		findChild(context.page, "MemberPermissionsDiscard").clicked()
-		tryCompare(context.popup, "opened", false, 3000)
+		context.dialog.finished(Enums.cancel)
+		compare(ModalDialogManager.count, 2)
+		ModalDialogManager.topItem.finished(Enums.yes)
+		tryCompare(ModalDialogManager, "count", 0, 3000)
 		compare(context.apiClient.sent.length, 0)
 
-		context.page.showMemberOrgPermissionsPopup({"id": "plain", "name": "Plain"})
+		context.page.showMemberPermissions({"id": "plain", "name": "Plain"})
+		let dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return dialog.contentItem !== null && findChild(dialog, "MemberPermissionsTable") !== null })
+		let table = findChild(dialog, "MemberPermissionsTable")
 		context.apiClient.givePermissions("tenant", "plain", ["/A"])
-		context.table.uncheckAll()
-		compare(context.popup.changeCount, 1, "One permission is taken")
-		context.table.applySelection(["/A"])
-		context.popup.updateCounts()
-		context.popup._tryEscape()
-		tryCompare(context.popup, "opened", false, 3000, "Nothing changed, nothing asked")
+		table.uncheckAll()
+		compare(dialog.contentItem.changeCount, 1, "One permission is taken")
+		table.applySelection(["/A"])
+		dialog.contentItem.updateCounts()
+		dialog.finished(Enums.cancel)
+		tryCompare(ModalDialogManager, "count", 0, 3000, "Nothing changed, nothing asked")
 	}
 
 	// The permissions of another member never come into the window, and nothing is applied before its own are read
 	function test_onlyThePermissionsOfTheMemberAreShown(){
 		let context = openPermissions("plain", "Plain")
 		compare(context.apiClient.permissionReads, [["tenant", "plain"]])
-		context.popup.apply()
+		context.dialog.finished(Enums.apply)
 		compare(context.apiClient.sent.length, 0, "Not read, nothing to apply")
-		verify(!findChild(context.page, "MemberPermissionsApply").enabled)
+		verify(!context.dialog.buttonIsEnabled(Enums.apply))
 
 		context.apiClient.givePermissions("tenant", "admin", ["/A", "/B"])
-		verify(!context.popup.isLoaded, "The answer about another member is not shown")
+		verify(!context.content.isLoaded, "The answer about another member is not shown")
 		compare(context.table.getCheckedIds(), [])
 		compare(context.apiClient.permissionReads.length, 2, "The own ones are asked again")
 		context.apiClient.givePermissions("other", "plain", ["/A", "/B"])
-		verify(!context.popup.isLoaded, "Neither the ones of another organization")
-		verify(context.popup.isLoadFailed)
+		verify(!context.content.isLoaded, "Neither the ones of another organization")
+		verify(context.content.isLoadFailed)
 
 		// The server knows better than the row: no permission is no permission
 		context.apiClient.givePermissions("tenant", "plain", [])
-		verify(context.popup.isLoaded)
-		verify(!context.popup.isLoadFailed)
+		verify(context.content.isLoaded)
+		verify(!context.content.isLoadFailed)
 		compare(context.table.getCheckedIds(), [])
 
 		// A later answer does not replace the ticks of the user
@@ -429,16 +547,16 @@ TestCase {
 
 		// The change goes to the organization the window was opened in
 		context.page.model = {"m_id": "next", "m_ownerId": "owner", "m_creatorId": "", "m_currentUserId": "owner"}
-		context.popup.apply()
+		context.dialog.finished(Enums.apply)
 		compare(context.apiClient.sent, [{"tenantId": "tenant", "userId": "plain", "permissions": ["/A", "/B", "/C"]}])
 	}
 
 	function test_permissionsThatCannotBeReadAreNotApplied(){
 		let context = openPermissions("plain", "Plain")
 		context.apiClient.requestFailed("Access denied")
-		verify(context.popup.isLoadFailed)
-		verify(findChild(context.page, "MemberPermissionsLoadFailed").visible)
-		context.popup.apply()
+		verify(context.content.isLoadFailed)
+		verify(findChild(context.dialog, "MemberPermissionsLoadFailed").visible)
+		context.dialog.finished(Enums.apply)
 		compare(context.apiClient.sent.length, 0)
 	}
 

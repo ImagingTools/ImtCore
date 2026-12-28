@@ -16,12 +16,14 @@
 // ACF includes
 #include <iattr/TAttribute.h>
 #include <icomp/CRegistryElement.h>
+#include <icomp/TSimComponentWrap.h>
 #include <iprm/CParamsSet.h>
 
 // ImtCore includes
 #include <imtauth/CUserGroupFilter.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtdb/IDatabaseEngine.h>
+#include <imtdesk/CSupportTicketComp.h>
 #include <imtdesk/CTask.h>
 #include <GeneratedFiles/imtdeskdbTest/CTaskRepositoryTest.h>
 
@@ -68,6 +70,11 @@ public:
 
 	~CRepository()
 	{
+		CloseDatabase();
+	}
+
+	void CloseDatabase()
+	{
 		m_compositionPtr.reset();
 
 		const QStringList names = QSqlDatabase::connectionNames();
@@ -91,6 +98,51 @@ public:
 	imtbase::IObjectCollection* GetTasks() const
 	{
 		return m_compositionPtr->GetInterface<imtbase::IObjectCollection>("Tasks");
+	}
+
+	imtbase::IObjectCollection* GetTickets() const
+	{
+		return m_compositionPtr->GetInterface<imtbase::IObjectCollection>("Tickets");
+	}
+
+	/// The composition is made anew on the same database, as after a restart of the server
+	void Restart()
+	{
+		CloseDatabase();
+		m_compositionPtr.reset(new CTaskRepositoryTest(&m_settingsElement));
+	}
+
+	bool Execute(const QByteArray& query) const
+	{
+		QSqlError sqlError;
+		GetEngine()->ExecSqlQuery(query, &sqlError);
+
+		return sqlError.type() == QSqlError::NoError;
+	}
+
+	QByteArray InsertTicket(const QByteArray& reporterId, const QByteArrayList& assigneeIds) const
+	{
+		icomp::TSimSharedComponentPtr<imtdesk::CSupportTicketComp> ticket;
+		ticket->SetTitle(QStringLiteral("Ticket"));
+		ticket->SetReporterId(reporterId);
+		ticket->SetAssigneeIds(assigneeIds);
+
+		return GetTickets()->InsertNewObject("Ticket", ticket->GetTitle(), QString(), &*ticket);
+	}
+
+	QByteArrayList SelectVisibleTickets(const QByteArray& userId, const QByteArrayList& groupIds = QByteArrayList()) const
+	{
+		imtauth::CUserGroupFilter groupFilter;
+		groupFilter.SetUserId(userId);
+		groupFilter.SetGroupIds(groupIds);
+
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter("GroupFilter", &groupFilter);
+
+		QByteArrayList ticketIds = GetTickets()->GetElementIds(0, -1, &filterParams);
+		std::sort(ticketIds.begin(), ticketIds.end());
+
+		return ticketIds;
 	}
 
 	imtdb::IDatabaseEngine* GetEngine() const
@@ -129,7 +181,18 @@ public:
 		return query.value(0).toInt();
 	}
 
-	QByteArrayList SelectVisibleTasks(const QByteArray& userId) const
+	int CountVisibleTasks(const QByteArray& userId) const
+	{
+		imtauth::CUserGroupFilter groupFilter;
+		groupFilter.SetUserId(userId);
+
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter("GroupFilter", &groupFilter);
+
+		return GetTasks()->GetElementsCount(&filterParams);
+	}
+
+	QByteArrayList SelectVisibleTasks(const QByteArray& userId, int offset = 0, int count = -1) const
 	{
 		istd::TDelPtr<imtauth::CUserGroupFilter> groupFilterPtr(new imtauth::CUserGroupFilter());
 		groupFilterPtr->SetUserId(userId);
@@ -137,7 +200,7 @@ public:
 		iprm::CParamsSet filterParams;
 		filterParams.SetEditableParameter("GroupFilter", groupFilterPtr.PopPtr(), true);
 
-		QByteArrayList taskIds = GetTasks()->GetElementIds(0, -1, &filterParams);
+		QByteArrayList taskIds = GetTasks()->GetElementIds(offset, count, &filterParams);
 		std::sort(taskIds.begin(), taskIds.end());
 
 		return taskIds;
@@ -340,6 +403,39 @@ void CTaskRepositorySqliteTest::VisibilityFilterSelectsTasksOfUserTest()
 }
 
 
+void CTaskRepositorySqliteTest::PagesAndCountHoldVisibleTasksOnlyTest()
+{
+	CRepository repository;
+	QVERIFY(repository.IsValid());
+
+	const QByteArray userId = CreateId();
+	const QByteArray otherUserId = CreateId();
+
+	// The tasks of the user lie between those of another one
+	imtdesk::CTask task;
+	QByteArrayList ownIds;
+	for (int i = 0; i < 6; ++i){
+		const bool isOwn = i % 3 == 2;
+		task.SetTitle(QStringLiteral("Task %1").arg(i));
+		task.SetAssigneeId(isOwn ? userId : otherUserId);
+		const QByteArray taskId = repository.Insert(task);
+		QVERIFY(!taskId.isEmpty());
+		if (isOwn){
+			ownIds << taskId;
+		}
+	}
+	std::sort(ownIds.begin(), ownIds.end());
+
+	QCOMPARE(repository.CountVisibleTasks(userId), 2);
+	QCOMPARE(repository.CountVisibleTasks(CreateId()), 0);
+	QCOMPARE(repository.CountVisibleTasks(QByteArray()), 0);
+
+	// The first page is full although foreign tasks come first
+	QCOMPARE(repository.SelectVisibleTasks(userId, 0, 2), ownIds);
+	QVERIFY(repository.SelectVisibleTasks(userId, 2, 2).isEmpty());
+}
+
+
 void CTaskRepositorySqliteTest::UnreadableWatchersFailTheLoadTest()
 {
 	CRepository repository;
@@ -357,6 +453,67 @@ void CTaskRepositorySqliteTest::UnreadableWatchersFailTheLoadTest()
 
 	imtbase::IObjectCollection::DataPtr checkData3;
 	QVERIFY(repository.Load(taskId, checkData3) == nullptr);
+}
+
+
+void CTaskRepositorySqliteTest::TicketsOfTheReporterTheAssigneesAndTheirColleaguesTest()
+{
+	CRepository repository;
+	QVERIFY(repository.IsValid() && repository.GetTickets() != nullptr);
+
+	const QByteArray reporterId = CreateId();
+	const QByteArray assigneeId = CreateId();
+	const QByteArray colleagueId = CreateId();
+	const QByteArray groupId = CreateId();
+	QVERIFY(repository.Execute(R"(CREATE TABLE "Users" ("DocumentId" TEXT, "State" TEXT, "Document" TEXT);)"));
+	for (const QByteArray& userId : {reporterId, assigneeId}){
+		QVERIFY(repository.Execute(R"(INSERT INTO "Users" VALUES(')" + userId + R"(', 'Active', '{"Groups":[")" + groupId + R"("]}');)"));
+	}
+
+	const QByteArray reportedId = repository.InsertTicket(reporterId, {});
+	const QByteArray assignedId = repository.InsertTicket(CreateId(), {CreateId(), assigneeId});
+	const QByteArray foreignId = repository.InsertTicket(CreateId(), {CreateId()});
+	QVERIFY(!reportedId.isEmpty() && !assignedId.isEmpty() && !foreignId.isEmpty());
+
+	QCOMPARE(repository.SelectVisibleTickets(reporterId), QByteArrayList({reportedId}));
+	QCOMPARE(repository.SelectVisibleTickets(assigneeId), QByteArrayList({assignedId}));
+
+	// A colleague sees the tickets reported by and assigned to the members of its group
+	QVERIFY(repository.SelectVisibleTickets(colleagueId).isEmpty());
+	QByteArrayList colleagueTicketIds = {reportedId, assignedId};
+	std::sort(colleagueTicketIds.begin(), colleagueTicketIds.end());
+	QCOMPARE(repository.SelectVisibleTickets(colleagueId, {groupId}), colleagueTicketIds);
+	QVERIFY(repository.SelectVisibleTickets(colleagueId, {CreateId()}).isEmpty());
+
+	// Assigned to somebody else
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(repository.GetTickets()->GetObjectData(assignedId, dataPtr));
+	auto* ticketPtr = dynamic_cast<imtdesk::ISupportTicket*>(dataPtr.GetPtr());
+	QVERIFY(ticketPtr != nullptr);
+	ticketPtr->SetAssigneeIds({reporterId});
+	QVERIFY(repository.GetTickets()->SetObjectData(assignedId, *ticketPtr));
+	QVERIFY(repository.SelectVisibleTickets(assigneeId).isEmpty());
+	QCOMPARE(repository.SelectVisibleTickets(reporterId), colleagueTicketIds);
+}
+
+
+void CTaskRepositorySqliteTest::AssigneesOfOlderTicketsAreAddedTest()
+{
+	CRepository repository;
+	QVERIFY(repository.IsValid() && repository.GetTickets() != nullptr);
+
+	const QByteArray assigneeId = CreateId();
+	const QByteArray otherAssigneeId = CreateId();
+	const QByteArray ticketId = repository.InsertTicket(CreateId(), {assigneeId, otherAssigneeId});
+	QVERIFY(!ticketId.isEmpty());
+	QVERIFY(!repository.InsertTicket(CreateId(), {}).isEmpty());
+
+	// The database as it was before the table
+	QVERIFY(repository.Execute(R"(DROP TABLE "TicketAssignees";)"));
+	repository.Restart();
+	QCOMPARE(repository.GetTickets()->GetElementIds().size(), 2);
+	QCOMPARE(repository.SelectVisibleTickets(assigneeId), QByteArrayList({ticketId}));
+	QCOMPARE(repository.SelectVisibleTickets(otherAssigneeId), QByteArrayList({ticketId}));
 }
 
 

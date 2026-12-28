@@ -958,10 +958,11 @@ void CAuthenticationManagerComp::OnComponentCreated()
 		}
 	}
 
-	// A change of the users, roles or groups the authorization server computes with: the kept answers are not used any more
+	// A change of the users, roles, groups or organizations the authorization server computes with: the kept answers are not used any more
 	if (m_sessionAuthorizationProviderCompPtr.IsValid()){
-		for (imtbase::IObjectCollection* collectionPtr : {m_userCollectionCompPtr.GetPtr(), m_roleCollectionCompPtr.GetPtr(), m_userGroupCollectionCompPtr.GetPtr()}){
-			imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(collectionPtr);
+		for (istd::IChangeable* objectPtr : std::initializer_list<istd::IChangeable*>{m_userCollectionCompPtr.GetPtr(), m_roleCollectionCompPtr.GetPtr(),
+					m_userGroupCollectionCompPtr.GetPtr(), m_tenantManagerCompPtr.GetPtr()}){
+			imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(objectPtr);
 			if (modelPtr != nullptr && !IsModelAttached(modelPtr)){
 				modelPtr->AttachObserver(this);
 			}

@@ -301,6 +301,30 @@ TestCase {
 		compare(service.calls, [["save", "doc"]])
 	}
 
+	// Refused in a closed session and not sent again: the page must not wait for the answer
+	function test_requestOfALostSessionFails_data(){
+		return [
+			{tag: "open", request: "openDocumentRequest", signalName: "openDocumentFailed"},
+			{tag: "create", request: "createDocumentRequest", signalName: "createDocumentFailed"},
+			{tag: "save", request: "saveDocumentRequest", signalName: "saveDocumentFailed"},
+			{tag: "undo", request: "doUndoRequest", signalName: "undoFailed"},
+			{tag: "redo", request: "doRedoRequest", signalName: "redoFailed"}
+		]
+	}
+
+	function test_requestOfALostSessionFails(data){
+		let service = openDocument(true)
+		let failedSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": data.signalName})
+		let finishedSpy = createTemporaryObject(spyComp, testCase, {"target": service[data.request], "signalName": "finished"})
+
+		service[data.request].onAuthorizationLost()
+
+		compare(failedSpy.count, 1)
+		verify(failedSpy.signalArguments[0][1] !== "", "The user is told")
+		compare(finishedSpy.count, 1)
+		compare(finishedSpy.signalArguments[0][0], -1)
+	}
+
 	function test_closeWithoutSaving(){
 		let service = openDocument(false)
 

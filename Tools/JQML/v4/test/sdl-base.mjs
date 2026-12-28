@@ -225,6 +225,51 @@ async function scenario() {
 		root.other.fromObject(reply(1));
 		return count;
 	});
+	step('special characters in toJson', () => {
+		view.fromObject(reply(1));
+		view.m_table.m_type = 'a\nb\r\n\tc "d" \\e';
+		return [view.m_table.toJson(), JSON.parse(view.m_table.toJson()).type === view.m_table.m_type, view.m_table.copyMe().m_type === view.m_table.m_type];
+	});
+	step('equality of arrays and of nothing', () => {
+		view.fromObject(reply(2));
+		const copy = view.copyMe();
+		const equal = [view.isEqualWithModel(copy), rowsOf().isEqualWithModel(copy.m_table.m_conditions.get(0).item.m_rows)];
+		copy.m_table.m_conditions.get(0).item.m_rows.get(1).item.m_index = [7];
+		return [equal, view.isEqualWithModel(copy), view.isEqualWithModel(null), rowsOf().isEqualWithModel(null)];
+	});
+	step('filling inside a transaction', () => {
+		view.fromObject(reply(1));
+		flush();
+		view.beginChanges();
+		view.fromObject(reply(2));
+		const open = view._internal.isTransaction;
+		const before = flush();
+		view.endChanges();
+		return [open, before, flush(), view._internal.isTransaction];
+	});
+	step('other rows of a kept list', () => {
+		view.fromObject(reply(2));
+		const conditions = view.m_table.m_conditions;
+		flush();
+		view.fromObject(reply(2));
+		const same = flush();
+		view.fromObject(reply(3));
+		return [same, flush(), conditions === view.m_table.m_conditions];
+	});
+	step('null of a number', () => {
+		const spectrum = view.m_measurements.m_colorSpecification.m_spectrumInfo;
+		return [spectrum.fromObject({ start: null, end: 1, step: 2 }), spectrum.toJson(), spectrum._internal.isTransaction];
+	});
+	step('replaced rows leave their owner', () => {
+		view.fromObject(reply(20));
+		const condition = view.m_table.m_conditions.get(0).item;
+		const count = condition.$children.length;
+		const own = condition.createElement('m_rows').createObject(null);
+		condition.m_rows.addElement(own);
+		for (let i = 0; i < 3; i++) condition.fromObject({ id: 'M0', rows: Array.from({ length: 20 }, (_, k) => ({ __typename: 'TableViewRow', id: `${i}-${k}` })) });
+		for (let i = 4; i < 8; i++) scene.drawFrame(i * 0.016);
+		return [condition.$children.length === count, condition.m_rows.count, condition.m_rows.getData('m_id', 19), own.$destroyed !== true];
+	});
 	step('errors', () => engine.errors.length);
 	return log;
 }

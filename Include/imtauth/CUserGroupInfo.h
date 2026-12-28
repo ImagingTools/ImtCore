@@ -28,6 +28,12 @@ public:
 	UserIds GetOwnUsers() const;
 
 	/**
+		The direct users of any group. GetUsers() also returns the users of the parent groups: they are no members of this
+		group, so they must neither be shown nor stored as its users.
+	*/
+	static UserIds GetOwnUsers(const IUserGroupInfo& groupInfo);
+
+	/**
 		Lock serializing the read-modify-write updates of stored user groups,
 		e.g. between the LDAP group synchronization and the GraphQL group mutations.
 	*/

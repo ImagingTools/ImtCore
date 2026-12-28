@@ -1004,6 +1004,7 @@ QtObject {
 
 	property FilterableSelectGqlDataProvider roleListDataProvider: FilterableSelectGqlDataProvider {
 		collectionId: "Roles"
+		sortByField: "Name"
 		followsCollectionChanges: true
 		pageSize: 50
 	}
@@ -1026,6 +1027,7 @@ QtObject {
 
 	property FilterableSelectGqlDataProvider groupListDataProvider: FilterableSelectGqlDataProvider {
 		collectionId: "Groups"
+		sortByField: "Name"
 		followsCollectionChanges: true
 		pageSize: 50
 	}

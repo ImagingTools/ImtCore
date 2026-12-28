@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
@@ -20,8 +20,12 @@ ViewBase {
 	property string roleNavigationPath: ""
 	// Part of the product this view works in; scopes its permission checks.
 	property string permissionPath: "";
-	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
+	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName, requirements}]}].
 	property var permissionGroups: []
+
+	onPermissionGroupsChanged: {
+		container.updateBadges()
+	}
 
 	function updateGui(){
 		var generalPageInstance = multiPageView.getPageByIndex(0)
@@ -97,7 +101,7 @@ ViewBase {
 		multiPageView.setPageBadge("ParentGroups", String(container.groupData.m_parentGroups ? container.groupData.m_parentGroups.count : 0))
 		multiPageView.setPageBadge("Users", String(container.groupData.m_users ? container.groupData.m_users.count : 0))
 		multiPageView.setPageBadge("Roles", String(container.groupData.m_roles ? container.groupData.m_roles.count : 0))
-		multiPageView.setPageBadge("Permissions", String(container.groupData.m_permissions ? container.groupData.m_permissions.count : 0))
+		multiPageView.setPageBadge("Permissions", String(PermissionRequirements.count(container.groupData.m_permissions, container.permissionGroups)))
 	}
 
 	function getHeaders(){
@@ -112,6 +116,10 @@ ViewBase {
 
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
+	}
+
+	onAccessUpdated: {
+		multiPageView.updateHistoryPage()
 	}
 
 	MultiPageView {
@@ -132,11 +140,14 @@ ViewBase {
 			multiPageView.addPage("Users", qsTr("Members"), usersPageComp, "Icons/MultipleUser")
 			multiPageView.addPage("Roles", qsTr("Group Roles"), rolesPageComp, "Icons/Role")
 			multiPageView.addPage("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
-			if (PermissionsController.checkPermission("/Administration/Groups/Revisions/View")){
-				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
-			}
+			multiPageView.updateHistoryPage()
 			multiPageView.currentIndex = 0
 			container.updateBadges()
+		}
+
+		function updateHistoryPage() {
+			multiPageView.setPageAvailable(PermissionsController.checkPermission("/Administration/Groups/Revisions/View"),
+				"History", qsTr("History"), historyPageComp, "Icons/History")
 		}
 
 		Component.onCompleted: {
@@ -173,6 +184,7 @@ ViewBase {
 
 			function revealValidationErrors(){
 				nameInput.revealError();
+				nameInput.forceActiveFocus();
 			}
 
 			NotBlankValidator {
@@ -216,9 +228,11 @@ ViewBase {
 					id: bodyColumn;
 					
 					anchors.horizontalCenter: parent.horizontalCenter;
+					// Centered as on the other pages, which have no scrollbar beside the content
+					anchors.horizontalCenterOffset: Math.min(scrollbar.width, parent.width - bodyColumn.width) / 2;
 					width: Math.min(parent.width, Style.contentWidthMax);
 					
-					spacing: Style.spacingXL;
+					spacing: Style.marginXL;
 					
 					GroupHeaderView {
 						width: parent.width;
@@ -232,6 +246,7 @@ ViewBase {
 						
 						width: parent.width;
 						
+
 						TextInputElementView {
 							id: nameInput;
 

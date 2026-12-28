@@ -73,6 +73,12 @@ QtObject{
 
 		let focusedIndex = selectionManager.focusedIndex;
 		if (focusedIndex === -1){
+			if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && table.elementsCount > 0){
+				selectionManager.singleSelect(0);
+				event.accepted = true;
+				return;
+			}
+
 			focusedIndex = 0;
 		}
 
