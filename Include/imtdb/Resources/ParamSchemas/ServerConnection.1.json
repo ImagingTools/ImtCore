@@ -1,0 +1,25 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Connection to a server",
+	"type": "object",
+	"properties": {
+		"host": {"type": "string"},
+		"isSecure": {"type": "boolean"},
+		"isWebSocketSameOrigin": {"type": "boolean", "description": "The WebSocket connection uses the port of HTTP"},
+		"protocols": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"protocol": {"enum": ["Http", "WebSocket", "File", "Grpc"]},
+					"port": {"type": "integer", "minimum": -1, "maximum": 65535, "description": "-1: not set"},
+					"path": {"type": "string"}
+				},
+				"required": ["protocol", "port", "path"],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": ["host", "isSecure", "isWebSocketSameOrigin", "protocols"],
+	"additionalProperties": false
+}

@@ -131,5 +131,10 @@ I_EXPORT_COMPONENT(
 			"Journal of the document actions of the tenants, for rolling back confirmed changes of documents with revisions",
 			"Document Action Journal Rollback Revision");
 
+I_EXPORT_COMPONENT(
+			ParamsSetDatabasePersistence,
+			"Keeps parameter sets in a SQLite database, every parameter in a row with the version of its JSON schema",
+			"Settings Parameter Persistence SQLite JSON Schema Version");
+
 
 } // namespace ImtDatabasePck

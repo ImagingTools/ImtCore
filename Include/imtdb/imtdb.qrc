@@ -14,5 +14,20 @@
         <file alias="SetRevision.sql">Resources/SQL/SQLite/SetRevision.sql</file>
         <file alias="CreateCollectionTable.sql">Resources/SQL/SQLite/CreateCollectionTable.sql</file>
         <file alias="CreateDocumentActionTables.sql">Resources/SQL/SQLite/CreateDocumentActionTables.sql</file>
+        <file alias="CreateParameterTables.sql">Resources/SQL/SQLite/CreateParameterTables.sql</file>
+    </qresource>
+    <qresource prefix="/ParamSchemas">
+        <file alias="DatabaseAccess.1.json">Resources/ParamSchemas/DatabaseAccess.1.json</file>
+        <file alias="Enableable.1.json">Resources/ParamSchemas/Enableable.1.json</file>
+        <file alias="FileName.1.json">Resources/ParamSchemas/FileName.1.json</file>
+        <file alias="Id.1.json">Resources/ParamSchemas/Id.1.json</file>
+        <file alias="Name.1.json">Resources/ParamSchemas/Name.1.json</file>
+        <file alias="Number.1.json">Resources/ParamSchemas/Number.1.json</file>
+        <file alias="Schedule.1.json">Resources/ParamSchemas/Schedule.1.json</file>
+        <file alias="Selection.1.json">Resources/ParamSchemas/Selection.1.json</file>
+        <file alias="ServerConnection.1.json">Resources/ParamSchemas/ServerConnection.1.json</file>
+        <file alias="Text.1.json">Resources/ParamSchemas/Text.1.json</file>
+        <file alias="TracingLevel.1.json">Resources/ParamSchemas/TracingLevel.1.json</file>
+        <file alias="Url.1.json">Resources/ParamSchemas/Url.1.json</file>
     </qresource>
 </RCC>

@@ -83,11 +83,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_tests(LABEL unit TARGETS imtcacheTest)
 		endif()
 
-		# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
-		# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
+		# The compositions of the test are compiled by ARXC from Include/imtdb/Test/Partitura,
+		# so the packages of the compositions must be built before. ImtDatabasePck is not created on Android.
 		if(NOT ANDROID)
 			add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
-			add_dependencies(imtdbTest imtdb imttagdb imtcol ImtDatabasePck)
+			add_dependencies(imtdbTest imtdb imttagdb imtcol ImtDatabasePck ImtCryptPck)
 			imt_chain_windeploy_target(imtdbTest)
 			add_tests(LABEL unit TARGETS imtdbTest)
 

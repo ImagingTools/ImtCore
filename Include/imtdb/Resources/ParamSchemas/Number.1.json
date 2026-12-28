@@ -1,0 +1,11 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Numeric parameter",
+	"description": "The limits of the values are constraints of the parameter, not of its type.",
+	"type": "object",
+	"properties": {
+		"values": {"type": "array", "items": {"type": "number"}}
+	},
+	"required": ["values"],
+	"additionalProperties": false
+}

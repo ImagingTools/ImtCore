@@ -1,0 +1,10 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Text parameter",
+	"type": "object",
+	"properties": {
+		"text": {"type": "string"}
+	},
+	"required": ["text"],
+	"additionalProperties": false
+}

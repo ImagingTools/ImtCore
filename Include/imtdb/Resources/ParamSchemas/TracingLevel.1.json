@@ -1,0 +1,10 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Level of the verbose log messages",
+	"type": "object",
+	"properties": {
+		"level": {"type": "integer", "minimum": -1, "description": "-1: off, 0 and more: messages up to this level"}
+	},
+	"required": ["level"],
+	"additionalProperties": false
+}

@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Access to a database",
+	"description": "The password is not a part of the value: it belongs to the secret store.",
+	"type": "object",
+	"properties": {
+		"host": {"type": "string"},
+		"port": {"type": "integer", "minimum": 0, "maximum": 65535},
+		"databaseName": {"type": "string"},
+		"databasePath": {"type": "string"},
+		"userName": {"type": "string"},
+		"isSslRequired": {"type": "boolean"}
+	},
+	"required": ["host", "port", "databaseName", "databasePath", "userName", "isSslRequired"],
+	"additionalProperties": false
+}

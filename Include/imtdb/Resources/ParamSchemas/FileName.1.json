@@ -1,0 +1,11 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Path of a file or directory",
+	"description": "The path of a parameter with a base directory is relative to it.",
+	"type": "object",
+	"properties": {
+		"path": {"type": "string"}
+	},
+	"required": ["path"],
+	"additionalProperties": false
+}
