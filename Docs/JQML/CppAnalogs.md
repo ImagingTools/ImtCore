@@ -29,6 +29,7 @@
 |---|---|---|
 | `TreeItemModel` (`imtbase::CTreeItemModel`) | `TreeItemModel` | Модель из строк «ключ → значение». Значение: обычное или вложенная модель. Читается из JSON, отдаёт JSON. |
 | `GqlModel` (`imtqml::CGqlModel`) | `GqlModel` (наследует `TreeItemModel`) | Заполняет себя ответом GraphQL-запроса через `XMLHttpRequest`. `state`: `Loading`, `Processing`, `Ready`, `Unauthorized`, `Forbidden`, `Error`. Токен и id продукта хранятся на конструкторе `XMLHttpRequest`. |
+| `GqlRequest` (`imtqml::CGqlRequest`) | `GqlRequest` | База `GqlSdlRequestSender` и других отправителей `imtguigql`: отправляет запрос через `XMLHttpRequest`, хранит текст ответа в `json`. `state`: `Loading`, `Ready`, `Unauthorized`, `Forbidden`, `Error`; `replyRequestId`: `X-Request-ID` запроса, на который пришёл ответ. |
 | `WebSocket` (`imtqml::CQmlWebSocket`) | `WebSocketItem` | Поверх `WebSocket` браузера: `url`, `active`, `status`, `sendTextMessage`, `sendBinaryMessage`, сигналы сообщений. |
 | `RemoteFileController` (`imtqml::CRemoteFileController`) | `RemoteFileController` | `sendFile`, `getFile`, `deleteFile`, свойства `state`, `json`, `prefix`, сигналы как у C++-типа. Адрес файла: `../../<prefix>/<имя>`. Скачивание открывает адрес в новой вкладке (`window.open`), браузер сам сохраняет файл. Пока `prefix` пуст, используется `files`. |
 | SDL-объекты (`qmlRegisterType<C...Object>` в сгенерированном коде) | `createSdlObject` | Заглушка с полями `m_...` и методами `hasX`, `emplaceX`, `removeX`, `clearX`, `copyFrom`. |
@@ -68,7 +69,6 @@
 
 | C++-тип | Где используется | Что в вебе |
 |---|---|---|
-| `GqlRequest` (`imtqml::CGqlRequest`) | `imtguigql/GqlSdlRequestSender.qml` и ещё 3 файла `imtguigql` | Запросы строит JavaScript-библиотека `Gql.GqlRequest(...)` (`imtguigql/qmldir`: `Gql 1.0 ../web/GraphQLRequest.js`). |
 | `FileIO` (`imtqml::FileIO`) | `FileExportDialog`, `FileImportDialog`, `CollectionViewCommandsDelegateBase`, `TicketEditor` | Нет файловой системы. Диалоги экспорта и импорта имеют ветки для `web`. |
 | `Process` (`imtqml::CQmlProcess`) | `DatabaseBackupController`, `DatabaseAccessSettingsEditor` | Нет. Запуск процессов в браузере невозможен. |
 | `DataModelController` (`imtqml::CDataModelController`) | `GqlBasedDataModelController.qml` | Нет аналога. |
