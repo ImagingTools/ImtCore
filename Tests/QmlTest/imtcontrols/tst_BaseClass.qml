@@ -130,6 +130,29 @@ TestCase {
 		verify(!groupFilter.isEqualWithModel(copy))
 	}
 
+	// A nested object or list on one side only threw
+	function test_unequalToNothing(){
+		verify(!groupFilter.isEqualWithModel(null))
+		verify(!groupFilter.m_fieldFilters.isEqualWithModel(null))
+
+		let copy = groupFilter.copyMe()
+		copy.m_groupFilters = null
+		verify(!groupFilter.isEqualWithModel(copy))
+		verify(!copy.isEqualWithModel(groupFilter))
+	}
+
+	// The rows have lists of their own, one side without
+	function test_fillingRowsThatLoseAList(){
+		verify(groupFilter.fromJSON('{"groupFilters":[{"fieldFilters":[],"groupFilters":[],"logicalOperation":"Or"}],"logicalOperation":"And"}'))
+		testCase.changes = 0
+		verify(groupFilter.fromJSON('{"groupFilters":[{"logicalOperation":"Or"}],"logicalOperation":"And"}'))
+		compare(testCase.changes, 1)
+		verify(groupFilter.fromJSON('{"groupFilters":[null],"logicalOperation":"And"}'))
+		compare(testCase.changes, 2)
+		verify(groupFilter.fromJSON('{"groupFilters":[{"logicalOperation":"Or"}],"logicalOperation":"And"}'))
+		compare(testCase.changes, 3)
+	}
+
 	// A union property: the object of the other type replaces the old one
 	function test_objectOfAnotherType(){
 		verify(unionObject.fromObject({"value": {"__typename": "First", "a": "1"}}))
@@ -194,6 +217,56 @@ TestCase {
 
 		verify(groupFilter.fromJSON(testCase.filterJson))
 		compare(testCase.changes, 3)
+	}
+
+	property int destroyedRows: 0
+
+	function watchRows(){
+		let list = groupFilter.m_fieldFilters
+		for (let i = 0; i < list.count; i++){
+			list.get(i).item.Component.destruction.connect(function(){ testCase.destroyedRows++ })
+		}
+	}
+
+	// The rows are children of the filled object, not of its list: replaced ones stayed as long as the object
+	function test_replacedRowsAreDestroyed(){
+		testCase.destroyedRows = 0
+		testCase.watchRows()
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		tryCompare(testCase, "destroyedRows", 2)
+		compare(groupFilter.m_fieldFilters.get(1).item.m_fieldId, "type")
+
+		testCase.watchRows()
+		verify(groupFilter.fromJSON('{"logicalOperation":"And"}'))
+		tryCompare(testCase, "destroyedRows", 4)
+
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		testCase.watchRows()
+		groupFilter.removeFieldFilters()
+		tryCompare(testCase, "destroyedRows", 6)
+
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		testCase.watchRows()
+		verify(groupFilter.fromJSON('{"fieldFilters":null,"logicalOperation":"And"}'))
+		tryCompare(testCase, "destroyedRows", 8)
+	}
+
+	// A row of the application and a row that went to another list are not the filled object's to destroy
+	function test_foreignRowsStay(){
+		let own = groupFilter.createFieldFiltersArrayElement("FieldFilter")
+		own.m_fieldId = "own"
+		groupFilter.m_fieldFilters.addElement(own)
+
+		verify(otherFilter.fromJSON(testCase.filterJson))
+		let moved = groupFilter.m_fieldFilters.get(0).item
+		otherFilter.m_fieldFilters.addElement(moved)
+
+		verify(groupFilter.fromJSON(testCase.filterJson))
+		wait(20)
+
+		compare(own.m_fieldId, "own")
+		compare(otherFilter.m_fieldFilters.get(2).item.m_fieldId, "name")
+		compare(groupFilter.m_fieldFilters.count, 2)
 	}
 
 	function test_changeOfANestedObject(){

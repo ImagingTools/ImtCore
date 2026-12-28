@@ -13,6 +13,7 @@ QtObject {
 		property int countChanges: 0 // the number of changes during the transaction
 		property var changeList: []
 		property var removed: [] // removed keys of the root
+		property bool isCreatedByOwner: false // made by fromObject() of its owner, which has to destroy it
 		signal internalModelChanged(string name, var sender); // internal modelChanged
 
 		onInternalModelChanged: {
@@ -108,10 +109,12 @@ QtObject {
 		if (selfKeys.includes(key)) {
 			let currentVal = this[key]
 			if (currentVal !== null && typeof currentVal === "object") {
+				let rows = getRows(currentVal)
 				if (currentVal.destroy){
 					currentVal.destroy()
 				}
 				this[key] = null
+				destroyCreatedObjects(rows)
 			}
 		}
 	
@@ -144,7 +147,7 @@ QtObject {
 	}
 
 	function isEqualWithModel(model){
-		if (typeof this != typeof model){
+		if (!model || typeof this != typeof model){
 			return false;
 		}
 
@@ -158,38 +161,34 @@ QtObject {
 		for(let i = 0; i < selfKeys.length; i++){
 			let key = selfKeys[i];
 
-			if (!sourceKeys.includes(key)){
+			if (sourceKeys[i] !== key && !sourceKeys.includes(key)){
 				return false;
 			}
 
-			if(typeof this[key] !== typeof model[key]){
+			let value = this[key]
+			let sourceValue = model[key]
+
+			if (value === sourceValue){
+				continue
+			}
+
+			if (!value || !sourceValue || typeof value !== 'object' || typeof sourceValue !== 'object'){
 				return false;
 			}
 
-			if(typeof this[key] === 'object'){
-				if (this[key] && this[key].isEqualWithModel){
-					let ok = this[key].isEqualWithModel(model[key]);
-					if (!ok){
-						return false;
-					}
+			if (value.isEqualWithModel){
+				if (!value.isEqualWithModel(sourceValue)){
+					return false;
 				}
-				else if (Array.isArray(this[key]) && Array.isArray(model[key])){
-					// The arrays hold scalars, each object has its own array
-					if (JSON.stringify(this[key]) !== JSON.stringify(model[key])){
-						return false;
-					}
-				}
-				else{
-					let ok = (this[key] === model[key]);
-					if (!ok){
-						return false;
-					}
+			}
+			else if (Array.isArray(value) && Array.isArray(sourceValue)){
+				// The arrays hold scalars, each object has its own array
+				if (JSON.stringify(value) !== JSON.stringify(sourceValue)){
+					return false;
 				}
 			}
 			else{
-				if (this[key] !== model[key]){
-					return false;
-				}
+				return false;
 			}
 		}
 
@@ -443,6 +442,49 @@ QtObject {
 		.replace(/\f/g, "\\f");
 	}
 
+	// The objects of a list, nothing for another value
+	function getRows(value){
+		let rows = []
+		if (value && value.getItemsCount){
+			for (let i = 0; i < value.count; i++){
+				rows.push(value.get(i).item)
+			}
+		}
+
+		return rows
+	}
+
+	// The objects fromObject() made are children of this object: replaced ones would stay as long as it lives.
+	// An object that was put into another list has another owner and stays
+	function destroyCreatedObjects(objects){
+		for (let object of objects){
+			if (object && object._internal && object._internal.isCreatedByOwner && object.owner === this){
+				object.destroy()
+			}
+		}
+	}
+
+	// Stops at the first difference
+	function hasOtherRows(model, rows){
+		if (model.count !== rows.length){
+			return true
+		}
+
+		for (let i = 0; i < rows.length; i++){
+			let row = model.get(i).item
+			if (!row || !rows[i]){
+				if (row || rows[i]){
+					return true
+				}
+			}
+			else if (!rows[i].isEqualWithModel(row)){
+				return true
+			}
+		}
+
+		return false
+	}
+
 	// Nobody knows a new object yet: the changes that fill it are not collected
 	function fillNewObject(object, sourceObject){
 		object.enableNotifications = false
@@ -479,6 +521,7 @@ QtObject {
 			let currentType = typeof currentVal
 	
 			if(currentVal !== null && currentType === "object"){
+				destroyCreatedObjects(getRows(currentVal))
 				if (currentVal.clear){
 					currentVal.clear()
 				}
@@ -493,22 +536,22 @@ QtObject {
 			let _key = "m_" + key[0].toLowerCase() + key.slice(1, key.length)
 	
 			if(sourceObject[key] === null){
+				let currentVal = this[_key]
 				// An int property takes no null, the other scalar types make their default of it
-				this[_key] = typeof this[_key] === "number" ? 0 : null
+				this[_key] = typeof currentVal === "number" ? 0 : null
+				if (currentVal && typeof currentVal === "object"){
+					destroyCreatedObjects(getRows(currentVal))
+					destroyCreatedObjects([currentVal])
+				}
 			}
 			else if(typeof sourceObject[key] === "object"){
 				if(Array.isArray(sourceObject[key])){
 					let component = this.createComponent(_key)
 					let model = this[_key]
 					let isNewModel = false
-					let previousCount = 0
-					let previousJson = ''
+					let previousRows = getRows(model)
 	
 					if(model){
-						if (component && this.enableNotifications && model.count > 0){
-							previousCount = model.count
-							previousJson = model.toJson()
-						}
 						if(model.clear){
 							model.clear()
 						}
@@ -537,6 +580,7 @@ QtObject {
 								if (isNewModel){
 									model.destroy()
 								}
+								destroyCreatedObjects(previousRows)
 								if (isOwnTransaction){
 									endChanges()
 								}
@@ -544,6 +588,7 @@ QtObject {
 							}
 							model.append({ item: obj })
 							obj.owner = this
+							obj._internal.isCreatedByOwner = true
 							obj.connectProperties()
 						}
 
@@ -551,10 +596,11 @@ QtObject {
 							this[_key] = model
 							model.owner = this
 						}
-						else if (this.enableNotifications && (model.count !== previousCount || previousCount > 0 && model.toJson() !== previousJson)){
+						else if (this.enableNotifications && hasOtherRows(model, previousRows)){
 							// The property keeps its list, so nothing else tells that the content is another one
 							this._internal.internalModelChanged(_key, this)
 						}
+						destroyCreatedObjects(previousRows)
 					}
 					else{
 						this[_key] = sourceObject[key]
@@ -596,8 +642,9 @@ QtObject {
 						this[_key] = obj
 						obj.owner = this
 						obj.connectProperties()
-						if (isNewObj && currentObj && currentObj.destroy){
-							currentObj.destroy()
+						if (isNewObj){
+							obj._internal.isCreatedByOwner = true
+							destroyCreatedObjects([currentObj])
 						}
 					}
 				}

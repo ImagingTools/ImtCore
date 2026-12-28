@@ -188,7 +188,7 @@ ListModel {
 	}
 
 	function isEqualWithModel(model){
-		if (typeof this != typeof model){
+		if (!model || typeof this != typeof model){
 			return false;
 		}
 

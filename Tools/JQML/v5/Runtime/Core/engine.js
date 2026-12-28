@@ -19,6 +19,7 @@ const BLOCKED = 2
 const COMPLETED = 4
 const DELETING = 8         // in a tree being destroyed (QQmlData::isQueuedForDeletion): no bindings, no guard notifications
 const DELETE_LATER = 16    // its delete is posted (QObjectPrivate::deleteLaterCalled)
+const LEFT_PARENT = 32     // no longer in the children of its $parent (leaveTogether)
 
 // binding flags
 const EVALUATING = 1
@@ -731,9 +732,30 @@ function dispatchPostedEvents(){
     if(!stopped && postedEvents.length) batch(sendPostedEvents)
 }
 
+// Many objects deleted in one pass, as the rows of a list, are mostly the children of one parent. One by one each of them is
+// searched for and moves the rest of the array: they leave it together
+const LEAVE_TOGETHER = 64
+
+function leaveTogether(events){
+    if(events.length < LEAVE_TOGETHER) return
+    let counts = new Map()
+    for(let { obj } of events){
+        if(obj && !obj.$isItem && obj.$parent && !(obj.$f & DESTROYED)) counts.set(obj.$parent, (counts.get(obj.$parent) || 0) + 1)
+    }
+    for(let [parent, count] of counts){
+        if(count < LEAVE_TOGETHER || !parent.$children) continue
+        parent.$children = parent.$children.filter((child) => {
+            if(child.$isItem || !(child.$f & DELETE_LATER)) return true
+            child.$f |= LEFT_PARENT
+            return false
+        })
+    }
+}
+
 function sendPostedEvents(){
     let events = postedEvents
     postedEvents = []
+    leaveTogether(events)
     // Qt.quit() in an event ends the event loop after this pass: the other events of the pass still come
     for(let event of events){
         if(event.fn){
@@ -1251,7 +1273,7 @@ function inspect(root){
 module.exports = {
     PENDING,
     PRIORITY_GEOMETRY, PRIORITY_CROSS, PRIORITY_HANDLER, PRIORITY_NORMAL,
-    DESTROYED, BLOCKED, COMPLETED, DELETING, SETTER,
+    DESTROYED, LEFT_PARENT, BLOCKED, COMPLETED, DELETING, SETTER,
     clearScope, scopeCleared, nextScope, parentScope, make, inContext, buildIn,
     Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
