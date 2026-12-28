@@ -19,6 +19,8 @@ ViewBase {
 	property bool canResetFilters: true;
 	property bool headerRightClickEnabled: true;
 	property alias isMultiCheckable: tableInternal.isMultiCheckable;
+	//! The user can pick cells and columns and copy them, for example into a spreadsheet; off by default.
+	property alias cellSelectionEnabled: tableInternal.cellSelectionEnabled;
 	
 	property alias filterMenu: filterMenu_;
 	property alias loading: loading_;
@@ -396,7 +398,10 @@ ViewBase {
 			}
 			
 			onHeaderRightMouseClicked: {
-				if(collectionViewBaseContainer.headerRightClickEnabled){
+				if (collectionViewBaseContainer.cellSelectionEnabled){
+					collectionViewBaseContainer.openHeaderMenu(headerId, mouseX, mouseY);
+				}
+				else if (collectionViewBaseContainer.headerRightClickEnabled){
 					ModalDialogManager.openDialog(tableHeaderParamComp, {});
 				}
 			}
@@ -665,6 +670,77 @@ ViewBase {
 		}
 	}
 	
+	// Wide enough for the translated names of the copy commands
+	readonly property int copyMenuWidth: Style.sizeHintXXS + Style.sizeHintBXS / 2;
+
+	// The commands that copy the picked cells or the selected rows, for a context menu
+	function addCopyCommands(menuModel){
+		collectionViewBaseContainer.addMenuCommand(menuModel, "CopyCells", qsTr("Copy"), "Icons/Copy");
+		collectionViewBaseContainer.addMenuCommand(menuModel, "CopyCellsWithHeaders", qsTr("Copy with headers"), "Icons/Copy");
+	}
+
+	function addMenuCommand(menuModel, commandId, name, icon){
+		let index = menuModel.insertNewItem();
+
+		menuModel.setData("id", commandId, index);
+		menuModel.setData("name", name, index);
+		menuModel.setData("icon", icon, index);
+	}
+
+	// False when the command is not one of addCopyCommands()
+	function handleCopyCommand(commandId){
+		if (commandId !== "CopyCells" && commandId !== "CopyCellsWithHeaders"){
+			return false;
+		}
+
+		tableInternal.copyCells(commandId === "CopyCellsWithHeaders");
+
+		return true;
+	}
+
+	function openHeaderMenu(headerId, x, y){
+		headerMenuModel.clear();
+		collectionViewBaseContainer.addMenuCommand(headerMenuModel, "SelectColumn", qsTr("Select column"), "Icons/Table");
+		collectionViewBaseContainer.addCopyCommands(headerMenuModel);
+		if (collectionViewBaseContainer.headerRightClickEnabled){
+			collectionViewBaseContainer.addMenuCommand(headerMenuModel, "ColumnSettings", qsTr("Column settings"), "Icons/Settings");
+		}
+
+		ModalDialogManager.openDialog(headerMenuComp, {"x": x, "y": y, "model": headerMenuModel, "headerId": headerId, "itemWidth": collectionViewBaseContainer.copyMenuWidth});
+	}
+
+	TreeItemModel {
+		id: headerMenuModel;
+	}
+
+	Component {
+		id: headerMenuComp;
+
+		PopupMenuDialog {
+			id: headerMenu;
+
+			property string headerId: "";
+
+			onFinished: {
+				if (commandId === ""){
+					return;
+				}
+
+				if (commandId === "ColumnSettings"){
+					ModalDialogManager.openDialog(tableHeaderParamComp, {});
+					return;
+				}
+
+				// The menu belongs to the column it was opened on, unless that one is picked with others
+				if (!tableInternal.cellSelectionManager.isColumnSelected(headerMenu.headerId)){
+					tableInternal.cellSelectionManager.selectColumn(headerMenu.headerId);
+				}
+				tableInternal.elementsList.forceActiveFocus();
+				collectionViewBaseContainer.handleCopyCommand(commandId);
+			}
+		}
+	}
+
 	Component {
 		id: tableHeaderParamComp;
 		

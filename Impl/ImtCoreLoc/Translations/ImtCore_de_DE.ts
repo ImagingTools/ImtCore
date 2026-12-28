@@ -10020,6 +10020,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>CollectionViewBase</name>
     <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Mit Überschriften kopieren</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Spalte auswählen</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Spalteneinstellungen</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+422"/>
         <source>Nothing matches the filters</source>
         <translation>Keine Treffer für die Filter</translation>

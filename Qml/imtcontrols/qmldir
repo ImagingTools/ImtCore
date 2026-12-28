@@ -35,6 +35,7 @@ MovingItem 1.0 ./Actions/MovingItem.qml
 ResizeItem 1.0 ./Actions/ResizeItem.qml
 ControlArea 1.0 ./Actions/ControlArea.qml
 TableSelectionManager 1.0 ./Actions/TableSelectionManager.qml
+TableCellSelectionManager 1.0 ./Actions/TableCellSelectionManager.qml
 LocalizationEvent 1.0 ./Actions/LocalizationEvent.qml
 IdSelectionManager 1.0 ./Actions/IdSelectionManager.qml
 IndexSelectionManager 1.0 ./Actions/IndexSelectionManager.qml
@@ -148,6 +149,7 @@ TableRowDelegate 1.0 ./Views/TableRowDelegate.qml
 SimpleTableDelegate 1.0 ./Views/SimpleTableDelegate.qml
 TableRowViewer 1.0 ./Views/TableRowViewer.qml
 TableCellText 1.0 ./Views/TableCellText.qml
+TableCellSelectionFrame 1.0 ./Views/TableCellSelectionFrame.qml
 Arrowhead 1.0 ./Views/Arrowhead.qml
 TextLinkCellDelegate 1.0 ./Views/TextLinkCellDelegate.qml
 StackViewHeader 1.0 ./Views/StackViewHeader.qml

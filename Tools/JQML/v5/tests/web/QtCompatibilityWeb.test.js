@@ -52,6 +52,49 @@ Item {
     assert.deepEqual(result, [true, 15, 0, 1.5, 'suf', false])
 })
 
+check('a DragHandler for the mouse leaves a finger to the list under it', `
+ListView {
+    id: list
+    width: 240
+    height: 160
+    model: 100
+    property int drags: 0
+    delegate: Item {
+        width: 240
+        height: 20
+        MouseArea { anchors.fill: parent }
+    }
+    DragHandler {
+        target: null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        dragThreshold: 5
+        grabPermissions: PointerHandler.CanTakeOverFromAnything
+        onActiveChanged: if (active) list.drags++
+    }
+}`, async page => {
+    const result = await page.evaluate(() => {
+        const list = window.__root
+        function touch(type, clientY){
+            const point = new Touch({ target: document.body, identifier: 1, clientX: 100, clientY })
+            window.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [point], changedTouches: [point], cancelable: true }))
+        }
+        function mouse(type, clientY, buttons){
+            window.dispatchEvent(new MouseEvent(type, { clientX: 100, clientY, button: 0, buttons, bubbles: true, cancelable: true }))
+        }
+        touch('touchstart', 120)
+        for(let y = 110; y >= 40; y -= 10) touch('touchmove', y)
+        const finger = [list.drags, list.contentY > 0]
+        touch('touchend', 40)
+        list.cancelFlick()
+        list.contentY = 0
+        mouse('mousedown', 120, 1)
+        for(let y = 110; y >= 40; y -= 10) mouse('mousemove', y, 1)
+        mouse('mouseup', 40, 0)
+        return finger.concat(list.drags, list.contentY)
+    })
+    assert.deepEqual(result, [0, true, 1, 0])
+})
+
 check('MultiPointTouchArea tracks concurrent touches by id and releases slots on cancel', `
 MultiPointTouchArea {
     id: area
