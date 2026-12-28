@@ -6376,6 +6376,22 @@
 <context>
     <name>CollectionViewBase</name>
     <message>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Тақырыптарымен көшіру</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Бағанды таңдау</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Бағандар баптаулары</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
         <source>Unable to load the list</source>
         <translation>Тізімді жүктеу мүмкін болмады</translation>

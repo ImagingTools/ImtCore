@@ -34,6 +34,7 @@
                 <file alias="imtcontrols/Actions/ResizeItem.qml">Actions/ResizeItem.qml</file>
                 <file alias="imtcontrols/Actions/ControlArea.qml">Actions/ControlArea.qml</file>
                 <file alias="imtcontrols/Actions/TableSelectionManager.qml">Actions/TableSelectionManager.qml</file>
+                <file alias="imtcontrols/Actions/TableCellSelectionManager.qml">Actions/TableCellSelectionManager.qml</file>
                 <file alias="imtcontrols/Actions/LocalizationEvent.qml">Actions/LocalizationEvent.qml</file>
                 <file alias="imtcontrols/Actions/IdSelectionManager.qml">Actions/IdSelectionManager.qml</file>
                 <file alias="imtcontrols/Actions/IndexSelectionManager.qml">Actions/IndexSelectionManager.qml</file>
@@ -150,6 +151,7 @@
                 <file alias="imtcontrols/Views/TableCellRowNumberDelegate.qml">Views/TableCellRowNumberDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableCellIconTextDelegate.qml">Views/TableCellIconTextDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableCellText.qml">Views/TableCellText.qml</file>
+                <file alias="imtcontrols/Views/TableCellSelectionFrame.qml">Views/TableCellSelectionFrame.qml</file>
                 <file alias="imtcontrols/Views/TableCellDelegateCheckable.qml">Views/TableCellDelegateCheckable.qml</file>
                 <file alias="imtcontrols/Views/TableCellDateDelegate.qml">Views/TableCellDateDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableDelegate.qml">Views/TableDelegate.qml</file>

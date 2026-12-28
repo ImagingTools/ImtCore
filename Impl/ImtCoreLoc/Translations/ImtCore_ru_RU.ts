@@ -10199,6 +10199,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>CollectionViewBase</name>
     <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Копировать с заголовками</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Выделить столбец</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Настройка столбцов</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+422"/>
         <source>Nothing matches the filters</source>
         <translation>Нет элементов, соответствующих фильтрам</translation>

@@ -129,6 +129,18 @@ Rectangle {
 		}
 	}
 
+	// Cells and columns can be picked with the mouse and the keyboard and copied. A mouse drag then picks cells
+	// instead of scrolling the rows. Off: the table works as if there was no such function.
+	property bool cellSelectionEnabled: false;
+
+	onCellSelectionEnabledChanged: {
+		tableContainer.cellSelectionManager.clear();
+	}
+
+	property TableCellSelectionManager cellSelectionManager: TableCellSelectionManager {
+		table: tableContainer
+	}
+
 	property TableProperties properties: TableProperties {
 		onCheckedItemsChanged: {
 			tableContainer.isAllItemChecked = tableContainer.isAllChecked();
@@ -166,6 +178,7 @@ Rectangle {
 	property bool emptyDecorHeader: true;
 
 	property var columnContentComps: ({});
+	property var columnTextFunctions: ({});
 	property var registeredDrawCellFunctions: ({});
 
 	property bool compl: false;
@@ -189,7 +202,7 @@ Rectangle {
 	signal doubleClicked(string id, int index);
 	signal setActiveFocusFromTable();
 	signal headerClicked(string headerId);
-	signal headerRightMouseClicked(string headerId);
+	signal headerRightMouseClicked(string headerId, int mouseX, int mouseY);
 	signal textFilterChanged(string id, int index, string text);
 	signal filterClicked();
 	signal saveWidth();
@@ -276,6 +289,7 @@ Rectangle {
 			}
 		}
 
+		tableContainer.cellSelectionManager.clear();
 		tableContainer.setWidth();
 	}
 
@@ -285,7 +299,14 @@ Rectangle {
 		properties._checkedItems = []
 		properties.checkedItemsChanged()
 
+		tableContainer.cellSelectionManager.onRowsReplaced();
 		tableContainer.setWidth();
+	}
+
+	onWidthRecalc: {
+		if (tableContainer.cellSelectionManager.active){
+			tableContainer.cellSelectionManager.updateGeometry();
+		}
 	}
 	
 	onVisibleChanged: {
@@ -530,6 +551,22 @@ Rectangle {
 		return ""
 	}
 
+	function getHeaderName(index){
+		if (!headers || index < 0 || index >= headers.getItemsCount()){
+			return "";
+		}
+
+		if (headers.containsKey("name", index)){
+			return String(headers.getData("name", index));
+		}
+
+		if (headers.containsKey("m_name", index)){
+			return String(headers.getData("m_name", index));
+		}
+
+		return "";
+	}
+
 	// "DateTime": the column holds times in ISO 8601 UTC; empty: text
 	function getHeaderValueType(index){
 		if (!headers || index < 0 || index >= headers.getItemsCount()){
@@ -567,6 +604,182 @@ Rectangle {
 
 	function setColumnContentById(headerId, comp){
 		tableContainer.columnContentComps[headerId] = comp;
+	}
+
+	// The text of a column with its own content, for copying: func(value, rowIndex) returns what the cell shows.
+	// Rows out of the view have no cells, so the text cannot be taken from the content.
+	function setColumnTextFunction(headerId, func){
+		tableContainer.columnTextFunctions[headerId] = func;
+	}
+
+	// The text a cell shows, whether its row is in the view or not
+	function getCellText(rowIndex, columnIndex){
+		let headerId = getHeaderId(columnIndex);
+		let model = tableContainer.elements;
+		let value = "";
+		if (model && model.getData && model.containsKey(headerId, rowIndex)){
+			value = model.getData(headerId, rowIndex);
+		}
+		if (value === undefined || value === null){
+			value = "";
+		}
+
+		if (tableContainer.columnTextFunctions[headerId]){
+			return String(tableContainer.columnTextFunctions[headerId](value, rowIndex));
+		}
+
+		if (getHeaderValueType(columnIndex) === "DateTime"){
+			return Functions.dateTimeText(value);
+		}
+
+		if (typeof value === "object"){
+			// A link shows its name; a list has no text
+			return value.containsKey && value.containsKey("name") ? String(value.getData("name")) : "";
+		}
+
+		return String(value);
+	}
+
+	// Puts the picked cells, or the selected rows, on the clipboard; false when there is nothing to copy
+	function copyCells(withHeaders){
+		let text = tableContainer.cellSelectionManager.getText(withHeaders);
+		if (text === ""){
+			return false;
+		}
+
+		let clipboardProxy = clipboardProxyComp.createObject(tableContainer);
+		clipboardProxy.text = text;
+		clipboardProxy.selectAll();
+		clipboardProxy.copy();
+		clipboardProxy.destroy();
+
+		return true;
+	}
+
+	// TextInput and not TextEdit: a TextEdit offers HTML too, and a spreadsheet takes it before the plain text
+	Component {
+		id: clipboardProxyComp
+
+		TextInput {
+			visible: false
+			maximumLength: 2147483647
+		}
+	}
+
+	// Shortcuts work in every keyboard layout, the key of an event does not
+	Shortcut {
+		sequences: [StandardKey.Copy]
+		enabled: tableContainer.cellSelectionEnabled && elementsListObj.activeFocus
+		onActivated: {
+			tableContainer.copyCells(false)
+		}
+	}
+
+	Shortcut {
+		sequences: [StandardKey.SelectAll]
+		enabled: tableContainer.cellSelectionEnabled && elementsListObj.activeFocus
+		onActivated: {
+			tableContainer.cellSelectionManager.selectAll()
+		}
+	}
+
+	TableSelectionManager {
+		id: rowKeysManager
+		table: tableContainer
+	}
+
+	// The keys of a table with cell selection: the cells first, then the rows
+	function handleKey(event){
+		tableContainer.cellSelectionManager.onKeysEvent(event);
+		if (event.accepted || tableContainer.elementsCount === 0){
+			return;
+		}
+
+		let isRowSelected = tableContainer.selectionManager.selectedIndexes.length > 0;
+		if (event.key === Qt.Key_Home){
+			rowKeysManager.moveFocusedIndex(0, event);
+			event.accepted = true;
+		}
+		else if (event.key === Qt.Key_End){
+			rowKeysManager.moveFocusedIndex(tableContainer.elementsCount - 1, event);
+			event.accepted = true;
+		}
+		else if (!isRowSelected && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)){
+			tableContainer.select(tableContainer.getFirstRowInView());
+			event.accepted = true;
+		}
+		else{
+			rowKeysManager.onKeysEvent(event);
+			if (event.accepted){
+				tableContainer.cellSelectionManager.clear();
+			}
+		}
+	}
+
+	function getPageStep(){
+		return rowKeysManager.getPageStep();
+	}
+
+	function getFirstRowInView(){
+		return Math.max(0, elementsListObj.indexAt(elementsListObj.contentX + 1, elementsListObj.contentY + 1));
+	}
+
+	// Scrolls the least needed to show the cursor cell
+	function showCursorCell(){
+		let cells = tableContainer.cellSelectionManager;
+		elementsListObj.positionViewAtIndex(cells.cursorRow, ListView.Contain);
+
+		if (tableContainer.isFlickable){
+			let left = elementsListObj.originX + tableContainer.checkColumnWidth + cells.cursorLeft;
+			let right = left + cells.cursorWidth;
+			if (left < elementsListObj.contentX){
+				elementsListObj.contentX = left;
+			}
+			else if (right > elementsListObj.contentX + elementsListObj.width){
+				elementsListObj.contentX = right - elementsListObj.width;
+			}
+		}
+	}
+
+	// The context menu by the keyboard, at the cursor cell or at the current row; its commands work on that row
+	function openContextMenu(){
+		let isCells = tableContainer.cellSelectionManager.active;
+		let rowIndex = isCells ? tableContainer.cellSelectionManager.cursorRow : tableContainer.selectionManager.focusedIndex;
+		if (rowIndex < 0 || rowIndex >= tableContainer.elementsCount){
+			return false;
+		}
+
+		elementsListObj.positionViewAtIndex(rowIndex, ListView.Contain);
+		let row = elementsListObj.itemAtIndex(rowIndex);
+		if (!row){
+			return false;
+		}
+
+		if (!tableContainer.selectionManager.isSelected(rowIndex)){
+			tableContainer.select(rowIndex);
+		}
+
+		let x = tableContainer.checkColumnWidth + (isCells ? tableContainer.cellSelectionManager.cursorLeft : 0) + Style.marginM;
+		let point = row.mapToItem(null, x, row.height);
+		tableContainer.rightButtonMouseClicked(point.x, point.y);
+
+		return true;
+	}
+
+	// The width of a column as its cells take it, 0 for a hidden one
+	function getColumnWidth(index){
+		if (tableContainer.widthDecoratorDynamic.isValidData("Width", index)){
+			let width = tableContainer.widthDecoratorDynamic.getData("Width", index);
+			if (width >= 0){
+				return width;
+			}
+		}
+
+		if (tableContainer.isFlickable){
+			return tableContainer.defaultColumnWidth;
+		}
+
+		return tableContainer.columnCount > 0 ? elementsListObj.width / tableContainer.columnCount : 0;
 	}
 
 	function updateFirstVisibleColumnIndex(){
@@ -1204,7 +1417,151 @@ Rectangle {
 				elementsBg.contentY = elementsListObj.contentY;
 			}
 		}
+
+		activeFocusOnTab: tableContainer.cellSelectionEnabled;
+
+		// The row with the focus takes the keys first; the list has them when it got the focus itself or when
+		// that row went out of the view.
+		Keys.onPressed: {
+			if (tableContainer.cellSelectionEnabled){
+				tableContainer.handleKey(event);
+			}
+		}
+
+		// On the list and not on the rows: the row under the press goes to the pool when the list scrolls.
+		// Only the mouse: a finger scrolls the rows.
+		DragHandler {
+			id: cellDragHandler;
+
+			target: null;
+			enabled: tableContainer.cellSelectionEnabled;
+			acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad;
+			// Before the list takes the drag to scroll
+			dragThreshold: Qt.styleHints.startDragDistance / 2;
+			grabPermissions: PointerHandler.CanTakeOverFromAnything;
+
+			onActiveChanged: {
+				if (cellDragHandler.active){
+					cellDrag.start(cellDragHandler.centroid.scenePressPosition, (cellDragHandler.centroid.modifiers & Qt.ControlModifier) !== 0);
+					cellDrag.move(cellDragHandler.centroid.scenePosition);
+				}
+				else{
+					cellDrag.stop();
+				}
+			}
+
+			onCentroidChanged: {
+				if (cellDragHandler.active){
+					cellDrag.move(cellDragHandler.centroid.scenePosition);
+				}
+			}
+		}
 	}//Elements ListView
+
+	// Picks cells while the mouse is dragged and scrolls the list when the mouse is outside of it.
+	QtObject {
+		id: cellDrag;
+
+		property bool started: false;
+		property real pointerX: 0;
+		property real pointerY: 0;
+
+		// isAdded: beside the picked cells, with Ctrl
+		function start(scenePoint, isAdded){
+			let point = elementsListObj.mapFromItem(null, scenePoint.x, scenePoint.y);
+			// Below the last row there is nothing to pick
+			if (elementsListObj.count === 0 || point.y + elementsListObj.contentY >= elementsListObj.originY + elementsListObj.contentHeight){
+				return;
+			}
+
+			let row = cellDrag.rowAt(point.y);
+			if (row < 0){
+				return;
+			}
+
+			cellDrag.started = true;
+			elementsListObj.forceActiveFocus();
+			tableContainer.cellSelectionManager.startArea(row, cellDrag.columnAt(point.x), isAdded);
+		}
+
+		function move(scenePoint){
+			if (!cellDrag.started){
+				return;
+			}
+
+			let point = elementsListObj.mapFromItem(null, scenePoint.x, scenePoint.y);
+			cellDrag.pointerX = point.x;
+			cellDrag.pointerY = point.y;
+			cellDrag.extend();
+
+			if (cellDrag.scrollStep(point.y, elementsListObj.height) !== 0 || cellDrag.scrollStep(point.x, elementsListObj.width) !== 0){
+				cellDragScrollTimer.start();
+			}
+			else{
+				cellDragScrollTimer.stop();
+			}
+		}
+
+		function stop(){
+			cellDrag.started = false;
+			cellDragScrollTimer.stop();
+		}
+
+		function extend(){
+			let row = cellDrag.rowAt(cellDrag.pointerY);
+			if (row >= 0){
+				tableContainer.cellSelectionManager.extendCells(row, cellDrag.columnAt(cellDrag.pointerX));
+			}
+		}
+
+		// The row at y of the list, the last one below the rows
+		function rowAt(y){
+			let contentY = Math.max(0, Math.min(y, elementsListObj.height - 1)) + elementsListObj.contentY;
+			if (contentY >= elementsListObj.originY + elementsListObj.contentHeight){
+				return elementsListObj.count - 1;
+			}
+
+			return elementsListObj.indexAt(elementsListObj.contentX + 1, contentY);
+		}
+
+		function columnAt(x){
+			let viewX = Math.max(0, Math.min(x, elementsListObj.width - 1));
+			return tableContainer.cellSelectionManager.getColumnIdAt(viewX + elementsListObj.contentX - tableContainer.checkColumnWidth);
+		}
+
+		// Faster the farther the mouse is from the list
+		function scrollStep(position, size){
+			if (position < 0){
+				return Math.max(position, -tableContainer.itemHeight);
+			}
+
+			return position > size ? Math.min(position - size, tableContainer.itemHeight) : 0;
+		}
+
+		function scroll(){
+			let maxY = elementsListObj.originY + Math.max(0, elementsListObj.contentHeight - elementsListObj.height);
+			let nextY = elementsListObj.contentY + cellDrag.scrollStep(cellDrag.pointerY, elementsListObj.height);
+			elementsListObj.contentY = Math.max(elementsListObj.originY, Math.min(nextY, maxY));
+
+			if (tableContainer.isFlickable){
+				let maxX = elementsListObj.originX + Math.max(0, elementsListObj.contentWidth - elementsListObj.width);
+				let nextX = elementsListObj.contentX + cellDrag.scrollStep(cellDrag.pointerX, elementsListObj.width);
+				elementsListObj.contentX = Math.max(elementsListObj.originX, Math.min(nextX, maxX));
+			}
+
+			cellDrag.extend();
+		}
+	}
+
+	Timer {
+		id: cellDragScrollTimer;
+
+		interval: 40;
+		repeat: true;
+		onTriggered: {
+			cellDrag.scroll();
+		}
+	}
 
 	function resetViewParams(){
 		tableViewParams.clear();
@@ -1236,6 +1593,8 @@ Rectangle {
 			headersList.model = 0;
 			headersList.model = tableContainer.headers;
 		}
+
+		tableContainer.cellSelectionManager.clear();
 
 		for (let i = 0; i < tableContainer.widthDecorator.getItemsCount(); i++){
 			let headerId = getHeaderId(i)

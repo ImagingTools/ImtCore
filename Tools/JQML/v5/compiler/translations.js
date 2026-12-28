@@ -1,8 +1,8 @@
 // The translations of a bundle: the .ts files of the translation_dir of the config (compiler/config.js
 // loadTranslationDirs) read with parseTs of the runtime, as the page read them before (contexts, disambiguation, numerus
 // forms, ids; untranslated, obsolete and vanished messages left out, as lrelease does). A catalog is kept by the name of its
-// file without .ts ("ImtCore_ru_RU"), the name WebContext looks for (<application>_<language>); files of the same name in
-// several folders are merged in the order of the folders, a later message wins.
+// file without .ts ("ImtCore_ru_RU"), Qt.uiLanguage takes those of its language; files of the same name in several
+// folders are merged in the order of the folders, a later message wins.
 const fs = require('fs')
 const path = require('path')
 const Translations = require('../Runtime/Core/Translations')

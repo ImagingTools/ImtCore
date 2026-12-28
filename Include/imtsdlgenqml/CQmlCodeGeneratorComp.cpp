@@ -579,6 +579,22 @@ bool CQmlCodeGeneratorComp::BeginQmlFile(const imtsdl::CSdlType& sdlType)
 	}
 
 	// base class reimplementation methods
+	// getProperties
+	FeedStream(ifStream, 1, false);
+	FeedStreamHorizontally(ifStream, 1);
+	ifStream << QStringLiteral("function getProperties(){");
+	FeedStream(ifStream, 1, false);
+	FeedStreamHorizontally(ifStream, 2);
+	ifStream << QStringLiteral("return ['__typename'");
+	for (const imtsdl::CSdlField& sdlField: typeFieldList){
+		ifStream << QStringLiteral(", 'm_") << GetDecapitalizedValue(sdlField.GetId()) << '\'';
+	}
+	ifStream << ']';
+	FeedStream(ifStream, 1, false);
+	FeedStreamHorizontally(ifStream, 1);
+	ifStream << '}'; // end of function
+	FeedStream(ifStream, 1, false);
+
 	// getJSONKeyForProperty
 	FeedStream(ifStream, 1, false);
 	FeedStreamHorizontally(ifStream, 1);

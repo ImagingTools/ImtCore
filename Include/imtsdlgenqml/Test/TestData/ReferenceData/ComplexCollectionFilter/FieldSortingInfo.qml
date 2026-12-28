@@ -27,6 +27,10 @@ BaseClass {
 		removeKey('m_sortingOrder')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_fieldId', 'm_sortingOrder']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_fieldId': return 'fieldId'

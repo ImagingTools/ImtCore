@@ -90,7 +90,7 @@ class ModelContext extends QtObject {
                     return ctx.$role(key)
                 },
                 set(target, key, value){
-                    if(ctx.$view && ctx.$view.$model instanceof ListModel) ctx.$view.$model.setProperty(ctx.$v[ModelContext.INDEX], key, value)
+                    if(ctx.$view && ctx.$view.$model instanceof ListModel) ListModel.prototype.setProperty.call(ctx.$view.$model, ctx.$v[ModelContext.INDEX], key, value)
                     else if(ctx.$row) ctx.$row[key] = value
                     return true
                 },

@@ -178,6 +178,14 @@ ViewCommandsDelegateBase {
 	}
 
 	function getContextMenuModel(){
+		let canChange = !hasViewOnlySelection()
+		for (let i = 0; i < contextMenuModel.getItemsCount(); i++){
+			let commandId = contextMenuModel.getData("id", i)
+			if (commandId === "Rename" || commandId === "SetDescription"){
+				contextMenuModel.setData("isEnabled", canChange, i)
+			}
+		}
+
 		return collectionViewCommandsDelegate.contextMenuModel;
 	}
 
@@ -191,20 +199,32 @@ ViewCommandsDelegateBase {
 		}
 	}
 
-	// Number of selected rows the user may not change: shared with the organization by another one, or system documents
-	// of a user who is not the superuser (collections with document sharing or transfer only)
-	function receivedSelectionCount(selection, elementsModel){
+	// Number of selected rows with one of the access levels (collections with document sharing or transfer only)
+	function selectionCountWithAccess(selection, elementsModel, accessLevels){
 		let count = 0
 		for (let i = 0; i < selection.length; i++){
 			if (elementsModel && elementsModel.containsKey("sharingAccess", selection[i])){
 				let accessLevel = String(elementsModel.getData("sharingAccess", selection[i]))
-				if (accessLevel === "View" || accessLevel === "Edit"){
+				if (accessLevels.indexOf(accessLevel) >= 0){
 					count++
 				}
 			}
 		}
 
 		return count
+	}
+
+	// Number of selected rows the user does not own: shared with the organization by another one, or system documents
+	// of a user who is not the superuser
+	function receivedSelectionCount(selection, elementsModel){
+		return selectionCountWithAccess(selection, elementsModel, ["View", "Edit"])
+	}
+
+	// The user may open such documents, but not rename or describe them
+	function hasViewOnlySelection(){
+		let table = collectionView.table
+
+		return selectionCountWithAccess(table.getSelectedIndexes(), table.elements, ["View"]) > 0
 	}
 
 	function updateStateBaseCommands(selection, commandsController, elementsModel){
@@ -700,7 +720,7 @@ ViewCommandsDelegateBase {
 		}
 
 		let editIsEnabled = commandsController.commandIsEnabled("Edit");
-		if (editIsEnabled){
+		if (editIsEnabled && !hasViewOnlySelection()){
 			if (commandId === "Rename"){
 				onRename(params);
 			}

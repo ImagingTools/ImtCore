@@ -94,6 +94,11 @@ class ListModel extends QtObject {
         this.$write(ListModel.COUNT, this.$rows.length)
         if(this.$f & engine.BLOCKED) return
         if(kind === 'change'){
+            // QAbstractItemModel::dataChanged, the roles by their number: only made for a handler
+            if(engine.hasSubscribers(this, ListModel.SIGNAL_dataChanged) || this.constructor.$type.handlers[ListModel.SIGNAL_dataChanged]){
+                let names = Array.from(this.$roles.keys())
+                engine.emitArgs(this, ListModel.SIGNAL_dataChanged, [rowIndex(index), rowIndex(index + count - 1), (roles || names).map(role => names.indexOf(role))])
+            }
             for(let i = index; i < index + count; i++) if(this.$rows[i] !== writingElement) notifyCells(this.$rows[i], roles)
         }
         if(this.$views){
@@ -127,7 +132,7 @@ class ListModel extends QtObject {
 
     set(index, value){
         if(index === this.$rows.length){
-            this.append(value)
+            ListModel.prototype.append.call(this, value)
             return
         }
         let row = this.$rows[index]
@@ -178,8 +183,11 @@ class ListModel extends QtObject {
     }
 }
 
+const rowIndex = (row) => ({ row, column: 0, valid: true })
+
 defineType(ListModel, {
     props: { count: { kind: 'int', readonly: true }, dynamicRoles: 'bool' },
+    signals: ['dataChanged(topLeft,bottomRight,roles)'],
 })
 
 const elements = new WeakMap()      // row -> the live object get() returns
@@ -207,7 +215,8 @@ function elementHandler(model){
             // the views see the change, the bindings that read this object do not (JQMLHost)
             writingElement = row
             try {
-                model.setProperty(index, key, value)
+                // the model writes its element itself: a QML type may declare a setProperty of its own (BaseModel.qml)
+                ListModel.prototype.setProperty.call(model, index, key, value)
             } finally {
                 writingElement = null
             }

@@ -214,6 +214,7 @@ export class Scene {
 	}
 
 	pointerDown(x, y, button = 0) {
+		this.showKeyboardFocus(false);
 		let target = this.root.$itemAt(x, y, false, button);
 		this.setHovered(button === 0 ? target : this.root.$itemAt(x, y));
 		this.pressed = target;
@@ -341,7 +342,13 @@ export class Scene {
 
 	// Key events go to the item with the active focus; true if a handler accepted the event.
 	keyDown(event, native = false) {
+		if (event.key === 'Tab') this.showKeyboardFocus(true);
 		return this.engine.dispatchKey(event, true, native);
+	}
+
+	// Tab and Shift+Tab show the keyboard focus, a press of the mouse or a touch hides it
+	showKeyboardFocus(shown) {
+		if (this.engine !== null && this.engine !== undefined) this.engine.globals.KeyboardFocus.isShown = shown;
 	}
 
 	keyUp(event, native = false) {

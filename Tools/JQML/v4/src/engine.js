@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, FONT_FIELDS, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, KeyboardFocus, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, FONT_FIELDS, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -866,6 +866,7 @@ export class Engine {
 			Date,
 			Qt: qt,
 			PointerDevice: POINTER_DEVICE,
+			KeyboardFocus: new KeyboardFocus(),
 			QtPositioning: Object.freeze({ coordinate: (latitude, longitude, altitude) => new Coordinate(latitude, longitude, altitude) }),
 			context: this.context,
 			Item: TRANSFORM_ORIGIN,
@@ -3121,7 +3122,12 @@ ${js}
 			if (index !== undefined) proto = indexLayer(proto);
 			item = proto === cls.prototype ? new cls(...args) : Reflect.construct(cls, args, constructorFor(proto));
 			// The values of the properties the layers declare, in fields that are there from the start (see storeFor)
-			if (proto.$tProps !== undefined || index !== undefined) item.$custom = new (storeFor(proto))();
+			if (proto.$tProps !== undefined || index !== undefined) {
+				// What the class of the engine has defined itself (the state of a GqlRequest) goes into the new store
+				const own = item.$custom;
+				item.$custom = new (storeFor(proto))();
+				if (own !== null) for (const name in own) if (!(name in item.$custom)) item.$custom[name] = own[name];
+			}
 			if (type === 'FocusScope') item.$typeName = type;
 			else if (cls === Loader) this.loaders.add(item);
 			else if (cls === Repeater || cls === MapItemView || cls === Instantiator) this.repeaters.add(item);
@@ -3557,6 +3563,8 @@ ${js}
 		if (this.singletons.has(tokens[0].v)) return NOT_CONSTANT;
 		const obj = this.globals[tokens[0].v];
 		if (obj === null || obj === undefined || typeof obj !== 'object') return NOT_CONSTANT;
+		// An object of the application (KeyboardFocus, context) has properties that change, not enums
+		if (typeof obj.$defineCustom === 'function') return NOT_CONSTANT;
 		const value = obj[tokens[2].v];
 		const kind = typeof value;
 		if (kind === 'number' || kind === 'string' || kind === 'boolean') return value;

@@ -118,6 +118,13 @@ RemoteCollectionView {
 		return String(link.getData(key))
 	}
 
+	function getNotificationText(value, rowIndex){
+		var item = notificationsPage.getItem(rowIndex)
+		var details = NotificationTypeRegistry.getDetails(item)
+
+		return NotificationTypeRegistry.getTitle(item) + (details !== "" ? " — " + details : "")
+	}
+
 	function severityTitle(severity){
 		if (severity === "Critical"){
 			return qsTr("Critical")
@@ -145,6 +152,10 @@ RemoteCollectionView {
 		notificationsPage.table.setColumnContentById("typeId", titleCellComp)
 		notificationsPage.table.setColumnContentById("severity", severityCellComp)
 		notificationsPage.table.setColumnContentById("createdAt", createdAtCellComp)
+
+		notificationsPage.table.setColumnTextFunction("typeId", notificationsPage.getNotificationText)
+		notificationsPage.table.setColumnTextFunction("severity", notificationsPage.severityTitle)
+		notificationsPage.table.setColumnTextFunction("createdAt", Functions.dateTimeText)
 		// The text of the notification gets the width, the severity and the date are short
 		notificationsPage.table.setColumnWidthPercent("typeId", 64)
 		notificationsPage.table.setColumnWidthPercent("severity", 14)

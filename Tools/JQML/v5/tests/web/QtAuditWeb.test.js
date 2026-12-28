@@ -388,7 +388,7 @@ Item {
             output.write("sample")
         }
     }
-}`)
+}`, { files: { 'test.json': JSON.stringify({ typeDirs: [path.resolve(__dirname, '../../../../../Qml/imtqml')] }) } })
         assert.equal(await page.evaluate(() => {
             const root = window.__root
             JQ.batch(() => { root.dialog.open(); root.dialog.reject() })
