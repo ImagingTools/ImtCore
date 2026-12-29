@@ -163,6 +163,9 @@ void CRequestSender::EnsureNetworkAccessManager()
 	if (s_networkManagerPtr == nullptr){
 		// Per-thread QNAM (no parent): each worker that does sync HTTP gets its own.
 		s_networkManagerPtr = new QNetworkAccessManager();
+
+		// QThread deletes in the finishing thread, while its event infrastructure still works
+		QObject::connect(QThread::currentThread(), &QThread::finished, s_networkManagerPtr, &QObject::deleteLater);
 	}
 }
 
