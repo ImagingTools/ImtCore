@@ -15,9 +15,10 @@
 
 // ImtCore includes
 #include <imtcom/IConnectionStatusProvider.h>
-#include <imthttp/IProtocolEngine.h>
 #include <imthttp/IRequestServlet.h>
 #include <imtbeast/CNetworkServer.h>
+#include <imtbeast/INetworkHandler.h>
+#include <imtbeast/Servlets.h>
 
 
 namespace imtbeast
@@ -35,25 +36,6 @@ class CConnectionManager:
 {
 	Q_OBJECT
 public:
-	/**
-		What processes the requests. The objects have to live until Stop().
-	*/
-	struct Servlets
-	{
-		const imthttp::IProtocolEngine* httpProtocolEnginePtr = nullptr;
-		const imthttp::IRequestServlet* httpRequestHandlerPtr = nullptr;
-
-		/** Without these two the server refuses WebSocket. */
-		const imthttp::IProtocolEngine* webSocketProtocolEnginePtr = nullptr;
-		const imthttp::IRequestServlet* webSocketRequestHandlerPtr = nullptr;
-
-		/** Gets the answers of the clients to the requests of the server, optional. */
-		const imthttp::IRequestServlet* webSocketClientHandlerPtr = nullptr;
-
-		/** Used for the queries that come over WebSocket. */
-		QByteArray productId;
-	};
-
 	CConnectionManager(const NetworkSettings& settings, int messageThreads);
 	~CConnectionManager() override;
 

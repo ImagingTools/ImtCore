@@ -12,7 +12,9 @@
 
 // ImtCore includes
 #include <imthttp/CWebSocketRequest.h>
-#include <imtbeast/CNetworkServer.h>
+#include <imtbeast/imtbeast.h>
+#include <imtbeast/IWebSocketSession.h>
+#include <imtbeast/WebSocketHandshake.h>
 
 
 namespace imtbeast

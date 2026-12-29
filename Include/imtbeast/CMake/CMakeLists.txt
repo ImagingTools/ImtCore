@@ -15,7 +15,9 @@ if(WIN32)
 endif()
 
 if(MSVC)
-	# ACF switches the thread-safe initialization of local statics off (/Zc:threadSafeInit-), Asio needs it. Only for the one file with
-	# Asio: the inline functions of the headers of ACF must not be compiled in two ways in one program
-	set_source_files_properties("${IMTCOREDIR}/Include/imtbeast/CNetworkServer.cpp" PROPERTIES COMPILE_OPTIONS "/Zc:threadSafeInit;/bigobj")
+	# ACF switches the thread-safe initialization of local statics off (/Zc:threadSafeInit-), Asio needs it. Only for the files with Asio:
+	# the inline functions of the headers of ACF must not be compiled in two ways in one program
+	foreach(ASIO_FILE CConnectionListener CConnectionRegistration CNetworkContext CNetworkServer)
+		set_source_files_properties("${IMTCOREDIR}/Include/imtbeast/${ASIO_FILE}.cpp" PROPERTIES COMPILE_OPTIONS "/Zc:threadSafeInit;/bigobj")
+	endforeach()
 endif()

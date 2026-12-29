@@ -15,7 +15,7 @@ place of both servers of `imthttp` and works with the same protocol engines, ser
   the request on. The first requests create the servlets with their components, in another thread that can block for ever together with
   the main thread. For the same reason the connections are accepted only after the application is created.
 - The messages of one WebSocket client are processed one at a time and in their order. The release of its subscriptions is the last step.
-- The types of Boost stay in `CNetworkServer.cpp`.
+- The types of Boost stay in the library: `NetworkTypes.h` and the headers that include it are for its `.cpp` files only.
 - Only `CBeastServerComp` is a component: it reads the attributes and gives the interfaces to `CConnectionManager`. The other classes never know a component.
 
 ## How to use it in a composition

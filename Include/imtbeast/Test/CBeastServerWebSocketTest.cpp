@@ -2,6 +2,7 @@
 #include "CBeastServerWebSocketTest.h"
 #include "BeastTestServer.h"
 #include "CompressingTestClient.h"
+#include "WebSocketTestClient.h"
 
 
 // STL includes
@@ -46,7 +47,7 @@ QByteArray Exchange(QTcpSocket& socket, int port, const QByteArray& data)
 
 	QByteArray retVal;
 	// With the event loop: the servlets are called in this thread
-	QTest::qWaitFor([&socket, &retVal](){
+	(void)QTest::qWaitFor([&socket, &retVal](){
 		retVal += socket.readAll();
 
 		return retVal.contains("\r\n\r\n") || (socket.state() != QAbstractSocket::ConnectedState);

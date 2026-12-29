@@ -184,7 +184,7 @@ void CBeastServerComp::CreateRequestHandlers()
 		return;
 	}
 
-	CConnectionManager::Servlets servlets;
+	Servlets servlets;
 	servlets.httpProtocolEnginePtr = m_httpProtocolEngineCompPtr.GetPtr();
 	servlets.httpRequestHandlerPtr = m_httpRequestHandlerCompPtr.GetPtr();
 	servlets.webSocketProtocolEnginePtr = m_webSocketProtocolEngineCompPtr.GetPtr();

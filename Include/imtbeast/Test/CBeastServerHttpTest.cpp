@@ -2,6 +2,7 @@
 #include "CBeastServerHttpTest.h"
 #include "BeastTestCertificate.h"
 #include "BeastTestServer.h"
+#include "WebSocketTestClient.h"
 
 
 // STL includes

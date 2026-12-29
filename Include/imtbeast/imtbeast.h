@@ -2,6 +2,10 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QtGlobal>
+
+
 /**
 	Network server on Boost.Asio and Boost.Beast: HTTP and WebSocket on one port.
 
@@ -11,11 +15,17 @@
 	The rules of the library:
 	- A connection belongs to one strand of the network. Nobody outside gets a pointer to it, only its ID.
 	- A thread of the network never waits: not for a servlet, a disk, a database or another server.
-	- No type of Boost is visible outside the .cpp files of the library.
+	- The types of Boost stay in the library. Its headers with them (NetworkTypes.h and those that include it) are for its .cpp files only.
 	- Only CBeastServerComp is a component. The other classes know interfaces and never a component.
 */
 namespace imtbeast
 {
+
+
+/**
+	Number of a connection. It is never used again, so a late message for a closed connection reaches nobody else.
+*/
+typedef quint64 ConnectionId;
 
 
 } // namespace imtbeast

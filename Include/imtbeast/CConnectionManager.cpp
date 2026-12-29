@@ -119,7 +119,7 @@ bool CConnectionManager::SendRequest(const QByteArray& clientId, const imthttp::
 }
 
 
-const CConnectionManager::Servlets& CConnectionManager::GetServlets() const
+const Servlets& CConnectionManager::GetServlets() const
 {
 	return m_servlets;
 }
