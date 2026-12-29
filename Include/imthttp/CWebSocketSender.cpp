@@ -33,7 +33,8 @@ bool CWebSocketSender::IsSocketValid() const
 
 bool CWebSocketSender::SendData(const QByteArray& data) const
 {
-	if (!IsSocketValid()){
+	// Called by the workers: the state of the socket is asked only in its own thread
+	if (m_webSocketPtr.isNull()){
 		return false;
 	}
 

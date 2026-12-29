@@ -69,7 +69,22 @@ void CWebSocketThread::SetWebSocket(QWebSocket* webSocketPtr)
 		m_socket = webSocketPtr;
 	}
 
+	// Read here once: this thread must not touch the socket, which lives in the thread of the server and is deleted there
+	m_remoteAddress = webSocketPtr->peerAddress();
+	m_forwardedFor = webSocketPtr->request().rawHeader(QByteArrayLiteral("X-Forwarded-For"));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+	m_subprotocol = webSocketPtr->subprotocol();
+#endif
+
 	start();
+}
+
+
+void CWebSocketThread::ForgetWebSocket()
+{
+	QMutexLocker lock(&m_socketMutex);
+
+	m_socket = nullptr;
 }
 
 
@@ -115,14 +130,8 @@ void CWebSocketThread::EnableSecureConnection(bool isSecureConnection)
 
 void CWebSocketThread::run()
 {
-	QPointer<QWebSocket> webSocketPtr = GetValidWebSocket();
-	if (webSocketPtr.isNull()){
-		return;
-	}
-
-	// connect(webSocketPtr.data(), &QWebSocket::binaryMessageReceived, this, &CWebSocketThread::OnWebSocketBinaryMessage);
-	// connect(webSocketPtr.data(), &QWebSocket::disconnected, this, &CWebSocketThread::OnSocketDisconnected);
-
+	// Also for a client that is gone already: its queued disconnection ends the loop. Left in the queue, it would end the next
+	// connection of this thread
 	exec();
 
 	// The server that is destroyed quits the loop of a connected client: its subscriptions are released while the server waits
@@ -161,8 +170,7 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 		return;
 	}
 
-	QPointer<QWebSocket> webSocketPtr = GetValidWebSocket();
-	if (webSocketPtr.isNull()){
+	if (GetWebSocket() == nullptr){
 		return;
 	}
 
@@ -180,19 +188,17 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 
 		webSocketRequest->SetBody(textMessage.toUtf8());
 		webSocketRequest->SetConnectionId(m_connectionId);
-		webSocketRequest->SetRemoteAddress(webSocketPtr->peerAddress());
+		webSocketRequest->SetRemoteAddress(m_remoteAddress);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
-		webSocketRequest->SetSubprotocol(webSocketPtr->subprotocol());
+		webSocketRequest->SetSubprotocol(m_subprotocol);
 #endif
 
 		imthttp::CWebSocketRequest::MethodType methodType = webSocketRequest->GetMethodType();
 		if (methodType == CWebSocketRequest::MT_START || methodType == CWebSocketRequest::MT_SUBSCRIBE){
 			newRequestPtr.PopPtr();
 			isRequestSaved = true;
-			if (m_server != nullptr && !webSocketPtr.isNull()){
-				// Not by the ID of the subscription: it is chosen by the client, two clients can have the same one
-				m_server->RegisterSender(webSocketRequest->GetRequestId(), webSocketPtr.data());
-			}
+			// Not by the ID of the subscription: it is chosen by the client, two clients can have the same one
+			RegisterSender(webSocketRequest->GetRequestId());
 		}
 
 		QByteArray clientId = webSocketRequest->GetClientId();
@@ -218,8 +224,8 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 		}
 		else {
 			if (methodType == CWebSocketRequest::MT_CONNECTION_INIT){
-				if (!clientId.isEmpty() && !webSocketPtr.isNull()){
-					m_server->RegisterSender(clientId, webSocketPtr.data());
+				if (!clientId.isEmpty()){
+					RegisterSender(clientId);
 				}
 				m_server->SetConnectionStatus(clientId);
 			}
@@ -229,11 +235,11 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 					imthttp::IRequestUniquePtr requestPtr = m_httpEnginePtr->CreateRequest(*m_requestServerHandlerPtr);
 					CHttpRequest* newHttpRequestPtr = dynamic_cast<CHttpRequest*>(requestPtr.GetPtr());
 					if (newHttpRequestPtr != nullptr){
-						newHttpRequestPtr->SetRemoteAddress(webSocketPtr->peerAddress());
+						newHttpRequestPtr->SetRemoteAddress(m_remoteAddress);
 						const QByteArray queryId = webSocketRequest->GetQueryId();
-						if (!queryId.isEmpty() && !webSocketPtr.isNull()){
+						if (!queryId.isEmpty()){
 							queryRequestId = newHttpRequestPtr->GetRequestId();
-							m_server->RegisterQuery(queryRequestId, queryId, webSocketPtr.data());
+							RegisterQuery(queryRequestId, queryId);
 						}
 
 						QJsonDocument document = QJsonDocument::fromJson(textMessage.toUtf8());
@@ -252,9 +258,8 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 							newHttpRequestPtr->SetHeader(headerId, headers.value(key).toString().toUtf8());
 						}
 
-						const QByteArray forwardedFor = webSocketPtr->request().rawHeader(QByteArrayLiteral("X-Forwarded-For"));
-						if (!forwardedFor.isEmpty()){
-							newHttpRequestPtr->SetHeader(QByteArrayLiteral("x-forwarded-for"), forwardedFor);
+						if (!m_forwardedFor.isEmpty()){
+							newHttpRequestPtr->SetHeader(QByteArrayLiteral("x-forwarded-for"), m_forwardedFor);
 						}
 
 						newHttpRequestPtr->SetBody(body);
@@ -299,12 +304,6 @@ void CWebSocketThread::OnSocketDisconnected()
 	// The subscriptions are unregistered before the QWebSocket is destroyed
 	ReleaseRequests();
 
-	{
-		QMutexLocker lock(&m_socketMutex);
-
-		m_socket = nullptr;
-	}
-
 	exit();
 }
 
@@ -336,16 +335,6 @@ void CWebSocketThread::OnError(QAbstractSocket::SocketError error)
 }
 
 
-void CWebSocketThread::OnTimeout()
-{
-	QPointer<QWebSocket> webSocketPtr = GetValidWebSocket();
-	if (webSocketPtr.isNull()){
-		return;
-	}
-	webSocketPtr->sendTextMessage(QStringLiteral(R"({"type": "ka"})"));
-}
-
-
 void CWebSocketThread::ReleaseRequests()
 {
 	// Their destructors call OnRequestDestroyed on publishers, cleanly unregistering subscriptions
@@ -372,20 +361,23 @@ void CWebSocketThread::ReleaseSubscription(const QByteArray& subscriptionId)
 }
 
 
-QPointer<QWebSocket> CWebSocketThread::GetValidWebSocket() const
+void CWebSocketThread::RegisterSender(const QByteArray& senderId) const
 {
-	QPointer<QWebSocket> webSocketPtr;
-	{
-		QMutexLocker lock(&m_socketMutex);
+	QMutexLocker lock(&m_socketMutex);
 
-		webSocketPtr = m_socket;
+	if (!m_socket.isNull()){
+		m_server->RegisterSender(senderId, m_socket.data());
 	}
+}
 
-	if (webSocketPtr.isNull() || !webSocketPtr->isValid()){
-		return {};
+
+void CWebSocketThread::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId) const
+{
+	QMutexLocker lock(&m_socketMutex);
+
+	if (!m_socket.isNull()){
+		m_server->RegisterQuery(requestId, queryId, m_socket.data());
 	}
-
-	return webSocketPtr;
 }
 
 
