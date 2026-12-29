@@ -32,10 +32,24 @@ ItemDelegate {
 	QtObject {
 		id: internal;
 		
+		// The height of the item while it is made a separator, 0 while it is not one
+		property real itemHeight: 0;
+
+		// A row added to a model has no data yet when its delegate is made (JQML 5 makes it at once): it looks
+		// like a separator until the data comes, and gets its height and its mouse area back then.
 		function checkSeparator(){
 			if (popupMenuDelegate.isSeparator){
+				if (popupMenuDelegate.height !== 5){
+					internal.itemHeight = popupMenuDelegate.height;
+				}
 				popupMenuDelegate.mouseArea.visible = false;
 				popupMenuDelegate.height = 5;
+			}
+			else if (internal.itemHeight > 0){
+				let height = internal.itemHeight;
+				internal.itemHeight = 0;
+				popupMenuDelegate.mouseArea.visible = true;
+				popupMenuDelegate.height = height;
 			}
 		}
 	}
