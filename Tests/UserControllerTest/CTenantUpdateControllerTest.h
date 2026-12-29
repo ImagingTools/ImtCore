@@ -28,6 +28,10 @@ private slots:
 	void testOwner_ChangedByTheOwnerAndTheSuperuserOnly();
 	void testPermissions_WithoutCreatorBySuperuserOnly();
 	void testDocument_StoredOrganizationKeepsItsCreatorAndOwner();
+	void testDocument_IconNeedsTheRightOfTheName();
+	void testDocument_IconIsCutRemovedAndRefused();
+	void testDocument_NewOrganizationTakesItsIcon();
+	void testDocument_IconPreviewStoresNothing();
 	void testUnchangedFields_NeedNoRight();
 	void testMissingInput_IsRefused_data();
 	void testMissingInput_IsRefused();

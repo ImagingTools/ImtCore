@@ -42,6 +42,9 @@ public:
 	virtual QByteArray GetCreatorTenantId() const override;
 	virtual void SetCreatorTenantId(const QByteArray& creatorTenantId) override;
 
+	virtual QByteArray GetTenantIcon() const override;
+	virtual void SetTenantIcon(const QByteArray& icon) override;
+
 	// Hierarchy fields (internal, for DB/serialization)
 	int GetDepth() const;
 	void SetDepth(int depth);
@@ -73,6 +76,7 @@ protected:
 	QByteArrayList m_tenantPermissions;
 	QByteArray m_parentTenantId;
 	QByteArray m_creatorTenantId;
+	QByteArray m_icon;
 	int m_depth;
 	QString m_materializedPath;
 };

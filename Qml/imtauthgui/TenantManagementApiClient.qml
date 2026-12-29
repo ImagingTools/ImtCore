@@ -116,6 +116,10 @@ QtObject {
 	// The organization is removed; the server refuses one with sub-organizations and says why. callback(errorText)
 	function removeOrganization(tenantId, callback) {}
 
+	// The icon the organization gets from the picked image. documentId: the open document of the organization;
+	// image: a PNG or JPEG image as base64. callback(icon, errorText) with the round PNG image as base64, or "" and the error
+	function fetchIconPreview(documentId, image, callback) {}
+
 	function createRoleData() {}
 	function insertRole(roleId, roleData) {}
 	function removeRole(roleId) {}

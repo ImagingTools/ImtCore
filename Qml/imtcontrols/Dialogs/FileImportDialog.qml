@@ -18,14 +18,12 @@ FileDialog {
 	// The file chosen has none of the extensions of nameFilters: "All files" of the system dialog offers it anyway
 	signal unsupportedFileChosen(string fileNameWithExtension)
 
+	// A filter may name several extensions, "Images (*.png *.jpg)", or all files, "All files (*)"
 	function getDialogNameFilterIndex(nameFilters, fileExt){
 		for (let i = 0; i < nameFilters.length; i++){
-			let parts = nameFilters[i].split("*.");
-			// "All files (*)"
-			if (parts.length < 2){
-				return i;
-			}
-			if (parts[1].split(")")[0].toLowerCase() === fileExt.toLowerCase()){
+			let nameFilter = nameFilters[i];
+			let patterns = nameFilter.substring(nameFilter.lastIndexOf("(") + 1, nameFilter.lastIndexOf(")")).toLowerCase().split(" ");
+			if (patterns.indexOf("*") >= 0 || patterns.indexOf("*." + fileExt.toLowerCase()) >= 0){
 				return i;
 			}
 		}
@@ -43,8 +41,6 @@ FileDialog {
 		else {
 			filePath = importFileDialog_.file.toString()
 		}
-
-		filePath = filePath.replace('file:///', '')
 
 		let mimeType = ""
 		if (Qt.platform.os == "web"){
@@ -87,6 +83,9 @@ FileDialog {
 			}
 		}//web
 		else {
+			// A URL: its special characters are encoded, and on Windows a slash stands before the drive
+			filePath = decodeURIComponent(filePath.replace(/^file:\/\//, "")).replace(/^\/([A-Za-z]:)/, "$1")
+
 			let fileName = filePath
 			let fileNameWithExt = fileName;
 			let ext = "";

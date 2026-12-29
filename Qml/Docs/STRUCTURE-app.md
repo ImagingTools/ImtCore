@@ -256,11 +256,14 @@
 
 - `tenantData: var` — только чтение
 - `stateManager: var`
+- `apiClient: TenantManagementApiClient` — делает иконку из выбранного изображения
+- `documentId: string` — открытый документ организации
 
 **Функции**
 
 - `updateGui()`
 - `updateModel()`
+- `takeIconFromImage(image)` — выбранное изображение (base64) становится круглой иконкой формы; сохраняется вместе с ней
 
 <a id="type-imtauthgui-TenantGroupsPage"></a>
 #### `TenantGroupsPage`

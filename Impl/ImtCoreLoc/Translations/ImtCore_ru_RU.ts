@@ -15991,6 +15991,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The audit log could not be read</source>
         <translation>Не удалось прочитать журнал аудита</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml"/>
+        <source>Could not read the image</source>
+        <translation>Не удалось прочитать изображение</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -23479,6 +23484,41 @@ ID входных данных: </translation>
         <location line="+13"/>
         <source>Active</source>
         <translation>Активный</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose an image</source>
+        <translation>Выберите изображение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Images</source>
+        <translation>Изображения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Icon</source>
+        <translation>Иконка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>A PNG or JPEG image, cut to a circle</source>
+        <translation>Изображение PNG или JPEG, обрезается по кругу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose image...</source>
+        <translation>Выбрать изображение...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Remove</source>
+        <translation>Удалить</translation>
     </message>
 </context>
 <context>

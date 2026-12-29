@@ -6,7 +6,9 @@
 #include <map>
 
 // Qt includes
+#include <QtCore/QBuffer>
 #include <QtCore/QMap>
+#include <QtGui/QImage>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
@@ -16,6 +18,7 @@
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantMembership.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/OrganizationIcon.h>
 #include <imtauthgql/CTenantCollectionDocumentServiceComp.h>
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/TenantAccess.h>
@@ -413,6 +416,10 @@ class CTestTenantDocumentServiceComp: public imtauthgql::CTenantCollectionDocume
 {
 public:
 	using imtauthgql::CTenantCollectionDocumentServiceComp::OnUpdateTenantFromRepresentation;
+	using imtauthgql::CTenantCollectionDocumentServiceComp::OnGetTenantRepresentation;
+	using imtauthgql::CTenantCollectionDocumentServiceComp::OnGetTenantProperties;
+	using imtauthgql::CTenantCollectionDocumentServiceComp::OnSetTenantProperties;
+	using imtauthgql::CTenantCollectionDocumentServiceComp::OnGetTenantIconPreview;
 };
 
 
@@ -530,6 +537,140 @@ const QString s_inviteRefusal = QStringLiteral("Permission denied: /Organization
 const QString s_excludeRefusal = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Exclude");
 const QString s_permissionsRefusal = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 const QString s_ownerRefusal = QStringLiteral("Only the current owner can transfer ownership");
+
+
+/// A picked image, larger than the icon and not square, as base64
+QString MakeImage(const QColor& color)
+{
+	QImage image(300, 200, QImage::Format_RGB32);
+	image.fill(color);
+
+	QByteArray data;
+	QBuffer buffer(&data);
+	buffer.open(QIODevice::WriteOnly);
+	image.save(&buffer, "PNG");
+
+	return QString::fromLatin1(data.toBase64());
+}
+
+
+/// The open document of Alpha and the commands of its icon
+class CIconFixture
+{
+public:
+	CIconFixture()
+	{
+		documents->InitComponent();
+		documents->m_tenant.SetTenantId(s_alphaId);
+		documents->m_tenant.SetTenantName(QStringLiteral("Alpha"));
+		documents->m_tenant.SetOwnerId(s_olgaId);
+		documents->m_tenant.SetCreatorId(s_kiraId);
+
+		service->SetRef("CollectionDocumentService", documents);
+		service->SetRef("MembershipManager", base.memberships);
+		service->SetRef("InvitationManager", base.invitations);
+		service->SetRef("UserCollection", base.users);
+		service->SetRef("TenantManager", base.tenants);
+		service->InitComponent();
+	}
+
+	/// The error of SetTenantProperties, empty when it was done
+	QString SetIcon(const QByteArray& userId, const QString& icon, const QString& name = QString())
+	{
+		sdlauth::CTenantProperties properties;
+		properties.icon = icon;
+		if (!name.isEmpty()){
+			properties.name = name;
+		}
+
+		sdlauth::CSetTenantPropertiesInput input;
+		input.documentId = s_documentId;
+		input.properties = properties;
+
+		const imtgql::CGqlRequest request = MakeRequest<sdlauth::CSetTenantPropertiesGqlRequest>(userId, input);
+		error.clear();
+		const sdl::V1_0::imtbase::CDocumentOperationStatus status =
+					service->OnSetTenantProperties(sdlauth::CSetTenantPropertiesGqlRequest(request, false), request, error);
+
+		const bool isDone = status.status && *status.status == sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
+		if (isDone == error.isEmpty()){
+			return error;
+		}
+
+		return QStringLiteral("<the status and the error differ>");
+	}
+
+	QString Preview(const QByteArray& userId, const QString& image)
+	{
+		sdlauth::CTenantIconPreviewInput input;
+		input.documentId = s_documentId;
+		input.image = image;
+
+		const imtgql::CGqlRequest request = MakeRequest<sdlauth::CGetTenantIconPreviewGqlRequest>(userId, input);
+		error.clear();
+		const sdlauth::CTenantIconPreview preview =
+					service->OnGetTenantIconPreview(sdlauth::CGetTenantIconPreviewGqlRequest(request, false), request, error);
+
+		return preview.icon ? QString(*preview.icon) : QString();
+	}
+
+	bool UpdateRepresentation(const QByteArray& userId, const QString& icon)
+	{
+		sdlauth::CTenantData tenant;
+		tenant.icon = icon;
+
+		sdlauth::CUpdateTenantFromRepresentationInput input;
+		input.documentId = s_documentId;
+		input.tenant = tenant;
+
+		const imtgql::CGqlRequest request = MakeRequest<sdlauth::CUpdateTenantFromRepresentationGqlRequest>(userId, input);
+		error.clear();
+		const sdl::V1_0::imtbase::CDocumentOperationStatus status =
+					service->OnUpdateTenantFromRepresentation(sdlauth::CUpdateTenantFromRepresentationGqlRequest(request, false), request, error);
+
+		return status.status && *status.status == sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
+	}
+
+	/// The icon in the representation of the organization and in its properties
+	QStringList ReadIcons(const QByteArray& userId)
+	{
+		sdl::V1_0::imtbase::CDocumentId input;
+		input.id = s_documentId;
+
+		const imtgql::CGqlRequest tenantRequest = MakeRequest<sdlauth::CGetTenantRepresentationGqlRequest>(userId, input);
+		const sdlauth::CTenantData tenant =
+					service->OnGetTenantRepresentation(sdlauth::CGetTenantRepresentationGqlRequest(tenantRequest, false), tenantRequest, error);
+
+		const imtgql::CGqlRequest propertiesRequest = MakeRequest<sdlauth::CGetTenantPropertiesGqlRequest>(userId, input);
+		const sdlauth::CTenantProperties properties =
+					service->OnGetTenantProperties(sdlauth::CGetTenantPropertiesGqlRequest(propertiesRequest, false), propertiesRequest, error);
+
+		return {tenant.icon ? QString(*tenant.icon) : QString(), properties.icon ? QString(*properties.icon) : QString()};
+	}
+
+	CFixture base;
+	icomp::TSimSharedComponentPtr<CTestDocumentServiceComp> documents;
+	icomp::TSimSharedComponentPtr<CTestTenantDocumentServiceComp> service;
+	/// The error of the last request
+	QString error;
+
+private:
+	static const inline QByteArray s_documentId = QByteArrayLiteral("document");
+
+	template <class GqlRequest, class Input>
+	imtgql::CGqlRequest MakeRequest(const QByteArray& userId, const Input& input)
+	{
+		imtgql::CGqlParamObject inputObject;
+		input.WriteToGraphQlObject(inputObject);
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(GqlRequest::GetCommandId());
+		request.AddParam("input", inputObject);
+		request.SetGqlContext(base.MakeContext(userId));
+
+		return request;
+	}
+};
 
 
 } // anonymous namespace
@@ -863,6 +1004,103 @@ void CTenantUpdateControllerTest::testDocument_StoredOrganizationKeepsItsCreator
 	QCOMPARE(documents->m_tenant.GetCreatorId(), s_annaId);
 	QCOMPARE(documents->m_tenant.GetOwnerId(), s_annaId);
 	QCOMPARE(documents->m_tenant.GetTenantPermissions(), QByteArrayList({"/Product/View"}));
+}
+
+
+void CTenantUpdateControllerTest::testDocument_IconNeedsTheRightOfTheName()
+{
+	const QString image = MakeImage(Qt::blue);
+
+	CIconFixture fixture;
+
+	// Anna is a member without the right, Eva no member, and both keep the organization as it is
+	QCOMPARE(fixture.SetIcon(s_annaId, image), s_nameRefusal);
+	QCOMPARE(fixture.SetIcon(s_evaId, image), QStringLiteral("Access denied"));
+	QCOMPARE(fixture.Preview(s_annaId, image), QString());
+	QCOMPARE(fixture.error, s_nameRefusal);
+	fixture.Preview(s_evaId, image);
+	QCOMPARE(fixture.error, QStringLiteral("Access denied"));
+	QCOMPARE(fixture.documents->m_saveCount, 0);
+	QVERIFY(fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+
+	// The right to change the description does not open the icon
+	fixture.base.memberships->m_members[s_annaId] = {imtauthgql::s_changeOrganizationDescriptionPermission};
+	QCOMPARE(fixture.SetIcon(s_annaId, image), s_nameRefusal);
+
+	fixture.base.memberships->m_members[s_annaId] = {imtauthgql::s_changeOrganizationNamePermission};
+	QCOMPARE(fixture.SetIcon(s_annaId, image), QString());
+	QCOMPARE(fixture.documents->m_saveCount, 1);
+	QVERIFY(!fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+
+	// The owner needs no right; nor does Boris when he sends the stored icon back
+	QCOMPARE(fixture.SetIcon(s_olgaId, MakeImage(Qt::green)), QString());
+	QCOMPARE(fixture.documents->m_saveCount, 2);
+	QCOMPARE(fixture.SetIcon(s_borisId, QString::fromLatin1(fixture.documents->m_tenant.GetTenantIcon())), QString());
+	QCOMPARE(fixture.documents->m_saveCount, 2);
+	QCOMPARE(fixture.SetIcon(s_borisId, QString()), s_nameRefusal);
+	QVERIFY(!fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+}
+
+
+void CTenantUpdateControllerTest::testDocument_IconIsCutRemovedAndRefused()
+{
+	CIconFixture fixture;
+	QCOMPARE(fixture.SetIcon(s_olgaId, MakeImage(Qt::blue)), QString());
+
+	const QByteArray icon = fixture.documents->m_tenant.GetTenantIcon();
+	const QImage image = QImage::fromData(QByteArray::fromBase64(icon), "PNG");
+	QCOMPARE(image.size(), QSize(imtauth::OrganizationIcon::s_iconSize, imtauth::OrganizationIcon::s_iconSize));
+	QCOMPARE(qAlpha(image.pixel(0, 0)), 0);
+
+	// The editor reads the stored icon in both of its representations
+	QCOMPARE(fixture.ReadIcons(s_borisId), QStringList({QString::fromLatin1(icon), QString::fromLatin1(icon)}));
+
+	// What is no image changes nothing, the name sent with it neither
+	QCOMPARE(fixture.SetIcon(s_olgaId, QStringLiteral("no image"), QStringLiteral("Renamed")), QStringLiteral("The file is not a PNG or JPEG image"));
+	QCOMPARE(fixture.documents->m_tenant.GetTenantIcon(), icon);
+	QCOMPARE(fixture.documents->m_tenant.GetTenantName(), QStringLiteral("Alpha"));
+	QCOMPARE(fixture.documents->m_saveCount, 1);
+
+	QCOMPARE(fixture.SetIcon(s_olgaId, QString()), QString());
+	QVERIFY(fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+	QCOMPARE(fixture.documents->m_saveCount, 2);
+}
+
+
+void CTenantUpdateControllerTest::testDocument_NewOrganizationTakesItsIcon()
+{
+	CIconFixture fixture;
+
+	// The representation of a stored organization does not change the icon
+	QVERIFY(fixture.UpdateRepresentation(s_olgaId, MakeImage(Qt::blue)));
+	QVERIFY(fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+
+	// A new one is made by a user of no organization
+	fixture.documents->m_tenant.SetTenantId(QByteArray());
+	QVERIFY(!fixture.UpdateRepresentation(s_evaId, QStringLiteral("no image")));
+	QCOMPARE(fixture.error, QStringLiteral("The file is not a PNG or JPEG image"));
+
+	const QString icon = fixture.Preview(s_evaId, MakeImage(Qt::blue));
+	QCOMPARE(fixture.error, QString());
+	QVERIFY(fixture.UpdateRepresentation(s_evaId, icon));
+	QCOMPARE(QString::fromLatin1(fixture.documents->m_tenant.GetTenantIcon()), icon);
+}
+
+
+void CTenantUpdateControllerTest::testDocument_IconPreviewStoresNothing()
+{
+	CIconFixture fixture;
+	const QString icon = fixture.Preview(s_olgaId, MakeImage(Qt::blue));
+	QCOMPARE(fixture.error, QString());
+	QCOMPARE(fixture.documents->m_saveCount, 0);
+	QVERIFY(fixture.documents->m_tenant.GetTenantIcon().isEmpty());
+
+	// Saved, the icon is the one the preview showed
+	QCOMPARE(fixture.SetIcon(s_olgaId, icon), QString());
+	QCOMPARE(QString::fromLatin1(fixture.documents->m_tenant.GetTenantIcon()), icon);
+
+	QCOMPARE(fixture.Preview(s_olgaId, QStringLiteral("no image")), QString());
+	QCOMPARE(fixture.error, QStringLiteral("The file is not a PNG or JPEG image"));
 }
 
 

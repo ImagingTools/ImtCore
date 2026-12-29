@@ -268,6 +268,29 @@ TestCase {
 		compare(GqlTestTransport.parseLastRequest().params.input.tenantPermissions, [])
 	}
 
+	// The picked image goes to the server as it is, the answer is the icon or the reason of the refusal
+	function test_theIconPreview(){
+		let client = createTemporaryObject(clientComp, testCase)
+		GqlTestTransport.queueResponse("GetTenantIconPreview", JSON.stringify({"data": {"GetTenantIconPreview": {"icon": "aWNvbg+/A=="}}}))
+		GqlTestTransport.queueResponse("GetTenantIconPreview", JSON.stringify({"data": {"GetTenantIconPreview": {}}, "errors": [{"message": "The file is not a PNG or JPEG image"}]}))
+
+		let answers = []
+		client.fetchIconPreview("document", "aW1hZ2U+/w==", function(icon, errorText){ answers.push([icon, errorText]) })
+		tryVerify(function(){ return answers.length === 1 }, 5000)
+		compare(answers[0], ["aWNvbg+/A==", ""])
+
+		let request = GqlTestTransport.parseLastRequest()
+		verify(request.parsed, "server-side parser rejected: " + GqlTestTransport.lastRequestBody)
+		compare(request.commandId, "GetTenantIconPreview")
+		compare(request.params.input.documentId, "document")
+		compare(request.params.input.image, "aW1hZ2U+/w==")
+
+		client.fetchIconPreview("document", "text", function(icon, errorText){ answers.push([icon, errorText]) })
+		tryVerify(function(){ return answers.length === 2 }, 5000)
+		compare(answers[1][0], "")
+		verify(answers[1][1] !== "")
+	}
+
 	function requestsOf(commandIds){
 		return GqlTestTransport.requests().filter(function(request){ return commandIds.indexOf(request.commandId) >= 0 })
 	}

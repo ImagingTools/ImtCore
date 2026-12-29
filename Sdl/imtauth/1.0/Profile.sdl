@@ -18,6 +18,8 @@ type ProfileTenantInfo {
 	isOwner: Boolean
 	isActive: Boolean
 	isDelegated: Boolean
+	# A round PNG image as base64, empty without an icon
+	icon: String
 }
 
 type ProfileData {

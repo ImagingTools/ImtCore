@@ -19,6 +19,7 @@ Item {
 	readonly property bool switching: AuthorizationController.tenantSwitchInProgress;
 	readonly property string spaceName: switcher.userPanel ? switcher.userPanel.currentSpaceName : "";
 	readonly property string spaceRole: switcher.userPanel ? switcher.userPanel.currentSpaceRole : "";
+	readonly property string spaceIcon: switcher.userPanel ? switcher.userPanel.currentSpaceIcon : "";
 	readonly property bool open: switcher.userPanel ? switcher.userPanel.spacesOpen : false;
 
 	function openSpaces(){
@@ -49,6 +50,7 @@ Item {
 			anchors.fill: parent;
 			tenantId: AuthorizationController.currentTenantId;
 			name: switcher.spaceName;
+			icon: switcher.spaceIcon;
 			detail: switcher.switching ? qsTr("Switching…") : switcher.spaceRole;
 			expandable: true;
 			expanded: switcher.open;

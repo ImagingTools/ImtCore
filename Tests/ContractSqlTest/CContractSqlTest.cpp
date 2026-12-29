@@ -61,8 +61,10 @@
 #include <imtauthdb/CUserTenantConnectionsComp.h>
 #include <imtauthdb/CUserContractProposalsComp.h>
 #include <imtauthdb/COrganizationMemberProviderComp.h>
+#include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CUserDatabaseDelegateComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CObjectCollection.h>
 #include <imtbase/COperationContext.h>
 #include <imtauth/CTenantEntityBindingComp.h>
 #include <imtauth/CTenantEntityBindingManagerComp.h>
@@ -1991,7 +1993,7 @@ void CContractSqlTest::testRemovedTenant_ItsIdIsKnown()
 {
 	QVERIFY(Exec(QStringLiteral(
 				R"(CREATE TEMP TABLE "TestTenants" ("Id" UUID PRIMARY KEY, "Name" TEXT, "Description" TEXT, "OwnerId" TEXT, "CreatorId" TEXT, )"
-				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT))")));
+				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT, "Icon" TEXT))")));
 	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenants_ReservedIds" ("Id" TEXT PRIMARY KEY))")));
 	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "ProductId" TEXT, "PermissionId" TEXT))")));
 
@@ -5309,6 +5311,83 @@ void CContractSqlTest::testDates_EmptyReadAsBeforeAndValuesUnchanged()
 	QVERIFY(isRead);
 	QCOMPARE(old, QDateTime::fromString(QStringLiteral("2026-03-04 05-06-07 089"), QStringLiteral("yyyy-MM-dd hh-mm-ss zzz")));
 	QVERIFY(old.isValid());
+}
+
+
+void CContractSqlTest::testTenantIcon_StoredAlsoInAnOlderDatabase()
+{
+	const bool isPostgres = s_enginePtr->GetDatabaseDriverId() == QByteArrayLiteral("QPSQL");
+	const QString idType = isPostgres ? QStringLiteral("UUID") : QStringLiteral("TEXT");
+	const QString timeType = isPostgres ? QStringLiteral("TIMESTAMP") : QStringLiteral("TEXT");
+	const QString cascade = isPostgres ? QStringLiteral(" CASCADE") : QString();
+
+	// The table of the version before the icon, with an organization in it
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantPermissions")") + cascade));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Tenants")") + cascade));
+	QVERIFY(Exec(QStringLiteral(
+				R"(CREATE TABLE "Tenants" ("Id" %1 PRIMARY KEY, "Name" TEXT NOT NULL, "Description" TEXT NOT NULL DEFAULT '', )"
+				R"("OwnerId" TEXT NOT NULL DEFAULT '', "CreatorId" TEXT NOT NULL DEFAULT '', "IsActive" %2 NOT NULL, )"
+				R"("CreatedAt" %3, "UpdatedAt" %3, "ParentTenantId" TEXT DEFAULT NULL))")
+				.arg(idType, isPostgres ? QStringLiteral("BOOLEAN") : QStringLiteral("INTEGER"), timeType)));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "TenantPermissions" ("TenantId" %1, "ProductId" TEXT, "PermissionId" TEXT))").arg(idType)));
+	QVERIFY(InsertTenant(1, QStringLiteral("Alpha")));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("TenantFactory", &tenantFactory);
+	delegate->SetIdAttr("TableName", "Tenants");
+	for (const char* attributeId : {"AutoCreatePermissionsTable", "AutoCreateMembershipsTable", "AutoCreateInvitationsTable", "AutoCreateConnectionsTable"}){
+		delegate->SetBoolAttr(attributeId, false);
+	}
+	delegate->InitComponent();
+
+	auto readTenant = [&delegate](int number){
+		QSqlQuery query = s_enginePtr->ExecSqlQuery(QStringLiteral(R"(SELECT * FROM "Tenants" WHERE "Id"='%1')").arg(QString::fromUtf8(TenantId(number))).toUtf8());
+		istd::IChangeableUniquePtr objectPtr = query.next() ? delegate->CreateObjectFromRecord(query.record(), nullptr) : istd::IChangeableUniquePtr();
+		imtauth::CTenantInfo tenant;
+		if (!objectPtr.IsValid() || !tenant.CopyFrom(*objectPtr)){
+			tenant.SetTenantName(QStringLiteral("<not read>"));
+		}
+
+		return tenant;
+	};
+	auto run = [](const QByteArray& statements){
+		for (const QByteArray& statement : statements.split(';')){
+			if (!statement.trimmed().isEmpty() && !Exec(QString::fromUtf8(statement))){
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	imtauth::CTenantInfo alpha = readTenant(1);
+	QCOMPARE(alpha.GetTenantName(), QStringLiteral("Alpha"));
+	QCOMPARE(alpha.GetTenantIcon(), QByteArray());
+
+	imtbase::CObjectCollection collection;
+	alpha.SetTenantIcon("aWNvbg+/A==");
+	QVERIFY(run(delegate->CreateUpdateObjectQuery(collection, TenantId(1), alpha, nullptr)));
+	QCOMPARE(readTenant(1).GetTenantIcon(), QByteArrayLiteral("aWNvbg+/A=="));
+
+	// Renamed by its own command, the organization keeps the icon
+	QVERIFY(run(delegate->CreateRenameObjectQuery(collection, TenantId(1), QStringLiteral("Alpha 2"), nullptr)));
+	QCOMPARE(readTenant(1).GetTenantIcon(), QByteArrayLiteral("aWNvbg+/A=="));
+
+	alpha.SetTenantIcon(QByteArray());
+	QVERIFY(run(delegate->CreateUpdateObjectQuery(collection, TenantId(1), alpha, nullptr)));
+	QCOMPARE(readTenant(1).GetTenantIcon(), QByteArray());
+
+	imtauth::CTenantInfo beta;
+	beta.SetTenantName(QStringLiteral("Beta"));
+	beta.SetTenantIcon("YmV0YQ==");
+	QVERIFY(run(delegate->CreateNewObjectQuery("Tenant", TenantId(2), QString(), QString(), &beta, nullptr).query));
+	QCOMPARE(readTenant(2).GetTenantIcon(), QByteArrayLiteral("YmV0YQ=="));
+
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantPermissions")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "Tenants_ReservedIds")")));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "Tenants")") + cascade));
 }
 
 

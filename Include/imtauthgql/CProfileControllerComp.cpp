@@ -377,6 +377,7 @@ imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CProfileControllerC
 		organizationInfo.isOwner = isOwner;
 		organizationInfo.isActive = tenantPtr->IsActive();
 		organizationInfo.isDelegated = false;
+		organizationInfo.icon = QString::fromLatin1(tenantPtr->GetTenantIcon());
 		if (isOwner){
 			organizationInfo.role = QStringLiteral("Owner");
 		}
@@ -410,6 +411,7 @@ imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CProfileControllerC
 			organizationInfo.isOwner = false;
 			organizationInfo.isActive = true;
 			organizationInfo.isDelegated = true;
+			organizationInfo.icon = QString::fromLatin1(tenantPtr->GetTenantIcon());
 			organizationInfo.role = QStringLiteral("Delegated Member");
 
 			organizationList << organizationInfo;

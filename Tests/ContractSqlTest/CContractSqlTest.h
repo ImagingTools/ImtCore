@@ -93,6 +93,7 @@ private slots:
 	void testBindings_FoundForManyEntitiesAtOnce();
 	void testTagUsages_CountedForAllTagsAtOnce();
 	void testDates_EmptyReadAsBeforeAndValuesUnchanged();
+	void testTenantIcon_StoredAlsoInAnOlderDatabase();
 	void testBenchmark_LargeData();
 };
 

@@ -121,6 +121,10 @@ istd::IChangeableUniquePtr CTenantDbDelegateComp::CreateObjectFromRecord(
 		tenantPtr->SetCreatorTenantId(imtdb::VariantToByteArray(record.value("CreatorTenantId")));
 	}
 
+	if (record.contains("Icon")){
+		tenantPtr->SetTenantIcon(record.value("Icon").toByteArray());
+	}
+
 	return tenantPtr;
 }
 
@@ -153,6 +157,7 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 	bool isActive = tenantPtr != nullptr ? tenantPtr->IsActive() : true;
 	QString parentTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetParentTenantId()) : QString());
 	QString creatorTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetCreatorTenantId()) : QString());
+	QString icon = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetTenantIcon()) : QString());
 	QString now = imtdb::UtcNow();
 
 	// Reserve a client-chosen identity in the transaction that creates the partner. The reservation survives deletion.
@@ -163,8 +168,8 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 
 	result.query += QString(
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
-		"\"ParentTenantId\", \"CreatorTenantId\") "
-		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10', '%11');")
+		"\"Icon\", \"ParentTenantId\", \"CreatorTenantId\") "
+		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10', '%11', '%12');")
 		.arg(
 					*m_tableNameAttrPtr,
 					id,
@@ -175,6 +180,7 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 					isActive ? "true" : "false",
 					now,
 					now,
+					icon,
 					parentTenantId,
 					creatorTenantId).toUtf8();
 
@@ -214,8 +220,9 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 		"\"CreatorId\"='%5', "
 		"\"IsActive\"=%6, "
 		"\"UpdatedAt\"='%7', "
-		"\"ParentTenantId\"='%8' "
-		"WHERE \"Id\"='%9';")
+		"\"ParentTenantId\"='%8', "
+		"\"Icon\"='%9' "
+		"WHERE \"Id\"='%10';")
 		.arg(
 					*m_tableNameAttrPtr,
 					imtdb::SqlEncode(tenantPtr->GetTenantName()),
@@ -225,6 +232,7 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 					tenantPtr->IsActive() ? "true" : "false",
 					now,
 					imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetParentTenantId())),
+					imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetTenantIcon())),
 					escapedId).toUtf8()
 		+ CreatePermissionsDeleteQuery(objectId)
 		+ CreatePermissionsInsertQuery(objectId, tenantPtr->GetTenantPermissions());
@@ -600,6 +608,15 @@ bool CTenantDbDelegateComp::EnsureColumns()
 				QStringLiteral(R"("%1")").arg(tableName),
 				QStringLiteral("CreatorTenantId"),
 				QStringLiteral("TEXT"))){
+		return false;
+	}
+
+	if (!imtdb::AddColumnIfMissing(
+				*m_databaseEngineCompPtr,
+				QStringLiteral(R"("%1")").arg(tableName),
+				QStringLiteral("Icon"),
+				QStringLiteral("TEXT"),
+				QStringLiteral("''"))){
 		return false;
 	}
 

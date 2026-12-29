@@ -221,7 +221,8 @@ QtObject {
 									id: String(organization.m_id || ""),
 									name: String(organization.m_name || organization.m_id || ""),
 									role: String(organization.m_role || ""),
-									isDelegated: organization.m_isDelegated === true
+									isDelegated: organization.m_isDelegated === true,
+									icon: String(organization.m_icon || "")
 								})
 							}
 						}

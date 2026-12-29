@@ -11,7 +11,7 @@ import imtauthUsersSdl 1.0
 /**
  * TenantGeneralPage
  *
- * General tab of the TenantEditor — the name, the description and the state of the organization.
+ * General tab of the TenantEditor — the name, the icon, the description and the state of the organization.
  *
  * A new organization: the model is the organization itself, a change goes to it at once and is saved with it.
  * A stored organization: the page is a view of the document with its own representation (TenantProperties):
@@ -30,6 +30,9 @@ ViewBase {
 	// The organization: its owner and parent are shown from it
 	property var tenantData: null
 	property var stateManager: null
+	// Makes the icon from the picked image, for the open document of the organization
+	property var apiClient: null
+	property string documentId: ""
 
 	readonly property bool __canEditName: generalPage.stateManager
 		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canChangeOrganizationName)
@@ -50,10 +53,16 @@ ViewBase {
 	property string __shownName: ""
 	property string __shownDescription: ""
 	property bool __shownIsActive: false
+	property string __shownIcon: ""
+	// The icon of the form: a round PNG image as base64, empty without an icon
+	property string __icon: ""
+	// The server makes the icon from the picked image
+	property bool __iconInProgress: false
 	readonly property bool hasUnsavedChanges: !generalPage.__isNewTenant
 		&& (nameInput.text !== generalPage.__shownName
 			|| descriptionInput.text !== generalPage.__shownDescription
-			|| isActiveSwitch.checked !== generalPage.__shownIsActive)
+			|| isActiveSwitch.checked !== generalPage.__shownIsActive
+			|| generalPage.__icon !== generalPage.__shownIcon)
 	// The required name is empty in the form, once the form shows the organization
 	readonly property bool nameMissing: generalPage.__shown && generalPage.__canEditName && nameInput.text.trim() === ""
 	property bool __shown: false
@@ -72,6 +81,7 @@ ViewBase {
 		generalPage.__shownName = generalPage.model.m_name || ""
 		generalPage.__shownDescription = generalPage.model.m_description || ""
 		generalPage.__shownIsActive = generalPage.model.m_isActive === true
+		generalPage.__shownIcon = generalPage.model.m_icon || ""
 	}
 
 	function updateGui() {
@@ -91,12 +101,15 @@ ViewBase {
 				descriptionInput.text = generalPage.model.m_description || ""
 			if (isActiveSwitch.checked === generalPage.__shownIsActive)
 				isActiveSwitch.checked = generalPage.model.m_isActive === true
+			if (generalPage.__icon === generalPage.__shownIcon)
+				generalPage.__icon = generalPage.model.m_icon || ""
 			generalPage.__takeShownFromModel()
 		}
 		else if (!generalPage.hasUnsavedChanges) {
 			nameInput.text = generalPage.model.m_name || ""
 			descriptionInput.text = generalPage.model.m_description || ""
 			isActiveSwitch.checked = generalPage.model.m_isActive === true
+			generalPage.__icon = generalPage.model.m_icon || ""
 			generalPage.__takeShownFromModel()
 		}
 
@@ -111,6 +124,32 @@ ViewBase {
 		generalPage.model.m_name = nameInput.text
 		generalPage.model.m_description = descriptionInput.text
 		generalPage.model.m_isActive = isActiveSwitch.checked
+		generalPage.model.m_icon = generalPage.__icon
+	}
+
+	function __setIcon(icon) {
+		generalPage.__icon = icon
+		if (generalPage.__isNewTenant && generalPage.model && generalPage.model.m_icon !== icon)
+			generalPage.doUpdateModel()
+	}
+
+	// The picked image as the server will show it: cut to a circle. It is stored with the other fields of the form.
+	// image: the image file as base64
+	function takeIconFromImage(image) {
+		if (!generalPage.apiClient || generalPage.__iconInProgress)
+			return
+		generalPage.__iconInProgress = true
+		generalPage.apiClient.fetchIconPreview(generalPage.documentId, image, function(icon, errorText) {
+			// The editor can be closed before the answer
+			if (!generalPage)
+				return
+			generalPage.__iconInProgress = false
+			if (icon === "") {
+				PopupManager.addErrorMessage(errorText, true)
+				return
+			}
+			generalPage.__setIcon(icon)
+		})
 	}
 
 	// The field the user edited last: the focus comes back to it when the row of the save goes
@@ -144,6 +183,7 @@ ViewBase {
 		nameInput.text = generalPage.model.m_name || ""
 		descriptionInput.text = generalPage.model.m_description || ""
 		isActiveSwitch.checked = generalPage.model.m_isActive === true
+		generalPage.__icon = generalPage.model.m_icon || ""
 		generalPage.__takeShownFromModel()
 	}
 
@@ -156,6 +196,17 @@ ViewBase {
 		generalPage.tenantData.m_ownerId = userId
 		generalPage.tenantData.m_ownerName = userName
 		generalPage.tenantData.endChanges()
+	}
+
+	FileImportDialog {
+		id: iconFileDialog
+
+		title: qsTr("Choose an image")
+		nameFilters: [qsTr("Images") + " (*.png *.jpg *.jpeg)"]
+
+		onImportDialogResult: {
+			generalPage.takeIconFromImage(encodedData)
+		}
 	}
 
 	CustomScrollbar {
@@ -204,6 +255,60 @@ ViewBase {
 						generalPage.__lastEditedField = nameInput
 						if (generalPage.__isNewTenant && generalPage.model && generalPage.model.m_name !== nameInput.text)
 							generalPage.doUpdateModel()
+					}
+				}
+
+				ElementView {
+					id: iconElement
+					objectName: "IconElementView"
+
+					readonly property bool editable: generalPage.__canEditName && !generalPage.__commandInProgress && !generalPage.__iconInProgress
+
+					name: qsTr("Icon")
+					description: qsTr("A PNG or JPEG image, cut to a circle")
+					controlComp: Component {
+						Row {
+							// The control of a form row fills its column from the left
+							width: iconElement.fittedControlWidth
+							height: Style.iconSizeXXL
+							spacing: Style.spacingM
+
+							OrganizationMark {
+								objectName: "IconPreview"
+
+								width: Style.iconSizeXXL
+								fontSize: Style.fontSizeXL
+								tenantId: generalPage.tenantData ? generalPage.tenantData.m_id || "" : ""
+								name: nameInput.text
+								icon: generalPage.__icon
+							}
+
+							Button {
+								objectName: "ChooseIconButton"
+
+								anchors.verticalCenter: parent.verticalCenter
+								visible: generalPage.__canEditName
+								enabled: iconElement.editable
+								text: generalPage.__iconInProgress ? qsTr("Loading...") : qsTr("Choose image...")
+
+								onClicked: {
+									iconFileDialog.open()
+								}
+							}
+
+							Button {
+								objectName: "RemoveIconButton"
+
+								anchors.verticalCenter: parent.verticalCenter
+								visible: generalPage.__canEditName && generalPage.__icon !== ""
+								enabled: iconElement.editable
+								text: qsTr("Remove")
+
+								onClicked: {
+									generalPage.__setIcon("")
+								}
+							}
+						}
 					}
 				}
 

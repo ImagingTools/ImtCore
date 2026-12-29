@@ -201,6 +201,22 @@ void CTenantInfo::SetCreatorTenantId(const QByteArray& creatorTenantId)
 }
 
 
+QByteArray CTenantInfo::GetTenantIcon() const
+{
+	return m_icon;
+}
+
+
+void CTenantInfo::SetTenantIcon(const QByteArray& icon)
+{
+	if (m_icon != icon){
+		istd::CChangeNotifier notifier(this);
+
+		m_icon = icon;
+	}
+}
+
+
 int CTenantInfo::GetDepth() const
 {
 	return m_depth;
@@ -310,6 +326,11 @@ bool CTenantInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_creatorTenantId);
 	retVal = retVal && archive.EndTag(creatorTenantIdTag);
 
+	iser::CArchiveTag iconTag("Icon", "Icon", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(iconTag);
+	retVal = retVal && archive.Process(m_icon);
+	retVal = retVal && archive.EndTag(iconTag);
+
 	return retVal;
 }
 
@@ -342,6 +363,7 @@ bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/
 		m_creatorTenantId = sourcePtr->m_creatorTenantId;
 		m_depth = sourcePtr->m_depth;
 		m_materializedPath = sourcePtr->m_materializedPath;
+		m_icon = sourcePtr->m_icon;
 
 		return true;
 	}
@@ -397,6 +419,7 @@ bool CTenantInfo::ResetData(CompatibilityMode /*mode*/)
 	m_creatorTenantId.clear();
 	m_depth = 0;
 	m_materializedPath.clear();
+	m_icon.clear();
 
 	return true;
 }

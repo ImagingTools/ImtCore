@@ -13,6 +13,8 @@ Item {
 	property string tenantId: ""
 	property string name: ""
 	property string detail: ""
+	// The round icon of the organization, a PNG image as base64; without one the row shows the initials
+	property string icon: ""
 	property bool selected: false
 	property bool highlighted: false
 	property bool collapsed: false
@@ -21,18 +23,6 @@ Item {
 	property int pendingCount: 0
 
 	readonly property bool personal: workspaceRow.tenantId === ""
-	readonly property int colorIndex: workspaceRow.organizationColorIndex(workspaceRow.tenantId)
-	readonly property var foregrounds: ["#155bb1", "#7441a6", "#905012", "#266478", "#ad4070"]
-	readonly property var backgrounds: ["#e6effe", "#f1eafd", "#fff0d9", "#e4f1f6", "#fce9f2"]
-
-	// A rename or a different sort order must not change the mark.
-	function organizationColorIndex(tenantId){
-		let index = 0
-		for (let i = 0; i < tenantId.length; i++)
-			index = (index * 31 + tenantId.charCodeAt(i)) % workspaceRow.foregrounds.length
-
-		return index
-	}
 
 	Rectangle {
 		anchors.fill: parent
@@ -51,7 +41,7 @@ Item {
 		color: workspaceRow.highlighted ? Style.menuPanelItemHoverColor : "transparent"
 	}
 
-	Rectangle {
+	OrganizationMark {
 		id: mark
 
 		anchors.left: workspaceRow.collapsed ? undefined : parent.left
@@ -60,28 +50,10 @@ Item {
 		anchors.horizontalCenter: workspaceRow.collapsed ? parent.horizontalCenter : undefined
 
 		width: workspaceRow.expandable ? Style.iconSizeL : Style.iconSizeL + Style.marginXXS
-		height: mark.width
-		radius: workspaceRow.personal ? mark.width / 2 : Style.marginM
-		color: workspaceRow.personal ? "#e2f5ef" : workspaceRow.backgrounds[workspaceRow.colorIndex]
-
-		Image {
-			anchors.centerIn: parent
-			width: Style.iconSizeM
-			height: width
-			visible: workspaceRow.personal
-			source: workspaceRow.personal ? "qrc:/" + Style.getIconPath("Icons/User", Icon.State.On, Icon.Mode.Normal) : ""
-		}
-
-		Text {
-			anchors.centerIn: parent
-			visible: !workspaceRow.personal
-			text: Functions.initialsOf(workspaceRow.name)
-			textFormat: Text.PlainText
-			color: workspaceRow.foregrounds[workspaceRow.colorIndex]
-			font.family: Style.fontFamilyBold
-			font.bold: true
-			font.pixelSize: Style.fontSizeM
-		}
+		personal: workspaceRow.personal
+		tenantId: workspaceRow.tenantId
+		name: workspaceRow.name
+		icon: workspaceRow.icon
 	}
 
 	Column {

@@ -43,6 +43,12 @@ QByteArray FileIO::read()
 }
 
 
+QString FileIO::readBase64()
+{
+	return QString::fromLatin1(read().toBase64());
+}
+
+
 qint64 FileIO::size()
 {
 	if(m_source.isEmpty()){

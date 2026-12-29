@@ -15907,6 +15907,11 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The audit log could not be read</source>
         <translation>Das Audit-Protokoll konnte nicht gelesen werden</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml"/>
+        <source>Could not read the image</source>
+        <translation>Das Bild konnte nicht gelesen werden</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -23395,6 +23400,41 @@ Eingabe-ID: </translation>
         <location line="+11"/>
         <source>Save</source>
         <translation>Speichern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose an image</source>
+        <translation>Ein Bild wählen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Images</source>
+        <translation>Bilder</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Icon</source>
+        <translation>Icon</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>A PNG or JPEG image, cut to a circle</source>
+        <translation>Ein PNG- oder JPEG-Bild, rund zugeschnitten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Choose image...</source>
+        <translation>Bild wählen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
     </message>
 </context>
 <context>

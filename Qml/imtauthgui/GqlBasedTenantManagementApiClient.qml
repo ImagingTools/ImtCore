@@ -8,6 +8,7 @@ import imtdocgui 1.0
 import imtguigql 1.0
 import imtauthTenantMembershipsSdl 1.0
 import imtauthTenantsSdl 1.0
+import imtauthTenantCollectionDocumentServiceSdl 1.0
 import imtbaseImtCollectionSdl 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
 import imtauthgui 1.0
@@ -329,6 +330,56 @@ QtObject {
 		var input = root.__removeElementsInputComp.createObject(root, {"m_collectionId": "Tenants"})
 		input.m_elementIds = [tenantId]
 		root.__sendOrganizationCommand(ImtbaseImtCollectionSdlCommandIds.s_removeElements, input, callback, qsTr("Could not remove the organization"))
+	}
+
+	// --- Icon ---
+	// One sender a request, so every answer reaches the callback of its own request
+	property Component __iconPreviewRequestComp: Component {
+		GqlSdlRequestSender {
+			id: iconPreviewSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantCollectionDocumentServiceSdlCommandIds.s_getTenantIconPreview
+
+			property var callback: null
+
+			function complete(icon, errorText) {
+				var done = iconPreviewSender.callback
+				if (!done)
+					return
+				iconPreviewSender.callback = null
+				iconPreviewSender.destroy()
+				done(icon, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || !data.icon) {
+					iconPreviewSender.complete("", qsTr("Could not read the image"))
+					return
+				}
+				iconPreviewSender.complete(data.icon, "")
+			}
+
+			function onError(message, type) {
+				iconPreviewSender.complete("", message || qsTr("Could not read the image"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					iconPreviewSender.complete("", qsTr("Could not read the image"))
+			}
+		}
+	}
+	property Component __iconPreviewInputComp: Component { TenantIconPreviewInput {} }
+
+	function fetchIconPreview(documentId, image, callback) {
+		var sender = root.__iconPreviewRequestComp.createObject(root, {"callback": callback})
+		if (!sender) {
+			callback("", qsTr("Could not read the image"))
+			return
+		}
+		var input = root.__iconPreviewInputComp.createObject(root, {"m_documentId": documentId, "m_image": image})
+		sender.send(input)
+		input.destroy()
 	}
 
 	// --- Invitations ---

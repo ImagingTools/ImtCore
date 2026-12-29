@@ -13,6 +13,7 @@
 #include <imtbase/COperationContext.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/ITenantInfo.h>
+#include <imtauth/OrganizationIcon.h>
 #include <imtauth/IUserManager.h>
 #include <imtgql/IGqlContext.h>
 #include <imtdoc/CDocumentSavedEvent.h>
@@ -44,6 +45,19 @@ namespace
 		default:
 			return QStringLiteral("Pending");
 	}
+}
+
+
+// The icon to store for the image of a request, an empty one removes the icon. What the client got from the server comes back unchanged.
+bool ReadIcon(const QString& image, const QByteArray& currentIcon, QByteArray& icon, QString& errorMessage)
+{
+	const QByteArray encodedImage = image.toLatin1();
+	if (encodedImage.isEmpty() || encodedImage == currentIcon){
+		icon = encodedImage;
+		return true;
+	}
+
+	return imtauth::OrganizationIcon::CreateIcon(encodedImage, icon, errorMessage);
 }
 
 
@@ -122,6 +136,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 
 	response.name = tenantPtr->GetTenantName();
 	response.description = tenantPtr->GetTenantDescription();
+	response.icon = QString::fromLatin1(tenantPtr->GetTenantIcon());
 	response.ownerId = tenantPtr->GetOwnerId();
 	response.creatorId = tenantPtr->GetCreatorId();
 	if (m_userCollectionCompPtr.IsValid()){
@@ -367,7 +382,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
-	// A stored organization changes its name, description and state only by SetTenantProperties,
+	// A stored organization changes its name, description, icon and state only by SetTenantProperties,
 	// and its members only by the commands of the memberships and the invitations: the members sent here are not read
 	if (isNewTenant){
 		if (tenantData.name){
@@ -380,6 +395,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 		if (tenantData.isActive){
 			tenantPtr->SetActive(*tenantData.isActive);
+		}
+
+		if (tenantData.icon){
+			QByteArray icon;
+			if (!ReadIcon(*tenantData.icon, tenantPtr->GetTenantIcon(), icon, errorMessage)){
+				return response;
+			}
+
+			tenantPtr->SetTenantIcon(icon);
 		}
 	}
 
@@ -506,7 +530,47 @@ sdl::V1_0::imtauth::CTenantProperties CTenantCollectionDocumentServiceComp::OnGe
 	sdl::V1_0::imtauth::CTenantProperties response;
 	response.name = tenantPtr->GetTenantName();
 	response.description = tenantPtr->GetTenantDescription();
+	response.icon = QString::fromLatin1(tenantPtr->GetTenantIcon());
 	response.isActive = tenantPtr->IsActive();
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CTenantIconPreview CTenantCollectionDocumentServiceComp::OnGetTenantIconPreview(
+			const sdl::V1_0::imtauth::CGetTenantIconPreviewGqlRequest& getTenantIconPreviewRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::GetTenantIconPreviewRequestArguments arguments = getTenantIconPreviewRequest.GetRequestedArguments();
+
+	QByteArray documentId;
+	if (arguments.input->documentId){
+		documentId = *arguments.input->documentId;
+	}
+
+	istd::IChangeableSharedPtr documentPtr = GetReadableTenantDocument(documentId, gqlRequest, errorMessage);
+	const imtauth::ITenantInfo* tenantPtr = dynamic_cast<const imtauth::ITenantInfo*>(documentPtr.GetPtr());
+	if (tenantPtr == nullptr){
+		return sdl::V1_0::imtauth::CTenantIconPreview();
+	}
+
+	// An image is read only for a user who may set it
+	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
+	if (!tenantPtr->GetTenantId().isEmpty() && !access.HasFullAccess()
+				&& !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
+		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
+		return sdl::V1_0::imtauth::CTenantIconPreview();
+	}
+
+	QByteArray icon;
+	const QByteArray image = arguments.input->image ? arguments.input->image->toLatin1() : QByteArray();
+	if (!imtauth::OrganizationIcon::CreateIcon(image, icon, errorMessage)){
+		return sdl::V1_0::imtauth::CTenantIconPreview();
+	}
+
+	sdl::V1_0::imtauth::CTenantIconPreview response;
+	response.icon = QString::fromLatin1(icon);
 
 	return response;
 }
@@ -575,6 +639,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool hasNameChange = properties.name && (*properties.name != tenantPtr->GetTenantName());
 	const bool hasDescriptionChange = properties.description && (*properties.description != tenantPtr->GetTenantDescription());
 	const bool hasActiveChange = properties.isActive && (*properties.isActive != tenantPtr->IsActive());
+	const bool hasIconChange = properties.icon && (properties.icon->toLatin1() != tenantPtr->GetTenantIcon());
 
 	if (hasNameChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
 		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
@@ -586,6 +651,12 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
+	// The icon stands for the name wherever the organization is listed
+	if (hasIconChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
+		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
+		return response;
+	}
+
 	// The same rule as in SetTenantActive: a permission to edit the organization does not switch it on or off
 	if (hasActiveChange && !hasFullAccess){
 		errorMessage = QStringLiteral("Permission denied: only the owner, the creator and a system administrator activate and deactivate the organization");
@@ -593,9 +664,18 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	// Nothing changes: no save, no revision
-	if (!hasNameChange && !hasDescriptionChange && !hasActiveChange){
+	if (!hasNameChange && !hasDescriptionChange && !hasActiveChange && !hasIconChange){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
 		return response;
+	}
+
+	if (hasIconChange){
+		QByteArray icon;
+		if (!ReadIcon(*properties.icon, tenantPtr->GetTenantIcon(), icon, errorMessage)){
+			return response;
+		}
+
+		tenantPtr->SetTenantIcon(icon);
 	}
 
 	if (hasNameChange){
@@ -623,7 +703,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 					{imtauth::TenantEvent::s_tenantName, tenantPtr->GetTenantName()}});
 	}
 
-	if (hasNameChange || hasDescriptionChange){
+	if (hasNameChange || hasDescriptionChange || hasIconChange){
 		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
 	}
 
@@ -902,6 +982,7 @@ void CTenantCollectionDocumentServiceComp::SyncStoredData(imtauth::ITenantInfo& 
 	// Also changed by the tenant manager (UpdateTenant, SetTenantActive): an older open copy must not save them back
 	tenant.SetTenantName(storedTenantPtr->GetTenantName());
 	tenant.SetTenantDescription(storedTenantPtr->GetTenantDescription());
+	tenant.SetTenantIcon(storedTenantPtr->GetTenantIcon());
 	tenant.SetActive(storedTenantPtr->IsActive());
 }
 
