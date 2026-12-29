@@ -7,10 +7,6 @@
 #include <memory>
 
 // Qt includes
-#include <QtCore/QHash>
-#include <QtCore/QReadWriteLock>
-#include <QtCore/QSet>
-#include <QtCore/QThreadPool>
 #include <QtNetwork/QSslConfiguration>
 
 // ACF includes
@@ -26,15 +22,12 @@
 #include <imthttp/IProtocolEngine.h>
 #include <imthttp/IRequestServlet.h>
 #include <imthttp/IResponseDispatcher.h>
-#include <imtbeast/CNetworkServer.h>
+#include <imtbeast/CConnectionManager.h>
 #include <imtbeast/CNetworkSettingsCompBase.h>
 
 
 namespace imtbeast
 {
-
-
-class CWebSocketSession;
 
 
 /**
@@ -111,21 +104,6 @@ protected:
 	virtual void OnComponentDestroyed() override;
 
 private:
-	friend class CWebSocketSession;
-
-	class CNetworkHandler;
-
-	/**
-		The way to a client. The key is the ID of a subscription request, of an HTTP request made of a query, or of the client itself.
-	*/
-	struct Route
-	{
-		ConnectionId connectionId = 0;
-
-		/** Set for a query: it is answered once, with the message "query_data" for this ID. */
-		QByteArray queryId;
-	};
-
 	void CreateRequestHandlers();
 
 	/**
@@ -139,27 +117,7 @@ private:
 	QHostAddress GetListenAddress(bool isSecure) const;
 	static bool CreateTlsSettings(const QSslConfiguration& configuration, TlsSettings& settings);
 
-	void AddRoute(const QByteArray& key, ConnectionId connectionId);
-	void AddQuery(const QByteArray& requestId, ConnectionId connectionId, const QByteArray& queryId);
-	void InsertRoute(const QByteArray& key, const Route& route);
-	void RemoveRoute(const QByteArray& key);
-	void RemoveRoutes(ConnectionId connectionId);
-
-	/**
-		Give a request to its handler in the thread of the component, as imthttp::CTcpServerComp does. It can be called from any thread.
-
-		The first requests let the worker manager create the servlets with all their components. In another thread that meets the main
-		thread creating the same compositions, and each waits for the lock of the other for ever.
-	*/
-	void PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr);
-	/** The handler owns the request, unless it returns the response at once. */
-	void ProcessRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr);
-
-	void NotifyClientConnected(const QByteArray& clientId, ConnectionId connectionId);
-	void NotifyClientDisconnected(const QByteArray& clientId, ConnectionId connectionId);
-	void NotifyClientStatus(const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status, const QString& description);
-
-	static QByteArray CreateQueryDataMessage(const QByteArray& queryId, const imthttp::IResponse& response);
+	void OnClientStatusChanged(const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status);
 
 private:
 	I_REF(imthttp::IProtocolEngine, m_httpProtocolEngineCompPtr);
@@ -183,21 +141,10 @@ private:
 		MI_SERVER_CONNECTION
 	};
 
-	std::unique_ptr<CNetworkHandler> m_networkHandlerPtr;
-	std::unique_ptr<CNetworkServer> m_networkPtr;
-
-	// Processes the messages of the WebSocket clients
-	QThreadPool m_messagePool;
-
-	mutable QReadWriteLock m_routesLock;
-	mutable QHash<QByteArray, Route> m_routes;
-	// The keys of the routes of a connection: its end does not search through the routes of all clients
-	mutable QHash<ConnectionId, QSet<QByteArray>> m_connectionRoutes;
-	// The connection that has signed in with the ID of a client last
-	QHash<QByteArray, ConnectionId> m_clientConnections;
+	std::unique_ptr<CConnectionManager> m_connectionManagerPtr;
 
 	bool m_isInitialized = false;
-	std::atomic<bool> m_isDestroying{false};
+	bool m_isDestroying = false;
 
 	/** The server is started (on creation or by StartServer) and not stopped by StopServer. */
 	std::atomic<bool> m_isStartRequested{false};

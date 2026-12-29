@@ -12,6 +12,7 @@
 	- A connection belongs to one strand of the network. Nobody outside gets a pointer to it, only its ID.
 	- A thread of the network never waits: not for a servlet, a disk, a database or another server.
 	- No type of Boost is visible outside the .cpp files of the library.
+	- Only CBeastServerComp is a component. The other classes know interfaces and never a component.
 */
 namespace imtbeast
 {

@@ -19,7 +19,7 @@ namespace imtbeast
 {
 
 
-class CBeastServerComp;
+class CConnectionManager;
 
 
 /**
@@ -33,7 +33,7 @@ class CWebSocketSession:
 			public std::enable_shared_from_this<CWebSocketSession>
 {
 public:
-	CWebSocketSession(CBeastServerComp& server, ConnectionId connectionId, const WebSocketHandshake& handshake);
+	CWebSocketSession(CConnectionManager& connectionManager, ConnectionId connectionId, const WebSocketHandshake& handshake);
 
 	// reimplemented (IWebSocketSession)
 	virtual bool OnMessage(const QByteArray& message) override;
@@ -48,7 +48,7 @@ private:
 	void Release();
 
 private:
-	CBeastServerComp& m_server;
+	CConnectionManager& m_connectionManager;
 	const ConnectionId m_connectionId;
 	const WebSocketHandshake m_handshake;
 

@@ -10,7 +10,7 @@
 
 // ImtCore includes
 #include <imthttp/CHttpRequest.h>
-#include <imtbeast/CBeastServerComp.h>
+#include <imtbeast/CConnectionManager.h>
 
 
 namespace imtbeast
@@ -33,8 +33,8 @@ constexpr int s_messagesInTurn = 16;
 
 // public methods
 
-CWebSocketSession::CWebSocketSession(CBeastServerComp& server, ConnectionId connectionId, const WebSocketHandshake& handshake)
-	:m_server(server),
+CWebSocketSession::CWebSocketSession(CConnectionManager& connectionManager, ConnectionId connectionId, const WebSocketHandshake& handshake)
+	:m_connectionManager(connectionManager),
 	m_connectionId(connectionId),
 	m_handshake(handshake),
 	m_publicId(QUuid::createUuid().toByteArray(QUuid::WithoutBraces))
@@ -81,7 +81,7 @@ void CWebSocketSession::OnClosed()
 
 void CWebSocketSession::StartProcessing()
 {
-	m_server.m_messagePool.start([self = shared_from_this()](){
+	m_connectionManager.RunBlocking([self = shared_from_this()](){
 		self->ProcessMessages();
 	});
 }
@@ -125,7 +125,7 @@ void CWebSocketSession::ProcessMessages()
 		}
 
 		if (isReadingResumed){
-			m_server.m_networkPtr->ResumeReading(m_connectionId);
+			m_connectionManager.GetNetwork().ResumeReading(m_connectionId);
 		}
 
 		try{
@@ -146,8 +146,8 @@ void CWebSocketSession::ProcessMessages()
 void CWebSocketSession::ProcessMessage(const QByteArray& message)
 {
 	// The same steps as of imthttp::CWebSocketThread::ProcessTextMessage(), the servlets see no difference
-	const imthttp::IProtocolEngine* enginePtr = m_server.m_webSocketProtocolEngineCompPtr.GetPtr();
-	const imthttp::IRequestServlet* serverHandlerPtr = m_server.m_webSocketRequestHandlerCompPtr.GetPtr();
+	const imthttp::IProtocolEngine* enginePtr = m_connectionManager.GetServlets().webSocketProtocolEnginePtr;
+	const imthttp::IRequestServlet* serverHandlerPtr = m_connectionManager.GetServlets().webSocketRequestHandlerPtr;
 	if (message.isEmpty() || (enginePtr == nullptr) || (serverHandlerPtr == nullptr)){
 		return;
 	}
@@ -175,8 +175,8 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 	case imthttp::CWebSocketRequest::MT_START_ACK:
 	case imthttp::CWebSocketRequest::MT_DATA:
 	case imthttp::CWebSocketRequest::MT_QUERY_DATA:
-		if (m_server.m_webSocketClientHandlerCompPtr.IsValid()){
-			responsePtr = m_server.m_webSocketClientHandlerCompPtr->ProcessRequest(*requestPtr);
+		if (m_connectionManager.GetServlets().webSocketClientHandlerPtr != nullptr){
+			responsePtr = m_connectionManager.GetServlets().webSocketClientHandlerPtr->ProcessRequest(*requestPtr);
 		}
 		break;
 
@@ -188,7 +188,7 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 	case imthttp::CWebSocketRequest::MT_SUBSCRIBE:
 		{
 			// By the ID of the server: two clients can choose the same ID of a subscription. Before the servlet: a publisher can send at once
-			m_server.AddRoute(requestPtr->GetRequestId(), m_connectionId);
+			m_connectionManager.AddRoute(requestPtr->GetRequestId(), m_connectionId);
 
 			// Kept also if the servlet fails: a publisher can know the request already
 			m_subscriptions.push_back(std::move(requestPtr));
@@ -205,13 +205,13 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 		{
 			const QByteArray clientId = requestPtr->GetClientId();
 			if (!clientId.isEmpty()){
-				m_server.AddRoute(clientId, m_connectionId);
+				m_connectionManager.AddRoute(clientId, m_connectionId);
 
 				if (!m_clientIds.contains(clientId)){
 					m_clientIds.append(clientId);
 				}
 			}
-			m_server.NotifyClientConnected(clientId, m_connectionId);
+			m_connectionManager.OnClientConnected(clientId, m_connectionId);
 
 			responsePtr = serverHandlerPtr->ProcessRequest(*requestPtr);
 		}
@@ -223,15 +223,15 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 	}
 
 	if (responsePtr.IsValid()){
-		m_server.m_networkPtr->Send(m_connectionId, responsePtr->GetData());
+		m_connectionManager.GetNetwork().Send(m_connectionId, responsePtr->GetData());
 	}
 }
 
 
 void CWebSocketSession::ProcessQuery(const imthttp::CWebSocketRequest& request)
 {
-	const imthttp::IProtocolEngine* enginePtr = m_server.m_httpProtocolEngineCompPtr.GetPtr();
-	const imthttp::IRequestServlet* handlerPtr = m_server.m_webSocketRequestHandlerCompPtr.GetPtr();
+	const imthttp::IProtocolEngine* enginePtr = m_connectionManager.GetServlets().httpProtocolEnginePtr;
+	const imthttp::IRequestServlet* handlerPtr = m_connectionManager.GetServlets().webSocketRequestHandlerPtr;
 	if (enginePtr == nullptr){
 		return;
 	}
@@ -259,14 +259,14 @@ void CWebSocketSession::ProcessQuery(const imthttp::CWebSocketRequest& request)
 	httpRequestPtr->SetBody(message.value(QStringLiteral("payload")).toObject().value(QStringLiteral("data")).toString().toUtf8());
 	httpRequestPtr->SetConnectionId(m_publicId);
 	httpRequestPtr->SetMethodType(imthttp::CHttpRequest::MT_POST);
-	httpRequestPtr->SetCommandId("/" + (m_server.m_productIdAttrPtr.IsValid() ? *m_server.m_productIdAttrPtr : QByteArray()) + "/graphql");
+	httpRequestPtr->SetCommandId("/" + m_connectionManager.GetServlets().productId + "/graphql");
 
 	const QByteArray requestId = httpRequestPtr->GetRequestId();
 	if (!request.GetQueryId().isEmpty()){
-		m_server.AddQuery(requestId, m_connectionId, request.GetQueryId());
+		m_connectionManager.AddQuery(requestId, m_connectionId, request.GetQueryId());
 	}
 
-	m_server.PassRequest(*handlerPtr, std::move(requestPtr));
+	m_connectionManager.PassRequest(*handlerPtr, std::move(requestPtr));
 }
 
 
@@ -284,7 +284,7 @@ void CWebSocketSession::ReleaseSubscription(const QByteArray& subscriptionId)
 
 		// The destructor waits for a publisher that is sending to the subscription: the route is removed after it
 		iter = m_subscriptions.erase(iter);
-		m_server.RemoveRoute(requestId);
+		m_connectionManager.RemoveRoute(requestId);
 	}
 }
 
@@ -294,10 +294,10 @@ void CWebSocketSession::Release()
 	// The destructors tell the publishers that the subscriptions are gone
 	m_subscriptions.clear();
 
-	m_server.RemoveRoutes(m_connectionId);
+	m_connectionManager.RemoveRoutes(m_connectionId);
 
 	for (const QByteArray& clientId : std::as_const(m_clientIds)){
-		m_server.NotifyClientDisconnected(clientId, m_connectionId);
+		m_connectionManager.OnClientDisconnected(clientId, m_connectionId);
 	}
 }
 
