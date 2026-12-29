@@ -9,7 +9,7 @@
 
 
 /**
-	Tests of the timeout of the synchronous requests (imtcom::CRequestSender) against a local server.
+	Tests of what the synchronous requests (imtcom::CRequestSender) leave behind, and of their timeout, against a local server.
 */
 class CRequestSenderTest: public QObject
 {
@@ -20,6 +20,7 @@ private slots:
 
 	void AnsweredRequestsLeaveNoTimerTest();
 	void UnansweredRequestEndsWithTheTimeoutTest();
+	void FinishedThreadsLeaveNoNetworkManagerTest();
 
 private:
 	QUrl GetServerUrl() const;
