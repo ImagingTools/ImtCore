@@ -57,6 +57,10 @@ Item {
 	property string loadError: ""
 	signal reloadRequested()
 
+	// The skeleton or the message covers the content. It takes no keys then either: Tab would lead into a field nobody
+	// sees, and the data that arrive later would meet what was typed there
+	readonly property bool contentCovered: viewBase.skeletonVisible || viewBase.loadError !== ""
+
 	signal commandsModelChanged(var commandsModel)
 	signal commandActivated(string commandId)
 	signal commandActivatedWithParams(string commandId, var params)
@@ -161,6 +165,7 @@ Item {
 		width: viewBase.hasLeftPanel ? 0.5 * Style.sizeHintBXS : 0
 		color: viewBase.contentColor
 		clip: true
+		enabled: !viewBase.contentCovered
 
 		objectName: "ViewBase";
 	}
@@ -172,6 +177,7 @@ Item {
 		anchors.right: parent.right;
 		anchors.rightMargin: viewBase.viewContentRightMargin
 		anchors.bottom: parent.bottom;
+		enabled: !viewBase.contentCovered;
 		objectName: "ViewBase";
 		color: viewBase.contentColor;
 	}
