@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// STL includes
+#include <memory>
+#include <vector>
+
+// Qt includes
+#include <QtCore/QList>
+#include <QtCore/QMutex>
+
+// ImtCore includes
+#include <imthttp/CWebSocketRequest.h>
+#include <imtbeast/CNetworkServer.h>
+
+
+namespace imtbeast
+{
+
+
+class CBeastServerComp;
+
+
+/**
+	Messages of one WebSocket client on their way to the servlets.
+
+	The messages are processed by a pool of threads that may wait, one at a time and in their order. So everything the processing uses
+	belongs to one thread at any moment, and the release of the subscriptions is always the last step.
+*/
+class CWebSocketSession:
+			public IWebSocketSession,
+			public std::enable_shared_from_this<CWebSocketSession>
+{
+public:
+	CWebSocketSession(CBeastServerComp& server, ConnectionId connectionId, const WebSocketHandshake& handshake);
+
+	// reimplemented (IWebSocketSession)
+	virtual bool OnMessage(const QByteArray& message) override;
+	virtual void OnClosed() override;
+
+private:
+	void StartProcessing();
+	void ProcessMessages();
+	void ProcessMessage(const QByteArray& message);
+	void ProcessQuery(const imthttp::CWebSocketRequest& request);
+	void ReleaseSubscription(const QByteArray& subscriptionId);
+	void Release();
+
+private:
+	CBeastServerComp& m_server;
+	const ConnectionId m_connectionId;
+	const WebSocketHandshake m_handshake;
+
+	/** ID for the publishers: the ID of a subscription is chosen by the client, so it is unique only together with this one. */
+	const QByteArray m_publicId;
+
+	// Protects the members of the queue
+	QMutex m_mutex;
+	QList<QByteArray> m_messages;
+	bool m_isProcessing = false;
+	bool m_isReadingPaused = false;
+	bool m_isClosed = false;
+	bool m_isReleased = false;
+
+	// Used only by the processing. The publishers know a subscription until its request is destroyed
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> m_subscriptions;
+	QByteArrayList m_clientIds;
+};
+
+
+} // namespace imtbeast
+
+

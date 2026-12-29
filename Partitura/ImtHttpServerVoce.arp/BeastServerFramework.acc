@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6568" Description="ACF"/>
+            <Version Id="1" Number="2449" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <Description>HTTP and WebSocket server framework on Boost.Beast, takes the place of HttpServerFramework and WebSocketServerFramework</Description>
+    <Keywords>HTTP Server HTTPS WebSocket Beast Company='ImagingTools' Project='&quot;Core Framework&quot;'</Keywords>
+    <ElementsList>
+        <Element Id="BeastServer" PackageId="ImtBeastPck" ComponentId="BeastServer">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AllowedOrigins" Type="Id[]" ExportId="AllowedOrigins">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ConnectionsLimit" Type="Integer" ExportId="ConnectionsLimit">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="HttpProtocolEngine" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="HttpProtocolEngine"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="HttpRequestHandler" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="WorkerManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerInterface" Type="Reference" ExportId="ServerInterface">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SslConfiguration" Type="Reference" ExportId="SslConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SslConfigurationManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SslConfigurationManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="StartServerOnCreate" Type="Boolean" ExportId="StartServerOnCreate">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SupportedSubprotocols" Type="Reference" ExportId="SupportedSubprotocols">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="WebSocketClientHandler" Type="Reference" ExportId="RequestClientHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="WebSocketCompression" Type="Boolean" ExportId="WebSocketCompression">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="WebSocketProtocolEngine" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="WebSocketProtocolEngine"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="WebSocketRequestHandler" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="WebSocketServlet"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="HttpProtocolEngine" PackageId="ImtHttpPck" ComponentId="HttpProtocolEngine">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="MaxBodySize" Type="Integer" ExportId="MaxRequestBodySize">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="RateLimitedHandler" PackageId="ImtRestPck" ComponentId="RateLimitedServlet">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RateLimiter" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RequestRateLimiter"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SensitiveOperations" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Authorization</Value>
+                                <Value>UserToken</Value>
+                                <Value>BeginMfaEnrollment</Value>
+                                <Value>CompleteMfaEnrollment</Value>
+                                <Value>RegenerateMfaRecoveryCodes</Value>
+                                <Value>DisableMfa</Value>
+                                <Value>ChangePassword</Value>
+                                <Value>RegisterUser</Value>
+                                <Value>ConfirmRegistration</Value>
+                                <Value>ConfirmEmailChange</Value>
+                                <Value>CreateSuperuser</Value>
+                                <Value>SendEmailCode</Value>
+                                <Value>CheckEmailCode</Value>
+                                <Value>CheckEmail</Value>
+                                <Value>RequestServerEnrollment</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Servlet" Type="Factory" ExportId="RequestHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="RequestRateLimiter" PackageId="ImtRestPck" ComponentId="RequestRateLimiter">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Enabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="EnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GeneralLimit" Type="Integer" ExportId="RequestRateLimitGeneral">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SensitiveLimit" Type="Integer" ExportId="RequestRateLimitSensitive">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SslConfigurationManager" PackageId="ImtComPck" ComponentId="SslConfigurationManager">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="WebSocketProtocolEngine" PackageId="ImtHttpPck" ComponentId="WebSocketProtocolEngine">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="WebSocketServlet" PackageId="ImtServerGqlPck" ComponentId="WebSocketServlet">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DenyUndeclaredUserSubscriptions" Type="Boolean" ExportId="DenyUndeclaredUserSubscriptions">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DenyAnonymousSubscriptions" Type="Boolean" ExportId="DenyAnonymousSubscriptions">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GqlContextCreator" Type="Reference" ExportId="AuthenticationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GqlSubscriberControllers" Type="Reference[]" ExportId="GqlSubscriberControllers">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="BeastServer"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AccessModels" Type="Reference[]" ExportId="AccessModels">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserModel" Type="Reference" ExportId="UserModel">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="OrganizationModel" Type="Reference" ExportId="OrganizationModel">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GracePeriod" Type="Integer" ExportId="GracePeriod">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AccessCheckTimeout" Type="Integer" ExportId="AccessCheckTimeout">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxCheckInterval" Type="Integer" ExportId="MaxCheckInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="ServerTokenReceiver">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="WorkerManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="WorkerManager"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="WorkerManager" PackageId="ImtHttpPck" ComponentId="WorkerManager">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="RateLimitedHandler"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="BeastServer"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ThreadsLimit" Type="Integer" ExportId="ThreadsLimit">
+                        <Data IsEnabled="true" Value="100"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+    </ElementsList>
+    <EmbeddedRegistriesList/>
+    <ExportedInterfaces>
+        <Interface InterfaceId="imod::IModel" ComponentId="BeastServer"/>
+        <Interface InterfaceId="imtcom::IConnectionStatusProvider" ComponentId="BeastServer"/>
+        <Interface InterfaceId="imtcom::IServer" ComponentId="BeastServer"/>
+        <Interface InterfaceId="imthttp::IProtocolEngine" ComponentId="WebSocketProtocolEngine"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="WebSocketServlet"/>
+        <Interface InterfaceId="imthttp::IResponseDispatcher" ComponentId="BeastServer"/>
+        <Interface InterfaceId="istd::IPolymorphic" ComponentId="BeastServer"/>
+    </ExportedInterfaces>
+    <ExportedComponents>
+        <Component ExportedId="HttpProtocolEngine" ComponentId="HttpProtocolEngine"/>
+        <Component ExportedId="WebSocketProtocolEngine" ComponentId="WebSocketProtocolEngine"/>
+        <Component ExportedId="WorkerManager" ComponentId="WorkerManager"/>
+    </ExportedComponents>
+</Acf>

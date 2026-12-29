@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+/**
+	Network server on Boost.Asio and Boost.Beast: HTTP and WebSocket on one port.
+
+	It is an optional counterpart of the servers of imthttp (CTcpServerComp and CWebSocketServerComp) and works with the same servlets.
+	A server uses it only if its composition contains the component of the package ImtBeastPck.
+
+	The rules of the library:
+	- A connection belongs to one strand of the network. Nobody outside gets a pointer to it, only its ID.
+	- A thread of the network never waits: not for a servlet, a disk, a database or another server.
+	- No type of Boost is visible outside the .cpp files of the library.
+*/
+namespace imtbeast
+{
+
+
+} // namespace imtbeast
+
+

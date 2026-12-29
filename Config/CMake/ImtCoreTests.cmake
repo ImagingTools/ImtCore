@@ -56,6 +56,13 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		imt_chain_windeploy_target(imthttpTest)
 		add_tests(LABEL unit TARGETS imthttpTest)
 
+		if(USE_BEAST)
+			add_subdirectory("${INCLUDE_DIR}/imtbeast/Test/CMake" "${AUX_INCLUDE_DIR}/imtbeast/Test")
+			add_dependencies(imtbeastTest imtbeast ImtBeastPck ImtComPck ImtHttpPck ImtRestPck ImtServerGqlPck)
+			imt_chain_windeploy_target(imtbeastTest)
+			add_tests(LABEL unit TARGETS imtbeastTest)
+		endif()
+
 		add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
 		add_dependencies(imtrestTest imtrest)
 		imt_chain_windeploy_target(imtrestTest)
