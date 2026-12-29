@@ -58,6 +58,10 @@ BaseClass {
 		removeKey('m_filterOperations')
 	}
 
+	function getProperties(){
+		return ['__typename', 'm_fieldId', 'm_filterValues', 'm_filterValueType', 'm_filterOperations']
+	}
+
 	function getJSONKeyForProperty(propertyId){
 		switch (propertyId){
 			case 'm_fieldId': return 'fieldId'
@@ -87,7 +91,7 @@ BaseClass {
 		switch (propertyId){
 			case 'm_fieldId': return 'string'
 			case 'm_filterValues': return 'array'
-			case 'm_filterValueType': return 'string'
+			case 'm_filterValueType': return 'enum'
 			case 'm_filterOperations': return 'BaseModel'
 		}
 	}

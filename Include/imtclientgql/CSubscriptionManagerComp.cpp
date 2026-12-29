@@ -238,6 +238,16 @@ bool CSubscriptionManagerComp::UnregisterSubscription(
 }
 
 
+IGqlSubscriptionClient::SubscriptionStatus CSubscriptionManagerComp::GetSubscriptionStatus(const QByteArray& subscriptionId) const
+{
+	QMutexLocker locker(&m_registeredClientsMutex);
+
+	const auto foundIt = m_registeredClients.constFind(subscriptionId);
+
+	return foundIt != m_registeredClients.constEnd() ? foundIt->m_status : IGqlSubscriptionClient::SS_UNKNOWN;
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CSubscriptionManagerComp::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)
@@ -403,6 +413,7 @@ imthttp::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imthttp
 				const QByteArray code = errors.isEmpty() ? QByteArray() : errors.first().toObject().value("extensions").toObject().value("code").toString().toUtf8();
 				foundIt->m_isRefusedForCredentials = code == imtservergql::s_subscriptionUnauthorizedCode;
 				const QByteArray commandId = foundIt->m_request.GetCommandId();
+				const bool isOwnSubscription = IsServerPrincipal(foundIt->m_request.GetRequestContext());
 				const bool isReported = foundIt->m_isRefusalReported;
 				foundIt->m_isRefusalReported = true;
 
@@ -411,6 +422,11 @@ imthttp::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imthttp
 					SendErrorMessage(0, QStringLiteral("The server refused the subscription '%1': %2").arg(QString::fromUtf8(commandId), QString::fromUtf8(body)), QStringLiteral("CSubscriptionManagerComp"));
 				}
 				UpdateCustomerSubscriptionStatuses(subscriptionId, QString::fromUtf8(body));
+
+				// A subscription of this server itself: its token may be revoked
+				if (isOwnSubscription && code != imtservergql::s_subscriptionPermissionsChangedCode && m_serverCredentialCompPtr.IsValid()){
+					m_serverCredentialCompPtr->CheckAuthorization();
+				}
 
 				// Ended for a change of the access, as the web client does: started again at once, a refusal then waits for the retry
 				if (code == imtservergql::s_subscriptionPermissionsChangedCode){

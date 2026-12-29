@@ -19,7 +19,9 @@ QString CConnectionStatusSubscriberControllerComp::CreateBodySubscription() cons
 	switch (m_connectionStatusProviderCompPtr->GetConnectionStatus())
 	{
 	case imtcom::IConnectionStatusProvider::CS_CONNECTED:
-		data = data.arg("Connected");
+		data = data.arg(m_serverCredentialCompPtr.IsValid() && m_serverCredentialCompPtr->GetAuthorizationStatus() == imtclientgql::IServerCredentialProvider::AS_NOT_AUTHORIZED
+					? "NotAuthorized"
+					: "Connected");
 		break;
 	case imtcom::IConnectionStatusProvider::CS_DISCONNECTED:
 		data = data.arg("Disconnected");
@@ -62,9 +64,9 @@ bool CConnectionStatusSubscriberControllerComp::RegisterSubscription(
 }
 
 
-// reimplemented (imod::CSingleModelObserverBase)
+// reimplemented (imod::CMultiModelDispatcherBase)
 
-void CConnectionStatusSubscriberControllerComp::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)
+void CConnectionStatusSubscriberControllerComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& /*changeSet*/)
 {
 	if (m_commandIdsAttrPtr.GetCount() <= 0){
 		return;
@@ -81,16 +83,18 @@ void CConnectionStatusSubscriberControllerComp::OnComponentCreated()
 	BaseClass::OnComponentCreated();
 
 	if (m_connectionStatusModelCompPtr.IsValid()){
-		m_connectionStatusModelCompPtr->AttachObserver(this);
+		BaseClass2::RegisterModel(m_connectionStatusModelCompPtr.GetPtr(), MI_CONNECTION_STATUS);
+	}
+
+	if (m_serverCredentialModelCompPtr.IsValid()){
+		BaseClass2::RegisterModel(m_serverCredentialModelCompPtr.GetPtr(), MI_SERVER_CREDENTIAL);
 	}
 }
 
 
 void CConnectionStatusSubscriberControllerComp::OnComponentDestroyed()
 {
-	if (m_connectionStatusModelCompPtr.IsValid()){
-		m_connectionStatusModelCompPtr->DetachObserver(this);
-	}
+	BaseClass2::UnregisterAllModels();
 
 	BaseClass::OnComponentDestroyed();
 }

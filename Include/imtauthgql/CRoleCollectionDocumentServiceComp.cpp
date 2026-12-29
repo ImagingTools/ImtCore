@@ -156,6 +156,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 	}
 
 	if (roleData.parentRoles){
+		// The other roles refer to the stored role by its object ID, its UUID can differ
+		const QByteArray storedRoleId = imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, workspaceId, documentId);
+		const QByteArray objectId = storedRoleId.isEmpty() ? rolePtr->GetObjectUuid() : storedRoleId;
+
 		// Reset included roles to the new set: exclude current ones,
 		// then include the new ones.
 		QByteArrayList currentParents = rolePtr->GetIncludedRoles();
@@ -163,7 +167,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRoleCollectionDocumentServiceComp:
 			rolePtr->ExcludeRole(parentRoleId);
 		}
 		for (const QByteArray& parentRoleId : CAssignmentCollector::GetDirectIds(roleData.parentRoles)){
-			if (imtauth::CreatesRoleCycle(rolePtr->GetParentRolesProvider(), rolePtr->GetObjectUuid(), parentRoleId)){
+			if (imtauth::CreatesRoleCycle(rolePtr->GetParentRolesProvider(), objectId, parentRoleId)){
 				QString parentRoleName = QString::fromUtf8(parentRoleId);
 				if (rolePtr->GetParentRolesProvider() != nullptr){
 					imtauth::IRoleUniquePtr parentRolePtr = rolePtr->GetParentRolesProvider()->GetRole(parentRoleId);

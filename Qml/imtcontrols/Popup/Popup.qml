@@ -269,8 +269,8 @@ FocusScope {
         id: defaultBackground
         visible: false   // parented into contentRoot.bgSlot when active
         property color bgColor:   Style.baseColor
-        property color borderClr: Style.borderColor
-        property real  radiusVal: Style.buttonRadius
+        property color borderClr: Style.inputBorderColor
+        property real  radiusVal: Style.radiusM
         Rectangle {
             anchors.fill: parent
             color: defaultBackground.bgColor

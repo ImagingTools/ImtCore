@@ -60,6 +60,8 @@ QtObject {
 	signal profileSaved()
 	signal emailConfirmationRequired()
 	signal emailChangeConfirmed()
+	// The code was wrong or has expired
+	signal emailChangeRefused(string message)
 
 	signal organizationsReceived(var organizations)
 	signal organizationsReceiveFailed(string message)
@@ -142,7 +144,7 @@ QtObject {
 						root.emailChangeConfirmed()
 						root.getProfile()
 					} else {
-						root.profileOperationFailed(m_message)
+						root.emailChangeRefused(m_message)
 					}
 				}
 			}
@@ -294,6 +296,10 @@ QtObject {
 				}
 			}
 		}
+
+		function onError(message, type) {
+			root.tokenOperationFailed(message)
+		}
 	}
 
 	property GqlSdlRequestSender __createTokenRequest: GqlSdlRequestSender {
@@ -311,6 +317,10 @@ QtObject {
 					}
 				}
 			}
+		}
+
+		function onError(message, type) {
+			root.tokenOperationFailed(message)
 		}
 	}
 
@@ -330,6 +340,10 @@ QtObject {
 				}
 			}
 		}
+
+		function onError(message, type) {
+			root.tokenOperationFailed(message)
+		}
 	}
 
 	property GqlSdlRequestSender __revokeTokenRequest: GqlSdlRequestSender {
@@ -347,6 +361,10 @@ QtObject {
 					}
 				}
 			}
+		}
+
+		function onError(message, type) {
+			root.tokenOperationFailed(message)
 		}
 	}
 

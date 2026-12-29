@@ -66,13 +66,19 @@ Item {
 			periodPage.editor.markChanged()
 	}
 
+	// A chosen date way needs its date: without one the contract would start or end otherwise
+	function isValid() {
+		return (periodPage.startMode !== "date" || effectiveFromInput.getDateAsString() !== "")
+			&& (periodPage.endMode !== "date" || validUntilInput.getDateAsString() !== "")
+	}
+
 	function updateModel() {
 		if (!periodPage.editor)
 			return
 		var draft = periodPage.editor.draft
 		draft.effectiveFrom = periodPage.startMode === "date" ? ContractTexts.pickerIso(effectiveFromInput) : ""
 		draft.termDays = periodPage.endMode === "days" ? termDaysInput.value : 0
-		draft.validUntil = periodPage.endMode === "date" ? ContractTexts.pickerIso(validUntilInput) : ""
+		draft.validUntil = periodPage.endMode === "date" ? ContractTexts.pickerEndIso(validUntilInput) : ""
 		// A contract without an end has nothing to renew
 		draft.autoRenew = periodPage.hasEnd && autoRenewSwitch.checked
 		draft.renewalPeriodDays = draft.autoRenew ? renewalPeriodInput.value : 0
@@ -95,12 +101,14 @@ Item {
 	function periodSentence() {
 		var startMode = startModel.idAt(startCB.currentIndex)
 		var endMode = endModel.idAt(endCB.currentIndex)
-		var text = startMode === "date" && effectiveFromInput.getDateAsString() !== ""
+		if ((startMode === "date" && effectiveFromInput.getDateAsString() === "") || (endMode === "date" && validUntilInput.getDateAsString() === ""))
+			return qsTr("Enter the date as dd.mm.yyyy.")
+		var text = startMode === "date"
 			? qsTr("The contract comes into force on %1").arg(effectiveFromInput.getDateAsString())
 			: qsTr("The contract comes into force on the day the last party signs")
 		if (endMode === "days")
 			text += " " + qsTr("and runs for %1 days.").arg(termDaysInput.value)
-		else if (endMode === "date" && validUntilInput.getDateAsString() !== "")
+		else if (endMode === "date")
 			text += " " + qsTr("and runs until %1.").arg(validUntilInput.getDateAsString())
 		else
 			text += " " + qsTr("and runs with no end.")

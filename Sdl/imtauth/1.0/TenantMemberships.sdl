@@ -281,8 +281,10 @@ input MembershipSubscriptionInput {
 	userId: ID!
 }
 
+# tenantName: the new name of a renamed organization; without it the members or the invitations changed
 type OrganizationMembersNotification {
 	tenantId: ID!
+	tenantName: String
 }
 
 type Subscription {

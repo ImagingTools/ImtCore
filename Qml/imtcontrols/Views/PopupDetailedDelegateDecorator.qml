@@ -42,6 +42,7 @@ DecoratorBase {
             font.pixelSize: Style.fontSizeM
             font.family: Style.fontFamily
 
+            textFormat: Text.PlainText
             text: !commonButtonDecorator.baseElement ? "" : commonButtonDecorator.baseElement.text
             elide: Text.ElideRight;
         }
@@ -56,6 +57,7 @@ DecoratorBase {
             font.pixelSize: Style.fontSizeS
             font.family: Style.fontFamily
 
+            textFormat: Text.PlainText;
             text: !commonButtonDecorator.baseElement ? "" : commonButtonDecorator.baseElement.description;
             elide: Text.ElideRight;
 

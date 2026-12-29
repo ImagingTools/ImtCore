@@ -278,6 +278,41 @@ TestCase {
 		compare(context.spy.count, 0, "No page is created again")
 	}
 
+	// The ownership passed on changes the list of the pages: the user stays on the page they are on
+	function test_changedPagesKeepTheShownPage(){
+		let context = openEditor()
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		wait(100)
+		context.pageView.activatePage(context.pageView.getIndexById("Members"))
+		wait(50)
+		context.spy.clear()
+
+		context.model.m_ownerId = "other-id"
+		tryVerify(function(){ return context.spy.count > 0 }, 3000, "The pages are built again")
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Members"))
+	}
+
+	SignalSpy {
+		id: organizationAccessSpy
+
+		target: AuthorizationController
+		signalName: "organizationAccessChanged"
+	}
+
+	// The open editors hear of changed rights once, not of the first reading and not of the same rights read again
+	function test_changedRightsAreToldToTheOpenEditors(){
+		let context = openEditor()
+		organizationAccessSpy.clear()
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		wait(100)
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		wait(100)
+		compare(organizationAccessSpy.count, 0)
+
+		context.model.m_currentUserOrganizationPermissions = ["/OrganizationManagement/Contracts/Sign"]
+		tryCompare(organizationAccessSpy, "count", 1)
+	}
+
 	// An existing organization in an editor hosted by a view continuing its header
 	function openHostedEditor(){
 		let context = openEditor()

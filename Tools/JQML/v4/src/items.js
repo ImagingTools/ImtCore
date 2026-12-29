@@ -1003,6 +1003,15 @@ export class Item {
 		}
 	}
 
+	// destroy() of many children: one by one each of them is searched for and moves the rest of the array
+	$destroyChildren(dead) {
+		if (hooks.release !== null) for (const child of dead) hooks.release(child);
+		this.$children = this.$children.filter((child) => !dead.has(child));
+		zEpoch++;
+		for (const child of dead) child.$destroy();
+		this.$update();
+	}
+
 	// QML `item.destroy()`: releases the item's bindings and handlers and removes it from its parent.
 	destroy() {
 		if (this.$destroyed) return;
@@ -9886,6 +9895,7 @@ class BaseInternal {
 		this.countChanges = 0; // the number of changes during the transaction
 		this.changeList = [];
 		this.removed = []; // the removed keys of the object
+		this.isCreatedByOwner = false; // made by fromObject() of its owner, which has to destroy it
 	}
 
 	internalModelChanged(name, sender) {
@@ -9978,8 +9988,10 @@ export class BaseClass extends QtObject {
 		if (selfKeys.includes(key)) {
 			const currentVal = this[key];
 			if (currentVal !== null && typeof currentVal === 'object') {
+				const rows = this.getRows(currentVal);
 				if (currentVal.destroy) currentVal.destroy();
 				this[key] = null;
+				this.destroyCreatedObjects(rows);
 			}
 		}
 		this._internal.removed.push(key);
@@ -9998,21 +10010,23 @@ export class BaseClass extends QtObject {
 	}
 
 	isEqualWithModel(model) {
-		if (typeof this !== typeof model) return false;
+		if (!model || typeof this !== typeof model) return false;
 		const selfKeys = this.getProperties();
 		const sourceKeys = model.getProperties();
 		if (selfKeys.length !== sourceKeys.length) return false;
 		for (let i = 0; i < selfKeys.length; i++) {
 			const key = selfKeys[i];
-			if (!sourceKeys.includes(key)) return false;
-			if (typeof this[key] !== typeof model[key]) return false;
-			if (typeof this[key] === 'object') {
-				if (this[key] && this[key].isEqualWithModel) {
-					if (!this[key].isEqualWithModel(model[key])) return false;
-				} else if (this[key] !== model[key]) {
-					return false;
-				}
-			} else if (this[key] !== model[key]) {
+			if (sourceKeys[i] !== key && !sourceKeys.includes(key)) return false;
+			const value = this[key];
+			const sourceValue = model[key];
+			if (value === sourceValue) continue;
+			if (!value || !sourceValue || typeof value !== 'object' || typeof sourceValue !== 'object') return false;
+			if (value.isEqualWithModel) {
+				if (!value.isEqualWithModel(sourceValue)) return false;
+			} else if (Array.isArray(value) && Array.isArray(sourceValue)) {
+				// The arrays hold scalars, each object has its own array
+				if (JSON.stringify(value) !== JSON.stringify(sourceValue)) return false;
+			} else {
 				return false;
 			}
 		}
@@ -10126,12 +10140,7 @@ export class BaseClass extends QtObject {
 			} else {
 				let value = this[key];
 				if (value === undefined) value = null;
-				let safeValue = this[key];
-				if (typeof safeValue === 'string') {
-					safeValue = safeValue.replace(/\\/g, '\u005C\u005C');
-					safeValue = safeValue.replace(/"/g, '\u005C"');
-				}
-				json += `"${this.getJSONKeyForProperty(key)}":${typeof this[key] === 'string' ? `"${safeValue}"` : value}`;
+				json += `"${this.getJSONKeyForProperty(key)}":${typeof value === 'string' ? JSON.stringify(value) : value}`;
 			}
 		}
 		json += '}';
@@ -10215,12 +10224,58 @@ export class BaseClass extends QtObject {
 		return jsonString.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/\f/g, '\\f');
 	}
 
+	// The objects of a list, nothing for another value
+	getRows(value) {
+		const rows = [];
+		if (value && value.getItemsCount) {
+			for (let i = 0; i < value.count; i++) rows.push(value.get(i).item);
+		}
+		return rows;
+	}
+
+	// The objects fromObject() made are children of this object: replaced ones would stay as long as it lives.
+	// An object that was put into another list has another owner and stays
+	destroyCreatedObjects(objects) {
+		const children = new Set();
+		for (const object of objects) {
+			if (object && object._internal && object._internal.isCreatedByOwner && object.owner === this && !object.$destroyed) {
+				if (object.$parent === this) children.add(object);
+				else object.destroy();
+			}
+		}
+		if (children.size > 0) this.$destroyChildren(children);
+	}
+
+	// Stops at the first difference
+	hasOtherRows(model, rows) {
+		if (model.count !== rows.length) return true;
+		for (let i = 0; i < rows.length; i++) {
+			const row = model.get(i).item;
+			if (!row || !rows[i]) {
+				if (row || rows[i]) return true;
+			} else if (!rows[i].isEqualWithModel(row)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Nobody knows a new object yet: the changes that fill it are not collected
+	fillNewObject(object, sourceObject) {
+		object.enableNotifications = false;
+		const retVal = object.fromObject(sourceObject);
+		object.enableNotifications = true;
+		return retVal;
+	}
+
 	fromObject(sourceObject) {
 		for (const key in sourceObject) {
 			if (!this.isArrayValueValid(sdlPropertyId(key), sourceObject[key])) return false;
 		}
 
-		this.beginChanges();
+		// A transaction the caller has started is the caller's to end
+		const isOwnTransaction = !this._internal.isTransaction;
+		if (isOwnTransaction) this.beginChanges();
 
 		for (const objKey of this.getProperties()) {
 			const jsonKey = this.getJSONKeyForProperty(objKey);
@@ -10228,6 +10283,7 @@ export class BaseClass extends QtObject {
 			if (this.isArrayRequired(objKey)) continue;
 			const currentVal = this[objKey];
 			if (currentVal !== null && typeof currentVal === 'object') {
+				this.destroyCreatedObjects(this.getRows(currentVal));
 				if (currentVal.clear) currentVal.clear();
 				if (currentVal.destroy) currentVal.destroy();
 				this[objKey] = null;
@@ -10238,12 +10294,19 @@ export class BaseClass extends QtObject {
 			const _key = sdlPropertyId(key);
 			const value = sourceObject[key];
 			if (value === null) {
-				this[_key] = null;
+				const currentVal = this[_key];
+				// An int property takes no null, the other scalar types make their default of it
+				this[_key] = typeof currentVal === 'number' ? 0 : null;
+				if (currentVal && typeof currentVal === 'object') {
+					this.destroyCreatedObjects(this.getRows(currentVal));
+					this.destroyCreatedObjects([currentVal]);
+				}
 			} else if (typeof value === 'object') {
 				if (Array.isArray(value)) {
 					const component = this.createComponent(_key);
 					let model = this[_key];
 					let isNewModel = false;
+					const previousRows = this.getRows(model);
 					if (model) {
 						if (model.clear) model.clear();
 					} else if (component) {
@@ -10260,45 +10323,64 @@ export class BaseClass extends QtObject {
 							let sourceTypename;
 							if (sourceObjectInner.__typename) sourceTypename = sourceObjectInner.__typename;
 							const obj = this.createElement(_key, sourceTypename).createObject(this);
-							if (!obj.fromObject(sourceObjectInner)) {
+							if (!this.fillNewObject(obj, sourceObjectInner)) {
 								obj.destroy();
 								if (isNewModel) model.destroy();
-								this.endChanges();
+								this.destroyCreatedObjects(previousRows);
+								if (isOwnTransaction) this.endChanges();
 								return false;
 							}
 							model.append({ item: obj });
 							obj.owner = this;
+							obj._internal.isCreatedByOwner = true;
 							obj.connectProperties();
 						}
 						if (isNewModel) {
 							this[_key] = model;
 							model.owner = this;
+						} else if (this.enableNotifications && this.hasOtherRows(model, previousRows)) {
+							// The property keeps its list, so nothing else tells that the content is another one
+							this._internal.internalModelChanged(_key, this);
 						}
+						this.destroyCreatedObjects(previousRows);
 					} else {
 						this[_key] = value;
 					}
 				} else {
 					let obj;
-					if (!this[_key]) {
-						let sourceTypename;
-						if (value.__typename) sourceTypename = value.__typename;
+					let isNewObj = false;
+					const sourceTypename = value.__typename;
+					const currentObj = this[_key];
+					// A union property may get an object of another type, the old one cannot take its fields
+					if (!currentObj || (sourceTypename && currentObj.__typename && currentObj.__typename !== sourceTypename)) {
 						const component = this.createComponent(_key, sourceTypename);
 						if (component) {
 							obj = component.createObject(this);
+							isNewObj = true;
+							if (currentObj && obj.__typename === currentObj.__typename) {
+								// Not a union: the object in use stays
+								obj.destroy();
+								obj = currentObj;
+								isNewObj = false;
+							}
 						} else {
 							console.log('component error', _key, sourceTypename, JSON.stringify(sourceObject));
 						}
 					} else {
-						obj = this[_key];
+						obj = currentObj;
 					}
 					if (obj) {
-						if (!obj.fromObject(value)) {
-							this.endChanges();
+						if (!(isNewObj ? this.fillNewObject(obj, value) : obj.fromObject(value))) {
+							if (isOwnTransaction) this.endChanges();
 							return false;
 						}
 						this[_key] = obj;
 						obj.owner = this;
 						obj.connectProperties();
+						if (isNewObj) {
+							obj._internal.isCreatedByOwner = true;
+							this.destroyCreatedObjects([currentObj]);
+						}
 					}
 				}
 			} else if (key !== '__typename') {
@@ -10307,7 +10389,7 @@ export class BaseClass extends QtObject {
 			this._internal.removeAt(_key);
 		}
 
-		this.endChanges();
+		if (isOwnTransaction) this.endChanges();
 		this.$emit('finished');
 		return true;
 	}
@@ -10467,7 +10549,7 @@ export class BaseModel extends ListModel {
 	}
 
 	isEqualWithModel(model) {
-		if (typeof this !== typeof model) return false;
+		if (!model || typeof this !== typeof model) return false;
 		if (this.count !== model.count) return false;
 		for (let i = 0; i < this.count; i++) {
 			const item1 = this.get(i).item;
@@ -10485,6 +10567,8 @@ export class BaseModel extends ListModel {
 				if (typeof item1[key] === 'object') {
 					if (item1[key] && item1[key].isEqualWithModel) {
 						if (!item1[key].isEqualWithModel(item2[key])) return false;
+					} else if (Array.isArray(item1[key]) && Array.isArray(item2[key])) {
+						if (JSON.stringify(item1[key]) !== JSON.stringify(item2[key])) return false;
 					} else if (item1[key] !== item2[key]) {
 						return false;
 					}
@@ -11341,6 +11425,52 @@ export class GqlModel extends TreeItemModel {
 				hooks.report(error, 'GqlModel.setGqlQuery');
 			}
 		};
+		xhr.send(gqlData);
+	}
+}
+
+// `GqlRequest` (imtqml::CGqlRequest of com.imtcore.imtqml, in v5 Qml/imtqml/GqlRequest.qml): the base of GqlSdlRequestSender. It keeps the
+// text of the reply; `state`: Loading, Ready, Unauthorized, Forbidden or Error.
+export class GqlRequest extends QtObject {
+	constructor() {
+		super();
+		this.$typeName = 'GqlRequest';
+		this.$defineCustom('json', '');
+		this.$defineCustom('state', '');
+		this.$defineCustom('replyRequestId', '');
+	}
+
+	setGqlQuery(gqlData, headers) {
+		this.state = 'Loading';
+		const xhr = new XMLHttpRequest();
+		// The X-Request-ID of the request a reply answers: several requests may be on their way at once
+		const requestId = headers && headers['X-Request-ID'] ? String(headers['X-Request-ID']) : '';
+		xhr.gqlRequest = this;
+		// Before send(): XmlHttpRequestProxy wraps send() and takes the handler that is there at that moment
+		xhr.onreadystatechange = () => {
+			if (this.$destroyed || xhr.readyState !== XMLHttpRequest.DONE) return;
+			try {
+				this.replyRequestId = requestId;
+				// Concurrent replies can have the same outcome. Each must notify the sender.
+				if (this.state !== 'Loading') this.state = 'Loading';
+				if (xhr.status === 200) {
+					this.json = xhr.responseText;
+					this.state = 'Ready';
+				} else if (xhr.status === 401) {
+					this.state = 'Unauthorized';
+				} else if (xhr.status === 403) {
+					this.state = 'Forbidden';
+				} else {
+					this.state = 'Error';
+				}
+			} catch (error) {
+				hooks.report(error, 'GqlRequest.setGqlQuery');
+			}
+		};
+		xhr.open('POST', '../../graphql');
+		if (headers !== null && typeof headers === 'object') {
+			for (const name of Object.keys(headers)) xhr.setRequestHeader(name, headers[name]);
+		}
 		xhr.send(gqlData);
 	}
 }
@@ -13017,6 +13147,7 @@ export const BUILTIN_TYPES = new Map([
 	['Settings', Settings],
 	['WebSocket', WebSocketItem],
 	['GqlModel', GqlModel],
+	['GqlRequest', GqlRequest],
 	['RemoteFileController', RemoteFileController],
 	['BaseClass', BaseClass],
 	['BaseModel', BaseModel],

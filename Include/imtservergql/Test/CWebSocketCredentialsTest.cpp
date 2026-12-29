@@ -79,6 +79,8 @@ public:
 	QByteArray userId = "user";
 	// Credentials of other users, by access token
 	QHash<QByteArray, QByteArray> userOfToken;
+	// The organizations the credentials are used in, by access token
+	QHash<QByteArray, QByteArray> tenantOfToken;
 	// Credentials an established check cannot confirm, as if its source did not answer
 	std::function<bool(const imtgql::IGqlContext::Headers&)> isUnavailable;
 	mutable std::atomic<int> runningChecks{0};
@@ -141,7 +143,10 @@ public:
 			error.message = QStringLiteral("Credential refused");
 			return nullptr;
 		}
-		return CreateAccessContext(accessAtStart, userOfToken.value(headers.value(imtbase::s_authenticationTokenHeaderId), userId));
+		const QByteArray token = headers.value(imtbase::s_authenticationTokenHeaderId);
+		auto contextPtr = CreateAccessContext(accessAtStart, userOfToken.value(token, userId));
+		contextPtr->SetTenantId(tenantOfToken.value(token));
+		return contextPtr;
 	}
 
 	qint64 GetAuthorizationGeneration() const override
@@ -194,6 +199,28 @@ public:
 };
 
 
+class CObservedBridgeComp: public imtservergql::CPublisherSubscriberBridgeComp
+{
+public:
+	using BaseClass = imtservergql::CPublisherSubscriberBridgeComp;
+
+	I_BEGIN_COMPONENT(CObservedBridgeComp)
+	I_END_COMPONENT
+
+	std::function<void(const QByteArray&)> onChanged;
+
+protected:
+	// reimplemented (istd::IChangeable)
+	void OnEndChanges(const ChangeSet& changeSet) override
+	{
+		// A change set without a flag reaches no observer
+		if (!changeSet.IsEmpty()){
+			onChanged(changeSet.GetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED).toByteArray());
+		}
+	}
+};
+
+
 class CUpstreamHttpRefusalComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
 {
 public:
@@ -239,12 +266,15 @@ public:
 	QByteArray recipientCommandId = "personal";
 	// A channel that declares no subscriber: closed where undeclared channels are denied
 	bool isDeclared = true;
+	// A forwarded channel: the server behind it confirms the start
+	bool isConfirmedLater = false;
 
 	bool IsRequestSupported(const imtgql::CGqlRequest&) const override { return true; }
 	bool IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const override
 	{
 		return isDeclared && (subscriberKind != SK_RECIPIENT || gqlRequest.GetCommandId() == recipientCommandId);
 	}
+	bool IsStartConfirmedLater(const imtgql::CGqlRequest&) const override { return isConfirmedLater; }
 	bool RegisterSubscription(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;
@@ -293,6 +323,17 @@ public:
 	void DetachObserver(imod::IObserver* observerPtr) override { collection.DetachObserver(observerPtr); }
 	void DetachAllObservers() override { collection.DetachAllObservers(); }
 	bool IsAttached(const imod::IObserver* observerPtr) const override { return collection.IsAttached(observerPtr); }
+};
+
+
+// The organizations as a collection component: it notifies as itself
+class COrganizationModelComp: public icomp::CComponentBase, public imod::TModelWrap<imtbase::CObjectCollection>
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(COrganizationModelComp)
+		I_REGISTER_INTERFACE(imod::IModel);
+	I_END_COMPONENT
 };
 
 
@@ -374,6 +415,7 @@ public:
 	mutable QByteArray error;
 	mutable QByteArray errorCode;
 	mutable QByteArrayList droppedCodes;
+	mutable QList<bool> endedFlags;
 	mutable QMutex errorMutex;
 
 protected:
@@ -382,12 +424,13 @@ protected:
 		response = data;
 		return imthttp::ConstResponsePtr();
 	}
-	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imthttp::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imthttp::IRequest&, bool, const QByteArray& reasonCode, bool isEnded) const override
 	{
 		QMutexLocker locker(&errorMutex);
 		error = message;
 		errorCode = reasonCode;
 		droppedCodes << reasonCode;
+		endedFlags << isEnded;
 		return imthttp::ConstResponsePtr();
 	}
 };
@@ -537,6 +580,11 @@ public:
 		clientPtr = nullptr;
 		return true;
 	}
+
+	imtclientgql::IGqlSubscriptionClient::SubscriptionStatus GetSubscriptionStatus(const QByteArray&) const override
+	{
+		return imtclientgql::IGqlSubscriptionClient::SS_IN_REGISTRATION;
+	}
 };
 
 
@@ -558,6 +606,9 @@ struct CSubscriptionFixture
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	// A model of the access: a collection the authorization reads, changed when the access changes
 	icomp::TSimSharedComponentPtr<CAccessModelComp> users;
+	icomp::TSimSharedComponentPtr<COrganizationModelComp> organizations;
+	// The users as the servlet knows them, apart from the model above of which it knows nothing
+	icomp::TSimSharedComponentPtr<COrganizationModelComp> userRecords;
 	icomp::TSimSharedComponentPtr<CObservableTokenManagerComp> serverTokens;
 	icomp::TSimSharedComponentPtr<CTokenReceiverComp> receiver;
 	icomp::TSimSharedComponentPtr<CTestableWebSocketServlet> servlet;
@@ -580,6 +631,8 @@ struct CSubscriptionFixture
 		accessChanges->InsertMultiAttr("CommandIds", QByteArray("OnAccessChanged"));
 		accessChanges->InitComponent();
 		users->InitComponent();
+		organizations->InitComponent();
+		userRecords->InitComponent();
 		serverTokens->InitComponent();
 		receiver->managerPtr = &*serverTokens;
 		receiver->InitComponent();
@@ -594,6 +647,10 @@ struct CSubscriptionFixture
 			servlet->InsertMultiRef("GqlSubscriberControllers", controller);
 		}
 		servlet->InsertMultiRef("AccessModels", users);
+		servlet->InsertMultiRef("AccessModels", organizations);
+		servlet->SetRef("OrganizationModel", organizations);
+		servlet->InsertMultiRef("AccessModels", userRecords);
+		servlet->SetRef("UserModel", userRecords);
 		if (cachePtr != nullptr){
 			servlet->InsertMultiRef("AccessModels", *cachePtr);
 		}
@@ -671,23 +728,28 @@ void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect_data()
 {
 	QTest::addColumn<QString>("type");
 	QTest::addColumn<QString>("subprotocol");
+	QTest::addColumn<bool>("isConfirmedLater");
 	QTest::addColumn<bool>("isAcknowledged");
 
-	QTest::newRow("imtcore-start") << "start" << "" << true;
-	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false;
-	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false;
-	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false;
+	QTest::newRow("imtcore-start") << "start" << "" << false << true;
+	QTest::newRow("imtcore-start of a forwarded channel") << "start" << "" << true << false;
+	QTest::newRow("graphql-ws-start") << "start" << "graphql-ws" << false << false;
+	QTest::newRow("graphql-transport-ws-subscribe") << "subscribe" << "graphql-transport-ws" << false << false;
+	QTest::newRow("subscribe-without-subprotocol") << "subscribe" << "" << false << false;
 }
 
 
-// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent
+// The ImtCore clients get start_ack; graphql-ws and graphql-transport-ws clients only a refusal, an accepted start is silent.
+// A forwarded channel confirms the start itself
 void CWebSocketCredentialsTest::AcknowledgementFollowsTheDialect()
 {
 	QFETCH(QString, type);
 	QFETCH(QString, subprotocol);
+	QFETCH(bool, isConfirmedLater);
 	QFETCH(bool, isAcknowledged);
 
 	CSubscriptionFixture fixture;
+	fixture.controller->isConfirmedLater = isConfirmedLater;
 	QJsonObject message = QJsonDocument::fromJson(fixture.request.GetBody()).object();
 	message.insert("type", type);
 	fixture.request.SetBody(QJsonDocument(message).toJson());
@@ -877,7 +939,7 @@ void CWebSocketCredentialsTest::RegistrationRefusalIsTyped_data()
 
 	QTest::newRow("unavailable") << int(Creator::AS_UNAVAILABLE) << int(Creator::CCS_INTERNAL_ERROR) << imtservergql::s_subscriptionAuthorizationUnavailableCode;
 	QTest::newRow("unauthorized") << int(Creator::AS_DENIED) << int(Creator::CCS_UNAUTHORIZED) << imtservergql::s_subscriptionUnauthorizedCode;
-	QTest::newRow("forbidden") << int(Creator::AS_DENIED) << int(Creator::CCS_FORBIDDEN) << imtservergql::s_subscriptionForbiddenCode;
+	QTest::newRow("forbidden") << int(Creator::AS_DENIED) << int(Creator::CCS_FORBIDDEN) << imtservergql::s_subscriptionSessionForbiddenCode;
 }
 
 
@@ -918,6 +980,11 @@ void CWebSocketCredentialsTest::ChangeOfTheAccessChecksAgain()
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
+
+	// The client tells the end of the accepted subscription from the answer to a later start
+	fixture.creator->renewState = imtgql::IGqlContextCreator::AS_DENIED;
+	fixture.servlet->RegisterSubscription(fixture.request);
+	QCOMPARE(fixture.servlet->endedFlags, QList<bool>({true, false}));
 }
 
 
@@ -998,6 +1065,64 @@ void CWebSocketCredentialsTest::ChangeOfAUserChecksItsSubscriptionsOnly()
 	// An object that is no subscribed user, a role for example: everybody
 	changeObject("role");
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 3, 2000);
+	QCOMPARE(fixture.controller->removals.load(), 0);
+}
+
+
+void CWebSocketCredentialsTest::ChangeOfAnOrganizationChecksItsSubscriptionsOnly()
+{
+	CSubscriptionFixture fixture(300);
+	fixture.creator->tenantOfToken.insert("user-credential", "tenant");
+	fixture.creator->tenantOfToken.insert("user-credential-2", "other-tenant");
+	fixture.servlet->RegisterSubscription(fixture.request);
+	QVERIFY(fixture.servlet->response.contains("start_ack"));
+	fixture.servlet->RegisterSubscription(fixture.otherRequest);
+	QVERIFY(fixture.servlet->response.contains("start_ack"));
+
+	QMutex mutex;
+	QByteArrayList checkedTokens;
+	fixture.creator->duringCheck = [&mutex, &checkedTokens](const imtgql::IGqlContext::Headers& headers){
+		QMutexLocker locker(&mutex);
+		checkedTokens << headers.value(imtbase::s_authenticationTokenHeaderId);
+	};
+	auto changeOrganization = [&fixture](const QByteArray& tenantId){
+		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
+		if (!tenantId.isEmpty()){
+			changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, tenantId);
+		}
+		imtbase::CObjectCollection* collectionPtr = &*fixture.organizations;
+		istd::CChangeNotifier notifier(collectionPtr, &changeSet);
+	};
+
+	// Nobody works in it here
+	changeOrganization("third-tenant");
+	QTest::qWait(500);
+	QCOMPARE(fixture.creator->establishedChecks.load(), 0);
+
+	changeOrganization("other-tenant");
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 1, 2000);
+	QTest::qWait(500);
+	{
+		QMutexLocker locker(&mutex);
+		QCOMPARE(checkedTokens, QByteArrayList{"user-credential-2"});
+	}
+
+	// Not told which one: everybody
+	changeOrganization(QByteArray());
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 3, 2000);
+
+	// A user without subscriptions concerns nobody, a connected one its own only
+	auto changeUser = [&fixture](const QByteArray& userId){
+		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, userId);
+		imtbase::CObjectCollection* collectionPtr = &*fixture.userRecords;
+		istd::CChangeNotifier notifier(collectionPtr, &changeSet);
+	};
+	changeUser("offline-user");
+	QTest::qWait(500);
+	QCOMPARE(fixture.creator->establishedChecks.load(), 3);
+	changeUser("user");
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 5, 2000);
 	QCOMPARE(fixture.controller->removals.load(), 0);
 }
 
@@ -1592,7 +1717,7 @@ void CWebSocketCredentialsTest::RecipientChannelEndsWhenRefused()
 	fixture.creator->renewState = Creator::AS_DENIED;
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode}, 1000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionSessionForbiddenCode}, 1000);
 }
 
 
@@ -2148,7 +2273,8 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 	QVERIFY2(bridge->RegisterSubscription("client", gqlRequest, request, errorMessage), qPrintable(errorMessage));
 	QVERIFY(transport->clientPtr != nullptr);
 
-	for (const QByteArray& code : {imtservergql::s_subscriptionPermissionsChangedCode, imtservergql::s_subscriptionAuthorizationUnavailableCode, QByteArray()}){
+	for (const QByteArray& code : {imtservergql::s_subscriptionPermissionsChangedCode, imtservergql::s_subscriptionAuthorizationUnavailableCode,
+				imtservergql::s_subscriptionSessionForbiddenCode, QByteArray()}){
 		sent.clear();
 		QJsonObject extensions{{"type", "Warning"}};
 		if (!code.isEmpty()){
@@ -2161,7 +2287,49 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 		const QJsonObject forwarded = QJsonDocument::fromJson(data.mid(data.indexOf('{'))).object();
 		QCOMPARE(forwarded.value("id").toString(), QString("client"));
 		const QJsonObject forwardedExtensions = forwarded.value("payload").toArray().first().toObject().value("extensions").toObject();
-		QCOMPARE(forwardedExtensions.value("code").toString().toUtf8(), code);
+		// The session refused by the server behind is the one of this server: the client keeps its own
+		const QByteArray expectedCode = code == imtservergql::s_subscriptionSessionForbiddenCode ? imtservergql::s_subscriptionForbiddenCode : code;
+		QCOMPARE(forwardedExtensions.value("code").toString().toUtf8(), expectedCode);
+	}
+}
+
+
+void CWebSocketCredentialsTest::BridgeTellsTheAccessChangeBeforeItsMessage()
+{
+	icomp::TSimSharedComponentPtr<CCacheSubscriptionManagerComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	QStringList events;
+	dispatcher->onResponse = [&events](const QByteArray&){ events << QStringLiteral("message"); };
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<CObservedBridgeComp> bridge;
+	bridge->onChanged = [&events](const QByteArray& userId){ events << QString::fromUtf8(userId); };
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnAccess"));
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnOther"));
+	bridge->InsertMultiAttr("AccessCommandIds", QByteArray("OnAccess"));
+	bridge->SetRef("SubscriptionManager", transport);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imthttp::CWebSocketProtocolEngineComp engine;
+	for (const QByteArray& commandId : {QByteArray("OnAccess"), QByteArray("OnOther")}){
+		events.clear();
+		imthttp::CWebSocketRequest request(engine);
+		request.SetConnectionId("connection");
+		request.SetBody(QByteArray(R"({"id":"client-)") + commandId + QByteArray(R"(","type":"start"})"));
+		imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, commandId);
+		imtgql::CGqlFieldObject field;
+		field.InsertField("id");
+		gqlRequest.AddField("data", field);
+		imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetUserId("user");
+		gqlRequest.SetGqlContext(contextPtr);
+		QString errorMessage;
+		QVERIFY2(bridge->RegisterSubscription(QByteArray("client-") + commandId, gqlRequest, request, errorMessage), qPrintable(errorMessage));
+
+		transport->clientPtr->OnResponseReceived("subscription", QByteArray(R"({")") + commandId + QByteArray(R"(":{"id":"object"}})"));
+		QCOMPARE(events, commandId == "OnAccess" ? (QStringList{"user", "message"}) : QStringList{"message"});
+		QVERIFY(bridge->UnregisterSubscription("connection", QByteArray("client-") + commandId));
 	}
 }
 
@@ -2280,12 +2448,102 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 }
 
 
+void CWebSocketCredentialsTest::ForwardedStartIsConfirmedByTheServerBehind()
+{
+	// ImtCore#1393: a client told of its subscription too early loses the events of the server behind until that one knows it
+	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
+	engine->InitComponent();
+	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
+	manager->SetRef("SubscriptionSender", transport);
+	manager->SetRef("WebLoginStatus", transport);
+	manager->SetRef("ProtocolEngine", engine);
+	manager->InitComponent();
+
+	QByteArrayList sent;
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	dispatcher->onResponse = [&sent](const QByteArray& data){ sent << data; };
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<imtservergql::CPublisherSubscriberBridgeComp> bridge;
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnChanged"));
+	bridge->SetRef("SubscriptionManager", manager);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
+	imtgql::CGqlFieldObject field;
+	field.InsertField("id");
+	gqlRequest.AddField("data", field);
+	QVERIFY(bridge->IsStartConfirmedLater(gqlRequest));
+
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> starts;
+	const auto start = [&](const QByteArray& id, const QString& subprotocol = QString()){
+		starts.push_back(std::make_unique<imthttp::CWebSocketRequest>(*engine));
+		starts.back()->SetConnectionId("connection");
+		starts.back()->SetSubprotocol(subprotocol);
+		starts.back()->SetBody(R"({"id":")" + id + R"(","type":"start"})");
+		QString errorMessage;
+		return bridge->RegisterSubscription(id, gqlRequest, *starts.back(), errorMessage);
+	};
+	// The messages of the clients since the last call, as "type id"
+	const auto takeSent = [&sent](){
+		QStringList messages;
+		for (const QByteArray& data : std::as_const(sent)){
+			const QJsonObject message = QJsonDocument::fromJson(data.mid(data.indexOf('{'))).object();
+			messages << message.value("type").toString() + ' ' + message.value("id").toString();
+		}
+		sent.clear();
+		messages.sort();
+		return messages;
+	};
+
+	QVERIFY(start("first"));
+	QVERIFY(start("second"));
+	QVERIFY(start("standard", "graphql-transport-ws"));
+	QCOMPARE(transport->frames.size(), 1);
+	const QString upstreamId = transport->frames.first().value("id").toString();
+	QCOMPARE(takeSent(), QStringList());
+
+	const auto answer = [&](const QString& type){
+		imthttp::CWebSocketRequest message(*engine);
+		message.SetBody(QJsonDocument(QJsonObject{{"id", upstreamId}, {"type", type}, {"payload", QJsonArray{QJsonObject{{"message", "Refused"}}}}}).toJson(QJsonDocument::Compact));
+		manager->ProcessRequest(message);
+	};
+	answer("start_ack");
+	QCOMPARE(takeSent(), (QStringList{"start_ack first", "start_ack second"}));
+
+	// The server behind confirmed it already
+	QVERIFY(start("third"));
+	QCOMPARE(transport->frames.size(), 1);
+	QCOMPARE(takeSent(), QStringList{"start_ack third"});
+
+	// Confirmed again, e.g. after the connection to the server behind was restored: the clients know it
+	answer("start_ack");
+	QCOMPARE(takeSent(), QStringList());
+
+	answer("error");
+	QCOMPARE(takeSent(), (QStringList{"error first", "error second", "error standard", "error third"}));
+	QVERIFY(start("fourth"));
+	QCOMPARE(takeSent(), QStringList{"error fourth"});
+
+	// Taken after all, e.g. with renewed credentials of this server
+	answer("start_ack");
+	QCOMPARE(takeSent(), (QStringList{"start_ack first", "start_ack fourth", "start_ack second", "start_ack third"}));
+
+	for (const QByteArray& id : {"first", "second", "standard", "third", "fourth"}){
+		QVERIFY(bridge->UnregisterSubscription("connection", id));
+	}
+}
+
+
 void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce_data()
 {
 	QTest::addColumn<QByteArray>("code");
 	QTest::addColumn<bool>("isStartedAgain");
 	QTest::newRow("permissions changed") << imtservergql::s_subscriptionPermissionsChangedCode << true;
 	QTest::newRow("forbidden") << imtservergql::s_subscriptionForbiddenCode << false;
+	QTest::newRow("session forbidden") << imtservergql::s_subscriptionSessionForbiddenCode << false;
 	QTest::newRow("unauthorized") << imtservergql::s_subscriptionUnauthorizedCode << false;
 }
 

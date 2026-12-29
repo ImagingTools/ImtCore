@@ -24,6 +24,7 @@ MultiDocumentCollectionView 1.0 MultiDocumentCollectionView.qml
 SingleDocumentCollectionView 1.0 SingleDocumentCollectionView.qml
 DocumentDecorator 1.0 DocumentDecorator.qml
 DocCollectionViewDelegate 1.0 DocCollectionViewDelegate.qml
+ObjectAccessFollower 1.0 ObjectAccessFollower.qml
 DocumentRepresentationController 1.0 DocumentRepresentationController.qml
 CommandRepresentationController 1.0 CommandRepresentationController.qml
 DocumentRevisionDialog 1.0 DocumentRevisionDialog.qml

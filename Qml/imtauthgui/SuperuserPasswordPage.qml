@@ -324,6 +324,7 @@ Rectangle {
 					usernameInput.showErrorWhenInvalid: false;
 					nameInput.showErrorWhenInvalid: false;
 					mailInput.showErrorWhenInvalid: false;
+					passwordInput.showErrorWhenInvalid: false;
 					confirmPasswordInput.showErrorWhenInvalid: false;
 
 					// Without the inline errors the required fields are marked up front instead.

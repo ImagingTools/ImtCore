@@ -45,11 +45,22 @@ GqlModel {
     property int requestType: 0; // 0 - Query, 1 - Mutation, 2 - Subscription
     property string permissionPath
 
+    // Drops the answers of the requests sent before the last one: for a list, where only the last filter counts.
+    // The context of an answer is then the number of its request instead of the params of send().
+    property bool dropOutdatedResponses: false
+    property int __requestNumber: 0
+
+    // True while the answer handled now is of the last request sent
+    function isLatestResponse(){
+        return !root.dropOutdatedResponses || root.responseContext === root.__requestNumber
+    }
+
     function onResult(data){}
 
+    // The text is the ID of the message: requests that fail together for one reason tell it once
     function onError(message, type){
         if (type == "Critical"){
-            PopupManager.addErrorMessage(message, true);
+            PopupManager.addErrorMessage(message, true, message);
         }
         else if (type == "Warning"){
             PopupManager.addWarningMessage(message, true);
@@ -58,7 +69,7 @@ GqlModel {
             PopupManager.addInfoMessage(message, true);
         }
         else if (type == "Error"){
-            PopupManager.addErrorMessage(message, true);
+            PopupManager.addErrorMessage(message, true, message);
         }
     }
 
@@ -95,7 +106,8 @@ GqlModel {
 		if (headers && root.permissionPath && root.permissionPath != "")
 			headers["permissionPath"] = root.permissionPath
 
-		root.setGqlQuery(query.GetQuery(), headers, params)
+        root.__requestNumber++
+        root.setGqlQuery(query.GetQuery(), headers, root.dropOutdatedResponses ? root.__requestNumber : params)
     }
 
     function createQueryParams(query, params){}
@@ -107,8 +119,12 @@ GqlModel {
             // request is transparently replayed once the token has been refreshed.
             return;
         }
+        else if (state !== "Loading" && !root.isLatestResponse()){
+            return;
+        }
         else if (state === "Error"){
-            root.onError("Network error", "Critical", root.responseContext);
+            root.onError(root.httpStatus === 413 ? qsTr("The data is too large for the server. Choose a smaller file.")
+                                                 : qsTr("The server did not answer. Please check the connection and try again."), "Critical", root.responseContext);
         }
         else if (state === "Ready"){
             if (root.containsKey("errors")){

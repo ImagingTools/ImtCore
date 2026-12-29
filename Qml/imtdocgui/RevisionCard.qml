@@ -99,6 +99,7 @@ Rectangle {
 
 					Text {
 						id: userLabel;
+						textFormat: Text.PlainText;
 						text: revisionCard.userName;
 						font.family: Style.fontFamilyBold;
 						font.pixelSize: Style.fontSizeL;
@@ -136,6 +137,8 @@ Rectangle {
 
 		Text {
 			width: parent.width;
+			// The server gives the description with markup and escapes the names and values in it
+			textFormat: Text.StyledText;
 			text: revisionCard.description !== "" ? revisionCard.description : qsTr("No description provided");
 			font.family: Style.fontFamily;
 			font.pixelSize: Style.fontSizeM;

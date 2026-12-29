@@ -72,6 +72,12 @@ Item {
 		id: navigableItem
 		// The rest of the path is the document id, consumed here.
 		forwardRest: false
+		// The page itself is asked for: its collection tab
+		onParentActivated: {
+			if (restPath.length === 0){
+				tabView.currentIndex = 0
+			}
+		}
 		onActivated: {
 			if (workspaceView.documentManager){
 				if (restPath.length >= 1){
@@ -162,7 +168,8 @@ Item {
 			if (documentName === ""){
 				documentName = workspaceView.documentManager.defaultDocumentName
 			}
-			if (workspaceView.visualStatusProvider){
+			// A new document is unknown to the server until it is saved.
+			if (workspaceView.visualStatusProvider && !workspaceView.documentManager.documentIsNew(documentId)){
 				workspaceView.visualStatusProvider.getVisualStatus(documentId, typeId)
 			}
 
@@ -250,9 +257,10 @@ Item {
 				}
 			}
 
+			let name = workspaceView.documentManager.getDocumentName(documentId)
 			ModalDialogManager.showConfirmationDialog(
 						qsTr("Save document"),
-						qsTr("Save all changes ?"),
+						name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes ?"),
 						dialogCallback)
 		}
 	}

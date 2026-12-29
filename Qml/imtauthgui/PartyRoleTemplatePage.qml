@@ -274,7 +274,7 @@ Item {
 		model: templatePage.__rows
 		columnIds: ["name", "description", "permissions", "excluded"]
 		columnNames: [qsTr("Role"), qsTr("Description"), qsTr("Permissions"), qsTr("Not given in contracts")]
-		emptyText: qsTr("No roles are given yet. Add roles of your organization.")
+		emptyText: rolesTable.filterText !== "" ? qsTr("No roles match the filter") : qsTr("No roles are given yet. Add roles of your organization.")
 		initialLoading: templatePage.__isLoading
 		errorMessage: templatePage.__errorText
 
@@ -310,10 +310,10 @@ Item {
 			color: templatePage.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
 			opacity: templatePage.__selectedCount > 0 ? 1.0 : 0.5
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
+				anchors.margins: -Style.spacingXS
 				enabled: templatePage.__selectedCount > 0
-				cursorShape: templatePage.__selectedCount > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
 				onClicked: {
 					templatePage.removeRoles(rolesTable.selectionManager.selectedIds.slice())
 				}
@@ -329,9 +329,9 @@ Item {
 			font.bold: true
 			color: Style.linkColor
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
-				cursorShape: Qt.PointingHandCursor
+				anchors.margins: -Style.spacingXS
 				onClicked: {
 					templatePage.openAddRoles()
 				}
@@ -372,9 +372,9 @@ Item {
 						font.pixelSize: Style.fontSizeM
 						color: Style.linkColor
 
-						MouseArea {
+						ClickArea {
 							anchors.fill: parent
-							cursorShape: Qt.PointingHandCursor
+							anchors.margins: -Style.spacingXS
 							onClicked: {
 								addRolesPopup.closePopup()
 								templatePage.roleView.requestOrganizationRoleCreation()

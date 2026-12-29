@@ -178,23 +178,32 @@ function activeFocusItemChanged(){
         if(window.$f & engine.DESTROYED) Window.$all.delete(window)
         else engine.emit(window, Window.SIGNAL_activeFocusItemChanged)
     }
+    Window.$activeFocusItemChanged()
 }
 
-// The DOM follows the active focus: a text field's input is focused, any other item blurs the input that has it
+// The DOM follows the active focus: a text field's input is focused, any other item blurs the input that has it. A hidden
+// input takes no focus: the field that had it is blurred too, else it goes on taking the keys ($restoreDomFocus follows)
 function syncDomFocus(){
     if(typeof document === 'undefined') return
     let input = agent.activeFocusItem && agent.activeFocusItem.$input
     let current = document.activeElement
     syncingDom = true
     try {
-        if(input){
-            if(current !== input) input.focus({ preventScroll: true })
-        } else if(current && current.classList && current.classList.contains('jq2-input')){
+        if(input && current !== input) input.focus({ preventScroll: true })
+        if(current && current !== input && document.activeElement === current && current.classList && current.classList.contains('jq2-input')){
             current.blur()
         }
     } finally {
         syncingDom = false
     }
+}
+
+// The browser focuses no hidden input and blurs one that gets hidden, the active focus item stays the same: a shown item
+// gives the DOM focus back to the active input in it
+Item.prototype.$restoreDomFocus = function(){
+    let input = agent.activeFocusItem && agent.activeFocusItem.$input
+    if(!input || typeof document === 'undefined' || document.activeElement !== document.body) return
+    if(this.$dom && this.$dom.contains(input)) syncDomFocus()
 }
 
 // QQuickWindow::focusInEvent / focusOutEvent: the contentItem takes or loses focus with the window

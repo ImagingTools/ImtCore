@@ -219,9 +219,9 @@ SimpleCollectionPage {
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						searchPage.profileRequested()
 					}
@@ -237,10 +237,10 @@ SimpleCollectionPage {
 				color: searchPage.__selectedItem ? Style.linkColor : Style.inactiveTextColor
 				opacity: searchPage.__selectedItem ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: searchPage.__selectedItem !== null
-					cursorShape: searchPage.__selectedItem ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						searchPage.openItem(searchPage.__selectedItem.id)
 					}
@@ -257,10 +257,10 @@ SimpleCollectionPage {
 				color: searchPage.__selectedItem && searchPage.__selectedRelation === "" ? Style.linkColor : Style.inactiveTextColor
 				opacity: searchPage.__selectedItem && searchPage.__selectedRelation === "" ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: searchPage.__selectedItem !== null && searchPage.__selectedRelation === ""
-					cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						searchPage.invite(searchPage.__selectedItem)
 					}

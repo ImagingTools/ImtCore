@@ -7,6 +7,9 @@
 
 Этот файл отвечает на вопрос: какие C++-типы в вебе уже реализованы, какие нет и как добавить новый.
 
+В v5 своих классов ImtCore в движке нет: аналоги C++-типов — обычный QML в `Qml/imtqml`, а `BaseClass` и `BaseModel` — те же файлы,
+что и на десктопе (см. `Versions.md`, раздел «The types of ImtCore in v5»). Всё ниже относится к v4.
+
 ## Как движок выбирает тип
 
 Для `Name { }` движок (`createItem` в `src/engine.js`) идёт в таком порядке:
@@ -17,8 +20,8 @@
 3. Неизвестный тип: движок создаёт объект-заглушку (`Placeholder`, для SDL-типов с полями `m_...`). Вызов метода, которого у заглушки
    нет, даёт ошибку `... is not a function`.
 
-Поэтому встроенный тип всегда главнее одноимённого QML-файла. Так, `imtguigql/qmldir` держит QML-версию под именем
-`RemoteFileController__`: на десктопе она не мешает C++-типу, а в вебе страница получает класс движка.
+Поэтому встроенный тип всегда главнее одноимённого QML-файла. Так, страница, которая пишет
+`RemoteFileController { }`, в вебе получает класс движка.
 
 ## Что реализовано
 
@@ -26,6 +29,8 @@
 |---|---|---|
 | `TreeItemModel` (`imtbase::CTreeItemModel`) | `TreeItemModel` | Модель из строк «ключ → значение». Значение: обычное или вложенная модель. Читается из JSON, отдаёт JSON. |
 | `GqlModel` (`imtqml::CGqlModel`) | `GqlModel` (наследует `TreeItemModel`) | Заполняет себя ответом GraphQL-запроса через `XMLHttpRequest`. `state`: `Loading`, `Processing`, `Ready`, `Unauthorized`, `Forbidden`, `Error`. Токен и id продукта хранятся на конструкторе `XMLHttpRequest`. |
+| `GqlRequest` (`imtqml::CGqlRequest`) | `GqlRequest` | База `GqlSdlRequestSender` и других отправителей `imtguigql`: отправляет запрос через `XMLHttpRequest`, хранит текст ответа в `json`. `state`: `Loading`, `Ready`, `Unauthorized`, `Forbidden`, `Error`; `replyRequestId`: `X-Request-ID` запроса, на который пришёл ответ. |
+| `KeyboardFocus` (singleton, `imtqml::CKeyboardFocus`) | `KeyboardFocus` | `isShown`: фокус перемещают клавиатурой, его нужно показать. Tab и Shift+Tab включают, нажатие мыши или касание выключает. |
 | `WebSocket` (`imtqml::CQmlWebSocket`) | `WebSocketItem` | Поверх `WebSocket` браузера: `url`, `active`, `status`, `sendTextMessage`, `sendBinaryMessage`, сигналы сообщений. |
 | `RemoteFileController` (`imtqml::CRemoteFileController`) | `RemoteFileController` | `sendFile`, `getFile`, `deleteFile`, свойства `state`, `json`, `prefix`, сигналы как у C++-типа. Адрес файла: `../../<prefix>/<имя>`. Скачивание открывает адрес в новой вкладке (`window.open`), браузер сам сохраняет файл. Пока `prefix` пуст, используется `files`. |
 | SDL-объекты (`qmlRegisterType<C...Object>` в сгенерированном коде) | `createSdlObject` | Заглушка с полями `m_...` и методами `hasX`, `emplaceX`, `removeX`, `clearX`, `copyFrom`. |
@@ -65,7 +70,6 @@
 
 | C++-тип | Где используется | Что в вебе |
 |---|---|---|
-| `GqlRequest` (`imtqml::CGqlRequest`) | `imtguigql/GqlSdlRequestSender.qml` и ещё 3 файла `imtguigql` | Запросы строит JavaScript-библиотека `Gql.GqlRequest(...)` (`imtguigql/qmldir`: `Gql 1.0 ../web/GraphQLRequest.js`). |
 | `FileIO` (`imtqml::FileIO`) | `FileExportDialog`, `FileImportDialog`, `CollectionViewCommandsDelegateBase`, `TicketEditor` | Нет файловой системы. Диалоги экспорта и импорта имеют ветки для `web`. |
 | `Process` (`imtqml::CQmlProcess`) | `DatabaseBackupController`, `DatabaseAccessSettingsEditor` | Нет. Запуск процессов в браузере невозможен. |
 | `DataModelController` (`imtqml::CDataModelController`) | `GqlBasedDataModelController.qml` | Нет аналога. |

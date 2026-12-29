@@ -1,9 +1,8 @@
 // Run: node --test tests/unit
 // The translations are in the bundle: the compiler reads the .ts files of the translation_dir of the config and of its
 // includes (${ENV}, relative to the folder of its own config, the includes first) with parseTs of the runtime and embeds
-// the catalogs by the name of their file (ImtCore_ru_RU); context.language takes the catalogs <application>_<language>
-// at once, without loading anything. A prefix of application that the bundle has no catalog of in any language (a product
-// whose config has no translation_dir yet) is still loaded from ../Translations/.
+// the catalogs by the name of their file (ImtCore_ru_RU); Qt.uiLanguage takes those of its language at once, without
+// loading anything.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
@@ -79,14 +78,14 @@ function project(options = {}){
     return root
 }
 
-function build(root, minify = false){
+function build(root, minify = false, translations = undefined){
     let output = path.join(root, 'out')
-    let result = compile({ mode: 'js', entry: path.join(root, 'product', 'app', 'Main.qml'), output, name: 'index', config: path.join(root, 'product', 'product.json'), minify })
+    let result = compile({ mode: 'js', entry: path.join(root, 'product', 'app', 'Main.qml'), output, name: 'index', config: path.join(root, 'product', 'product.json'), minify, translations })
     let code = fs.readFileSync(path.join(output, 'index.js'), 'utf8')
     return { warnings: result.warnings, code }
 }
 
-// the bundle in a context of its own; fetch is recorded and never answers with a catalog
+// the bundle in a context of its own; what it would load is recorded
 function run(code){
     let loads = [], fetched = []
     let context = { console, setTimeout, clearTimeout, queueMicrotask }
@@ -97,7 +96,8 @@ function run(code){
     }
     vm.createContext(context)
     context.addEventListener = (type, fn) => { if(type === 'load') loads.push(fn) }
-    context.location = { pathname: '/', origin: '' }
+    context.location = { pathname: '/', origin: 'http://localhost', href: 'http://localhost/' }
+    context.URL = URL
     context.innerWidth = 100
     context.innerHeight = 100
     vm.runInContext(code.replace(/[\w$]+\.\$mount\(document\.body\)/, '0'), context)
@@ -135,17 +135,15 @@ for(let minify of [false, true]){
             let { warnings, code } = build(root, minify)
             assert.deepEqual(warnings, [])
             let { root: item, JQ, fetched } = run(code)
-            let context = JQ.rootContext.context
-            context.application = ['ImtCore', 'Product']
             assert.deepEqual(texts(item), ['Open', 'Open', '3 file(s)', 'save.title', 'Print', 'Close', 'Old'])
-            context.language = 'ru_RU'
-            // the catalogs of both prefixes, the product's after the library's (its message wins); qsTranslate,
+            JQ.Qt.uiLanguage = 'ru_RU'
+            // the catalogs of both folders, the product's after the library's (its message wins); qsTranslate,
             // disambiguation, numerus, qsTrId; untranslated and vanished messages are left out
             assert.deepEqual(texts(item), ['Открыть (продукт)', 'Отворить', '3 файла', 'Сохранить', 'Печать', 'Close', 'Old'])
-            context.language = 'de_DE'
+            JQ.Qt.uiLanguage = 'de_DE'
             assert.equal(item.open, 'Öffnen')
             assert.equal(item.print, 'Print')
-            context.language = 'ru_RU'
+            JQ.Qt.uiLanguage = 'ru_RU'
             assert.equal(item.open, 'Открыть (продукт)')
             assert.deepEqual(fetched, [])
         } finally {
@@ -154,32 +152,52 @@ for(let minify of [false, true]){
     })
 }
 
-test('the language set before the application takes the catalogs of the application when it is set', () => {
+test('a language without a catalog shows the source texts', () => {
     let root = project()
     try {
-        let { root: item, JQ, fetched } = run(build(root).code)
-        let context = JQ.rootContext.context
-        context.language = 'ru_RU'
-        assert.equal(item.door, 'Open')
-        context.application = ['ImtCore', 'Product']
+        let { root: item, JQ } = run(build(root).code)
+        JQ.Qt.uiLanguage = 'ru_RU'
+        JQ.Qt.uiLanguage = 'fr_FR'
+        assert.deepEqual(texts(item), ['Open', 'Open', '3 file(s)', 'save.title', 'Print', 'Close', 'Old'])
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+    }
+})
+
+test('the folders of --translations are embedded after those of the config', () => {
+    let root = project({ product: false })
+    try {
+        let folder = path.join(root, 'product', 'Translations')
+        let { root: item, JQ, fetched } = run(build(root, false, [folder]).code)
+        JQ.Qt.uiLanguage = 'ru_RU'
+        assert.equal(item.open, 'Открыть (продукт)')
         assert.equal(item.door, 'Отворить')
-        assert.equal(item.print, 'Печать')
         assert.deepEqual(fetched, [])
     } finally {
         fs.rmSync(root, { recursive: true, force: true })
     }
 })
 
-test('a prefix the bundle has no catalog of is loaded from ../Translations/, the embedded ones are there at once', () => {
-    let root = project({ product: false })
+test('context.language of an application of ImtCore is the language of the texts', () => {
+    let root = project()
     try {
-        let { root: item, JQ, fetched } = run(build(root).code)
+        let file = path.join(root, 'product', 'product.json')
+        let config = JSON.parse(fs.readFileSync(file, 'utf8'))
+        config.typeDirs = [path.resolve(__dirname, '../../../../../Qml/imtqml')]
+        config.contextProperties = { context: 'com.imtcore.imtqml/ClientUserContext' }
+        fs.writeFileSync(file, JSON.stringify(config))
+        let { warnings, code } = build(root)
+        assert.deepEqual(warnings, [])
+        let { root: item, JQ } = run(code)
         let context = JQ.rootContext.context
-        context.application = ['ImtCore', 'Product']
+        assert.equal(context.location.origin, 'http://localhost')
+        // before and after its application is known
         context.language = 'ru_RU'
-        assert.equal(item.door, 'Отворить')
-        assert.equal(item.open, 'Открыть')
-        assert.deepEqual(fetched, ['../Translations/Product_ru_RU.ts'])
+        assert.equal(item.open, 'Открыть (продукт)')
+        context.application = ['ImtCore', 'Product']
+        assert.equal(item.open, 'Открыть (продукт)')
+        context.language = 'de_DE'
+        assert.equal(item.open, 'Öffnen')
     } finally {
         fs.rmSync(root, { recursive: true, force: true })
     }

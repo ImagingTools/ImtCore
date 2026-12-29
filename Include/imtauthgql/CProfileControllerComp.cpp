@@ -180,10 +180,7 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 		if (objectId == requestUserId && gqlContextPtr->IsTenantOwner()){
 			permissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr);
 		}
-		if (gqlContextPtr->HasPermissionBoundary()){
-			const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
-			permissions.removeIf([&boundary](const QByteArray& id){ return !boundary.contains(id); });
-		}
+		KeepHeldPermissions(*gqlContextPtr, permissions);
 	}
 	imtsdl::TElementList<sdl::V1_0::imtauth::CAssignment> permissionList;
 	QByteArrayList listedIds;
@@ -354,12 +351,17 @@ imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CProfileControllerC
 
 	for (const QByteArray& tenantId : relatedTenantIds){
 		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
+		if (!tenantPtr.IsValid()){
 			continue;
 		}
 
 		const bool isOwner = tenantPtr->GetOwnerId() == userId;
 		const bool isCreator = tenantPtr->GetCreatorId() == userId;
+		// An inactive organization is listed for those who may activate it again
+		if (!tenantPtr->IsActive() && !isOwner && !isCreator){
+			continue;
+		}
+
 		const bool isActiveMember = activeMemberTenantIds.contains(tenantId);
 		if (!isOwner && !isCreator && !isActiveMember){
 			continue;
@@ -547,7 +549,7 @@ sdl::V1_0::imtauth::CConfirmEmailChangePayload CProfileControllerComp::OnConfirm
 		return response;
 	}
 
-	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Save the e-mail again to get a new code.");
+	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Check it, or save the e-mail again to get a new code.");
 
 	const QByteArray pendingKey = QByteArrayLiteral("EmailChange:") + id;
 

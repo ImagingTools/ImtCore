@@ -22,7 +22,8 @@ QString CGqlModel::s_languageId = QString();
 
 
 CGqlModel::CGqlModel(QObject *parent)
-	:BaseClass(parent)
+	:BaseClass(parent),
+	m_httpStatus(0)
 {
 }
 
@@ -109,6 +110,8 @@ void CGqlModel::replyFinished()
 		SetResponseContext(reply->property("responseContext"));
 
 		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		SetHttpStatus(statusCode);
+
 		if (statusCode == 401){
 			SetState("Unauthorized");
 		}
@@ -178,6 +181,22 @@ QString CGqlModel::GetGlobalAccessToken()
 QString CGqlModel::GetProductId()
 {
 	return s_productId;
+}
+
+
+int CGqlModel::GetHttpStatus() const
+{
+	return m_httpStatus;
+}
+
+
+void CGqlModel::SetHttpStatus(int httpStatus)
+{
+	if (m_httpStatus != httpStatus){
+		m_httpStatus = httpStatus;
+
+		Q_EMIT httpStatusChanged();
+	}
 }
 
 

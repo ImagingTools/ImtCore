@@ -260,6 +260,7 @@ Rectangle{
 						font.pixelSize: Style.fontSizeXL !==undefined ? Style.fontSizeXL : 18;
 						color: treeViewGql.textColor;
 
+						textFormat: Text.PlainText;
 						text: model[treeViewGql.nameId] !== undefined ? model[treeViewGql.nameId] : "";
 					}
 				}

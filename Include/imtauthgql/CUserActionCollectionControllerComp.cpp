@@ -67,6 +67,13 @@ bool CUserActionCollectionControllerComp::CreateRepresentationFromObject(
 	QByteArray targetId = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_ID).toString().toUtf8();
 	QByteArray targetTypeId = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_TYPE_ID).toString().toUtf8();
 	QString targetTypeName = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_TYPE_NAME).toString();
+	// The name is stored in English. An empty language would translate into the language of the server.
+	const imtgql::IGqlContext* gqlContextPtr = getUserActionsRequest.GetRequestContext();
+	const QByteArray languageId = gqlContextPtr != nullptr ? gqlContextPtr->GetLanguageId() : QByteArray();
+	if (!languageId.isEmpty()){
+		targetTypeName = QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), targetTypeName.toUtf8(), languageId, "Attribute"));
+	}
+
 	QString targetSource = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_SOURCE).toString();
 
 	if (requestInfo.items.isTargetTypeLinkRequested){

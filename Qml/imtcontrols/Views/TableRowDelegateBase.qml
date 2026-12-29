@@ -408,6 +408,9 @@ Rectangle {
 		acceptedButtons: Qt.AllButtons;
 
 		onClicked: {
+			// Before the handlers: a dialog or a document opened by them takes the focus
+			tableDelegateContainer.forceActiveFocus();
+
 			// With cell selection a click may be about the cells only
 			let selectsRow = true;
 			if (tableDelegateContainer.tableItem.cellSelectionEnabled && (mouse.button === Qt.LeftButton || mouse.button === Qt.RightButton)){
@@ -425,7 +428,6 @@ Rectangle {
 				selectionManager.onMouseEvent(mouse, tableDelegateContainer.rowIndex);
 			}
 
-			tableDelegateContainer.forceActiveFocus();
 			mouse.accepted = false;
 		}
 
@@ -434,13 +436,13 @@ Rectangle {
 				return;
 			}
 
+			tableDelegateContainer.forceActiveFocus();
 			tableDelegateContainer.doubleClicked(this.mouseX, this.mouseY);
 
 			if (tableDelegateContainer.tableItem.selectable){
 				selectionManager.onMouseEvent(mouse, tableDelegateContainer.rowIndex);
 			}
 
-			tableDelegateContainer.forceActiveFocus();
 			mouse.accepted = false;
 		}
 	}

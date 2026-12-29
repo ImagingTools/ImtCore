@@ -80,6 +80,7 @@ ViewBase {
 
         Text {
             id: textContent;
+            textFormat: Text.PlainText;
 
             anchors.fill: parent;
 

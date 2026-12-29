@@ -33,6 +33,7 @@ TableCellDelegateBase {
 		font.family: Style.fontFamily
 		elide: Text.ElideRight
 		color: Style.linkColor
+		textFormat: Text.PlainText
 		text: objectLinkDelegate.text
 	}
 	

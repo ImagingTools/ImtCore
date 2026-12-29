@@ -172,6 +172,11 @@ private:
 	*/
 	QHostAddress GetListenAddress(const QHostAddress& address, bool isSecure) const;
 
+	/**
+		Create the handlers of the requests, see OnComponentCreated().
+	*/
+	void CreateRequestHandlers();
+
 	void StopListening();
 
 	/**

@@ -19,25 +19,13 @@ ListModel {
 		if (item === null || item === undefined){
 			return list
 		}
-		if(Qt.platform.os === 'web'){
-			for(let key in item.$properties){
-				if(
-						key.indexOf('m_') >= 0
-						&& typeof item[key] !== "function"
-						&& item[key] !== undefined
-						&& item[key] !== null || key == '__typename'){
-					list.push(key)
-				}
-			}
-		} else {
-			for(let key in item){
-				if(
-						key.indexOf('m_') >= 0
-						&& typeof item[key] !== "function"
-						&& item[key] !== undefined
-						&& item[key] !== null || key == '__typename'){
-					list.push(key)
-				}
+		for (let key in item){
+			if (
+					key.indexOf('m_') >= 0
+					&& typeof item[key] !== "function"
+					&& item[key] !== undefined
+					&& item[key] !== null || key == '__typename'){
+				list.push(key)
 			}
 		}
 
@@ -200,7 +188,7 @@ ListModel {
 	}
 
 	function isEqualWithModel(model){
-		if (typeof this != typeof model){
+		if (!model || typeof this != typeof model){
 			return false;
 		}
 
@@ -238,6 +226,11 @@ ListModel {
 					if (item1[key] && item1[key].isEqualWithModel){
 						let ok = item1[key].isEqualWithModel(item2[key])
 						if (!ok){
+							return false
+						}
+					}
+					else if (Array.isArray(item1[key]) && Array.isArray(item2[key])){
+						if (JSON.stringify(item1[key]) !== JSON.stringify(item2[key])){
 							return false
 						}
 					}

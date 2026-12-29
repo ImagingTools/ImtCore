@@ -70,7 +70,7 @@ Dialog {
 		ModalDialogManager.showConfirmationDialog(qsTr("Unsaved changes"), qsTr("The changes of the terms are not saved. Close the contract and lose them?"), function(result) {
 			if (result === Enums.yes)
 				contractDialog.finished(Enums.yes)
-		})
+		}, true)
 	}
 
 	function __updateSaveButton() {

@@ -159,26 +159,24 @@ Item{
 					anchors.rightMargin: Style.marginM
 					anchors.verticalCenter: parent.verticalCenter
 					verticalAlignment: Text.AlignVCenter
+					textFormat: Text.PlainText
 					text: modelData.label
 					color: pieChart.legendClickable ? Style.linkColor: Style.textColor
 					font.pixelSize: Style.fontSizeS
 					elide: Text.ElideRight
 
-					MouseArea{
+					ClickArea{
 						id: legendMouse
 						width: labelText.width
 						height: labelText.height
-						hoverEnabled: true
-						cursorShape: Qt.PointingHandCursor
 						visible: pieChart.legendClickable
 					
-						onEntered:{
-							ma.hoveredId = modelData.id
-							canvas.requestPaint()
-						}
-					
-						onExited:{
-							if (!ma.containsMouse){
+						onContainsMouseChanged:{
+							if (legendMouse.containsMouse){
+								ma.hoveredId = modelData.id
+								canvas.requestPaint()
+							}
+							else if (!ma.containsMouse){
 								ma.hoveredId = ""
 								canvas.requestPaint()
 							}
@@ -195,6 +193,7 @@ Item{
 					anchors.right: parent.right
 					anchors.rightMargin: Style.marginM
 					anchors.verticalCenter: parent.verticalCenter
+					textFormat: Text.PlainText
 					text: modelData.displayText || ""
 					color: Style.textColor
 					font.pixelSize: Style.fontSizeS

@@ -41,6 +41,12 @@ public:
 	virtual bool IsOpenFor(SubscriberKind subscriberKind, const CGqlRequest& gqlRequest) const = 0;
 
 	/**
+		Tell whether the controller itself confirms an accepted start to the subscriber, because it gets the events only later,
+		e.g. once the server behind it knows the subscription. Otherwise a start is confirmed as soon as it is registered.
+	*/
+	virtual bool IsStartConfirmedLater(const CGqlRequest& gqlRequest) const = 0;
+
+	/**
 		Register subscriprion for a GraphQL-based request.
 	*/
 	virtual bool RegisterSubscription(

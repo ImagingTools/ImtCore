@@ -11,6 +11,7 @@
 #include <imtauth/imtauth.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtdoc/imtdoc.h>
 #include <imtservergql/imtservergql.h>
 
 // Generated includes
@@ -135,7 +136,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CGroupCollectionDocumentServiceComp
 
 	const QByteArray contextProductId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetProductId() : QByteArray();
 	const QByteArrayList previousPermissions = groupPtr->GetPermissions(contextProductId);
-	const QByteArrayList previousUsers = groupPtr->GetUsers();
+	const QByteArrayList previousUsers = groupPtr->GetOwnUsers();
 
 	sdl::V1_0::imtauth::CGroupData groupData;
 	if (arguments.input->group){
@@ -158,13 +159,17 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CGroupCollectionDocumentServiceComp
 	}
 
 	if (groupData.parentGroups){
+		// The other groups refer to the stored group by its object ID, its UUID can differ
+		const QByteArray storedGroupId = imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, workspaceId, documentId);
+		const QByteArray objectId = storedGroupId.isEmpty() ? groupPtr->GetObjectUuid() : storedGroupId;
+
 		// Replace parent groups: remove current and add new.
 		imtauth::IUserGroupInfo::GroupIds currentParents = groupPtr->GetParentGroups();
 		for (const QByteArray& parentGroupId : currentParents){
 			groupPtr->RemoveParentGroup(parentGroupId);
 		}
 		for (const QByteArray& parentGroupId : CAssignmentCollector::GetDirectIds(groupData.parentGroups)){
-			if (imtauth::CreatesGroupCycle(groupPtr->GetUserGroupProvider(), groupPtr->GetObjectUuid(), parentGroupId)){
+			if (imtauth::CreatesGroupCycle(groupPtr->GetUserGroupProvider(), objectId, parentGroupId)){
 				QString parentGroupName = QString::fromUtf8(parentGroupId);
 				if (groupPtr->GetUserGroupProvider() != nullptr){
 					imtauth::IUserGroupInfoSharedPtr parentGroupPtr = groupPtr->GetUserGroupProvider()->GetUserGroup(parentGroupId);
@@ -190,7 +195,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CGroupCollectionDocumentServiceComp
 	}
 
 	// New members get all permissions of the group, the others only what the change adds
-	const bool hasNewUsers = HasNewGroupMembers(previousUsers, groupPtr->GetUsers());
+	const bool hasNewUsers = HasNewGroupMembers(previousUsers, groupPtr->GetOwnUsers());
 	if (hasNewUsers &&!CheckGroupGrantsInOtherProducts(gqlRequest.GetRequestContext(), *groupPtr, errorMessage)){
 		return response;
 	}

@@ -29,6 +29,8 @@ Item {
 	property string entityType: ""
 	property string entityId: ""
 	property string entityDisplayName: ""
+	// Navigation path that opens the entity from the ticket
+	property string entityUrl: ""
 	readonly property bool hasValidEntityContext: entityType !== "" && entityId !== ""
 	readonly property string resolvedEntityDisplayName: entityDisplayName !== "" ? entityDisplayName : entityId
 
@@ -65,6 +67,8 @@ Item {
 		createEntityContextTicketInput.m_entityId = root.entityId
 		createEntityContextTicketInput.m_entityType = root.entityType
 		createEntityContextTicketInput.m_entityDisplayName = root.resolvedEntityDisplayName
+		createEntityContextTicketInput.m_entityUrl = root.entityUrl
+		createEntityContextTicketInput.m_ticketType = "SupportRequest"
 		createEntityContextTicketInput.m_title = normalizedTitle
 		createEntityContextTicketInput.m_description = description
 
@@ -289,6 +293,7 @@ Item {
 				Text {
 					anchors.verticalCenter: parent.verticalCenter
 					width: ticketDataRow.columnsWidth * 0.34
+					textFormat: Text.PlainText
 					text: (ticketDelegate.ticket && ticketDelegate.ticket.number
 						? "#" + ticketDelegate.ticket.number + "  " : "")
 						+ (ticketDelegate.ticket ? ticketDelegate.ticket.title : "")
@@ -355,6 +360,7 @@ Item {
 				Text {
 					anchors.verticalCenter: parent.verticalCenter
 					width: ticketDataRow.columnsWidth * 0.18
+					textFormat: Text.PlainText
 					text: ticketDelegate.ticket ? ticketDelegate.ticket.assignee : ""
 					font.pixelSize: Style.fontSizeM
 					color: Style.inactiveTextColor
@@ -383,7 +389,7 @@ Item {
 		selectionEnabled: false
 		maximumWidth: root.width
 		horizontalMargin: Style.marginL
-		emptyText: qsTr("No tickets yet")
+		emptyText: ticketsTable.filterText !== "" ? qsTr("No tickets match the filter") : qsTr("No tickets yet")
 		filterPlaceholder: qsTr("Filter tickets...")
 		columnHeaderComponent: ticketColumnHeaderComp
 		delegateComponent: ticketRowDelegateComp
@@ -444,11 +450,12 @@ Item {
 
 			Text {
 				width: parent.width
+				textFormat: Text.PlainText
 				text: qsTr("Describe the issue for %1. Support will receive the ticket with a link to this item.").arg(root.resolvedEntityDisplayName)
 				font.pixelSize: Style.fontSizeM
 				font.family: Style.fontFamily
 				color: Style.inactiveTextColor
-				wrapMode: Text.WrapAnywhere
+				wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 			}
 
 			Column {
@@ -467,7 +474,6 @@ Item {
 					width: parent.width
 					height: Style.controlHeightM
 					placeHolderText: qsTr("Short summary of the issue")
-					KeyNavigation.tab: popupDescriptionInput
 					onAccepted: root.createTicket(popupTitleInput.text, popupDescriptionInput.text)
 					onCancelled: root.closeCreateTicketPopup()
 				}
@@ -511,7 +517,16 @@ Item {
 							color: Style.textColor
 							wrapMode: TextEdit.Wrap
 							textFormat: TextEdit.PlainText
-							KeyNavigation.backtab: popupTitleInput
+							activeFocusOnTab: true
+
+							// Tab leaves the text instead of typing a tab character
+							Keys.onTabPressed: {
+								let next = popupDescriptionInput.nextItemInFocusChain(true)
+								if (next) {
+									event.accepted = true
+									next.forceActiveFocus()
+								}
+							}
 
 							Keys.onPressed: {
 								if (event.key === Qt.Key_Escape) {
@@ -526,7 +541,7 @@ Item {
 								font.pixelSize: Style.fontSizeM
 								font.family: Style.fontFamily
 								color: Style.inactiveTextColor
-								wrapMode: Text.WrapAnywhere
+								wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 								visible: popupDescriptionInput.text.length === 0
 							}
 						}

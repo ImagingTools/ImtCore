@@ -155,7 +155,16 @@ QtObject {
 			return qsTr("Users added to the list")
 		if (eventType === "AudienceRemoved")
 			return qsTr("Users removed from the list")
+		if (eventType === "FrameworkEndChanged")
+			return qsTr("End of the framework contract changed")
 		return eventType || ""
+	}
+
+	// The framework contract ends for the party before its own notice does, if it gave one
+	function endsWithFramework(party) {
+		if (!party || !party.frameworkEndAt)
+			return false
+		return !party.withdrawAt || new Date(party.frameworkEndAt) < new Date(party.withdrawAt)
 	}
 
 	// The kinds of the records the journal of a contract can be narrowed to
@@ -173,7 +182,7 @@ QtObject {
 		if (filterId === "Terms")
 			return ["Created", "Updated", "PartyAdded", "Submitted", "Cancelled", "ChangesRequested", "Approved", "Signed", "Declined",
 					"Concluded", "AttachmentAdded", "AttachmentReplaced", "NoticeGiven", "NoticeRevoked", "Withdrawn", "NonRenewalNotice",
-					"Superseded"]
+					"Superseded", "FrameworkEndChanged"]
 		if (filterId === "Permissions")
 			return ["PermissionsGiven", "PermissionsWithdrawn", "AllocationGroupsChanged", "PermissionsChanged"]
 		if (filterId === "Documents")
@@ -195,7 +204,7 @@ QtObject {
 		if (source === "Import")
 			return qsTr("Imported")
 		if (source === "CreatedUsers")
-			return qsTr("Created by the organization")
+			return qsTr("Created users")
 		if (source === "Filter")
 			return qsTr("By a filter")
 		if (source === "UserRequest")
@@ -354,7 +363,7 @@ QtObject {
 		if (status === "Pending")
 			return qsTr("Waiting for the organization")
 		if (status === "Accepted")
-			return qsTr("Accepted: the organization prepares the contract")
+			return qsTr("Accepted, being prepared")
 		if (status === "Declined")
 			return qsTr("Declined")
 		if (status === "Withdrawn")
@@ -405,6 +414,16 @@ QtObject {
 	// The time of the API of the date of the field, empty for none
 	function pickerIso(picker) {
 		return texts.isoOfDate(picker.getDateAsString())
+	}
+
+	// The time of the API of the end of the date of the field: a last day is in force until midnight. Empty for none
+	function pickerEndIso(picker) {
+		var start = texts.pickerIso(picker)
+		if (start === "")
+			return ""
+		var date = new Date(start)
+		date.setHours(23, 59, 59, 0)
+		return date.toISOString()
 	}
 
 	// --- The choices of the enumerations: [{id, name}] ---

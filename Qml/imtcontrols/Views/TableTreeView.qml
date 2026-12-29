@@ -226,6 +226,7 @@ Table{
 					font.pixelSize: Style.fontSizeXL;
                     color: Style.textColor;
 
+                    textFormat: Text.PlainText;
                     text: model[tableTreeView.nameId] !== undefined ? model[tableTreeView.nameId] : "";
                 }
 
