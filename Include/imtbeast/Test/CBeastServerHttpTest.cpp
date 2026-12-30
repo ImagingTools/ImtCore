@@ -1093,6 +1093,29 @@ void CBeastServerHttpTest::FailedServletCreationTest()
 }
 
 
+// The setting of a product with one port: the default WebSocket port of its composition is not opened, and none appears with a change
+void CBeastServerHttpTest::SinglePortTest()
+{
+	BeastTestServer server([](BeastTestServer& self){
+		self.webSocketPort = BeastTestServer::FindFreePort();
+		self.connection->SetBoolAttr("IsSinglePort", true);
+	});
+	QVERIFY(server.IsListening());
+	QVERIFY(server.webSocketPort != server.port);
+	QVERIFY(IsPortClosed(server.webSocketPort));
+	WebSocketTestClient client(server.port);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), s_timeoutMs);
+
+	const int newPort = BeastTestServer::FindFreePort();
+	server.connection->SetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET, server.webSocketPort);
+	server.connection->SetPort(imtcom::IServerConnectionInterface::PT_HTTP, newPort);
+	QTRY_VERIFY_WITH_TIMEOUT(IsPortClosed(server.port), s_timeoutMs);
+	QVERIFY(IsPortClosed(server.webSocketPort));
+	WebSocketTestClient next(newPort);
+	QTRY_VERIFY_WITH_TIMEOUT(next.IsConnected(), s_timeoutMs);
+}
+
+
 void CBeastServerHttpTest::BusyPortTest_data()
 {
 	QTest::addColumn<bool>("busyMain");

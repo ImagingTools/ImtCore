@@ -32,6 +32,9 @@ private slots:
 	void testSet_OneNotificationAndOneAuditEvent();
 	void testSet_FromWorkerAppliedInMainThread();
 	void testSet_BusyMainThreadRefusedAndNotApplied();
+	void testSinglePort_StoredWebSocketPortIgnored();
+	void testSinglePort_CopyAndClone();
+	void testSinglePort_Representation();
 };
 
 

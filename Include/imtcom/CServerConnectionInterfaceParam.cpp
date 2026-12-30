@@ -24,10 +24,32 @@ CServerConnectionInterfaceParam::CServerConnectionInterfaceParam()
 
 void CServerConnectionInterfaceParam::RegisterProtocol(ProtocolType protocol)
 {
+	if (m_isSinglePort && (protocol == PT_WEBSOCKET)){
+		return;
+	}
+
 	if (!m_interfaceMap.contains(protocol)){
 		istd::CChangeNotifier changeNotifier(this);
 
 		m_interfaceMap[protocol] = -1;
+	}
+}
+
+
+bool CServerConnectionInterfaceParam::IsSinglePort() const
+{
+	return m_isSinglePort;
+}
+
+
+void CServerConnectionInterfaceParam::SetSinglePort(bool isSinglePort)
+{
+	if (m_isSinglePort != isSinglePort){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_isSinglePort = isSinglePort;
+
+		RemoveIgnoredPort();
 	}
 }
 
@@ -89,16 +111,20 @@ void CServerConnectionInterfaceParam::SetPath(ProtocolType protocol, const QStri
 
 int CServerConnectionInterfaceParam::GetPort(ProtocolType protocol) const
 {
-	if (m_interfaceMap.contains(protocol)){
-		return m_interfaceMap[protocol];
+	if (m_isSinglePort && (protocol == PT_WEBSOCKET)){
+		protocol = PT_HTTP;
 	}
 
-	return -1;
+	return m_interfaceMap.value(protocol, -1);
 }
 
 
 void CServerConnectionInterfaceParam::SetPort(ProtocolType protocol, int port)
 {
+	if (m_isSinglePort && (protocol == PT_WEBSOCKET)){
+		return;
+	}
+
 	if (m_interfaceMap.contains(protocol)){
 		istd::CChangeNotifier changeNotifier(this);
 
@@ -225,6 +251,8 @@ bool CServerConnectionInterfaceParam::Serialize(iser::IArchive& archive)
 					"Protocol",
 					"Value",
 					"List of URL paths per protocol");
+
+		RemoveIgnoredPort();
 	}
 
 	return retVal;
@@ -246,6 +274,7 @@ bool CServerConnectionInterfaceParam::CopyFrom(const IChangeable& object, Compat
 		istd::CChangeNotifier changeNotifier(this);
 
 		m_interfaceMap = sourcePtr->m_interfaceMap;
+		RemoveIgnoredPort();
 		m_pathMap = sourcePtr->m_pathMap;
 		m_connectionFlags = sourcePtr->m_connectionFlags;
 		m_host = sourcePtr->m_host;
@@ -276,6 +305,7 @@ bool CServerConnectionInterfaceParam::IsEqual(const IChangeable& object) const
 istd::IChangeableUniquePtr CServerConnectionInterfaceParam::CloneMe(CompatibilityMode mode) const
 {
 	istd::TDelPtr<CServerConnectionInterfaceParam> retVal(new CServerConnectionInterfaceParam);
+	retVal->m_isSinglePort = m_isSinglePort;
 	if (retVal->CopyFrom(*this, mode)){
 		return retVal.PopPtr();
 	}
@@ -294,6 +324,16 @@ bool CServerConnectionInterfaceParam::ResetData(CompatibilityMode /*mode*/)
 	m_host.clear();
 
 	return true;
+}
+
+
+// private methods
+
+void CServerConnectionInterfaceParam::RemoveIgnoredPort()
+{
+	if (m_isSinglePort){
+		m_interfaceMap.remove(PT_WEBSOCKET);
+	}
 }
 
 

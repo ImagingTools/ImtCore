@@ -22,6 +22,9 @@
                     <AttributeInfo Id="DefaultWebSocketPort" Type="Integer" ExportId="DefaultPumaWebSocketPort">
                         <Data IsEnabled="true" Value="8788"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="IsSinglePort" Type="Boolean" ExportId="IsPumaSinglePort">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ExternalEnableSSL" Type="Reference" ExportId="ExternalEnableSSL">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -38,6 +41,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="DefaultWebSocketPort" Type="Integer" ExportId="DefaultWebSocketPort">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="IsSinglePort" Type="Boolean" ExportId="IsSinglePort">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ExternalEnableSSL" Type="Reference" ExportId="ExternalEnableSSL">

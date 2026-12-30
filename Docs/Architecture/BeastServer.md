@@ -65,8 +65,11 @@ The server starts with the application only if it is in its `ComponentsToInitial
 A value under an old name is not read and the default is `true`: a product that has set `false` would accept unencrypted connections from
 the network again. Puma, ProLife and Agentino do not set them.
 
-The settings stay as they are: the server listens on the HTTP port and also on the WebSocket port. Set both to the same number to have
-one port. Both bindings must succeed before the server accepts connections. A failed port change keeps both old bindings when the
+The settings stay as they are: the server listens on the HTTP port and also on the WebSocket port. For a product with one port set
+`IsSinglePort` of its `ServerConnectionInterfaceParam` (exported by `ServerConnectionParams` and other compositions with it): the setting of
+the WebSocket port disappears from the pages, one of an older settings file is ignored, and the clients get the HTTP port.
+
+Both bindings must succeed before the server accepts connections. A failed port change keeps both old bindings when the
 listen address stays the same. Switching between loopback and all interfaces requires closing the previous bindings first.
 
 New attributes of the compositions are `WebSocketCompression`, `AllowedOrigins`, the limits `ConnectionsLimit`, `MaxMessageSize`
