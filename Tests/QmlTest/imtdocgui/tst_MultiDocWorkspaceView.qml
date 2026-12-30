@@ -15,7 +15,7 @@ Item {
 
 	property var closedDocuments: []
 
-	Item {
+	DialogManagerView {
 		id: dialogView
 		anchors.fill: parent
 	}
