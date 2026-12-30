@@ -17,7 +17,7 @@ Rectangle {
 	signal clicked()
 
 	width: buttonText.implicitWidth + 2 * Style.marginL
-	height: 34
+	height: Style.controlHeightM
 	radius: Style.radiusM
 	activeFocusOnTab: true
 	opacity: root.enabled ? (buttonMouse.containsMouse && root.primary ? 0.88 : 1) : 0.5
@@ -47,8 +47,8 @@ Rectangle {
 
 	// Outside of the button, so it is visible on the accent colour too
 	FocusRing {
-		anchors.margins: -2
-		radius: root.radius + 2
+		anchors.margins: -Style.spacingXXS
+		radius: root.radius + Style.spacingXXS
 		active: root.activeFocus
 	}
 

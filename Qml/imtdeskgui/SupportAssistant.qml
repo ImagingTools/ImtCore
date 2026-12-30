@@ -439,16 +439,16 @@ Item {
 		DropShadow {
 			anchors.fill: launcherButton
 			horizontalOffset: 0
-			verticalOffset: 3
-			radius: 12
+			verticalOffset: Style.spacingXS
+			radius: Style.marginM
 			color: Style.shadowColor
 			source: launcherShadowSource
 		}
 
 		Rectangle {
 			id: launcherButton
-			width: 56
-			height: 56
+			width: Style.controlHeightL + Style.marginL
+			height: width
 			radius: width / 2
 			color: root.accentColor
 			scale: launcherMouse.pressed ? 0.94 : (launcherMouse.containsMouse ? 1.06 : 1)
@@ -458,8 +458,8 @@ Item {
 			SupportAssistantGlyph {
 				anchors.centerIn: parent
 				anchors.verticalCenterOffset: 1
-				width: 26
-				height: 26
+				width: Style.iconSizeM + Style.marginXS
+				height: width
 				color: Style.highlightedTextColor
 				dotColor: root.accentColor
 			}
@@ -467,7 +467,7 @@ Item {
 			ClickArea {
 				id: launcherMouse
 				anchors.fill: parent
-				anchors.margins: -3
+				anchors.margins: -Style.spacingXS
 				radius: width / 2
 				onClicked: root.open()
 			}
@@ -488,8 +488,8 @@ Item {
 		anchors.fill: panel
 		visible: panel.visible
 		horizontalOffset: 0
-		verticalOffset: 4
-		radius: 24
+		verticalOffset: Style.spacingXS
+		radius: Style.marginXL
 		color: Style.shadowColor
 		source: panelShadowSource
 	}
@@ -529,23 +529,23 @@ Item {
 			anchors.left: parent.left
 			anchors.right: parent.right
 			anchors.top: parent.top
-			height: 64
+			height: Style.controlHeightL + Style.marginXL
 
 			Rectangle {
 				id: avatar
 				anchors.left: parent.left
 				anchors.leftMargin: Style.marginL
 				anchors.verticalCenter: parent.verticalCenter
-				width: 36
-				height: 36
+				width: Style.controlHeightM + Style.spacingXS
+				height: width
 				radius: width / 2
 				color: root.accentColor
 
 				SupportAssistantGlyph {
 					anchors.centerIn: parent
 					anchors.verticalCenterOffset: 1
-					width: 18
-					height: 18
+					width: Style.iconSizeM
+					height: Style.iconSizeM
 					color: Style.highlightedTextColor
 					dotColor: root.accentColor
 				}
@@ -584,15 +584,15 @@ Item {
 				anchors.right: parent.right
 				anchors.rightMargin: Style.marginM
 				anchors.verticalCenter: parent.verticalCenter
-				width: 32
-				height: 32
+				width: Style.controlHeightM
+				height: Style.controlHeightM
 				radius: Style.radiusM
 				color: closeMouse.containsMouse ? Style.selectedColor : "transparent"
 
 				Image {
 					anchors.centerIn: parent
-					width: 16
-					height: 16
+					width: Style.iconSizeS
+					height: Style.iconSizeS
 					sourceSize.width: width
 					sourceSize.height: height
 					source: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
@@ -668,7 +668,7 @@ Item {
 
 						delegate: Rectangle {
 							width: suggestionText.implicitWidth + 2 * Style.marginL
-							height: 32
+							height: Style.controlHeightM
 							radius: height / 2
 							color: suggestionMouse.containsMouse ? Style.selectedColor : Style.baseColor
 							border.width: 1
@@ -734,8 +734,8 @@ Item {
 
 							Image {
 								anchors.verticalCenter: parent.verticalCenter
-								width: 16
-								height: 16
+								width: Style.iconSizeS
+								height: Style.iconSizeS
 								sourceSize.width: width
 								sourceSize.height: height
 								source: "qrc:/" + Style.getIconPath("Icons/Ticket", Icon.State.On, Icon.Mode.Normal)
@@ -754,7 +754,7 @@ Item {
 						// Title, editable in place
 						Rectangle {
 							width: parent.width
-							height: Math.max(36, draftTitleInput.contentHeight + Style.marginM)
+							height: Math.max(Style.controlHeightM, draftTitleInput.contentHeight + Style.marginM)
 							radius: Style.radiusM
 							color: draftTitleInput.activeFocus ? Style.baseColor : "transparent"
 							border.width: draftTitleInput.activeFocus || draftTitleMouse.containsMouse ? 1 : 0
@@ -811,7 +811,7 @@ Item {
 									readonly property bool checked: internal.draft !== null && internal.draft.ticketType === modelData.type
 
 									width: typeText.implicitWidth + 2 * Style.marginM
-									height: 28
+									height: Style.buttonHeightS
 									radius: height / 2
 									color: checked ? root.accentColor : (typeMouse.containsMouse ? Style.selectedColor : Style.baseColor)
 									border.width: checked ? 0 : 1
@@ -1015,7 +1015,7 @@ Item {
 
 					Item {
 						width: parent.width
-						height: Math.min(160, Math.max(44, composerInput.contentHeight))
+						height: Math.min(Style.sizeHintXXXS, Math.max(Style.controlHeightL, composerInput.contentHeight))
 
 						Flickable {
 							id: composerFlick
@@ -1089,8 +1089,8 @@ Item {
 
 							anchors.right: parent.right
 							anchors.bottom: parent.bottom
-							width: 34
-							height: 34
+							width: Style.controlHeightM
+							height: Style.controlHeightM
 							radius: width / 2
 							color: canSend ? root.accentColor : Style.selectedColor
 							opacity: canSend && sendMouse.containsMouse ? 0.85 : 1

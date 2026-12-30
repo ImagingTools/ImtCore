@@ -38,7 +38,7 @@ Dialog {
 	signal saved(string tagId)
 
 	title: tagEditorDialog.isNew ? qsTr("New tag") : qsTr("Edit tag")
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 	notClosingButtons: Enums.save
 
 	Component.onCompleted: {

@@ -424,8 +424,8 @@ Item {
 		DropShadow {
 			anchors.fill: popupBackground
 			z: popupBackground.z - 1
-			horizontalOffset: 3
-			verticalOffset: 3
+			horizontalOffset: Style.spacingXS
+			verticalOffset: Style.spacingXS
 			radius: Style.radiusL
 			color: Style.shadowColor
 			source: popupBackground
@@ -492,7 +492,7 @@ Item {
 
 				Rectangle {
 					width: parent.width
-					height: 150
+					height: Style.sizeHintXXXS
 					radius: Style.radiusM
 					border.width: popupDescriptionInput.activeFocus ? 2 : Style.buttonBorderWidth
 					border.color: popupDescriptionInput.activeFocus ? root.accentColor : Style.borderColor

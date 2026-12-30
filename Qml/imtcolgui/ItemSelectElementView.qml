@@ -115,7 +115,7 @@ ElementView {
 		}
 	}
 
-	readonly property int __pickerItemWidth: 280
+	readonly property int __pickerItemWidth: Style.sizeHintXS
 
 	// Opens the picker below anchorItem, e.g. an add button placed outside this view.
 	function openSelector(anchorItem) {
@@ -208,9 +208,9 @@ ElementView {
 					model: itemSelectElementView.items
 					delegate: Rectangle {
 						objectName: "AssignedItem_" + index
-						width: Math.min(chipText.implicitWidth + chipRemove.width + Style.paddingS * 3, 200)
-						height: 28
-						radius: 14
+						width: Math.min(chipText.implicitWidth + chipRemove.width + Style.paddingS * 3, Style.sizeHintXXS)
+						height: Style.buttonHeightS
+						radius: height / 2
 						color: itemSelectElementView.accentBgLight
 						border.color: itemSelectElementView.accentBorderLight
 						border.width: 1
@@ -218,7 +218,7 @@ ElementView {
 						Text {
 							id: chipText
 							anchors.left: parent.left
-							anchors.leftMargin: Style.paddingS + 2
+							anchors.leftMargin: Style.paddingS
 							anchors.right: chipRemove.left
 							anchors.rightMargin: 2
 							anchors.verticalCenter: parent.verticalCenter

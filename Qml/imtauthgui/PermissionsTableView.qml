@@ -1103,13 +1103,13 @@ Item {
 					anchors.verticalCenter: parent.verticalCenter
 					anchors.left: parent.left
 					anchors.leftMargin: (rowItem.isGroup ? 0 : root.indentation) + Style.marginS
-					width: 16
-					height: 16
+					width: Style.iconSizeS
+					height: Style.iconSizeS
 
 					// Hover as on ButtonDecorator.
 					Rectangle {
 						anchors.fill: parent
-						anchors.margins: -2
+						anchors.margins: -Style.spacingXXS
 						radius: Style.radiusS
 						color: arrowMouse.containsMouse ? Style.buttonHoverColor : "transparent"
 						visible: rowItem.isGroup

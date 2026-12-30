@@ -108,7 +108,7 @@ Dialog {
 
 			width: roleDialog.width
 			// The tree of permissions needs height: the dialog takes the window less its title and buttons
-			height: Math.max(Style.sizeHintM, ModalDialogManager.activeView.height - 180)
+			height: Math.max(Style.sizeHintM, ModalDialogManager.activeView.height - 2 * Style.marginXXL - Style.controlHeightL - Style.controlHeightM - 2 * Style.marginL)
 
 			property alias form: roleForm
 

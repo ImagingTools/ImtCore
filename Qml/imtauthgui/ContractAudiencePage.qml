@@ -43,7 +43,7 @@ Item {
 	property int __acceptedCount: 0
 	property int __declinedCount: 0
 	readonly property int __pageSize: 50
-	readonly property int __candidateItemWidth: 360
+	readonly property int __candidateItemWidth: Style.sizeHintS
 	property int __offset: 0
 	property string __text: ""
 	// Empty for every answer
@@ -619,7 +619,7 @@ Item {
 		Dialog {
 			id: importDialog
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Import users")
 
 			onStarted: {

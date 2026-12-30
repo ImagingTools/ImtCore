@@ -231,7 +231,7 @@ CollectionViewCommandsDelegateBase{
 			id: selectTypeIdDialog
 			title: qsTr("Select Document Type")
 			canMove: false
-			width: 300
+			width: Style.sizeHintXS
 			
 			property string selectedDocumentTypeId
 			property var documentTypeIds: []

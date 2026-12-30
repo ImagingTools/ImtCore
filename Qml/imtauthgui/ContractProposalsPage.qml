@@ -442,7 +442,7 @@ Item {
 
 			readonly property bool canAnswer: proposalsPage.canAnswer && proposalDialog.row !== null && proposalDialog.row.isPending === true
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: proposalDialog.row ? proposalDialog.row.name : qsTr("Proposal")
 
 			onStarted: {

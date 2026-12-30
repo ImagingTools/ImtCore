@@ -22,8 +22,8 @@ Item {
 
 	readonly property bool personal: workspaceRow.tenantId === ""
 	readonly property int colorIndex: workspaceRow.organizationColorIndex(workspaceRow.tenantId)
-	readonly property var foregrounds: ["#155bb1", "#7441a6", "#905012", "#266478", "#ad4070"]
-	readonly property var backgrounds: ["#e6effe", "#f1eafd", "#fff0d9", "#e4f1f6", "#fce9f2"]
+	readonly property var foregrounds: [Style.linkColor, Style.doneColor, Style.attentionColor, Style.successColor, Style.textColor]
+	readonly property var backgrounds: [Style.popupInfoBackgroundColor, Style.doneSubtleColor, Style.attentionSubtleColor, Style.successSubtleColor, Style.neutralSubtleColor]
 
 	// A rename or a different sort order must not change the mark.
 	function organizationColorIndex(tenantId){
@@ -65,7 +65,7 @@ Item {
 		width: workspaceRow.expandable ? Style.iconSizeL : Style.iconSizeL + Style.marginXXS
 		height: mark.width
 		radius: workspaceRow.personal ? mark.width / 2 : Style.marginM
-		color: workspaceRow.personal ? "#e2f5ef" : workspaceRow.backgrounds[workspaceRow.colorIndex]
+		color: workspaceRow.personal ? Style.successSubtleColor : workspaceRow.backgrounds[workspaceRow.colorIndex]
 
 		Image {
 			anchors.centerIn: parent

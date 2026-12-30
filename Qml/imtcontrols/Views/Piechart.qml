@@ -120,7 +120,7 @@ Item{
 				let innerR = r * pieChart.ringThickness
 				ctx.beginPath()
 				ctx.arc(cx, cy, innerR, 0, 2 * Math.PI)
-				ctx.fillStyle = "white"
+				ctx.fillStyle = Style.baseColor
 				ctx.fill()
 			}
 		}

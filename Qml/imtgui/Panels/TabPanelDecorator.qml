@@ -273,7 +273,7 @@ DecoratorBase {
 				decorator: Component {
 					ToolButtonDecorator {
 						radius: Style.radiusS;
-						icon.width: 10;
+						icon.width: Style.iconSizeXXS;
 					}
 				}
 

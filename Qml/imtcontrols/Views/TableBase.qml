@@ -1351,7 +1351,7 @@ Rectangle {
 		anchors.bottom: elementsListObj.bottom;
 		anchors.top: elementsListObj.top;
 
-		secondSize: 10;
+		secondSize: Style.marginM;
 		targetItem: tableContainer.isFrameScrolling ? elementsBg : elementsListObj;
 
 		onContentYSignal:{
@@ -1370,7 +1370,7 @@ Rectangle {
 		anchors.top: elementsListObj.bottom;
 		anchors.topMargin: 1;
 
-		secondSize: 10;
+		secondSize: Style.marginM;
 		allowableGapHor: 3;
 		vertical: false;
 		targetItem: elementsListObj;

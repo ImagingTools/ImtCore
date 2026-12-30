@@ -11,7 +11,7 @@ Dialog {
 	id: rootDialog;
 	objectName: "MfaEnrollmentDialog"
 
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXL));
+	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXL));
 	title: qsTr("Set up two-factor authentication");
 	notClosingButtons: Enums.apply;
 

@@ -134,7 +134,7 @@ Rectangle {
 
 			MouseArea {
 				anchors.fill: parent
-				anchors.margins: -2
+				anchors.margins: -Style.spacingXXS
 				cursorShape: Qt.PointingHandCursor
 				enabled: tagChipRoot.removable && tagChipRoot.hovered
 
@@ -164,7 +164,7 @@ Rectangle {
 
 		MouseArea {
 			anchors.fill: parent
-			anchors.margins: -4
+			anchors.margins: -Style.spacingXS
 			cursorShape: Qt.PointingHandCursor
 
 			onClicked: {

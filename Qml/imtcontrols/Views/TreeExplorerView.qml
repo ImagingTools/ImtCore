@@ -1620,8 +1620,8 @@ FocusScope {
 			DropShadow {
 				anchors.fill: overflowPanel
 				z: overflowPanel.z - 1
-				horizontalOffset: 3
-				verticalOffset: 3
+				horizontalOffset: Style.spacingXS
+				verticalOffset: Style.spacingXS
 				radius: Style.radiusL
 				samples: 17
 				spread: 0

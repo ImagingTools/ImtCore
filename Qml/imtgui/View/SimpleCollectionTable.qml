@@ -481,7 +481,7 @@ Item {
 			anchors.top: columnHeader.bottom
 			anchors.bottom: parent.bottom
 			targetItem: itemListView
-			secondSize: 8
+			secondSize: Style.marginS
 		}
 	}
 }

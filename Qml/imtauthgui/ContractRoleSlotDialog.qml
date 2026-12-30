@@ -16,7 +16,7 @@ import imtauthgui 1.0
 Dialog {
 	id: slotDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintL))
 
 	// The roles that can get a slot: [{roleId, name}]
 	property var roles: []
