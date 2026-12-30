@@ -18,7 +18,7 @@ Item {
     }
     Timer {
         // Let the asynchronous cache refill settle before measuring its estimate.
-        interval: 150; repeat: true; running: true
+        interval: 500; repeat: true; running: true
         onTriggered: {
             root.step++
             if (root.step === 1) { root.report("start"); list.contentY = 5000 }

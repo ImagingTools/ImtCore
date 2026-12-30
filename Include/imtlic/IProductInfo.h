@@ -307,6 +307,13 @@ QByteArrayList CollectImpliedPermissions(const PermissionRequirements& requireme
 */
 QByteArrayList CollectProductPermissions(IProductInfo& productInfo);
 
+/**
+	Add the sub-features of the source feature that the target feature lacks, as copies.
+	A sub-feature with the same ID in both is merged the same way, one level down, so what the target holds wins on a clash.
+	Used where two trees share a root, for example the permissions of an authorization server and of a product.
+*/
+void MergeSubFeatures(const IFeatureInfo& sourceFeatureInfo, IFeatureInfo& targetFeatureInfo);
+
 
 typedef istd::TUniqueInterfacePtr<IProductInfo> IProductInfoUniquePtr;
 typedef istd::TSharedInterfacePtr<IProductInfo> IProductInfoSharedPtr;

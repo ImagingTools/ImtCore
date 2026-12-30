@@ -311,7 +311,7 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestHandler" ComponentId="SlaveGraphQLDemultiplexer"/>
         <Interface InterfaceId="imtgql::IGqlRequestProvider" ComponentId="GraphQlRoot"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="HttpRootHandler"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="HttpRootHandler"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="HttpRootHandler"/>
     </ExportedInterfaces>
     <ExportedComponents>

@@ -72,7 +72,7 @@ bool CSdlProcessArgumentsParserComp::SetArguments(const QStringList& arguments)
 	QCommandLineOption allModificatorsOption("use-all-modificators", "Use all modificators to generate code");
 	QCommandLineOption baseClassOption({"B", "base-class"}, "Defines base class of all generated classes with include path CLASS=/include/path", "BaseClassList");
 	QCommandLineOption includePathOption({"I", "include"}, "Specifies the import directories which should be searched when parsing the schema.", "IncludePathList");
-	QCommandLineOption generatorOption("generator", "{QMake | CMake | CMake-pipe | DEPFILE}. Optional. Only for dependencies mode. Defines a type of output of files to be generated. Default - CMake.\nNote: DEPFILE also supports define a dep file path i.e.: DEPFILE:<FILE_PATH>", "generator");
+	QCommandLineOption generatorOption("generator", "{CMake | CMake-pipe | DEPFILE}. Optional. Only for dependencies mode. Defines a type of output of files to be generated. Default - CMake.\nNote: DEPFILE also supports define a dep file path i.e.: DEPFILE:<FILE_PATH>", "generator");
 	QCommandLineOption includeHeadersOption({"H","include-headers"}, "List of directories to search for generated header files", "HeadersIncludes");
 	QCommandLineOption depFileParhOption("DEPFILE", "Depfile, used by CMake to collect dependencies. MUST be a valid file path if 'generator' option is 'DEPFILE'. If the file exsists it will be overwritten!", "DEPFILE");
 	QCommandLineOption configFilePathOption("config", "Defines a path to a file with initial configuration. NOTE: The parameters from the configuration file may be overridden by command line arguments. WARNING: path MUST be a valid path to existing file!", "config");
@@ -225,10 +225,7 @@ bool CSdlProcessArgumentsParserComp::SetArguments(const QStringList& arguments)
 	if (commandLineParser.isSet(generatorOption)){
 		const QString originalGeneratorName = commandLineParser.value(generatorOption);
 		const QString generatorName = originalGeneratorName.toLower();
-		if (generatorName == QStringLiteral("qmake")){
-			m_generatorType = GT_QMAKE;
-		}
-		else if (generatorName == QStringLiteral("cmake")){
+		if (generatorName == QStringLiteral("cmake")){
 			m_generatorType = GT_CMAKE;
 		}
 		else if (generatorName == QStringLiteral("cmake-pipe")){

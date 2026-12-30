@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Stamps the version and builds a repository with CMake and Ninja in Release, the Linux twin of Invoke-CMakeBuild.ps1.
+# The output is kept in build.log of the build folder, where describe_failure.py finds the errors.
 # Usage: build-cmake.sh <repo-dir> [--version-script <path in repo>] [--target <name>]... [-- <cmake configure args>]
 set -euo pipefail
 
@@ -34,10 +35,12 @@ if command -v sccache > /dev/null; then
 	launcher=(-DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache)
 fi
 
-cmake -S "$repo_dir/Build/CMake" -B "$build_dir" -GNinja -DCMAKE_BUILD_TYPE=Release "${launcher[@]}" "${cmake_args[@]}"
+mkdir -p "$build_dir"
+build_log="$build_dir/build.log"
+cmake -S "$repo_dir/Build/CMake" -B "$build_dir" -GNinja -DCMAKE_BUILD_TYPE=Release "${launcher[@]}" "${cmake_args[@]}" 2>&1 | tee "$build_log"
 
 build_args=(--build "$build_dir")
 if [ ${#targets[@]} -gt 0 ]; then
 	build_args+=(--target "${targets[@]}")
 fi
-cmake "${build_args[@]}"
+cmake "${build_args[@]}" 2>&1 | tee -a "$build_log"

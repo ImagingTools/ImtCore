@@ -144,6 +144,10 @@ imtauth::ISessionAuthorizationProvider::SessionAuthorization CRemoteJwtSessionCo
 	retVal.tenantOwnerId = *response.tenantOwnerId;
 	retVal.tenantCreatorId = *response.tenantCreatorId;
 	retVal.tenantPermissions = response.tenantPermissions->ToList();
+	// An older authorization server may omit the field. Omission gives no member permissions.
+	if (response.organizationPermissions.HasValue()){
+		retVal.organizationPermissions = response.organizationPermissions->ToList();
+	}
 	// An older authorization server does not tell it: unknown, not ended.
 	if (response.sessionExpiresAt.HasValue()){
 		retVal.sessionExpiresAt = QDateTime::fromString(*response.sessionExpiresAt, Qt::ISODateWithMs);

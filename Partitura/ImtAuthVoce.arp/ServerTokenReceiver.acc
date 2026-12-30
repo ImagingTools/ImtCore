@@ -101,6 +101,12 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="OfferResetUserPassword" Type="Boolean" ExportId="OfferResetUserPassword">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="OrganizationsPermissionsProvider" Type="Reference" ExportId="OrganizationsPermissionsProvider">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="PermissionTree" Type="Reference" ExportId="PermissionTree">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -149,6 +155,7 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ClientProductCatalog" ComponentId="ClientProductCatalog"/>
+        <Component ExportedId="PersonalAccessTokenManager" ComponentId="TokenStore/PersonalAccessTokenManager"/>
         <Component ExportedId="ServerInstanceCollection" ComponentId="ServerInstances"/>
     </ExportedComponents>
 </Acf>

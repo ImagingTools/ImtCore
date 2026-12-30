@@ -23,17 +23,10 @@ namespace imtauth
 // public methods
 
 CPrincipalBase::CPrincipalBase():
-	m_permissionProviderPtr(nullptr),
 	m_roleProviderPtr(nullptr),
 	m_userGroupInfoProviderPtr(nullptr)
 {
 
-}
-
-
-const imtlic::IFeatureInfoProvider *CPrincipalBase::GetPermissionProvider() const
-{
-	return m_permissionProviderPtr;
 }
 
 
@@ -534,7 +527,6 @@ bool CPrincipalBase::ResetData(CompatibilityMode /*mode*/)
 	m_restrictions.clear();
 	m_rolesMap.clear();
 	m_roleProviderPtr = nullptr;
-	m_permissionProviderPtr = nullptr;
 	m_userGroupInfoProviderPtr = nullptr;
 
 	return true;

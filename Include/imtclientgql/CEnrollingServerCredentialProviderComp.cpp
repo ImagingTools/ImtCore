@@ -22,6 +22,13 @@ namespace imtclientgql
 {
 
 
+// A server that waits for its authorization asks more often: its users wait too
+static const int s_waitingPollInterval = 10 * 1000;
+
+// Many refusals come together: they are one question
+static const int s_minCheckInterval = 2 * 1000;
+
+
 // public methods
 
 // reimplemented (imtclientgql::IServerCredentialProvider)
@@ -31,6 +38,20 @@ QByteArray CEnrollingServerCredentialProviderComp::GetServerToken() const
 	QMutexLocker locker(&m_mutex);
 
 	return m_token;
+}
+
+
+IServerCredentialProvider::AuthorizationStatus CEnrollingServerCredentialProviderComp::GetAuthorizationStatus() const
+{
+	QMutexLocker locker(&m_mutex);
+
+	return m_authorizationStatus;
+}
+
+
+void CEnrollingServerCredentialProviderComp::CheckAuthorization()
+{
+	QMetaObject::invokeMethod(this, &CEnrollingServerCredentialProviderComp::CheckNow, Qt::QueuedConnection);
 }
 
 
@@ -129,8 +150,29 @@ QString CEnrollingServerCredentialProviderComp::GetInstanceName() const
 }
 
 
+void CEnrollingServerCredentialProviderComp::CheckNow()
+{
+	// Not scheduled: a request is under way
+	if (!m_requestTimer.isActive()){
+		return;
+	}
+
+	// A server known as not authorized is asked about often enough
+	if (GetAuthorizationStatus() == AS_NOT_AUTHORIZED){
+		return;
+	}
+
+	const int delay = int(qMax<qint64>(0, s_minCheckInterval - m_lastRequestClock.elapsed()));
+	if (delay < m_requestTimer.remainingTime()){
+		m_requestTimer.start(delay);
+	}
+}
+
+
 void CEnrollingServerCredentialProviderComp::SendRequest()
 {
+	m_lastRequestClock.start();
+
 	const QString serverProductId = QString::fromUtf8(*m_serverProductIdAttrPtr);
 
 	// A product that keeps no secrets works without a token, with a receiver that takes servers without tokens
@@ -217,6 +259,16 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 	const bool areTokensEnabled = !result.model.serverTokensEnabled.HasValue() || *result.model.serverTokensEnabled;
 	const QByteArrayList scopes = result.model.scopes.HasValue() ? result.model.scopes->ToList() : QByteArrayList();
 
+	const AuthorizationStatus authorizationStatus = (status == QStringLiteral("Authorized") || !areTokensEnabled) ? AS_AUTHORIZED : AS_NOT_AUTHORIZED;
+	bool isAuthorizationChanged = false;
+	{
+		QMutexLocker locker(&m_mutex);
+
+		isAuthorizationChanged = m_authorizationStatus != authorizationStatus
+					&& (m_authorizationStatus == AS_NOT_AUTHORIZED || authorizationStatus == AS_NOT_AUTHORIZED);
+		m_authorizationStatus = authorizationStatus;
+	}
+
 	// A token is sent only where it is taken: a receiver that takes servers without tokens refuses their sessions with one
 	bool isTokenChanged = false;
 	if (status == QStringLiteral("Authorized") && areTokensEnabled){
@@ -232,7 +284,7 @@ void CEnrollingServerCredentialProviderComp::OnRequestFinished(const GqlModelRes
 	const bool areScopesChanged = m_areScopesKnown && scopes != m_scopes;
 	m_scopes = scopes;
 	m_areScopesKnown = true;
-	if (areScopesChanged && !isTokenChanged){
+	if ((areScopesChanged || isAuthorizationChanged) && !isTokenChanged){
 		istd::CChangeNotifier notifier(this);
 	}
 
@@ -282,7 +334,8 @@ bool CEnrollingServerCredentialProviderComp::SetToken(const QByteArray& token)
 void CEnrollingServerCredentialProviderComp::ScheduleRequest()
 {
 	// In every state: a waiting or rejected server gets its token, an authorized one learns that it was rejected or removed
-	m_requestTimer.start(qMax(1000, *m_pollIntervalAttrPtr));
+	const int pollInterval = qMax(1000, *m_pollIntervalAttrPtr);
+	m_requestTimer.start(GetAuthorizationStatus() == AS_NOT_AUTHORIZED ? qMin(pollInterval, s_waitingPollInterval) : pollInterval);
 }
 
 

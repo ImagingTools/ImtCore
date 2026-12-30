@@ -8,10 +8,12 @@
     "build": "node compiler/buildcore.js",
     "test": "node --test tests/unit",
     "stress": "node --expose-gc --test --test-concurrency=1 tests/stress",
+    "bench:browser": "node tests/bench/browserTable.js",
+    "bench:large": "node --expose-gc tests/bench/largeModels.js",
     "bench": "node --expose-gc tests/bench/run.js",
     "test:web": "node --test tests/web"
   },
   "dependencies": {
-    "uglify-js": "^3.19.3"
+    "uglify-js": "3.19.3"
   }
 }

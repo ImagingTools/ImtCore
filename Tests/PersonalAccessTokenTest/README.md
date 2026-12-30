@@ -205,7 +205,7 @@ To add new test cases:
 
 ## References
 
-- **PAT Documentation**: `Include/imtauth/PersonalAccessTokens.md`
+- **PAT Documentation**: `Docs/Security/PersonalAccessTokens.md`
 - **PAT Implementation**: `Include/imtauth/CPersonalAccessTokenManagerComp.cpp`
 - **Interface Definition**: `Include/imtauth/IPersonalAccessTokenManager.h`
 - **Build Configuration**: `Tests/PersonalAccessTokenTest/CMake/CMakeLists.txt`

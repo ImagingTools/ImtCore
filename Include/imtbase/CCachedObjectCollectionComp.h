@@ -60,6 +60,7 @@ public:
 	// reimplemented (IObjectCollection)
 	virtual const IRevisionController* GetRevisionController() const override;
 	virtual const ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const Id& objectId = Id()) const override;
 	virtual Id InsertNewObject(
 				const QByteArray& typeId,

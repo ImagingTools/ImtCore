@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtCore/QVariantMap>
 #include <QtSql/QSqlError>
@@ -15,9 +16,10 @@
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CTimeFilterParam.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
+#include <imtdb/imtdb.h>
 
 
 // private slots
@@ -112,6 +114,47 @@ void CDocumentSelectionSqliteTest::TextFilterSelectsMatchingActiveDocumentsTest(
 }
 
 
+void CDocumentSelectionSqliteTest::LastSevenDaysIncludeTodayTest()
+{
+	imtbase::CTimeFilterParam timeFilter;
+	timeFilter.SetTimeUnit(imtbase::ITimeFilterParam::TU_WEEK, imtbase::ITimeFilterParam::IM_FOR);
+
+	// The generic object delegate uses an exclusive upper bound. Include the whole day across a year boundary.
+	QDateTime begin;
+	QDateTime end;
+	imtdb::GetTimeFilterBounds(timeFilter, QDateTime(QDate(2027, 1, 2), QTime(12, 0), QTimeZone::UTC), begin, end);
+	QCOMPARE(begin, QDate(2026, 12, 27).startOfDay(QTimeZone::UTC));
+	QCOMPARE(end, QDate(2027, 1, 3).startOfDay(QTimeZone::UTC));
+
+	// A document is selected by the timestamp of its first revision, stored as ISO text.
+	const QDate today = QDateTime::currentDateTimeUtc().date();
+	QSet<QByteArray> expectedIds;
+	for (int day : {-7, -6, 0, 1}){
+		const QByteArray id = InsertDocument(QString::number(day), QStringLiteral("Active"));
+		QVERIFY(!id.isEmpty());
+		const QDate date = today.addDays(day);
+		const QDateTime stamp = day == -7 || day == 0 ? date.endOfDay(QTimeZone::UTC) : date.startOfDay(QTimeZone::UTC);
+		QVariantMap values;
+		values.insert(QStringLiteral(":Stamp"), stamp.toString(Qt::ISODateWithMs));
+		values.insert(QStringLiteral(":Id"), QString::fromUtf8(id));
+		QSqlError sqlError;
+		m_enginePtr->ExecSqlQuery(
+					QByteArrayLiteral(R"(UPDATE "Documents" SET "TimeStamp" = :Stamp, "RevisionInfo" = '{"RevisionNumber":1}' WHERE "DocumentId" = :Id)"),
+					values, &sqlError);
+		QVERIFY2(!sqlError.isValid(), qPrintable(sqlError.text()));
+		if (day == -6 || day == 0){
+			expectedIds.insert(id);
+		}
+	}
+
+	imtbase::CComplexCollectionFilter complexFilter;
+	complexFilter.SetTimeFilter(timeFilter);
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &complexFilter);
+	QCOMPARE(SelectIds(&params), expectedIds);
+}
+
+
 // A condition that cannot be made fails the whole selection: nothing is selected instead of all documents
 void CDocumentSelectionSqliteTest::FailingConditionFailsTheSelectionTest()
 {
@@ -147,7 +190,6 @@ void CDocumentSelectionSqliteTest::ParameterOfAnotherTypeFailsTheSelectionTest()
 				imtcol::IObjectIdFilter::PARAM_ID,
 				QByteArrayLiteral("ComplexFilter"),
 				QByteArrayLiteral("DocumentFilter"),
-				QByteArrayLiteral("DocumentIdFilter"),
 				QByteArrayLiteral("ObjectTypeIdFilter"),
 				QByteArrayLiteral("TenantFilter"),
 				QByteArrayLiteral("ContractFilter"),
@@ -234,33 +276,6 @@ void CDocumentSelectionSqliteTest::ObjectIdFilterWithoutIdsTest()
 
 	QCOMPARE(SelectIds(&params), allIds);
 	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 2);
-}
-
-
-// The old "DocumentIdFilter" and the "ObjectIdFilter" both apply: only the documents that both of them list are selected.
-void CDocumentSelectionSqliteTest::ObjectIdAndDocumentIdFiltersApplyTogetherTest()
-{
-	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
-	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
-	const QByteArray gammaId = InsertDocument(QStringLiteral("Gamma"), QStringLiteral("Active"));
-	QVERIFY(!alphaId.isEmpty());
-	QVERIFY(!betaId.isEmpty());
-	QVERIFY(!gammaId.isEmpty());
-
-	imtcol::CObjectIdFilter objectIdFilter;
-	objectIdFilter.SetObjectIds({alphaId, betaId});
-	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
-
-	imtcol::CDocumentIdFilter documentIdFilter;
-	documentIdFilter.SetDocumentIds({betaId, gammaId});
-	documentIdFilter.SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
-
-	iprm::CParamsSet params;
-	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
-	params.SetEditableParameter(QByteArrayLiteral("DocumentIdFilter"), &documentIdFilter);
-
-	QCOMPARE(SelectIds(&params), QSet<QByteArray>({betaId}));
-	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 1);
 }
 
 

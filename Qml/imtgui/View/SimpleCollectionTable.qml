@@ -86,6 +86,8 @@ Item {
 	property int itemSpacing: 0
 	property var columnIds: []
 	property var columnNames: []
+	// The share of the width (0-100) of each column of columnIds; 0 or none: the columns without a share divide the rest
+	property var columnWidthPercents: []
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	readonly property bool __tableMode: root.columnIds.length > 0
@@ -207,15 +209,47 @@ Item {
 		standardTable.elements = rows
 	}
 
+	property bool __headersBuilt: false
+	// The columns the headers were built for: the same columns are not built again
+	property string __builtColumns: ""
+
 	function __buildHeaders() {
+		root.__builtColumns = root.__columnsKey()
+		standardHeaders.clear()
 		for (var i = 0; i < root.columnIds.length; i++)
 			standardHeaders.addHeader(root.columnIds[i], root.columnNames[i] || "", false, false)
+		// The table takes the new columns only from a new assignment; the widths of the old columns are dropped with them
+		standardTable.headers = null
+		if (standardTable.widthDecorator)
+			standardTable.widthDecorator.clear()
+		standardTable.defaultHeadersModel = null
 		standardTable.headers = standardHeaders
+		root.__headersBuilt = true
+		for (var w = 0; w < root.columnWidthPercents.length && w < root.columnIds.length; w++) {
+			if (root.columnWidthPercents[w] > 0)
+				standardTable.setColumnWidthPercent(root.columnIds[w], root.columnWidthPercents[w])
+		}
 		for (var d = 0; d < root.columnDelegateIds.length; d++)
 			standardTable.setColumnContentById(root.columnDelegateIds[d], root.columnDelegateComponents[d])
 	}
 
+	function __columnsKey() {
+		return root.columnIds.join(",") + "|" + root.columnNames.join(",") + "|" + root.columnWidthPercents.join(",")
+	}
+
+	function __rebuildColumns() {
+		if (!root.__headersBuilt || root.__columnsKey() === root.__builtColumns)
+			return
+		root.__buildHeaders()
+		root.__rebuildRows()
+	}
+
 	onModelChanged: root.__rebuildRows()
+	// A column that comes with the rows, e.g. the product of a contract. The ids, names and shares change one by one:
+	// the table follows them once they all settled
+	onColumnIdsChanged: Qt.callLater(root.__rebuildColumns)
+	onColumnNamesChanged: Qt.callLater(root.__rebuildColumns)
+	onColumnWidthPercentsChanged: Qt.callLater(root.__rebuildColumns)
 	onActionHandlerChanged: root.__rebuildRows()
 
 	Component.onCompleted: {

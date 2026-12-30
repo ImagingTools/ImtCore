@@ -26,18 +26,28 @@ Column {
 	property bool expanded: false
 
 	//! Emitted after a result was stored; the ticket itself may have changed status.
-	signal resultAdded(string workflowStatus)
+	signal resultAdded(string workflowStatus, string ticketStatus, string stateReason)
 
 	spacing: Style.spacingM
 
 	function refresh(){
 		if (root.ticketId === ""){
+			refreshTimer.stop()
 			historyModel.clear()
 			return
 		}
 
-		historyInput.m_ticketId = root.ticketId
-		historyRequest.send(historyInput)
+		refreshTimer.restart()
+	}
+
+	// One change of a ticket is told by several events that come together: the history is read once for them
+	Timer {
+		id: refreshTimer
+		interval: 100
+		onTriggered: {
+			historyInput.m_ticketId = root.ticketId
+			historyRequest.send(historyInput)
+		}
 	}
 
 	function formatTimestamp(isoStr){
@@ -68,12 +78,17 @@ Column {
 		switch (actionTypeId){
 		case "StatusChanged": return enumNames.transitionText(description, enumNames.workflowStatuses)
 		case "PriorityChanged": return enumNames.transitionText(description, enumNames.priorities)
+		case "Assigned": return description || qsTr("No assignees")
 		}
 		return description
 	}
 
-	onTicketIdChanged: refresh()
+	onTicketIdChanged: {
+		__resultTicketId = ""
+		refresh()
+	}
 
+	readonly property string keepStatusId: "KeepStatus"
 	readonly property TicketEnumNames enumNames: TicketEnumNames {}
 
 	ListModel {
@@ -84,7 +99,7 @@ Column {
 		id: resultStatusModel
 		Component.onCompleted: {
 			var items = [
-						["", qsTr("Keep status")],
+						[root.keepStatusId, qsTr("Keep status")],
 						["InProgress", enumNames.workflowStatusName("InProgress")],
 						["OnHold", enumNames.workflowStatusName("OnHold")],
 						["Resolved", enumNames.workflowStatusName("Resolved")],
@@ -101,6 +116,8 @@ Column {
 	property TicketHistoryInput historyInput: TicketHistoryInput {}
 	property Component resultInputComp: Component { AddTicketResultInput {} }
 	property var __resultInput: null
+	property bool __resultPending: false
+	property string __resultTicketId: ""
 
 	property GqlSdlRequestSender historyRequest: GqlSdlRequestSender {
 		gqlCommandId: ImtdeskTicketCollectionDocumentServiceSdlCommandIds.s_ticketHistory
@@ -128,24 +145,35 @@ Column {
 
 	property GqlSdlRequestSender resultRequest: GqlSdlRequestSender {
 		gqlCommandId: ImtdeskTicketCollectionDocumentServiceSdlCommandIds.s_addTicketResult
+		requestType: 1
 
 		sdlObjectComp: Component {
 			AddTicketResultPayload {
 				onFinished: {
+					if (root.__resultTicketId !== root.ticketId || root.ticketId === "")
+						return
 					if (m_success){
 						resultInputField.text = ""
 						resultStatusCB.currentIndex = 0
-						root.resultAdded(m_workflowStatus ? String(m_workflowStatus) : "")
+						root.resultAdded(String(m_workflowStatus || ""), String(m_status || ""), String(m_stateReason || ""))
 						root.refresh()
+					}
+					else{
+						PopupManager.addErrorMessage(qsTr("Unable to save the result. Please try again."), true)
 					}
 				}
 			}
 		}
 
+		// The answer of the server names the reason; a server that was not reached gives none
+		function onError(message, type){
+			PopupManager.addErrorMessage(type !== "" ? message : qsTr("Unable to save the result. Please try again."), true)
+			finished(-1)
+		}
+
 		onFinished: {
-			if (status < 0){
-				PopupManager.addErrorMessage(qsTr("Unable to save the result"), true)
-			}
+			root.__resultPending = false
+			root.__resultTicketId = ""
 		}
 	}
 
@@ -153,7 +181,12 @@ Column {
 		title: qsTr("Execution history")
 		hint: historyModel.count > 0 ? "(" + historyModel.count + ")" : ""
 		expanded: root.expanded
-		onToggled: root.expanded = !root.expanded
+		onToggled: {
+			root.expanded = !root.expanded
+			if (root.expanded){
+				root.refresh()
+			}
+		}
 	}
 
 	Text {
@@ -174,6 +207,7 @@ Column {
 				spacing: Style.spacingS
 
 				Text {
+					textFormat: Text.PlainText
 					text: root.actionTitle(model.actionTypeId, model.actionName)
 					font.pixelSize: Style.fontSizeS
 					font.bold: true
@@ -181,6 +215,7 @@ Column {
 				}
 
 				Text {
+					textFormat: Text.PlainText
 					text: model.userName + "  " + root.formatTimestamp(model.timestamp)
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
@@ -188,7 +223,7 @@ Column {
 			}
 
 			Text {
-				visible: model.description !== ""
+				visible: text !== ""
 				width: parent.width
 				text: root.descriptionText(model.actionTypeId, model.description)
 				wrapMode: Text.Wrap
@@ -216,6 +251,7 @@ Column {
 			objectName: "TicketResultInput"
 			width: parent.width
 			height: Style.controlHeightM
+			enabled: !root.__resultPending
 			placeHolderText: qsTr("Describe what was done...")
 		}
 
@@ -228,14 +264,17 @@ Column {
 				width: 180
 				height: Style.buttonHeightM
 				currentIndex: 0
+				enabled: !root.__resultPending
 				model: resultStatusModel
 			}
 
 			Button {
 				objectName: "TicketAddResultButton"
 				text: qsTr("Save result")
-				enabled: resultInputField.text.trim() !== "" && root.ticketId !== ""
+				enabled: !root.__resultPending && resultInputField.text.trim() !== "" && root.ticketId !== ""
 				onClicked: {
+					if (root.__resultPending)
+						return
 					if (root.__resultInput){
 						root.__resultInput.destroy()
 					}
@@ -243,9 +282,11 @@ Column {
 					root.__resultInput.m_ticketId = root.ticketId
 					root.__resultInput.m_content = resultInputField.text.trim()
 					var statusId = resultStatusModel.getData("id", resultStatusCB.currentIndex)
-					if (statusId && statusId !== ""){
+					if (statusId && statusId !== root.keepStatusId){
 						root.__resultInput.m_workflowStatus = statusId
 					}
+					root.__resultTicketId = root.ticketId
+					root.__resultPending = true
 					root.resultRequest.send(root.__resultInput)
 				}
 			}

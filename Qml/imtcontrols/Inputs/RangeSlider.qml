@@ -103,8 +103,6 @@ ControlBase {
 			decorator_.compl = true;
 		}
 
-		setBindTargets();
-
 		setSizeParams();
 
 

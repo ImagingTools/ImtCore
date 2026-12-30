@@ -38,7 +38,7 @@ function SelectFolders(suite, options, collection)
 }
 
 
-function RunNewman(suite, suiteRoot, resultsDir, options)
+function RunNewman(suite, suiteRoot, resultsDir, options, environmentPath)
 {
 	/** newman is a package of the suite, not of the kit. */
 	const newman = createRequire(path.join(suiteRoot, 'package.json'))('newman');
@@ -56,7 +56,7 @@ function RunNewman(suite, suiteRoot, resultsDir, options)
 	return new Promise((resolve) => {
 		newman.run({
 			collection,
-			environment: path.resolve(suiteRoot, suite.newman.environment),
+			environment: environmentPath,
 			envVar,
 			folder: folders,
 			reporters: ['cli', 'junit', 'json'],
@@ -177,7 +177,7 @@ export function RunApiSuite(scriptUrl)
 		try {
 			await server.Start();
 
-			succeeded = await RunNewman(suite, suiteRoot, resultsDir, options);
+			succeeded = await RunNewman(suite, suiteRoot, resultsDir, options, server.EnvironmentPath);
 
 			for (const script of suite.scripts ?? []){
 				if (script.optIn && !options['include-opt-in']){

@@ -2,6 +2,7 @@
 // with no delegate. The items declared in it are its items, in their order; append, insert, move, remove and clear change
 // it, and the views follow as for a ListModel (insert, remove, move). A view puts an item in its own content; the
 // item stays the model's (a view that lets it go hides it). The models of Container (contentModel) are ObjectModels.
+const { insertRange, moveRange } = require('../../Core/arrayRange')
 const engine = require('../../Core/engine')
 const { QtObject } = require('../../Core/QtObject')
 const { defineType } = require('../../Core/type')
@@ -25,7 +26,7 @@ class ObjectModel extends QtObject {
         if(this.$views) for(let view of this.$views.slice()) view.$modelChanged(kind, index, count, null, to)
     }
     $insertItems(index, items){
-        this.$items.splice(index, 0, ...items)
+        insertRange(this.$items, index, items)
         for(let item of items) item.$objectModel = this
         this.$notify('insert', index, items.length)
     }
@@ -36,9 +37,8 @@ class ObjectModel extends QtObject {
     move(from, to, count = 1){
         if(from === to || count <= 0) return
         engine.batch(() => {
-            let moved = this.$items.splice(from, count)
-            this.$items.splice(to, 0, ...moved)
-            this.$notify('move', from, moved.length, to)
+            let moved = moveRange(this.$items, from, to, count)
+            this.$notify('move', from, moved, to)
         })
     }
     remove(index, count = 1){

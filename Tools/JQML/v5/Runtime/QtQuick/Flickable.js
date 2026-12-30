@@ -1,6 +1,7 @@
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
+const activity = require('../Core/activity')
 
 // ---- the flick engine (QQuickFlickablePrivate) -------------------------------------------------------------------
 //
@@ -23,7 +24,14 @@ const AUTO_FLICK_IF_NEEDED = 0xc
 // the clock and the frames of the animations; the tests drive them
 const clock = {
     now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
-    frame: (fn) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => fn()) : setTimeout(fn, 16)),
+    frame(fn){
+        let step = () => {
+            activity.frames--
+            fn()
+        }
+        activity.frames++
+        return typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(step) : setTimeout(step, 16)
+    },
 }
 
 const AXES = ['x', 'y']
@@ -60,6 +68,19 @@ function setFlag(view, id, value){
     if(view.$v[id] !== value) view.$write(id, value)
 }
 
+function updateAxes(view){
+    const s = view.$fs, type = view.constructor
+    for(let axis of AXES){
+        const x = axis === 'x', a = s[axis]
+        const moving = !!(a.moved || a.flicking || a.animation)
+        setFlag(view, x ? type.MOVINGHORIZONTALLY : type.MOVINGVERTICALLY, moving)
+        setFlag(view, x ? type.DRAGGINGHORIZONTALLY : type.DRAGGINGVERTICALLY, s.dragging && a.moved)
+        setFlag(view, x ? type.FLICKINGHORIZONTALLY : type.FLICKINGVERTICALLY, a.flicking)
+        const velocity = s.dragging && a.moved ? -(a.samples[a.samples.length - 1] || 0) : a.smoothVelocity
+        setFlag(view, x ? type.HORIZONTALVELOCITY : type.VERTICALVELOCITY, moving ? velocity : 0)
+    }
+}
+
 function movementStarting(view){
     let s = flickState(view)
     if(s.moving) return
@@ -83,6 +104,7 @@ function movementEnding(view, only = null){
         s[only].moved = false
         s[only].fixingUp = false
         s[only].smoothVelocity = 0
+        updateAxes(view)
         let other = s[only === 'x' ? 'y' : 'x']
         if(wasFlicking && !other.flicking){
             setFlag(view, type.FLICKING, false)
@@ -114,6 +136,7 @@ function movementEnding(view, only = null){
         s[axis].smoothVelocity = 0
         s[axis].previousDragDelta = 0
     }
+    updateAxes(view)
 }
 
 function flickingStarted(view, flickingX, flickingY){
@@ -122,6 +145,7 @@ function flickingStarted(view, flickingX, flickingY){
     let was = s.x.flicking || s.y.flicking
     if(flickingX) s.x.flicking = true
     if(flickingY) s.y.flicking = true
+    updateAxes(view)
     if(!was){
         setFlag(view, view.constructor.FLICKING, true)
         engine.emitArgs(view, view.constructor.SIGNAL_flickStarted, [])
@@ -132,6 +156,7 @@ function draggingStarting(view){
     let s = flickState(view)
     if(s.dragging || !s.pressed || !(s.x.moved || s.y.moved)) return
     s.dragging = true
+    updateAxes(view)
     setFlag(view, view.constructor.DRAGGING, true)
     engine.emitArgs(view, view.constructor.SIGNAL_dragStarted, [])
 }
@@ -140,6 +165,7 @@ function draggingEnding(view){
     let s = flickState(view)
     if(!s.dragging) return
     s.dragging = false
+    updateAxes(view)
     setFlag(view, view.constructor.DRAGGING, false)
     engine.emitArgs(view, view.constructor.SIGNAL_dragEnded, [])
 }
@@ -149,7 +175,7 @@ function setPos(view, axis, value){
     let s = flickState(view)
     let was = s.internalMove
     s.internalMove = true
-    try { view.$setContentPos(axis, value) } finally { s.internalMove = was }
+    try { view.$setContentPos(axis, view.$v[view.constructor.PIXELALIGNED] ? Math.round(value) : value) } finally { s.internalMove = was }
 }
 
 // QQuickFlickable::setContentX / setContentY from outside the view: the timeline of the axis stops, and a movement
@@ -183,6 +209,7 @@ function runTimeline(view, axis, segments, done){
                 let elapsed = time - animation.start
                 let value = segment.at(Math.min(elapsed, segment.duration))
                 s.smoothVelocity = segment.velocity ? segment.velocity(Math.min(elapsed, segment.duration)) : 0
+                updateAxes(view)
                 setPos(view, axis, value)
                 if(elapsed < segment.duration) return
                 animation.start += segment.duration
@@ -239,6 +266,17 @@ function fixup(view, axis, immediate = false){
         return endIfIdle(view)
     }
     s[axis].fixingUp = true
+    const rebound = view.$v[view.constructor.REBOUND]
+    const animation = rebound && rebound.enabled && rebound.$animations && rebound.$animations()[0]
+    if(animation && animation.duration >= 0){
+        const easing = animation.easing
+        const segment = moveSegment(pos, target, animation.duration, easing ? t => easing.$apply(t) : t => t)
+        runTimeline(view, axis, [segment], () => {
+            s[axis].fixingUp = false
+            endIfIdle(view)
+        })
+        return
+    }
     let half = target - (target - pos) / 2
     runTimeline(view, axis, [moveSegment(pos, half, FIXUP_DURATION / 4, easeInQuad), moveSegment(half, target, 3 * FIXUP_DURATION / 4, easeOutExpo)], () => {
         s[axis].fixingUp = false
@@ -329,7 +367,7 @@ function dragAxis(view, axis, delta, overThreshold, elapsedSincePress){
         a.previousDragDelta = delta
         return result
     }
-    if(!a.moved) a.dragStartOffset = delta
+    if(!a.moved) a.dragStartOffset = view.$v[view.constructor.SYNCHRONOUSDRAG] ? 0 : delta
     let pos = a.pressPos - (delta - a.dragStartOffset)
     let { min, max } = bounds(view, axis)
     let current = view.$contentPos(axis)
@@ -395,6 +433,7 @@ function moveFlick(view, x, y, buttons){
         }
     }
     draggingStarting(view)
+    updateAxes(view)
     if(!wasMoved && (s.x.moved || s.y.moved)) movementStarting(view)
     s.lastPosTime = now
     s.lastX = x
@@ -531,6 +570,11 @@ defineType(VisibleArea, { props: { xPosition: { kind: 'real', readonly: true }, 
 // QQuickFlickableVisibleArea::updateVisible: pagePos = (-move + minExtent) / (maxExtent range + view size), pageSize =
 // view size / that; the attached scroll bars follow it
 function updateVisibleArea(view){
+    for(let axis of AXES){
+        const id = axis === 'x' ? view.constructor.HORIZONTALOVERSHOOT : view.constructor.VERTICALOVERSHOOT
+        const b = bounds(view, axis), pos = view.$contentPos(axis)
+        setFlag(view, id, pos < b.min ? pos - b.min : pos > b.max ? pos - b.max : 0)
+    }
     let area = view.$visibleArea
     if(!area && !view.$scrollBars) return
     let values = {}
@@ -697,13 +741,23 @@ class Flickable extends Item {
     }
 
     resizeContent(width, height, center){
+        let oldWidth = this.$v[Flickable.CONTENTWIDTH]
+        let oldHeight = this.$v[Flickable.CONTENTHEIGHT]
         this.contentWidth = width
         this.contentHeight = height
+        if(center.x !== 0){
+            let x = center.x * width / oldWidth
+            this.contentX = this.contentX + x - center.x
+        }
+        if(center.y !== 0){
+            let y = center.y * height / oldHeight
+            this.contentY = this.contentY + y - center.y
+        }
     }
 
-    $wheel(x, y, angleDelta, pixelDelta){
+    $wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser){
         if(!this.$v[Flickable.INTERACTIVE]) return false
-        return wheelScroll(this, angleDelta, pixelDelta)
+        return wheelScroll(this, angleDelta, pixelDelta, fromBrowser)
     }
 }
 installFlick(Flickable)
@@ -711,19 +765,12 @@ installFlick(Flickable)
 // Moves the content by the wheel delta within its bounds; at a bound the event goes on to the items below.
 // QQuickFlickable::wheelEvent: moving starts with the first step and ends after MovementEndingTimerInterval (100 ms)
 function wheelMovement(view){
-    let type = view.constructor
-    if(!view.$v[type.MOVING]){
-        view.$write(type.MOVING, true)
-        engine.emitArgs(view, type.SIGNAL_movementStarted, [])
-    }
+    movementStarting(view)
     if(view.$movementTimer) clearTimeout(view.$movementTimer)
     view.$movementTimer = setTimeout(() => {
         view.$movementTimer = null
         if(view.$f & engine.DESTROYED) return
-        engine.batch(() => {
-            view.$write(type.MOVING, false)
-            engine.emitArgs(view, type.SIGNAL_movementEnded, [])
-        })
+        engine.batch(() => endIfIdle(view))
     }, 100)
 }
 
@@ -732,46 +779,106 @@ const WHEEL_SCROLL = 3 * 24
 // a wheel step (QQuickFlickable::wheelEvent with an angle delta and no scroll phase): the content moves by 72 pixels
 // a step, OutExpo over 3/4 of the fixup duration, then back into the bounds; at the bound it goes the event is not
 // accepted (the items below get it). The return: accepted
-function wheelStep(view, axis, delta){
+// Wheel events may arrive faster than animation frames. Sample the timeline before replacing it,
+// otherwise each event restarts from the last painted position and a continuous wheel barely moves.
+function syncWheelTimeline(view, axis){
+    const animation = flickState(view)[axis].animation
+    if(!animation) return
+    let elapsed = clock.now() - animation.start
+    for(let i = animation.index; i < animation.segments.length; i++){
+        const segment = animation.segments[i]
+        if(elapsed <= segment.duration || i === animation.segments.length - 1){
+            setPos(view, axis, segment.at(Math.min(elapsed, segment.duration)))
+            return
+        }
+        elapsed -= segment.duration
+    }
+}
+
+function wheelStep(view, axis, delta, fromBrowser){
+    syncWheelTimeline(view, axis)
     let s = flickState(view)
     let pos = view.$contentPos(axis)
     let { min, max } = bounds(view, axis)
     let move = -delta / 120 * WHEEL_SCROLL
-    if(move < 0 ? pos <= min : pos >= max) return false
+    // DOM notches can arrive in one frame. Preserve the untravelled distance
+    // only in the same direction. Reversing starts from the current position.
+    const pending = fromBrowser && s[axis].animation
+    const target = pending && pending.wheelTarget
+    const retarget = Number.isFinite(target)
+    if(move < 0 ? pos <= min : pos >= max){
+        if(retarget && (target - pos) * move < 0){
+            resetTimeline(view, axis)
+            endIfIdle(view)
+        }
+        return false
+    }
+    if(retarget && (target - pos) * move > 0){
+        // Do not accumulate overshoot past the edge, even on elastic views.
+        move = Math.max(min, Math.min(max, target + move)) - pos
+    }
     let accept = true
     if(view.$v[view.constructor.BOUNDSBEHAVIOR] === 0){
         let est = pos + move
         if(est < min){ move = min - pos; accept = false }
         else if(est > max){ move = max - pos; accept = false }
     }
+    if(view.$movementTimer){
+        clearTimeout(view.$movementTimer)
+        view.$movementTimer = null
+    }
+    const segment = moveSegment(pos, pos + move, 3 * FIXUP_DURATION / 4, easeOutExpo)
+    if(retarget){
+        // Reuse the scheduled frame rather than queuing a callback per notch.
+        pending.segments[0] = segment
+        pending.start = clock.now()
+        pending.wheelTarget = pos + move
+        return accept
+    }
     resetTimeline(view, axis)
     movementStarting(view)
     s[axis].moved = true
     s[axis].fixingUp = true
-    runTimeline(view, axis, [moveSegment(pos, pos + move, 3 * FIXUP_DURATION / 4, easeOutExpo)], () => fixup(view, axis))
+    runTimeline(view, axis, [segment], () => fixup(view, axis))
+    if(fromBrowser) s[axis].animation.wheelTarget = pos + move
     return accept
 }
 
 // a step of a wheel: an angle delta with no pixels (a test, a browser in lines or pages) or a whole number of steps
 const isWheelStep = (angle, pixel) => angle !== 0 && (!pixel || angle % 120 === 0)
 
-function wheelScroll(view, angleDelta, pixelDelta){
+function wheelScroll(view, angleDelta, pixelDelta, fromBrowser){
     let stepX = view.$flickAxis('x') && isWheelStep(angleDelta.x, pixelDelta.x)
     let stepY = view.$flickAxis('y') && isWheelStep(angleDelta.y, pixelDelta.y)
     if(stepX || stepY){
         let accepted = false
-        if(stepY && wheelStep(view, 'y', angleDelta.y)) accepted = true
-        if(stepX && wheelStep(view, 'x', angleDelta.x)) accepted = true
+        if(stepY && wheelStep(view, 'y', angleDelta.y, fromBrowser)) accepted = true
+        if(stepX && wheelStep(view, 'x', angleDelta.x, fromBrowser)) accepted = true
         return accepted
     }
     // pixels (a touchpad): the content follows them
     let dx = pixelDelta.x || angleDelta.x / 120 * 100
     let dy = pixelDelta.y || angleDelta.y / 120 * 100
+    // A precise pixel gesture takes over from an animated wheel step.
+    let interrupted = false
+    if(fromBrowser && view.$fs){
+        for(const axis of AXES){
+            const animation = view.$fs[axis].animation
+            if((axis === 'x' ? dx : dy) && animation && Number.isFinite(animation.wheelTarget)){
+                resetTimeline(view, axis)
+                view.$fs[axis].fixingUp = false
+                interrupted = true
+            }
+        }
+    }
     let bx = bounds(view, 'x'), by = bounds(view, 'y')
     let x = view.$contentPos('x'), y = view.$contentPos('y')
     let nx = view.$flickAxis('x') ? Math.max(bx.min, Math.min(bx.max, x - dx)) : x
     let ny = view.$flickAxis('y') ? Math.max(by.min, Math.min(by.max, y - dy)) : y
-    if(nx === x && ny === y) return false
+    if(nx === x && ny === y){
+        if(interrupted) endIfIdle(view)
+        return false
+    }
     wheelMovement(view)
     if(nx !== x) setPos(view, 'x', nx)
     if(ny !== y) setPos(view, 'y', ny)
@@ -788,6 +895,19 @@ const moved = (flickable) => {
 }
 
 const FLICK_PROPS = {
+    horizontalOvershoot: { kind: 'real', readonly: true },
+    verticalOvershoot: { kind: 'real', readonly: true },
+    rebound: 'var',
+    synchronousDrag: 'bool',
+    pixelAligned: 'bool',
+    movingHorizontally: { kind: 'bool', readonly: true },
+    movingVertically: { kind: 'bool', readonly: true },
+    draggingHorizontally: { kind: 'bool', readonly: true },
+    draggingVertically: { kind: 'bool', readonly: true },
+    flickingHorizontally: { kind: 'bool', readonly: true },
+    flickingVertically: { kind: 'bool', readonly: true },
+    horizontalVelocity: { kind: 'real', readonly: true },
+    verticalVelocity: { kind: 'real', readonly: true },
     interactive: { kind: 'bool', initial: true },
     boundsBehavior: { kind: 'int', initial: 3 },
     boundsMovement: { kind: 'int', initial: 1 },

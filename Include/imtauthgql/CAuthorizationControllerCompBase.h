@@ -42,6 +42,7 @@ public:
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy for password lifetime checks", false, "PasswordPolicy");
 		I_ASSIGN(m_externalLoginControllerCompPtr, "ExternalLoginController", "Sign-in with external identity providers", false, "ExternalLoginController");
 		I_ASSIGN(m_mfaManagerCompPtr, "MfaManager", "Second factor of the sign-in with a password (TOTP and recovery codes)", false, "MfaManager");
+		I_ASSIGN(m_trustExternalMultiFactorAttrPtr, "TrustExternalMultiFactor", "A sign-in the external provider reports with several factors needs no local second factor", true, true);
 		I_ASSIGN(m_systemUseNotificationTextParamCompPtr, "SystemUseNotificationTextParam", "System use notification shown before the sign-in (IEC 62443-4-2 CR 1.12); empty: none", false, "SystemUseNotificationTextParam");
 		I_ASSIGN(m_systemUseNotificationAcknowledgmentParamCompPtr, "SystemUseNotificationAcknowledgmentParam", "The sign-in needs the acceptance of the system use notification", false, "SystemUseNotificationAcknowledgmentParam");
 	I_END_COMPONENT;
@@ -55,6 +56,7 @@ protected:
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);
 	I_REF(imtauth::IMfaManager, m_mfaManagerCompPtr);
+	I_ATTR(bool, m_trustExternalMultiFactorAttrPtr);
 	I_REF(iprm::ITextParam, m_systemUseNotificationTextParamCompPtr);
 	I_REF(iprm::IEnableableParam, m_systemUseNotificationAcknowledgmentParamCompPtr);
 };

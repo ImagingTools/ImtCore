@@ -95,6 +95,13 @@ RemoteCollectionView {
 	
 	onHeadersChanged: {
 		table.setColumnContentById(UserItemDataTypeMetaInfo.s_lastConnection, lastConnectionContentComp);
+		table.setColumnTextFunction(UserItemDataTypeMetaInfo.s_lastConnection, getLastConnectionText);
+	}
+
+	function getLastConnectionText(value){
+		let lastConnection = String(value);
+
+		return lastConnection !== "" ? Functions.dateTimeText(lastConnection) : qsTr("Never");
 	}
 
 	Component {
@@ -105,7 +112,7 @@ RemoteCollectionView {
 
 			onReused: {
 				let lastConnection = String(lastConnectionCell.getValue());
-				lastConnectionText.text = lastConnection !== "" ? lastConnection : qsTr("Never");
+				lastConnectionText.text = getLastConnectionText(lastConnection);
 				lastConnectionText.color = lastConnection !== "" ? Style.textColor : Style.inactiveTextColor;
 			}
 

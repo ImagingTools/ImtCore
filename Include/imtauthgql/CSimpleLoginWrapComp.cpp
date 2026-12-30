@@ -167,92 +167,6 @@ bool CSimpleLoginWrapComp::Logout()
 }
 
 
-bool CSimpleLoginWrapComp::LoginWithRefreshToken(const QString& userName, const QByteArray& refreshToken)
-{
-	if (!m_applicationInfoCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'ApplicationInfo' was not set", "CSimpleLoginWrapComp");
-		return false;
-	}
-
-	if (!m_loggedUserToken.isEmpty()){
-		return false;
-	}
-
-	// Use Sessions SDL schema to refresh token
-	namespace sessionsdl = sdl::V1_0::imtauth;
-
-	sessionsdl::RefreshTokenRequestArguments arguments;
-	arguments.input.emplace();
-	arguments.input->refreshToken = refreshToken;
-
-	imtgql::CGqlRequest gqlRequest;
-	if (sessionsdl::CRefreshTokenGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
-		typedef sessionsdl::CRefreshTokenPayload Response;
-
-		QString errorMessage;
-		Response response = SendModelRequest<Response>(gqlRequest, errorMessage);
-		if (!errorMessage.isEmpty()){
-			return false;
-		}
-
-		if (!response.ok.has_value() || !*response.ok){
-			return false;
-		}
-
-		if (!response.userSession.has_value()){
-			return false;
-		}
-
-		QByteArray productId = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_APPLICATION_ID).toUtf8();
-
-		// Set up user session with refreshed tokens
-		m_userInfoPtr.FromUnique(m_userInfoFactCompPtr.CreateInstance());
-		if (!m_userInfoPtr.IsValid()){
-			return false;
-		}
-
-		// Extract session data from response
-		QByteArray userId;
-		if (response.userSession->userId.has_value()){
-			userId = *response.userSession->userId;
-			m_loggedUserName = userId;
-		}
-		else{
-			// Fallback to username if userId not in response.
-			// This can occur when refreshing an older session token that
-			// was created before userId was added to the response.
-			// In such cases, the username parameter provides the login identifier.
-			m_loggedUserName = userName.toUtf8();
-		}
-
-		m_userInfoPtr->SetId(m_loggedUserName);
-
-		if (response.userSession->accessToken.has_value()){
-			m_loggedUserToken = *response.userSession->accessToken;
-		}
-		if (response.userSession->refreshToken.has_value()){
-			m_loggedUserRefreshToken = *response.userSession->refreshToken;
-		}
-
-		imtqml::CGqlModel::SetGlobalAccessToken(m_loggedUserToken);
-
-		m_gqlContextSharedPtr.Reset();
-		m_gqlContextSharedPtr = new imtgql::CGqlContext();
-		m_gqlContextSharedPtr->SetToken(m_loggedUserToken);
-		m_gqlContextSharedPtr->SetProductId(productId);
-
-		imtgql::CGqlRequestContextManager::SetContext(m_gqlContextSharedPtr.GetPtr());
-
-		istd::CChangeNotifier notifier(this);
-		Q_UNUSED(notifier);
-
-		return true;
-	}
-
-	return false;
-}
-
-
 QByteArray CSimpleLoginWrapComp::GetRefreshToken() const
 {
 	return m_loggedUserRefreshToken;
@@ -318,20 +232,6 @@ void CSimpleLoginWrapComp::SetPermissions(const QByteArray& /*userId*/, const QB
 QByteArray CSimpleLoginWrapComp::GetLoggedUserId() const
 {
 	return m_loggedUserId;
-}
-
-
-imtauth::IUserInfoUniquePtr CSimpleLoginWrapComp::GetLoggedUserInfo() const
-{
-	if (!m_userInfoPtr.IsValid()){
-		return nullptr;
-	}
-
-	imtauth::IUserInfoUniquePtr retVal;
-
-	retVal.MoveCastedPtr(m_userInfoPtr->CloneMe());
-
-	return retVal;
 }
 
 

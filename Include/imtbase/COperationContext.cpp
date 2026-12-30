@@ -53,6 +53,41 @@ void COperationContext::SetOperationDescription(const QString& operationDescript
 }
 
 
+void COperationContext::SetDocumentActionId(const QByteArray& documentActionId)
+{
+	if (m_documentActionId != documentActionId){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_documentActionId = documentActionId;
+	}
+}
+
+
+void COperationContext::SetExpectedRevision(const QByteArray& documentId, qint64 revision)
+{
+	if (m_expectedRevisions.value(documentId, -1) != revision){
+		istd::CChangeNotifier changeNotifier(this);
+
+		if (revision < 0){
+			m_expectedRevisions.remove(documentId);
+		}
+		else{
+			m_expectedRevisions.insert(documentId, revision);
+		}
+	}
+}
+
+
+void COperationContext::SetUpdateRevisionBase(const RevisionState& revisionBase)
+{
+	if (m_updateRevisionBase != revisionBase){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_updateRevisionBase = revisionBase;
+	}
+}
+
+
 // reimplemented (imtbase::IOperationContext)
 
 imtbase::IOperationContext::IdentifableObjectInfo COperationContext::GetOperationOwnerId() const
@@ -82,6 +117,28 @@ QString COperationContext::GetOperationDescription() const
 imtbase::IObjectCollection* COperationContext::GetChangesCollection()
 {
 	return &m_changesCollection;
+}
+
+
+// reimplemented (imtbase::IDocumentActionContext)
+
+QByteArray COperationContext::GetDocumentActionId() const
+{
+	return m_documentActionId;
+}
+
+
+qint64 COperationContext::GetExpectedRevision(const QByteArray& documentId) const
+{
+	return m_expectedRevisions.value(documentId, -1);
+}
+
+
+// reimplemented (imtbase::IUpdateRevisionBase)
+
+IUpdateRevisionBase::RevisionState COperationContext::GetUpdateRevisionBase() const
+{
+	return m_updateRevisionBase;
 }
 
 

@@ -3,10 +3,16 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/UserActions.h>
 
 
+// ACF includes
+#include <iprm/CTextParam.h>
+
 // ImtCore includes
 #include <imtauth/IUserRecentAction.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserGroupFilter.h>
+#include <imtcol/imtcol.h>
+#include <imtgql/imtgql.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtauthgql
@@ -61,6 +67,13 @@ bool CUserActionCollectionControllerComp::CreateRepresentationFromObject(
 	QByteArray targetId = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_ID).toString().toUtf8();
 	QByteArray targetTypeId = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_TYPE_ID).toString().toUtf8();
 	QString targetTypeName = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_TYPE_NAME).toString();
+	// The name is stored in English. An empty language would translate into the language of the server.
+	const imtgql::IGqlContext* gqlContextPtr = getUserActionsRequest.GetRequestContext();
+	const QByteArray languageId = gqlContextPtr != nullptr ? gqlContextPtr->GetLanguageId() : QByteArray();
+	if (!languageId.isEmpty()){
+		targetTypeName = QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), targetTypeName.toUtf8(), languageId, "Attribute"));
+	}
+
 	QString targetSource = metaInfoPtr->GetMetaInfo(imtauth::IUserRecentAction::MIT_TARGET_SOURCE).toString();
 
 	if (requestInfo.items.isTargetTypeLinkRequested){
@@ -130,8 +143,7 @@ bool CUserActionCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isTimeStampRequested){
-		QDateTime timestamp = userRecentActionPtr->GetTimestamp();
-		representationObject.timeStamp = QString(timestamp.toLocalTime().toString("dd.MM.yyyy hh:mm:ss"));
+		representationObject.timeStamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(userRecentActionPtr->GetTimestamp());
 	}
 
 	return true;
@@ -148,26 +160,33 @@ void CUserActionCollectionControllerComp::SetAdditionalFilters(
 	}
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			if (!userInfoPtr->IsAdmin()){
-				QByteArray productId = gqlRequest.GetHeader("productid");
-				QByteArrayList userPermissions = userInfoPtr->GetPermissions(productId);
-				bool viewAllUserActions = false;
+	auto* scopeParamPtr = new iprm::CTextParam();
+	filterParamsPtr->SetEditableParameter("UserActionScope", scopeParamPtr, true);
+	if (gqlContextPtr == nullptr || gqlContextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER){
+		return;
+	}
 
-				if (m_checkPermissionCompPtr.IsValid()){
-					viewAllUserActions = m_checkPermissionCompPtr->CheckPermission(userPermissions, QByteArrayList {QByteArrayLiteral("/WorkspaceManagement/ViewAllUserActions")});
-				}
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
+	if (userInfoPtr == nullptr){
+		return;
+	}
 
-				if (!viewAllUserActions){
-					istd::TDelPtr<imtauth::CUserGroupFilter> groupFilterPtr = new imtauth::CUserGroupFilter();
-					groupFilterPtr->SetUserId(userInfoPtr->GetId());
-					groupFilterPtr->SetGroupIds(userInfoPtr->GetGroups());
-					filterParamsPtr->SetEditableParameter("GroupFilter", groupFilterPtr.PopPtr(), true);
-				}
-			}
-		}
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+	scopeParamPtr->SetText(QString::fromUtf8(imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId)));
+
+	const QByteArrayList viewAllPermissions{QByteArrayLiteral("/WorkspaceManagement/ViewAllUserActions")};
+	const bool withinBoundary = !gqlContextPtr->HasPermissionBoundary()
+				|| imtauth::IsPermissionPathDeclared(gqlContextPtr->GetPermissionBoundary(), viewAllPermissions.front());
+	const bool viewAllUserActions = withinBoundary && (userInfoPtr->IsAdmin()
+				|| (m_checkPermissionCompPtr.IsValid()
+					&& imtservergql::CheckUserPermissions(*gqlContextPtr, *m_checkPermissionCompPtr, viewAllPermissions)));
+	if (!viewAllUserActions){
+		auto* groupFilterPtr = new imtauth::CUserGroupFilter();
+		const auto* identifiableUserPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(userInfoPtr);
+		groupFilterPtr->SetUserId(identifiableUserPtr != nullptr ? identifiableUserPtr->GetObjectUuid() : gqlContextPtr->GetUserId());
+		groupFilterPtr->SetGroupIds(userInfoPtr->GetGroups());
+		filterParamsPtr->SetEditableParameter("GroupFilter", groupFilterPtr, true);
 	}
 }
 

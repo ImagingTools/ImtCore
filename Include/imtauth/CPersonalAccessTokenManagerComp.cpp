@@ -36,9 +36,10 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 			const QString& description,
 			const QByteArrayList& scopes,
 			const QDateTime& expiresAt,
-			const QByteArray& clientProductId)
+			const QByteArray& clientProductId,
+			const QByteArray& tenantId)
 {
-	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId);
+	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId, tenantId);
 
 	// The token itself never reaches the trail, only its ID. The owner is not the actor: an administrator may issue it.
 	ReportSecurityEvent(
@@ -114,7 +115,8 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 			const QString& description,
 			const QByteArrayList& scopes,
 			const QDateTime& expiresAt,
-			const QByteArray& clientProductId)
+			const QByteArray& clientProductId,
+			const QByteArray& tenantId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	TokenCreationResult result;
@@ -122,6 +124,12 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 
 	if (!CheckStorageConfiguration() || !m_tokenFactoryCompPtr.IsValid()){
 		SendErrorMessage(0, "Token collection or factory not configured", "CPersonalAccessTokenManagerComp");
+		return result;
+	}
+
+	// The token of a server identifies the server, which works in no organization of its own
+	if (!clientProductId.isEmpty() && !tenantId.isEmpty()){
+		SendErrorMessage(0, "The token of a server cannot be bound to an organization", "CPersonalAccessTokenManagerComp");
 		return result;
 	}
 
@@ -150,6 +158,7 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 	tokenPtr->SetUserId(userId);
 	tokenPtr->SetProductId(productId);
 	tokenPtr->SetClientProductId(clientProductId);
+	tokenPtr->SetTenantId(tenantId);
 	tokenPtr->SetName(name);
 	tokenPtr->SetDescription(description);
 	tokenPtr->SetTokenHash(tokenHash);
@@ -184,7 +193,8 @@ bool CPersonalAccessTokenManagerComp::ValidateToken(
 			QByteArrayList& scopes,
 			QByteArray* productIdPtr,
 			QByteArray* clientProductIdPtr,
-			bool* isCheckFailedPtr) const
+			bool* isCheckFailedPtr,
+			QByteArray* tenantIdPtr) const
 {
 	QMutexLocker locker(m_tokenPersistenceCompPtr.IsValid() ? nullptr : &m_tokensMutex);
 	if (isCheckFailedPtr != nullptr){
@@ -258,6 +268,9 @@ bool CPersonalAccessTokenManagerComp::ValidateToken(
 		}
 		if (clientProductIdPtr != nullptr){
 			*clientProductIdPtr = tokenPtr->GetClientProductId();
+		}
+		if (tenantIdPtr != nullptr){
+			*tenantIdPtr = tokenPtr->GetTenantId();
 		}
 
 		return true;

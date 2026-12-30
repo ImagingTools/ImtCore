@@ -131,9 +131,29 @@ I_EXPORT_COMPONENT(
 			"Account Lockout Controller");
 
 I_EXPORT_COMPONENT(
+			PendingConfirmationStore,
+			"Store of the data that waits for a confirmation code, shared by all the request handlers of a server",
+			"Pending Confirmation Store");
+
+I_EXPORT_COMPONENT(
 			SecurityAuditLog,
 			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
 			"Security Audit Log Trail Rotation Syslog CRA");
+
+I_EXPORT_COMPONENT(
+			AuditLog,
+			"Audit log of the organizations and of the server in a database, with several log types such as Application and Security",
+			"Audit Log Database Application Security Organization");
+
+I_EXPORT_COMPONENT(
+			AuditMessage,
+			"Message of the audit log: an ilog message with the log type, the organization, the actor and the subject",
+			"Audit Message Log");
+
+I_EXPORT_COMPONENT(
+			SetupToken,
+			"One-time token in an owner-only file, required to create the first superuser",
+			"Setup Token Superuser Administrator First Start Claim");
 
 I_EXPORT_COMPONENT(
 			SettingsAudit,
@@ -271,6 +291,31 @@ I_EXPORT_COMPONENT(
 			"Generic OIDC Provider");
 
 I_EXPORT_COMPONENT(
+			MicrosoftOidcProvider,
+			"Sign in with Microsoft Entra ID (work and school accounts, one or several tenants)",
+			"Microsoft Entra ID Azure AD OIDC Provider");
+
+I_EXPORT_COMPONENT(
+			MicrosoftGraphDirectory,
+			"Microsoft Graph as directory of the Entra ID accounts: groups beyond the token limit, disabled and deleted accounts",
+			"Microsoft Graph Entra ID Directory Groups Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			ExternalAccountSync,
+			"Compares the linked external accounts with the directories at an interval, disables users of disabled accounts",
+			"External Account Synchronization Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			JsonOidcProviderList,
+			"OpenID Connect providers configured at run time as a JSON array (one per customer organization)",
+			"OIDC Provider List JSON Enterprise SSO");
+
+I_EXPORT_COMPONENT(
+			ExternalLoginRecord,
+			"Pending external sign-in or external session shared by the instances of a server",
+			"External Login Record OIDC Cluster");
+
+I_EXPORT_COMPONENT(
 			TenantInfo,
 			"Tenant entity storing organization data (name, description, status, relationships)",
 			"Tenant Info");
@@ -333,6 +378,11 @@ I_EXPORT_COMPONENT(
 			"Contract Party Private Info");
 
 I_EXPORT_COMPONENT(
+			ContractMemberAcceptance,
+			"Answer of a user of a group to an internal contract",
+			"Contract Member Acceptance");
+
+I_EXPORT_COMPONENT(
 			ContractEventInfo,
 			"Entry of the journal of a contract",
 			"Contract Event Info");
@@ -378,6 +428,11 @@ I_EXPORT_COMPONENT(
 			"Party Role Template Sync");
 
 I_EXPORT_COMPONENT(
+			ContractMemberSync,
+			"Offers the terms of the internal contracts in force to the users who became bound by them later",
+			"Contract Member Sync Group Users");
+
+I_EXPORT_COMPONENT(
 			ContractTypeInfo,
 			"Type of contracts of an organization",
 			"Contract Type Info");
@@ -401,52 +456,6 @@ I_EXPORT_COMPONENT(
 			TenantDirectory,
 			"Directory of the organizations that want to be found",
 			"Tenant Directory");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionRequestInfo,
-			"Entity representing a tenant connection request used for discovery/bootstrap",
-			"Tenant Connection Request Info");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionRequestManager,
-			"Manager for tenant connection requests and connect codes (create/accept/reject/revoke)",
-			"Tenant Connection Request Manager");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionCodeInfo,
-			"Entity representing a tenant connection code for organization discovery",
-			"Tenant Connection Code Info");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionInfo,
-			"Entity representing an active connection between two tenants",
-			"Tenant Connection Info");
-
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageInfo,
-			"Entity representing a cross-tenant message exchanged through the messaging pipeline",
-			"Cross Tenant Message Info");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageProjection,
-			"Projection applying field whitelist/blacklist to cross-tenant payloads",
-			"Cross Tenant Message Projection");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageBroker,
-			"Broker validating, projecting, storing and dispatching cross-tenant messages",
-			"Cross Tenant Message Broker");
-
-I_EXPORT_COMPONENT(
-			OrderRequestInfo,
-			"Entity representing an order request materialized inside the target tenant (Order -> OrderRequest)",
-			"Order Request Info");
-
-I_EXPORT_COMPONENT(
-			OrderRequestHandler,
-			"Domain handler materializing order requests and reporting status feedback to the source tenant",
-			"Order Request Handler");
 
 I_EXPORT_COMPONENT(
 			TenantDocumentNameProvider,

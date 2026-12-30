@@ -14,7 +14,11 @@ class TransitionManager {
 
     transition(list, transition, defaultTarget){
         this.cancel()
+        // Release old anchor lines first. Setting the opposite line before
+        // clearing it would temporarily stretch the item and lose its size.
+        const clears = (a, key) => !!a.p?.path?.startsWith('anchors.') && a[key] == null && (key === 'from' || !a.toBinding)
         let applyList = list.slice()
+        if(list.some(a => clears(a, 'to'))) applyList.sort((a, b) => clears(b, 'to') - clears(a, 'to'))
         for(let action of applyList){
             if(action.event) continue
             if(action.toBinding) this.bindingsList.push(action)
@@ -23,7 +27,9 @@ class TransitionManager {
 
         // "Animated transitions need both the start and the end value for each property change": apply
         // every change, read the end values, roll back
-        if(transition && this.bindingsList.length){
+        const layout = require('./LayoutAnimations')
+        const geometry = transition ? layout.captureAnchors(applyList) : null
+        if(transition && (this.bindingsList.length || geometry.size)){
             for(let action of applyList){
                 if(action.event) continue
                 if(action.toBinding) setBinding(action.p, action.toBinding)
@@ -33,20 +39,25 @@ class TransitionManager {
                 if(action.event) continue
                 if(action.toBinding || action.to === undefined) action.to = readProperty(action.p)
             }
-            for(let action of applyList){
+            layout.measureAnchors(geometry)
+            const rollback = geometry.size ? applyList.slice().sort((a, b) => clears(b, 'from') - clears(a, 'from')) : applyList
+            for(let action of rollback){
                 if(action.event) continue
                 if(action.toBinding) takeBinding(action.p)
                 writeProperty(action.p, action.from)
             }
+            layout.restoreAnchors(geometry, applyList)
         }
 
         if(transition){
+            // A zero-duration transition can complete inside prepare().
+            for(let a of applyList) if(clears(a, 'to')) writeValue(a.p, a.to)
             let touched = []
             this.transitionInstance = transition
             transition.$prepare(applyList, touched, this, defaultTarget)
             applyList = applyList.filter(action => {
                 if(action.event || touched.indexOf(action) < 0) return true
-                if(action.to !== action.from) this.completeList.push(action)
+                if(!action.anchorGeometry && action.to !== action.from) this.completeList.push(action)
                 return false
             })
         }

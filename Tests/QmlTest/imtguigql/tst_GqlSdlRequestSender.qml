@@ -1,5 +1,8 @@
 import QtQuick 2.12
 import QtTest 1.12
+import com.imtcore.imtqml 1.0
+import imtgui 1.0
+import imtcontrols 1.0
 import imtguigql 1.0
 import imtqmltest 1.0
 import imtbaseFileSystemSdl 1.0
@@ -256,6 +259,72 @@ TestCase {
 		GqlTestTransport.reset()
 	}
 
+	Component {
+		id: searchSenderComp
+
+		GqlSdlRequestSender {
+			id: searchSender
+
+			gqlCommandId: "Search"
+
+			// The answers in the order they came: "<request ID>:<text>"
+			property var answers: []
+
+			function onResult(data){
+				let answers = searchSender.answers.slice()
+				answers.push(searchSender.responseRequestId + ":" + data.text + (searchSender.isLatestResponse() ? ":latest" : ""))
+				searchSender.answers = answers
+			}
+		}
+	}
+
+	function searchAnswer(text){
+		return JSON.stringify({"data": {"Search": {"text": text}}})
+	}
+
+	// The first search answers after the second: each answer names its own request, the late one is not the latest
+	function test_answersNameTheirRequests(){
+		let sender = createTemporaryObject(searchSenderComp, testCase)
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		let firstId = sender.send()
+		let secondId = sender.send()
+		verify(firstId !== "" && firstId !== secondId)
+
+		tryVerify(function(){ return sender.answers.length === 2 }, 3000)
+		compare(sender.answers[0], secondId + ":second:latest")
+		compare(sender.answers[1], firstId + ":first")
+	}
+
+	// A search drops the answers of the texts typed before the last one
+	function test_outdatedAnswersAreDropped(){
+		let sender = createTemporaryObject(searchSenderComp, testCase, {"dropOutdatedResponses": true})
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		sender.send()
+		let secondId = sender.send()
+
+		tryVerify(function(){ return sender.answers.length === 1 }, 3000)
+		wait(500)
+		compare(sender.answers, [secondId + ":second:latest"])
+	}
+
+	function test_concurrentFailures_data(){
+		return [{tag: "server error", status: 500}, {tag: "forbidden", status: 403}]
+	}
+
+	function test_concurrentFailures(data){
+		testCase.startSending(fileSystemSender)
+		GqlTestTransport.responseStatus = data.status
+		fileSystemSender.send(fileSystemInput)
+		fileSystemSender.send(fileSystemInput)
+		tryCompare(finishedSpy, "count", 2)
+		compare(finishedSpy.signalArguments[0][0], -1)
+		compare(finishedSpy.signalArguments[1][0], -1)
+	}
+
 	function startSending(sender){
 		finishedSpy.target = sender
 		finishedSpy.clear()
@@ -318,7 +387,7 @@ TestCase {
 
 		fileSystemSender.send(fileSystemInput)
 
-		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
+		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
 
 		let request = parseSentQuery()
 		compare(request.params.input.path, 'C:\\Data "x"\nnext')
@@ -586,9 +655,9 @@ TestCase {
 			{tag: "neither data nor errors", status: 200, body: '{}', result: -1, message: noDataMessage, type: ""},
 			{tag: "invalid json", status: 200, body: '{"data":', result: -1, message: "Unable to read the server response", type: ""},
 			{tag: "json null", status: 200, body: 'null', result: -1, message: "Unable to read the server response", type: ""},
-			{tag: "empty body", status: 200, body: '', result: -1, message: "Network error", type: ""},
-			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "Network error", type: ""},
-			{tag: "not found", status: 404, body: '', result: -1, message: "Network error", type: ""},
+			{tag: "empty body", status: 200, body: '', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
+			{tag: "server error", status: 500, body: '{"data":{"GetFileSystemEntries":' + entries + '}}', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
+			{tag: "not found", status: 404, body: '', result: -1, message: "The server did not answer. Please check the connection and try again.", type: ""},
 			{tag: "forbidden", status: 403, body: '', result: -1, message: "", type: ""}
 		]
 	}
@@ -605,6 +674,46 @@ TestCase {
 
 		compare(fileSystemSender.errorMessage, data.message)
 		compare(fileSystemSender.errorType, data.type)
+	}
+
+	Component {
+		id: actionSenderComp
+
+		GqlSdlRequestSender {
+			requestType: 1
+			gqlCommandId: "DoSomething"
+		}
+	}
+
+	PopupContainer {
+		id: messages
+
+		property int count: 0
+
+		function addMessage(type, message, autoClose, id, options){
+			messages.count++
+		}
+	}
+
+	// An action of the user must not end without a word, a request in the background must not disturb
+	function test_anActionWithoutAnswerIsReported(){
+		let previous = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(messages)
+		GqlTestTransport.responseStatus = 500
+
+		let sender = createTemporaryObject(actionSenderComp, testCase)
+		sender.send()
+		tryCompare(messages, "count", 1)
+
+		let backgroundSender = createTemporaryObject(actionSenderComp, testCase, {reportMissingAnswer: false})
+		backgroundSender.send()
+		let querySender = createTemporaryObject(actionSenderComp, testCase, {requestType: 0})
+		querySender.send()
+		tryCompare(querySender, "state", "Error")
+		wait(100)
+		compare(messages.count, 1)
+
+		PopupManager.registerPopupContainer(previous)
 	}
 
 	// A 401 is not the end: the authorization sends it again after the refresh, or ends it failed once

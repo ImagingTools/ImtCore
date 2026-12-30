@@ -12,11 +12,11 @@
 #include <iprm/IIdParam.h>
 
 // ImtCore includes
-#include <imtrest/IRequestServlet.h>
-#include <imtrest/CHttpRequest.h>
+#include <imthttp/IRequestServlet.h>
+#include <imthttp/CHttpRequest.h>
 
 
-namespace imtrest
+namespace imthttp
 {
 	class IResponse;
 }
@@ -28,13 +28,13 @@ namespace imtrest
 
 class CHttpServletCompBase:
 			public ilog::CLoggerComponentBase,
-			virtual public imtrest::IRequestServlet
+			virtual public imthttp::IRequestServlet
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CHttpServletCompBase)
-		I_REGISTER_INTERFACE(IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN(m_commandIdAttrPtr, "CommandId", "List of command-ID used with corresponded handlers", true, "");
 		I_ASSIGN(m_commandIdCompPtr, "CommandIdParam", "Component provided list of command-ID used with corresponded handlers", false, "CommandIdParam");
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Application info", false, "ApplicationInfo");
@@ -42,64 +42,64 @@ public:
 
 	// reimplemented (IRequestHandler)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual ConstResponsePtr ProcessRequest(const imtrest::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 protected:
 	typedef QMap<QByteArray, QByteArray> HeadersMap;
 
-	virtual ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnPost(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnDelete(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnDelete(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnPatch(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnPatch(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnPut(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnPut(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnHead(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnHead(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnOptions(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnOptions(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnUnknown(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnUnknown(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr OnInvalid(
+				const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnInvalid(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-			const imtrest::CHttpRequest& request) const;
+			const imthttp::CHttpRequest& request) const;
 
 protected:
-	virtual ConstResponsePtr OnRequestReceived(const imtrest::CHttpRequest& request) const;
-	virtual ConstResponsePtr CreateDefaultErrorResponse(const QByteArray& errorString, const imtrest::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr OnRequestReceived(const imthttp::CHttpRequest& request) const;
+	virtual imthttp::ConstResponsePtr CreateDefaultErrorResponse(const QByteArray& errorString, const imthttp::CHttpRequest& request) const;
 	static void ExtractRequestInfo(
-				const imtrest::CHttpRequest& request,
+				const imthttp::CHttpRequest& request,
 				QByteArray& commandId,
-				imtrest::IRequest::CommandParams& commandParams,
+				imthttp::IRequest::CommandParams& commandParams,
 				HeadersMap& headers);
 
 protected:

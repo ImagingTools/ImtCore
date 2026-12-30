@@ -76,7 +76,7 @@ function resolveProperty(target, name, allowAliasField = false){
 }
 
 function readProperty(p){
-    const value = p.obj.$v[p.id]
+    const value = p.id === Item.PARENT ? p.obj.$parent : p.obj.$v[p.id]
     return p.field === undefined ? value : aliasValue(value, p.valueKind)[p.field]
 }
 

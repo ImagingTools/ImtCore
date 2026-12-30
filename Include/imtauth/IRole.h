@@ -33,11 +33,6 @@ public:
 	virtual const IRoleInfoProvider* GetParentRolesProvider() const = 0;
 
 	/**
-		Get list of all availiable permissions for this role.
-	*/
-	virtual const imtlic::IFeatureInfoProvider* GetPermissionProvider() const = 0;
-
-	/**
 		Get role ID.
 	*/
 	virtual QByteArray GetRoleId() const = 0;

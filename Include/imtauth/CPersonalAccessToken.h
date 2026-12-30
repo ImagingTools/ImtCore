@@ -25,6 +25,8 @@ public:
 	virtual void SetProductId(const QByteArray& productId) override;
 	virtual QByteArray GetClientProductId() const override;
 	virtual void SetClientProductId(const QByteArray& clientProductId) override;
+	virtual QByteArray GetTenantId() const override;
+	virtual void SetTenantId(const QByteArray& tenantId) override;
 	virtual QString GetName() const override;
 	virtual void SetName(const QString& name) override;
 	virtual QString GetDescription() const override;
@@ -58,6 +60,7 @@ private:
 	QByteArray m_userId;
 	QByteArray m_productId;
 	QByteArray m_clientProductId;
+	QByteArray m_tenantId;
 	QString m_name;
 	QString m_description;
 	QByteArray m_tokenHash;

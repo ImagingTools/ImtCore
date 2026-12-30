@@ -48,7 +48,6 @@ Q_ALWAYS_INLINE static void ImtCoreInitQmlDocumentManagementResources()
 	Q_INIT_RESOURCE(imtdocguiqml);
 
 	Q_INIT_RESOURCE(imtbaseDocumentRevisionSdl);
-	Q_INIT_RESOURCE(imtbaseDocumentIdFilterSdl);
 	Q_INIT_RESOURCE(imtbaseObjectIdFilterSdl);
 	Q_INIT_RESOURCE(imtbaseDocumentCollectionFilterSdl);
 	Q_INIT_RESOURCE(imtbaseUndoManagerSdl);
@@ -59,7 +58,10 @@ Q_ALWAYS_INLINE static void ImtCoreInitQmlPaintResources()
 {
 	Q_INIT_RESOURCE(imt2dGeometrySdl);
 	Q_INIT_RESOURCE(imt2dPaintPrimitivesSdl);
+	Q_INIT_RESOURCE(imt2dCalibrationSdl);
 	Q_INIT_RESOURCE(imt2dPaintSystemSdl);
+	Q_INIT_RESOURCE(imt2dImageTilesSdl);
+	Q_INIT_RESOURCE(imt2dCalibrationMeasurementSdl);
 
 	Q_INIT_RESOURCE(imtcolorLabSdl);
 	Q_INIT_RESOURCE(imtcolorRgbColorHexSdl);

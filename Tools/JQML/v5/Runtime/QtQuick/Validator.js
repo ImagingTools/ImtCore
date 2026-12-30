@@ -1,10 +1,16 @@
 const { QtObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
+const { locale } = require('../Qt/Locale')
 
 const INVALID = 0, INTERMEDIATE = 1, ACCEPTABLE = 2
 
 // QValidator::changed: inputs using the validator recheck acceptableInput
 class Validator extends QtObject {
+    constructor(parent = null){
+        super(parent)
+        this.$v[Validator.LOCALE] = locale().name
+    }
+
     $write(id, value){
         super.$write(id, value)
         if(this.$inputs) for(let input of this.$inputs) input.$updateAcceptable()
@@ -12,6 +18,45 @@ class Validator extends QtObject {
 
     $validate(){ return ACCEPTABLE }
     $fixup(text){ return text }
+
+    $numberSymbols(){
+        let name = this.$v[Validator.LOCALE]
+        if(this.$symbols && this.$symbols.name === name) return this.$symbols
+        let loc = locale(name)
+        let format = new Intl.NumberFormat(loc.$tag, { useGrouping: false, signDisplay: 'always' })
+        let part = (value, type, fallback) => (format.formatToParts(value).find(p => p.type === type) || { value: fallback }).value
+        let digits = Array.from({ length: 10 }, (_, n) => part(n, 'integer', String(n)))
+        let minus = part(-1, 'minusSign', '-'), plus = part(1, 'plusSign', '+')
+        let exponent = new Intl.NumberFormat(loc.$tag, { notation: 'scientific' }).formatToParts(1000).find(p => p.type === 'exponentSeparator').value
+        let read = new Map(digits.map((digit, n) => [digit, String(n)]))
+        read.set(loc.decimalPoint, '.')
+        read.set(loc.groupSeparator, ',')
+        if(/[\u00a0\u202f]/.test(loc.groupSeparator)) read.set(' ', ',')
+        read.set(minus, '-')
+        read.set(plus, '+')
+        this.$symbols = { name, read, digits, minus, plus, exponent, decimal: loc.decimalPoint }
+        return this.$symbols
+    }
+
+    // Keep the range/notation checks in the C format, after decoding the same locale Qt.locale() uses.
+    $numberText(input){
+        let symbols = this.$numberSymbols()
+        let text = String(input).replace(/[\u061c\u200e\u200f]/g, '')
+        text = text.split(symbols.exponent).join('e')
+        return Array.from(text, ch => symbols.read.get(ch) || ch).join('')
+    }
+
+    $localizedNumber(text){
+        let symbols = this.$numberSymbols()
+        return Array.from(text, ch => {
+            if(ch >= '0' && ch <= '9') return symbols.digits[Number(ch)]
+            if(ch === '.') return symbols.decimal
+            if(ch === '-') return symbols.minus
+            if(ch === '+') return symbols.plus
+            if(ch === 'e' || ch === 'E') return symbols.exponent === 'E' ? ch : symbols.exponent
+            return ch
+        }).join('')
+    }
 }
 defineType(Validator, { props: { locale: 'string' } })
 

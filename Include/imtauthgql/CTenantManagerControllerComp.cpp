@@ -2,24 +2,36 @@
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/AuditLogAccess.h>
+#include <imtauthgql/ReadObjectsById.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
 // Qt includes
 #include <QtCore/QSet>
 #include <QtCore/QMap>
+#include <QtCore/QUuid>
 
 // ImtCore includes
+#include <imtauth/AuditLog.h>
+#include <imtauth/CContractInfo.h>
+#include <imtauth/ContractState.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantMembership.h>
 #include <iqt/iqt.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
 #include <imtbase/imtbase.h>
+#include <imtsdl/TElementList.h>
 
 
 namespace
 {
+
+
+// The most rows of the address book one request gets
+constexpr int s_maxAddressBookPageSize = 500;
 
 
 QString NormalizeTenantName(const QString& tenantName)
@@ -56,6 +68,29 @@ bool UserExists(const imtbase::IObjectCollection* userCollectionPtr, const QByte
 
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	return userCollectionPtr->GetObjectData(userId, dataPtr) && dataPtr.GetPtr() != nullptr;
+}
+
+
+/// The active member of the request leaves the organization: the members it sends are without the member itself
+bool IsLeavingTenant(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QSet<QByteArray>& newUserIds)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || (!contextPtr->GetTenantId().isEmpty() && contextPtr->GetTenantId() != tenantId)){
+		return false;
+	}
+
+	const QByteArray userId = contextPtr->GetUserId();
+	if (userId.isEmpty() || newUserIds.contains(userId)){
+		return false;
+	}
+
+	const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager.FindMembership(userId, tenantId);
+
+	return membershipPtr.IsValid() && membershipPtr->IsActive();
 }
 
 
@@ -175,6 +210,14 @@ sdl::V1_0::imtauth::CGetTenantPayload CTenantManagerControllerComp::OnGetTenant(
 	tenantData.updatedAt = tenantInfoPtr->GetUpdatedAt();
 	tenantData.tenantPermissions.Emplace().FromList(tenantInfoPtr->GetTenantPermissions());
 	tenantData.parentTenantId = tenantInfoPtr->GetParentTenantId();
+	tenantData.creatorTenantId = tenantInfoPtr->GetCreatorTenantId();
+	if (!tenantInfoPtr->GetCreatorTenantId().isEmpty()){
+		const imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(tenantInfoPtr->GetCreatorTenantId());
+		if (creatorTenantPtr.IsValid()){
+			tenantData.creatorTenantName = creatorTenantPtr->GetTenantName();
+		}
+	}
+
 	tenantData.isSystemTenant = (tenantInfoPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
 	const imtgql::IGqlContext* ctx = gqlRequest.GetRequestContext();
@@ -394,11 +437,19 @@ sdl::V1_0::imtauth::CRemoveTenantPayload CTenantManagerControllerComp::OnRemoveT
 		return response;
 	}
 
+	const QList<QVariantMap> membershipRemovals = CollectMembershipRemovals(
+				*m_membershipManagerCompPtr,
+				tenantId,
+				removedTenantPtr.IsValid() ? removedTenantPtr->GetTenantName() : QString());
+
 	bool success = m_tenantManagerCompPtr->RemoveTenant(tenantId);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove tenant");
+	}
+	else{
+		PublishMembershipRemovals(*m_membershipManagerCompPtr, membershipRemovals);
 	}
 
 	return response;
@@ -441,26 +492,61 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
+	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
+	QSet<QByteArray> newUserIds;
+	if (syncsMembers){
+		for (const auto& member : *arguments.input->members){
+			if (member->id){
+				newUserIds << *member->id;
+			}
+		}
+	}
+
+	// Who may change any field gets in, and a member who leaves; each changed field is checked by its own right below
 	QString accessError;
-	if (!HasTenantManageAccess(
+	if (!(syncsMembers && IsLeavingTenant(*m_membershipManagerCompPtr, gqlRequest, tenantId, newUserIds)) && !HasTenantManageAccess(
 				*m_tenantManagerCompPtr.GetPtr(),
 				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
 				gqlRequest,
 				tenantId,
-				GetEditOrganizationPermissions(),
+				GetEditOrganizationPermissions() + QByteArrayList{s_inviteOrganizationMemberPermission, s_excludeOrganizationMemberPermission},
 				accessError)){
 		response.errorMessage = accessError;
 		response.success = false;
 		return response;
 	}
 
+	QString permissionError;
+	auto checkPermission = [this, &gqlRequest, &tenantId, &permissionError](const QByteArray& permission){
+		QString leafError;
+		if (HasTenantManageAccess(
+					*m_tenantManagerCompPtr.GetPtr(),
+					m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+					gqlRequest,
+					tenantId,
+					{permission},
+					leafError)){
+			return true;
+		}
+
+		permissionError = QStringLiteral("Permission denied: %1").arg(QString::fromUtf8(permission));
+
+		return false;
+	};
+
+	// The stored name sent back is no change, even if it was stored before the names were trimmed
 	QString name = currentTenantPtr->GetTenantName();
-	if (arguments.input->name){
-		name = *arguments.input->name;
+	if (arguments.input->name && *arguments.input->name != name){
+		name = NormalizeTenantName(*arguments.input->name);
 	}
-	name = NormalizeTenantName(name);
-	if (name.isEmpty()){
+	if (NormalizeTenantName(name).isEmpty()){
 		response.errorMessage = QStringLiteral("Organization name is required");
+		response.success = false;
+		return response;
+	}
+
+	if (name != currentTenantPtr->GetTenantName() && !checkPermission(s_changeOrganizationNamePermission)){
+		response.errorMessage = permissionError;
 		response.success = false;
 		return response;
 	}
@@ -471,18 +557,35 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
-
 	QString description = currentTenantPtr->GetTenantDescription();
 	if (arguments.input->description){
 		description = *arguments.input->description;
 	}
 
-	QByteArray ownerId = currentTenantPtr->GetOwnerId();
-	bool updateOwner = false;
+	if (description != currentTenantPtr->GetTenantDescription() && !checkPermission(s_changeOrganizationDescriptionPermission)){
+		response.errorMessage = permissionError;
+		response.success = false;
+		return response;
+	}
 
-	if (arguments.input->ownerId){
+	QByteArray ownerId = currentTenantPtr->GetOwnerId();
+	const bool updateOwner = arguments.input->ownerId && *arguments.input->ownerId != ownerId;
+	if (updateOwner){
 		ownerId = *arguments.input->ownerId;
-		updateOwner = true;
+
+		const imtgql::IGqlContext* ownerContextPtr = gqlRequest.GetRequestContext();
+		QString ownerError = QStringLiteral("Membership manager is not configured");
+		if (!m_membershipManagerCompPtr.IsValid() || !CheckTenantOwnerChange(
+					*m_membershipManagerCompPtr,
+					*currentTenantPtr,
+					ownerId,
+					ownerContextPtr != nullptr ? ownerContextPtr->GetUserId() : QByteArray(),
+					IsSuperuserRequest(gqlRequest),
+					ownerError)){
+			response.errorMessage = ownerError;
+			response.success = false;
+			return response;
+		}
 
 		if (!m_userCollectionCompPtr.IsValid()){
 			response.errorMessage = QStringLiteral("User collection is not configured");
@@ -507,6 +610,7 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 					currentTenantPtr->GetCreatorId(),
 					currentTenantPtr->GetOwnerId(),
 					currentTenantPtr->GetParentTenantId(),
+					currentTenantPtr->GetCreatorTenantId(),
 					currentTenantPtr->GetTenantPermissions(),
 					newPermissions,
 					gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray(),
@@ -518,37 +622,74 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 	}
 
+	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
+
 	// The members to sync are read before anything changes
-	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
 	QSet<QByteArray> currentUserIds;
 	QMap<QByteArray, QByteArray> userIdToMembershipId; // userId -> membershipId
-	QSet<QByteArray> newUserIds;
+	QSet<QByteArray> addedUserIds;
 	QSet<QByteArray> keptUserIds;
 	if (syncsMembers){
-		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId)){
+		// A member that was not read would look like a new one, and its removal would be left out
+		bool areMembersRead = false;
+		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId, &areMembersRead)){
 			imtauth::ITenantMembershipUniquePtr msPtr = m_membershipManagerCompPtr->GetMembership(msId);
-			if (msPtr.IsValid()){
-				currentUserIds.insert(msPtr->GetUserId());
-				userIdToMembershipId[msPtr->GetUserId()] = msId;
+			if (!msPtr.IsValid()){
+				areMembersRead = false;
+				break;
 			}
+
+			currentUserIds.insert(msPtr->GetUserId());
+			userIdToMembershipId[msPtr->GetUserId()] = msId;
 		}
 
-		for (const auto& member : *arguments.input->members){
-			if (member->id){
-				newUserIds << *member->id;
-			}
+		if (!areMembersRead){
+			response.errorMessage = QStringLiteral("The members of the organization could not be read. Try again.");
+			response.success = false;
+			return response;
 		}
 
 		// The owner and the creator are never removed, as in the organization editor
 		keptUserIds = newUserIds;
 		keptUserIds << ownerId << currentTenantPtr->GetCreatorId();
 
-		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
-		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		const imtgql::IGqlContext* removalContextPtr = gqlRequest.GetRequestContext();
 		const QByteArray revokedByUserId = removalContextPtr != nullptr ? removalContextPtr->GetUserId() : QByteArray();
+
+		// As in the organization editor, a member who leaves needs no right
+		QSet<QByteArray> excludedUserIds = currentUserIds - keptUserIds;
+		excludedUserIds.remove(revokedByUserId);
+		addedUserIds = newUserIds - currentUserIds;
+		if ((!excludedUserIds.isEmpty() && !checkPermission(s_excludeOrganizationMemberPermission))
+					|| (!addedUserIds.isEmpty() && !checkPermission(s_inviteOrganizationMemberPermission))){
+			response.errorMessage = permissionError;
+			response.success = false;
+			return response;
+		}
+
+		for (const QByteArray& uid : addedUserIds){
+			if (!imtbase::isValidUuid(uid) || (m_userCollectionCompPtr.IsValid() && !UserExists(m_userCollectionCompPtr.GetPtr(), uid))){
+				response.errorMessage = QStringLiteral("User '%1' not found").arg(QString::fromUtf8(uid));
+				response.success = false;
+				return response;
+			}
+		}
+
+		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
+		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId)){
+			if (keptUserIds.contains(uid) || !m_invitationManagerCompPtr.IsValid()){
+				continue;
+			}
+
+			// The invitations revoked are written also if another one fails: they stay revoked
+			QByteArrayList revokedUserIds;
+			const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId, &revokedUserIds);
+			for (const QByteArray& revokedUserId : revokedUserIds){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+			}
+
+			if (!areInvitationsRevoked){
 				response.errorMessage = QStringLiteral("The invitations a removed member sent could not be revoked. Try again.");
 				response.success = false;
 				return response;
@@ -557,25 +698,56 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	}
 
 	// The scope goes first: a refused scope leaves the organization untouched
-	bool success = !hasPermissions || m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	const bool isScopeChanged = hasPermissions && m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	bool success = !hasPermissions || isScopeChanged;
 	if (success){
 		success = m_tenantManagerCompPtr->UpdateTenant(tenantId, name, description, ownerId, updateOwner);
+	}
+
+	// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log. Only a real
+	// change is written, as a message is never deleted: a request that only syncs the members changes no organization.
+	const QByteArrayList currentPermissions = currentTenantPtr->GetTenantPermissions();
+	const bool isScopeDifferent = hasPermissions
+				&& (QSet<QByteArray>(newPermissions.begin(), newPermissions.end()) != QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end()));
+	const bool arePropertiesDifferent = (name != currentTenantPtr->GetTenantName()) || (description != currentTenantPtr->GetTenantDescription());
+	if (success && (arePropertiesDifferent || isScopeDifferent)){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, name);
+	}
+	else if (!success && isScopeChanged && isScopeDifferent){
+		// Only the scope was changed: the name is the stored one
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, currentTenantPtr->GetTenantName());
+	}
+
+	if (success && updateOwner && ownerId != currentTenantPtr->GetOwnerId()){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_ownershipTransferred, ownerId);
 	}
 
 	// Sync members with TenantMemberships
 	if (success && syncsMembers){
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && !m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
+			if (keptUserIds.contains(uid)){
+				continue;
+			}
+
+			if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
 				response.errorMessage = QStringLiteral("A member could not be removed. Try again.");
 				response.success = false;
 				return response;
 			}
+
+			WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, uid);
 		}
 
 		// Add memberships for new users
-		for (const QByteArray& uid : newUserIds){
-			if (!currentUserIds.contains(uid)){
-				m_membershipManagerCompPtr->AddMembership(uid, tenantId);
+		for (const QByteArray& uid : addedUserIds){
+			if (!m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, uid);
+			}
+			else if (!m_membershipManagerCompPtr->IsMember(uid, tenantId)){
+				// A user another request added meanwhile is a member as wanted
+				response.errorMessage = QStringLiteral("A member could not be added. Try again.");
+				response.success = false;
+				return response;
 			}
 		}
 	}
@@ -634,11 +806,16 @@ sdl::V1_0::imtauth::CSetTenantActivePayload CTenantManagerControllerComp::OnSetT
 		return response;
 	}
 
+	const auto previousTenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	const bool changed = previousTenantPtr.IsValid() && previousTenantPtr->IsActive() != isActive;
 	bool success = m_tenantManagerCompPtr->SetTenantActive(tenantId, isActive);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to set tenant active state");
+	}
+	else if (changed){
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, isActive ? imtauth::ApplicationAuditEvents::s_organizationActivated : imtauth::ApplicationAuditEvents::s_organizationDeactivated, tenantId);
 	}
 
 	return response;
@@ -673,6 +850,357 @@ sdl::V1_0::imtauth::CEnsureSystemTenantPayload CTenantManagerControllerComp::OnE
 		response.errorMessage = QStringLiteral("Failed to ensure System-Tenant");
 	}
 	
+	return response;
+}
+
+
+// --- Organizations of partners ---
+
+sdl::V1_0::imtauth::CGetPartnerTenantPayload CTenantManagerControllerComp::OnGetPartnerTenant(
+			const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& getPartnerTenantRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetPartnerTenantPayload response;
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::GetPartnerTenantRequestArguments arguments = getPartnerTenantRequest.GetRequestedArguments();
+	const imtauth::ITenantInfoUniquePtr tenantPtr = ReadPartnerTenant(actor.tenantId, arguments.input->tenantId.value_or(QByteArray()), error);
+	if (!tenantPtr.IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(actor.tenantId, &isRead);
+	if (!isRead || !creatorTenantPtr.IsValid()){
+		response.errorMessage = isRead
+				? QStringLiteral("The organization that set this one up no longer exists")
+				: QStringLiteral("The organization that set this one up could not be read. Try again.");
+
+		return response;
+	}
+
+	sdl::V1_0::imtauth::CPartnerTenantData tenantData;
+	tenantData.id = tenantPtr->GetTenantId();
+	tenantData.name = tenantPtr->GetTenantName();
+	tenantData.description = tenantPtr->GetTenantDescription();
+	tenantData.ownerId = tenantPtr->GetOwnerId();
+	if (m_userCollectionCompPtr.IsValid()){
+		tenantData.ownerName = imtauth::GetUserName(*m_userCollectionCompPtr, tenantPtr->GetOwnerId());
+	}
+
+	tenantData.isActive = tenantPtr->IsActive();
+	tenantData.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	tenantData.availablePermissions.Emplace().FromList(creatorTenantPtr->GetTenantPermissions());
+
+	response.tenant = tenantData;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CCreatePartnerTenantPayload CTenantManagerControllerComp::OnCreatePartnerTenant(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& createPartnerTenantRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CCreatePartnerTenantPayload response;
+
+	if (!m_contractManagerCompPtr.IsValid() || !m_connectionRequestManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Contracts are not available on this server");
+
+		return response;
+	}
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	// The contract is made and signed for the organization of the session
+	const QByteArrayList contractPermissions = {s_editContractsPermission, s_signContractsPermission};
+	for (const QByteArray& permission : contractPermissions){
+		if (!HasTenantManageAccess(
+					*m_tenantManagerCompPtr,
+					m_membershipManagerCompPtr.GetPtr(),
+					gqlRequest,
+					actor.tenantId,
+					{permission},
+					error)){
+			response.errorMessage = error;
+
+			return response;
+		}
+	}
+
+	const sdl::V1_0::imtauth::CreatePartnerTenantRequestArguments arguments = createPartnerTenantRequest.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input = *arguments.input;
+
+	const QByteArray suppliedId = input.tenantId.value_or(QByteArray());
+	const QUuid parsedId(suppliedId.trimmed());
+	if (!suppliedId.isEmpty() && parsedId.isNull()){
+		response.errorMessage = QStringLiteral("Invalid tenant ID format");
+
+		return response;
+	}
+
+	const QByteArray requestedTenantId = suppliedId.isEmpty() ? QByteArray() : parsedId.toByteArray(QUuid::WithoutBraces);
+	QMutexLocker locker(&m_contractManagerCompPtr->GetPartnerSetupMutex());
+
+	if (!requestedTenantId.isEmpty()){
+		bool isRead = false;
+		const imtauth::ITenantInfoUniquePtr storedTenantPtr = m_tenantManagerCompPtr->GetTenant(requestedTenantId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+			return response;
+		}
+
+		if (storedTenantPtr.IsValid()){
+			if (storedTenantPtr->GetCreatorTenantId() != actor.tenantId){
+				response.errorMessage = QStringLiteral("An organization with this ID already exists");
+
+				return response;
+			}
+
+			QByteArray contractId;
+			const bool isFound = FindPartnerContract(
+						actor,
+						storedTenantPtr->GetTenantId(),
+						input.partnerRoleId.value_or(QByteArray()),
+						contractId,
+						error);
+			if (isFound && contractId.isEmpty()){
+				contractId = CompletePartnerTenant(
+							gqlRequest,
+							input,
+							actor,
+							*storedTenantPtr,
+							error);
+			}
+
+			if (contractId.isEmpty()){
+				response.errorMessage = error;
+
+				return response;
+			}
+
+			response.tenantId = storedTenantPtr->GetTenantId();
+			response.contractId = contractId;
+
+			return response;
+		}
+
+		// Told before the other checks: the name may belong to the organization that replaced the removed one
+		const bool isRemoved = m_tenantManagerCompPtr->IsRemovedTenantId(requestedTenantId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+			return response;
+		}
+
+		if (isRemoved){
+			response.errorMessage = QStringLiteral("The organization with this ID was removed. Use a new tenant ID.");
+
+			return response;
+		}
+	}
+
+	const QString name = NormalizeTenantName(input.name.value_or(QString()));
+	const QByteArray ownerId = input.ownerId.value_or(QByteArray());
+	if (name.isEmpty()){
+		response.errorMessage = QStringLiteral("Organization name is required");
+
+		return response;
+	}
+
+	if (!input.tenantPermissions.HasValue()){
+		response.errorMessage = QStringLiteral("The permissions of the organization are required");
+
+		return response;
+	}
+
+	if (!m_userCollectionCompPtr.IsValid() || !UserExists(m_userCollectionCompPtr.GetPtr(), ownerId)){
+		response.errorMessage = QStringLiteral("Owner user not found");
+
+		return response;
+	}
+
+	if (HasTenantNameConflict(*m_tenantManagerCompPtr, name, QByteArray())){
+		response.errorMessage = QStringLiteral("An organization with this name already exists");
+
+		return response;
+	}
+
+	const QByteArrayList permissions = input.tenantPermissions->ToList();
+	if (!CheckPartnerTenantPermissions(*m_tenantManagerCompPtr, actor.tenantId, permissions, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const QByteArray tenantId = m_tenantManagerCompPtr->CreatePartnerTenant(
+				requestedTenantId,
+				name,
+				input.description.value_or(QString()),
+				ownerId,
+				actor.tenantId,
+				permissions);
+	if (tenantId.isEmpty()){
+		response.errorMessage = QStringLiteral("Failed to create tenant");
+
+		return response;
+	}
+
+	QByteArray contractId;
+	const imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	if (tenantPtr.IsValid()){
+		contractId = CompletePartnerTenant(
+					gqlRequest,
+					input,
+					actor,
+					*tenantPtr,
+					error);
+	}
+	else{
+		error = QStringLiteral("The organization could not be read");
+	}
+
+	if (contractId.isEmpty()){
+		// A second server may have completed the setup or the reply to the insert may have been lost.
+		// Do not roll back a signed organization or one whose contracts could not be checked.
+		QString lookupError;
+		if (!FindPartnerContract(actor, tenantId, input.partnerRoleId.value_or(QByteArray()), contractId, lookupError)){
+			response.tenantId = tenantId;
+			response.errorMessage = lookupError;
+
+			return response;
+		}
+		if (!contractId.isEmpty()){
+			response.tenantId = tenantId;
+			response.contractId = contractId;
+
+			return response;
+		}
+
+		// An organization without the contract is of no use and would keep the name
+		const QList<QVariantMap> membershipRemovals = CollectMembershipRemovals(*m_membershipManagerCompPtr, tenantId, name);
+		if (m_tenantManagerCompPtr->RemoveTenant(tenantId)){
+			PublishMembershipRemovals(*m_membershipManagerCompPtr, membershipRemovals);
+			response.errorMessage = requestedTenantId.isEmpty() ? error
+						: QStringLiteral("%1. The organization was removed. Use a new tenant ID to try again.").arg(error);
+		}
+		else{
+			// The caller is neither its owner nor its creator and cannot remove it, but can complete it
+			response.tenantId = tenantId;
+			response.errorMessage = QStringLiteral(
+						"%1. The organization '%2' was left without a contract. Repeat the request with its ID %3 to complete it, "
+						"or ask the superuser to remove it.")
+						.arg(error, name, QString(tenantId));
+		}
+
+		return response;
+	}
+
+	response.tenantId = tenantId;
+	response.contractId = contractId;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CTenantManagerControllerComp::OnSetPartnerTenantPermissions(
+			const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& setPartnerTenantPermissionsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload response;
+	response.success = false;
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::SetPartnerTenantPermissionsRequestArguments arguments = setPartnerTenantPermissionsRequest.GetRequestedArguments();
+	const imtauth::ITenantInfoUniquePtr tenantPtr = ReadPartnerTenant(actor.tenantId, arguments.input->tenantId.value_or(QByteArray()), error);
+	if (!tenantPtr.IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	// A request without the list must not empty the scope
+	if (!arguments.input->tenantPermissions.HasValue()){
+		response.errorMessage = QStringLiteral("The permissions of the organization are required");
+
+		return response;
+	}
+
+	const QByteArrayList permissions = arguments.input->tenantPermissions->ToList();
+	if (!CheckPartnerTenantPermissions(*m_tenantManagerCompPtr, actor.tenantId, permissions, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const QByteArray tenantId = tenantPtr->GetTenantId();
+	bool rootStored = false;
+	const bool completed = m_tenantManagerCompPtr->SetTenantPermissionsWithStatus(tenantId, permissions, rootStored);
+	if (!rootStored){
+		response.errorMessage = QStringLiteral("The permissions of the organization could not be changed. Try again.");
+
+		return response;
+	}
+
+	// Record the committed scope even if a descendant failed. On retry the root already has these permissions.
+	const QByteArrayList previousPermissions = tenantPtr->GetTenantPermissions();
+	if (QSet<QByteArray>(permissions.begin(), permissions.end()) != QSet<QByteArray>(previousPermissions.begin(), previousPermissions.end())){
+		// Both organizations read about it in their own log
+		const QByteArrayList logTenantIds = {actor.tenantId, tenantId};
+		for (const QByteArray& logTenantId : logTenantIds){
+			WriteApplicationAuditMessage(
+						m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr,
+						gqlRequest,
+						logTenantId,
+						imtauth::ApplicationAuditEvents::s_partnerPermissionsChanged,
+						tenantId,
+						tenantPtr->GetTenantName());
+		}
+	}
+
+	response.success = completed;
+	if (!completed){
+		response.errorMessage = QStringLiteral("The organization was saved, but the permissions of its sub-organizations could not be narrowed. Save the organization again to retry.");
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload CTenantManagerControllerComp::OnGetConnectionCodeSettings(
+			const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload response;
+	response.enabled = m_connectionRequestManagerCompPtr.IsValid() && m_connectionRequestManagerCompPtr->AreConnectionCodesEnabled();
+
 	return response;
 }
 
@@ -713,6 +1241,12 @@ sdl::V1_0::imtauth::CGetConnectionCodePayload CTenantManagerControllerComp::OnGe
 				{s_viewOrganizationConnectionCodePermission},
 				accessError)){
 		response.errorMessage = accessError;
+		return response;
+	}
+
+	if (!m_connectionRequestManagerCompPtr->AreConnectionCodesEnabled()){
+		response.errorMessage = QStringLiteral("Connection codes are switched off");
+
 		return response;
 	}
 	
@@ -771,6 +1305,7 @@ sdl::V1_0::imtauth::CRegenerateConnectionCodePayload CTenantManagerControllerCom
 		response.errorMessage = QStringLiteral("Failed to regenerate connection code");
 	} else {
 		response.connectionCode = newCode;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionCodeRenewed, tenantId);
 	}
 	
 	return response;
@@ -825,86 +1360,9 @@ sdl::V1_0::imtauth::CSetAllowConnectionsByCodePayload CTenantManagerControllerCo
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to update allow connections setting");
 	}
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CGetConnectionRequestsPayload CTenantManagerControllerComp::OnGetConnectionRequests(
-		const sdl::V1_0::imtauth::CGetConnectionRequestsGqlRequest& request,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetConnectionRequestsPayload response;
-	
-	if (!m_connectionRequestManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Connection manager is not configured");
-		return response;
-	}
-	
-	sdl::V1_0::imtauth::GetConnectionRequestsRequestArguments arguments = request.GetRequestedArguments();
-	QByteArray tenantId;
-	if (arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	if (tenantId.isEmpty()){
-		response.errorMessage = QStringLiteral("Tenant ID is required");
-		return response;
-	}
-
-	if (!m_tenantManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Tenant manager is not configured");
-		return response;
-	}
-
-	QString accessError;
-	if (!HasTenantManageAccess(
-				*m_tenantManagerCompPtr.GetPtr(),
-				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
-				gqlRequest,
-				tenantId,
-				{s_viewOrganizationConnectionsPermission},
-				accessError)){
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	QByteArrayList requestIds = m_connectionRequestManagerCompPtr->GetConnectionRequestIds(tenantId);
-	response.requests.Emplace();
-
-	for (const QByteArray& requestId : requestIds){
-		imtauth::ITenantConnectionRequestInfoUniquePtr reqPtr = m_connectionRequestManagerCompPtr->GetConnectionRequest(requestId);
-		if (reqPtr.IsValid()){
-			sdl::V1_0::imtauth::CConnectionRequest data;
-			data.id = reqPtr->GetRequestId();
-			data.sourceTenantId = reqPtr->GetSourceTenantId();
-			data.targetTenantId = reqPtr->GetTargetTenantId();
-			data.connectionCode = reqPtr->GetConnectionCode();
-			data.message = reqPtr->GetMessage();
-			data.status = ToSdlConnectionRequestStatus(reqPtr->GetStatus());
-			data.createdAt = reqPtr->GetCreatedAt();
-			data.respondedAt = reqPtr->GetRespondedAt();
-			data.sourceTenantName = reqPtr->GetSourceTenantName();
-			data.targetTenantName = reqPtr->GetTargetTenantName();
-
-			// Resolve tenant names from tenant manager (handles legacy data where names were not stored)
-			if (m_tenantManagerCompPtr.IsValid()){
-				if (reqPtr->GetSourceTenantName().isEmpty()){
-					imtauth::ITenantInfoUniquePtr srcTenantPtr = m_tenantManagerCompPtr->GetTenant(reqPtr->GetSourceTenantId());
-					if (srcTenantPtr.IsValid()){
-						data.sourceTenantName = srcTenantPtr->GetTenantName();
-					}
-				}
-				if (reqPtr->GetTargetTenantName().isEmpty()){
-					imtauth::ITenantInfoUniquePtr tgtTenantPtr = m_tenantManagerCompPtr->GetTenant(reqPtr->GetTargetTenantId());
-					if (tgtTenantPtr.IsValid()){
-						data.targetTenantName = tgtTenantPtr->GetTenantName();
-					}
-				}
-			}
-
-			response.requests->push_back(data);
-		}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionsByCodeChanged, tenantId,
+					allow ? QStringLiteral("Connections by the code allowed") : QStringLiteral("Connections by the code forbidden"));
 	}
 	
 	return response;
@@ -983,6 +1441,7 @@ sdl::V1_0::imtauth::CCreateConnectionRequestPayload CTenantManagerControllerComp
 		response.errorMessage = refusalReason.isEmpty() ? QStringLiteral("Failed to create connection request") : refusalReason;
 	} else {
 		response.requestId = requestId;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, sourceTenantId, imtauth::ApplicationAuditEvents::s_connectionRequested, targetTenantId.isEmpty() ? requestId : targetTenantId);
 	}
 	
 	return response;
@@ -1037,6 +1496,7 @@ sdl::V1_0::imtauth::CApproveConnectionRequestPayload CTenantManagerControllerCom
 		response.errorMessage = QStringLiteral("Failed to approve connection request");
 	} else {
 		response.connectionId = connectionId;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionApproved, connectionId);
 	}
 	
 	return response;
@@ -1091,6 +1551,9 @@ sdl::V1_0::imtauth::CRejectConnectionRequestPayload CTenantManagerControllerComp
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to reject connection request");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRejected, requestId);
+	}
 	
 	return response;
 }
@@ -1144,40 +1607,52 @@ sdl::V1_0::imtauth::CCancelConnectionRequestPayload CTenantManagerControllerComp
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to cancel connection request");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRequestCancelled, requestId);
+	}
 	
 	return response;
 }
 
 
-sdl::V1_0::imtauth::CGetConnectionsPayload CTenantManagerControllerComp::OnGetConnections(
-			const sdl::V1_0::imtauth::CGetConnectionsGqlRequest& request,
+sdl::V1_0::imtauth::CGetAddressBookPayload CTenantManagerControllerComp::OnGetAddressBook(
+			const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& request,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& /*errorMessage*/) const
 {
-	sdl::V1_0::imtauth::CGetConnectionsPayload response;
+	sdl::V1_0::imtauth::CGetAddressBookPayload response;
 
-	if (!m_connectionRequestManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Connection manager is not configured");
-		return response;
-	}
+	const sdl::V1_0::imtauth::GetAddressBookRequestArguments arguments = request.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CGetAddressBookInput input = arguments.input ? *arguments.input : sdl::V1_0::imtauth::CGetAddressBookInput();
 
-	sdl::V1_0::imtauth::GetConnectionsRequestArguments arguments = request.GetRequestedArguments();
-	QByteArray tenantId;
-	if (arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
+	imtauth::AddressBookListRequest listRequest;
+	listRequest.tenantId = input.tenantId.value_or(QByteArray());
+	listRequest.text = input.text.value_or(QString());
+	listRequest.partnerIds = imtsdl::FromElementList(input.partnerIds);
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.has_value() ? qBound(0, *input.count, s_maxAddressBookPageSize) : s_maxAddressBookPageSize;
 
-	if (tenantId.isEmpty()){
+	if (listRequest.tenantId.isEmpty()){
 		response.errorMessage = QStringLiteral("Tenant ID is required");
+
 		return response;
 	}
-	if (!imtbase::isValidUuid(tenantId)){
+
+	if (!imtbase::isValidUuid(listRequest.tenantId)){
 		response.errorMessage = QStringLiteral("Invalid tenant ID format");
+
+		return response;
+	}
+
+	if (listRequest.partnerIds.size() > s_maxAddressBookPageSize){
+		response.errorMessage = QStringLiteral("Too many organizations");
+
 		return response;
 	}
 
 	if (!m_tenantManagerCompPtr.IsValid()){
 		response.errorMessage = QStringLiteral("Tenant manager is not configured");
+
 		return response;
 	}
 
@@ -1186,54 +1661,53 @@ sdl::V1_0::imtauth::CGetConnectionsPayload CTenantManagerControllerComp::OnGetCo
 				*m_tenantManagerCompPtr.GetPtr(),
 				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
 				gqlRequest,
-				tenantId,
+				listRequest.tenantId,
 				{s_viewOrganizationConnectionsPermission},
 				accessError)){
 		response.errorMessage = accessError;
+
 		return response;
 	}
 
-	response.connections.Emplace();
-	QByteArrayList connectionIds = m_connectionRequestManagerCompPtr->GetConnectionIds(tenantId);
+	imtauth::AddressBookPage page;
+	if (!m_addressBookProviderCompPtr.IsValid() || !m_addressBookProviderCompPtr->ListAddressBook(listRequest, page)){
+		response.errorMessage = QStringLiteral("The address book could not be read");
 
-	for (const QByteArray& connectionId : connectionIds){
-		imtauth::ITenantConnectionInfoUniquePtr connPtr = m_connectionRequestManagerCompPtr->GetConnection(connectionId);
-		if (connPtr.IsValid()){
-			sdl::V1_0::imtauth::CTenantConnection data;
+		return response;
+	}
 
-			data.id = connPtr->GetConnectionId();
-			data.tenantAId = connPtr->GetTenantAId();
-			data.tenantBId = connPtr->GetTenantBId();
-			data.status = ToSdlConnectionStatus(connPtr->GetStatus());
-			data.createdAt = connPtr->GetCreatedAt();
-			data.updatedAt = connPtr->GetUpdatedAt();
-
-			if (m_tenantManagerCompPtr.IsValid()){
-				imtauth::ITenantInfoUniquePtr tenant1Ptr = m_tenantManagerCompPtr->GetTenant(connPtr->GetTenantAId());
-				if (tenant1Ptr.IsValid()){
-					data.tenantAName = tenant1Ptr->GetTenantName();
-					if (m_userCollectionCompPtr.IsValid()){
-						QByteArray ownerId = tenant1Ptr->GetOwnerId();
-						if (!ownerId.isEmpty()){
-							data.tenantAOwnerName = imtauth::GetUserName(*m_userCollectionCompPtr, ownerId);
-						}
-					}
-				}
-
-				imtauth::ITenantInfoUniquePtr tenant2Ptr = m_tenantManagerCompPtr->GetTenant(connPtr->GetTenantBId());
-				if (tenant2Ptr.IsValid()){
-					data.tenantBName = tenant2Ptr->GetTenantName();
-					if (m_userCollectionCompPtr.IsValid()){
-						QByteArray ownerId = tenant2Ptr->GetOwnerId();
-						if (!ownerId.isEmpty()){
-							data.tenantBOwnerName = imtauth::GetUserName(*m_userCollectionCompPtr, ownerId);
-						}
-					}
-				}
-			}
-
-			response.connections->push_back(data);
+	response.totalCount = page.totalCount;
+	response.incomingRequestCount = page.incomingRequestCount;
+	response.entries.Emplace();
+	for (const imtauth::AddressBookEntry& entry : std::as_const(page.entries)){
+		sdl::V1_0::imtauth::CAddressBookEntry entryData;
+		switch (entry.kind){
+		case imtauth::AddressBookEntry::K_INCOMING_REQUEST:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::IncomingRequest;
+			break;
+		case imtauth::AddressBookEntry::K_OUTGOING_REQUEST:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::OutgoingRequest;
+			break;
+		default:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::Partner;
+			break;
 		}
+
+		const bool isPartner = entry.kind == imtauth::AddressBookEntry::K_PARTNER;
+		entryData.id = isPartner ? QByteArrayLiteral("connection:") + entry.connectionId : QByteArrayLiteral("request:") + entry.requestId;
+		if (isPartner){
+			entryData.connectionId = entry.connectionId;
+		}
+		else{
+			entryData.requestId = entry.requestId;
+		}
+		entryData.partnerId = entry.partnerId;
+		entryData.partnerName = entry.partnerName;
+		entryData.isSetUpByOrganization = entry.isSetUpByOrganization;
+		entryData.message = entry.message;
+		entryData.since = entry.since;
+
+		response.entries->push_back(entryData);
 	}
 
 	return response;
@@ -1284,10 +1758,10 @@ sdl::V1_0::imtauth::CRemoveConnectionPayload CTenantManagerControllerComp::OnRem
 	}
 	
 	// The access check above is for the given organization: the connection must be its own and active before anything ends
-	imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionRequestManagerCompPtr->GetConnection(connectionId);
-	if (!connectionPtr.IsValid()
-				|| (connectionPtr->GetTenantAId() != tenantId && connectionPtr->GetTenantBId() != tenantId)
-				|| connectionPtr->GetStatus() != imtauth::ITenantConnectionInfo::CS_ACTIVE){
+	imtauth::TenantConnection connection;
+	if (!m_connectionRequestManagerCompPtr->GetConnection(connectionId, connection)
+				|| (connection.tenantAId != tenantId && connection.tenantBId != tenantId)
+				|| connection.status != imtauth::TenantConnection::S_ACTIVE){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Failed to remove connection");
 		return response;
@@ -1299,545 +1773,351 @@ sdl::V1_0::imtauth::CRemoveConnectionPayload CTenantManagerControllerComp::OnRem
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove connection");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRemoved, connectionId);
+	}
 	
 	return response;
 }
 
 
-} // namespace imtauthgql
-
-
-namespace
+sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGetAuditMessages(
+			const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
 {
+	sdl::V1_0::imtauth::CGetAuditMessagesPayload response;
 
-
-sdl::V1_0::imtauth::CCrossTenantMessage MessageInfoToData(const imtauth::CrossTenantMessageInfo& info)
-{
-	sdl::V1_0::imtauth::CCrossTenantMessage data;
-	data.id = info.messageId;
-	data.sourceTenantId = info.sourceTenantId;
-	data.targetTenantId = info.targetTenantId;
-	data.contractId = info.contractId;
-	data.linkId = info.linkId;
-	data.sourceObjectId = info.sourceObjectId;
-	data.targetObjectId = info.targetObjectId;
-	data.messageType = imtauthgql::ToSdlMessageType(info.messageType);
-	data.customType = info.customType;
-	data.payload = QString::fromUtf8(info.payload);
-	data.status = imtauthgql::ToSdlMessageStatus(info.status);
-	data.errorMessage = info.errorMessage;
-	data.createdAt = info.createdAt;
-	data.updatedAt = info.updatedAt;
-	data.expiresAt = info.expiresAt;
-	return data;
-}
-
-
-sdl::V1_0::imtauth::COrderRequest OrderRequestToData(const imtauth::OrderRequestInfo& info)
-{
-	sdl::V1_0::imtauth::COrderRequest data;
-	data.id = info.orderRequestId;
-	data.messageId = info.messageId;
-	data.sourceTenantId = info.sourceTenantId;
-	data.targetTenantId = info.targetTenantId;
-	data.contractId = info.contractId;
-	data.linkId = info.linkId;
-	data.sourceOrderId = info.sourceOrderId;
-	data.articleNumber = info.articleNumber;
-	data.quantity = info.quantity;
-	data.note = info.note;
-	data.status = imtauthgql::ToSdlOrderStatus(info.status);
-	data.statusNote = info.statusNote;
-	data.createdAt = info.createdAt;
-	data.updatedAt = info.updatedAt;
-	return data;
-}
-
-
-} // anonymous namespace
-
-
-namespace imtauthgql
-{
-
-
-sdl::V1_0::imtauth::CGetCrossTenantMessagePayload CTenantManagerControllerComp::OnGetCrossTenantMessage(
-		const sdl::V1_0::imtauth::CGetCrossTenantMessageGqlRequest& getCrossTenantMessageRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetCrossTenantMessagePayload response;
-	
-	
-	if (!m_messageBrokerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Cross-tenant message broker is not configured");
-		return response;
-	}
-	
-	QByteArray messageId;
-	sdl::V1_0::imtauth::GetCrossTenantMessageRequestArguments arguments = getCrossTenantMessageRequest.GetRequestedArguments();
-	if (arguments.input->messageId){
-		messageId = *arguments.input->messageId;
-	}
-	
-	if (messageId.isEmpty()){
-		response.errorMessage = QStringLiteral("Message ID is required");
-		return response;
-	}
-	
-	imtauth::CrossTenantMessageInfo info = m_messageBrokerCompPtr->GetMessage(messageId);
-	if (info.messageId.isEmpty()){
-		response.errorMessage = QStringLiteral("Message not found");
+	if (!m_auditLogCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Audit log is not configured");
 		return response;
 	}
 
+	if (!m_tenantManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Tenant manager is not configured");
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::GetAuditMessagesRequestArguments arguments = getAuditMessagesRequest.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CGetAuditMessagesInput input = arguments.input ? *arguments.input : sdl::V1_0::imtauth::CGetAuditMessagesInput();
+
+	imtauth::IAuditLog::Query query;
+	query.tenantId = input.tenantId.value_or(QByteArray());
+	query.logTypeId = input.logType.value_or(QString()).toUtf8();
+	if (query.tenantId.isEmpty() || !imtbase::isValidUuid(query.tenantId)){
+		response.errorMessage = QStringLiteral("Invalid tenant ID format");
+		return response;
+	}
+
+	if (query.logTypeId.isEmpty()){
+		response.errorMessage = QStringLiteral("The type of the log is required");
+		return response;
+	}
+
+	// The security events need their own permission, every other log type the one of the application log
+	const QByteArray requiredPermission = (query.logTypeId == imtauth::AuditLogTypes::s_security)
+				? s_viewOrganizationSecurityAuditPermission
+				: s_viewOrganizationAuditPermission;
 	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {info.sourceTenantId, info.targetTenantId}, {s_viewOrganizationConnectionsPermission}, accessError)){
+	if (!HasTenantManageAccess(
+				*m_tenantManagerCompPtr.GetPtr(),
+				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+				gqlRequest,
+				query.tenantId,
+				{requiredPermission},
+				accessError)){
 		response.errorMessage = accessError;
 		return response;
 	}
-	
-	response.message = MessageInfoToData(info);
-	
-	return response;
-}
 
+	const int minCategory = qBound(int(istd::IInformationProvider::IC_NONE), input.minCategory.value_or(0), int(istd::IInformationProvider::IC_CRITICAL));
+	query.minCategory = istd::IInformationProvider::InformationCategory(minCategory);
+	query.text = input.text.value_or(QString());
 
-sdl::V1_0::imtauth::CGetCrossTenantMessagesPayload CTenantManagerControllerComp::OnGetCrossTenantMessages(
-		const sdl::V1_0::imtauth::CGetCrossTenantMessagesGqlRequest& getCrossTenantMessagesRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetCrossTenantMessagesPayload response;
-	
-	if (!m_messageBrokerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Cross-tenant message broker is not configured");
-		return response;
-	}
-	
-	QByteArray tenantId;
-	bool incomingOnly = false;
-	bool outgoingOnly = false;
-	sdl::V1_0::imtauth::GetCrossTenantMessagesRequestArguments arguments = getCrossTenantMessagesRequest.GetRequestedArguments();
-	if (arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	if (arguments.input->direction){
-		if (*arguments.input->direction == sdl::V1_0::imtauth::CrossTenantMessageDirection::Incoming){
-			incomingOnly = true;
-		}
-		else if (*arguments.input->direction == sdl::V1_0::imtauth::CrossTenantMessageDirection::Outgoing){
-			outgoingOnly = true;
-		}
-	}
-	
-	if (tenantId.isEmpty()){
-		response.errorMessage = QStringLiteral("Tenant ID is required");
+	static const QMap<QString, imtauth::IAuditLog::Period> s_periods = {
+		{QStringLiteral("Hour"), imtauth::IAuditLog::P_HOUR},
+		{QStringLiteral("Day"), imtauth::IAuditLog::P_DAY},
+		{QStringLiteral("Week"), imtauth::IAuditLog::P_WEEK},
+		{QStringLiteral("Month"), imtauth::IAuditLog::P_MONTH},
+		{QStringLiteral("Year"), imtauth::IAuditLog::P_YEAR}
+	};
+	const QString period = input.period.value_or(QString());
+	if (!period.isEmpty() && !s_periods.contains(period)){
+		response.errorMessage = QStringLiteral("Unknown period '%1'").arg(period);
 		return response;
 	}
 
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {tenantId}, {s_viewOrganizationConnectionsPermission}, accessError)){
-		response.errorMessage = accessError;
+	query.period = s_periods.value(period, imtauth::IAuditLog::P_ALL);
+
+	// A page is limited, so a request cannot read the whole log at once
+	const int maxCount = 500;
+	const int offset = qMax(0, input.offset.value_or(0));
+	const int count = (input.count.value_or(0) > 0) ? qMin(*input.count, maxCount) : maxCount;
+
+	imtauth::IAuditLog::AuditMessages messages;
+	int totalCount = 0;
+	if (!m_auditLogCompPtr->GetAuditMessages(query, offset, count, messages, &totalCount)){
+		response.errorMessage = QStringLiteral("The audit log could not be read");
 		return response;
 	}
-	
+
+	response.totalCount = totalCount;
 	response.messages.Emplace();
-	
-	QSet<QByteArray> seenIds;
-	if (!outgoingOnly){
-		const imtauth::CrossTenantMessages incoming = m_messageBrokerCompPtr->GetIncomingMessages(tenantId);
-		for (const imtauth::CrossTenantMessageInfo& info : incoming){
-			if (!seenIds.contains(info.messageId)){
-				seenIds.insert(info.messageId);
-				response.messages->push_back(MessageInfoToData(info));
+
+	// The actors and the subjects given by the object ID of a user are shown by the name; a login is readable as it is
+	QMap<QByteArray, QString> userNames;
+	if (m_userCollectionCompPtr.IsValid()){
+		QSet<QByteArray> ids;
+		for (const auto& messagePtr : std::as_const(messages)){
+			if (messagePtr.IsValid()){
+				for (const QByteArray& id : {messagePtr->GetActorId(), messagePtr->GetSubjectId()}){
+					if (imtbase::isValidUuid(id)){
+						ids.insert(id);
+					}
+				}
+			}
+		}
+
+		const auto users = ReadObjectsById(*m_userCollectionCompPtr, ids.values());
+		for (auto it = users.cbegin(); it != users.cend(); ++it){
+			const auto* userPtr = dynamic_cast<const imtauth::IUserInfo*>(it.value().GetPtr());
+			if (userPtr != nullptr){
+				userNames.insert(it.key(), userPtr->GetName());
 			}
 		}
 	}
-	if (!incomingOnly){
-		const imtauth::CrossTenantMessages outgoing = m_messageBrokerCompPtr->GetOutgoingMessages(tenantId);
-		for (const imtauth::CrossTenantMessageInfo& info : outgoing){
-			if (!seenIds.contains(info.messageId)){
-				seenIds.insert(info.messageId);
-				response.messages->push_back(MessageInfoToData(info));
-			}
+
+	for (const imtauth::IAuditLog::AuditMessagePtr& messagePtr : std::as_const(messages)){
+		if (!messagePtr.IsValid()){
+			continue;
 		}
-	}
-	
-	return response;
-}
 
+		sdl::V1_0::imtauth::CAuditMessage data;
+		data.id = QByteArray::number(offset + int(response.messages->size()));
+		data.logType = QString::fromUtf8(messagePtr->GetLogTypeId());
+		data.category = int(messagePtr->GetInformationCategory());
+		data.eventId = QString::fromUtf8(messagePtr->GetEventId());
+		data.text = messagePtr->GetInformationDescription();
+		data.source = messagePtr->GetInformationSource();
+		data.actorId = QString::fromUtf8(messagePtr->GetActorId());
+		data.subjectId = QString::fromUtf8(messagePtr->GetSubjectId());
+		data.productId = QString::fromUtf8(messagePtr->GetProductId());
+		data.isFailure = messagePtr->IsFailure();
+		data.time = messagePtr->GetInformationTimeStamp().toUTC().toString(Qt::ISODateWithMs);
 
-sdl::V1_0::imtauth::CSendCrossTenantMessagePayload CTenantManagerControllerComp::OnSendCrossTenantMessage(
-		const sdl::V1_0::imtauth::CSendCrossTenantMessageGqlRequest& sendCrossTenantMessageRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CSendCrossTenantMessagePayload response;
-	
-	
-	if (!m_messageBrokerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Cross-tenant message broker is not configured");
-		return response;
-	}
-	
-	QByteArray sourceTenantId;
-	QByteArray targetTenantId;
-	QByteArray contractId;
-	QByteArray linkId;
-	imtauth::CrossTenantMessageType messageType = imtauth::CTMT_CUSTOM;
-	QByteArray payload;
-	QByteArray sourceObjectId;
-	QString customType;
-	QString expiresAt;
-	
-	sdl::V1_0::imtauth::SendCrossTenantMessageRequestArguments arguments = sendCrossTenantMessageRequest.GetRequestedArguments();
-	if (arguments.input->sourceTenantId){
-		sourceTenantId = *arguments.input->sourceTenantId;
-	}
-	if (arguments.input->targetTenantId){
-		targetTenantId = *arguments.input->targetTenantId;
-	}
-	if (arguments.input->contractId){
-		contractId = *arguments.input->contractId;
-	}
-	if (arguments.input->linkId){
-		linkId = *arguments.input->linkId;
-	}
-	if (arguments.input->messageType){
-		messageType = FromSdlMessageType(*arguments.input->messageType);
-	}
-	if (arguments.input->payload){
-		payload = (*arguments.input->payload).toUtf8();
-	}
-	if (arguments.input->sourceObjectId){
-		sourceObjectId = *arguments.input->sourceObjectId;
-	}
-	if (arguments.input->customType){
-		customType = *arguments.input->customType;
-	}
-	if (arguments.input->expiresAt){
-		expiresAt = *arguments.input->expiresAt;
+		data.actorName = userNames.value(messagePtr->GetActorId());
+		data.subjectName = userNames.value(messagePtr->GetSubjectId());
+
+		response.messages->push_back(data);
 	}
 
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {sourceTenantId}, {s_connectOrganizationPermission}, accessError)){
-		response.errorMessage = accessError;
-		return response;
-	}
-
-	QString refusalReason;
-	QByteArray messageId = m_messageBrokerCompPtr->SendMessage(
-				sourceTenantId,
-				targetTenantId,
-				contractId,
-				linkId,
-				messageType,
-				payload,
-				sourceObjectId,
-				customType,
-				expiresAt,
-				&refusalReason);
-	if (messageId.isEmpty()){
-		response.errorMessage = refusalReason.isEmpty() ? QStringLiteral("Failed to send cross-tenant message") : refusalReason;
-		return response;
-	}
-
-	response.messageId = messageId;
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusPayload CTenantManagerControllerComp::OnUpdateCrossTenantMessageStatus(
-		const sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusGqlRequest& updateCrossTenantMessageStatusRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusPayload response;
-	
-	
-	if (!m_messageBrokerCompPtr.IsValid()){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Cross-tenant message broker is not configured");
-		return response;
-	}
-	
-	QByteArray messageId;
-	imtauth::CrossTenantMessageStatus status = imtauth::CTMS_CREATED;
-	QString statusErrorMessage;
-	
-	sdl::V1_0::imtauth::UpdateCrossTenantMessageStatusRequestArguments arguments = updateCrossTenantMessageStatusRequest.GetRequestedArguments();
-	if (arguments.input->messageId){
-		messageId = *arguments.input->messageId;
-	}
-	if (arguments.input->status){
-		status = FromSdlMessageStatus(*arguments.input->status);
-	}
-	if (arguments.input->errorMessage){
-		statusErrorMessage = *arguments.input->errorMessage;
-	}
-
-	const imtauth::CrossTenantMessageInfo message = m_messageBrokerCompPtr->GetMessage(messageId);
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {message.sourceTenantId, message.targetTenantId}, {s_connectOrganizationPermission}, accessError)){
-		response.success = false;
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	bool success = m_messageBrokerCompPtr->UpdateMessageStatus(messageId, status, statusErrorMessage);
-	response.success = success;
-	if (!success){
-		response.errorMessage = QStringLiteral("Failed to update cross-tenant message status");
-	}
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CGetOrderRequestPayload CTenantManagerControllerComp::OnGetOrderRequest(
-		const sdl::V1_0::imtauth::CGetOrderRequestGqlRequest& getOrderRequestRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetOrderRequestPayload response;
-	
-	
-	if (!m_orderRequestManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Order request manager is not configured");
-		return response;
-	}
-	
-	QByteArray orderRequestId;
-	sdl::V1_0::imtauth::GetOrderRequestRequestArguments arguments = getOrderRequestRequest.GetRequestedArguments();
-	if (arguments.input->orderRequestId){
-		orderRequestId = *arguments.input->orderRequestId;
-	}
-	
-	if (orderRequestId.isEmpty()){
-		response.errorMessage = QStringLiteral("Order request ID is required");
-		return response;
-	}
-	
-	imtauth::OrderRequestInfo info = m_orderRequestManagerCompPtr->GetOrderRequest(orderRequestId);
-	if (info.orderRequestId.isEmpty()){
-		response.errorMessage = QStringLiteral("Order request not found");
-		return response;
-	}
-
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {info.sourceTenantId, info.targetTenantId}, {s_viewOrganizationConnectionsPermission}, accessError)){
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	response.orderRequest = OrderRequestToData(info);
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CGetOrderRequestsPayload CTenantManagerControllerComp::OnGetOrderRequests(
-		const sdl::V1_0::imtauth::CGetOrderRequestsGqlRequest& getOrderRequestsRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetOrderRequestsPayload response;
-	
-	
-	if (!m_orderRequestManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Order request manager is not configured");
-		return response;
-	}
-	
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::GetOrderRequestsRequestArguments arguments = getOrderRequestsRequest.GetRequestedArguments();
-	if (arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	
-	if (tenantId.isEmpty()){
-		response.errorMessage = QStringLiteral("Tenant ID is required");
-		return response;
-	}
-
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {tenantId}, {s_viewOrganizationConnectionsPermission}, accessError)){
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	response.orderRequests.Emplace();
-	
-	const imtauth::OrderRequests orderRequests = m_orderRequestManagerCompPtr->GetOrderRequests(tenantId);
-	for (const imtauth::OrderRequestInfo& info : orderRequests){
-		response.orderRequests->push_back(OrderRequestToData(info));
-	}
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CConfirmOrderRequestPayload CTenantManagerControllerComp::OnConfirmOrderRequest(
-		const sdl::V1_0::imtauth::CConfirmOrderRequestGqlRequest& confirmOrderRequestRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CConfirmOrderRequestPayload response;
-	
-	
-	if (!m_orderRequestManagerCompPtr.IsValid()){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Order request manager is not configured");
-		return response;
-	}
-	
-	QByteArray orderRequestId;
-	QString note;
-	sdl::V1_0::imtauth::ConfirmOrderRequestRequestArguments arguments = confirmOrderRequestRequest.GetRequestedArguments();
-	if (arguments.input->orderRequestId){
-		orderRequestId = *arguments.input->orderRequestId;
-	}
-	if (arguments.input->note){
-		note = *arguments.input->note;
-	}
-
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {m_orderRequestManagerCompPtr->GetOrderRequest(orderRequestId).targetTenantId}, {s_connectOrganizationPermission}, accessError)){
-		response.success = false;
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	bool success = m_orderRequestManagerCompPtr->ConfirmOrderRequest(orderRequestId, note);
-	response.success = success;
-	if (!success){
-		response.errorMessage = QStringLiteral("Failed to confirm order request");
-	}
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CRejectOrderRequestPayload CTenantManagerControllerComp::OnRejectOrderRequest(
-		const sdl::V1_0::imtauth::CRejectOrderRequestGqlRequest& rejectOrderRequestRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CRejectOrderRequestPayload response;
-	
-	
-	if (!m_orderRequestManagerCompPtr.IsValid()){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Order request manager is not configured");
-		return response;
-	}
-	
-	QByteArray orderRequestId;
-	QString reason;
-	sdl::V1_0::imtauth::RejectOrderRequestRequestArguments arguments = rejectOrderRequestRequest.GetRequestedArguments();
-	if (arguments.input->orderRequestId){
-		orderRequestId = *arguments.input->orderRequestId;
-	}
-	if (arguments.input->reason){
-		reason = *arguments.input->reason;
-	}
-
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {m_orderRequestManagerCompPtr->GetOrderRequest(orderRequestId).targetTenantId}, {s_connectOrganizationPermission}, accessError)){
-		response.success = false;
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	bool success = m_orderRequestManagerCompPtr->RejectOrderRequest(orderRequestId, reason);
-	response.success = success;
-	if (!success){
-		response.errorMessage = QStringLiteral("Failed to reject order request");
-	}
-	
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload CTenantManagerControllerComp::OnUpdateOrderRequestStatus(
-		const sdl::V1_0::imtauth::CUpdateOrderRequestStatusGqlRequest& updateOrderRequestStatusRequest,
-		const ::imtgql::CGqlRequest& gqlRequest,
-		QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload response;
-	
-	
-	if (!m_orderRequestManagerCompPtr.IsValid()){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Order request manager is not configured");
-		return response;
-	}
-	
-	QByteArray orderRequestId;
-	imtauth::OrderRequestStatus status = imtauth::ORS_RECEIVED;
-	QString note;
-	sdl::V1_0::imtauth::UpdateOrderRequestStatusRequestArguments arguments = updateOrderRequestStatusRequest.GetRequestedArguments();
-	if (arguments.input->orderRequestId){
-		orderRequestId = *arguments.input->orderRequestId;
-	}
-	if (arguments.input->status){
-		status = FromSdlOrderStatus(*arguments.input->status);
-	}
-	if (arguments.input->note){
-		note = *arguments.input->note;
-	}
-
-	QString accessError;
-	if (!HasAccessToAnyTenant(gqlRequest, {m_orderRequestManagerCompPtr->GetOrderRequest(orderRequestId).targetTenantId}, {s_connectOrganizationPermission}, accessError)){
-		response.success = false;
-		response.errorMessage = accessError;
-		return response;
-	}
-	
-	bool success = m_orderRequestManagerCompPtr->UpdateOrderRequestStatus(orderRequestId, status, note);
-	response.success = success;
-	if (!success){
-		response.errorMessage = QStringLiteral("Failed to update order request status");
-	}
-	
 	return response;
 }
 
 
 // private methods
 
-bool CTenantManagerControllerComp::HasAccessToAnyTenant(
-			const ::imtgql::CGqlRequest& gqlRequest,
-			const QByteArrayList& tenantIds,
-			const QByteArrayList& requiredOrgPermissions,
-			QString& errorMessage) const
+bool CTenantManagerControllerComp::CheckPartnerAccess(const ::imtgql::CGqlRequest& gqlRequest, imtauth::ContractActor& actor, QString& errorMessage) const
 {
-	if (!m_tenantManagerCompPtr.IsValid()){
-		errorMessage = QStringLiteral("Tenant manager is not configured");
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || !CanCreateOrganization(*contextPtr)){
+		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Add");
+
 		return false;
 	}
 
-	for (const QByteArray& tenantId : tenantIds){
-		if (!tenantId.isEmpty()
-					&& HasTenantManageAccess(
-								*m_tenantManagerCompPtr.GetPtr(),
-								m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
-								gqlRequest,
-								tenantId,
-								requiredOrgPermissions,
-								errorMessage)){
-			errorMessage.clear();
+	if (contextPtr->GetTenantId().isEmpty()){
+		errorMessage = QStringLiteral("The organization of a partner is managed from the organization that sets it up. Switch to that organization first.");
+
+		return false;
+	}
+
+	actor.tenantId = contextPtr->GetTenantId();
+	actor.userId = contextPtr->GetUserId();
+	actor.userName = contextPtr->GetUserInfo()->GetName();
+	actor.productId = imtgql::GetRequestProductId(gqlRequest);
+
+	return true;
+}
+
+
+imtauth::ITenantInfoUniquePtr CTenantManagerControllerComp::ReadPartnerTenant(const QByteArray& creatorTenantId, const QByteArray& tenantId, QString& errorMessage) const
+{
+	const QUuid id(tenantId.trimmed());
+	if (id.isNull()){
+		errorMessage = QStringLiteral("Invalid tenant ID format");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	bool isRead = false;
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(id.toByteArray(QUuid::WithoutBraces), &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	// Whether an organization set up by another one exists is not told
+	if (!tenantPtr.IsValid() || tenantPtr->GetCreatorTenantId() != creatorTenantId){
+		errorMessage = QStringLiteral("Organization not found");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	return tenantPtr;
+}
+
+
+bool CTenantManagerControllerComp::FindPartnerContract(
+			const imtauth::ContractActor& actor,
+			const QByteArray& partnerTenantId,
+			const QByteArray& partnerRoleId,
+			QByteArray& contractId,
+			QString& errorMessage) const
+{
+	contractId.clear();
+
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(partnerTenantId, QByteArray(), &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+
+		return false;
+	}
+
+	const QByteArray setupId = imtauth::GetPartnerSetupContractId(partnerTenantId);
+	bool isBound = false;
+	bool isSetupOver = false;
+	imtauth::IContractInfoSharedPtr laterContractPtr;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		const int partnerIndex = imtauth::FindContractParty(parties, partnerTenantId);
+		if (partnerIndex < 0){
+			continue;
+		}
+
+		const imtauth::IContractInfo::Party& partner = parties[partnerIndex];
+		const bool isSetup = contractPtr->GetContractId() == setupId;
+		const bool isInForce = imtauth::IsContractInForce(*contractPtr, now);
+		const bool isRequested = contractPtr->GetInitiatorTenantId() == actor.tenantId
+					&& contractPtr->GetProductId() == actor.productId
+					&& partner.roleId == partnerRoleId;
+		if (isSetup && isInForce && isRequested){
+			contractId = setupId;
+
 			return true;
+		}
+
+		if (isSetup){
+			isSetupOver = contractPtr->GetSignedAt().isValid() && !isInForce;
+		}
+		else if (isInForce && isRequested && parties.size() == 2
+					&& imtauth::FindContractParty(parties, actor.tenantId) >= 0
+					&& (!laterContractPtr.IsValid() || laterContractPtr->GetSignedAt() < contractPtr->GetSignedAt())){
+			laterContractPtr = contractPtr;
+		}
+
+		// What a failed setup withdrew; an offer the partner refused stays refused
+		const bool isRefused = partner.state == imtauth::IContractInfo::PS_DECLINED || partner.state == imtauth::IContractInfo::PS_CHANGES_REQUESTED;
+		if (!contractPtr->GetCancelledAt().isValid() || isRefused){
+			isBound = true;
 		}
 	}
 
-	if (errorMessage.isEmpty()){
-		errorMessage = QStringLiteral("Access denied: tenant is outside current user scope");
+	// The parties replaced the setup contract that is over with one both of them signed
+	if (isSetupOver && laterContractPtr.IsValid()){
+		contractId = laterContractPtr->GetContractId();
+
+		return true;
 	}
 
-	return false;
+	if (isBound){
+		errorMessage = QStringLiteral("The organization is set up already, but has no such contract in force. Offer it a contract.");
+	}
+
+	return !isBound;
+}
+
+
+QByteArray CTenantManagerControllerComp::CompletePartnerTenant(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+			const imtauth::ContractActor& actor,
+			const imtauth::ITenantInfo& partnerTenant,
+			QString& errorMessage) const
+{
+	const QByteArray partnerTenantId = partnerTenant.GetTenantId();
+	const QByteArray ownerId = partnerTenant.GetOwnerId();
+	if (!m_membershipManagerCompPtr->FindMembership(ownerId, partnerTenantId).IsValid()
+				&& m_membershipManagerCompPtr->AddMembership(ownerId, partnerTenantId).isEmpty()){
+		errorMessage = QStringLiteral("The owner could not be made a member of the organization");
+
+		return QByteArray();
+	}
+
+	const QByteArray contractId = ConcludePartnerContract(
+				input,
+				actor,
+				partnerTenantId,
+				errorMessage);
+	if (contractId.isEmpty()){
+		return QByteArray();
+	}
+
+	WriteApplicationAuditMessage(
+				m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr,
+				gqlRequest,
+				actor.tenantId,
+				imtauth::ApplicationAuditEvents::s_partnerOrganizationCreated,
+				partnerTenantId,
+				partnerTenant.GetTenantName());
+
+	return contractId;
+}
+
+
+QByteArray CTenantManagerControllerComp::ConcludePartnerContract(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+			const imtauth::ContractActor& actor,
+			const QByteArray& partnerTenantId,
+			QString& errorMessage) const
+{
+	// Only an organization of the address book becomes a party
+	if (m_connectionRequestManagerCompPtr->EnsureConnection(actor.tenantId, partnerTenantId).isEmpty()){
+		errorMessage = QStringLiteral("The organizations could not be connected");
+
+		return QByteArray();
+	}
+
+	imtauth::IContractInfo::Party ownParty;
+	ownParty.tenantId = actor.tenantId;
+	ownParty.roleId = input.roleId.value_or(QByteArray());
+
+	imtauth::IContractInfo::Party partnerParty;
+	partnerParty.tenantId = partnerTenantId;
+	partnerParty.roleId = input.partnerRoleId.value_or(QByteArray());
+
+	imtauth::IContractInfo::Link link;
+	link.tenantAId = actor.tenantId;
+	link.tenantBId = partnerTenantId;
+
+	// Neither a term nor an end: the contract is in force until a party leaves it
+	const QString contractName = input.contractName.value_or(QString()).trimmed();
+	imtauth::CContractInfo draft;
+	draft.SetName(contractName.isEmpty() ? input.name.value_or(QString()) : contractName);
+	draft.SetTypeId(input.contractTypeId.value_or(QByteArray()));
+	draft.SetParties({ownParty, partnerParty});
+	draft.SetLinks({link});
+
+	// Both signatures are prepared in memory and stored together with the agreement.
+	const imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(actor.tenantId);
+	imtauth::ContractSignatureRequest partnerSignature;
+	partnerSignature.position = QStringLiteral("Signed by the organization that set the partner up: %1")
+				.arg(creatorTenantPtr.IsValid() ? creatorTenantPtr->GetTenantName() : QString(actor.tenantId));
+
+	return m_contractManagerCompPtr->ConcludePartnerContract(actor, draft, partnerTenantId, partnerSignature, errorMessage);
 }
 
 

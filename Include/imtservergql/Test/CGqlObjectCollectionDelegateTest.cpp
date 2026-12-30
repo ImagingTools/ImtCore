@@ -16,7 +16,6 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtgql/IGqlRequest.h>
 #include <imtserverapp/CGqlObjectCollectionDelegateComp.h>
@@ -24,16 +23,15 @@
 
 
 /**
-	Representation of the selection parameters that keeps the DocumentIdFilter it was given, the filter that a server
-	older than the ObjectIdFilter applies.
+	Representation of the selection parameters that keeps the ObjectIdFilter it was given.
 */
 class CSimParamSetRepresentationController: virtual public imtserverapp::IJsonRepresentationController
 {
 public:
 	bool isRepresentable = true;
-	mutable bool isDocumentIdFilterSent = false;
-	mutable QByteArrayList documentIds;
-	mutable bool isDocumentIdIn = false;
+	mutable bool isObjectIdFilterSent = false;
+	mutable QByteArrayList objectIds;
+	mutable bool isObjectIdIn = false;
 
 	// reimplemented (imtserverapp::IJsonRepresentationController)
 	virtual RepresentationInfo GetRepresentationInfo() const override
@@ -57,13 +55,13 @@ public:
 				const iprm::IParamsSet* /*paramsPtr*/) const override
 	{
 		const iprm::IParamsSet* paramsSetPtr = dynamic_cast<const iprm::IParamsSet*>(&dataModel);
-		const imtcol::IDocumentIdFilter* documentIdFilterPtr = paramsSetPtr == nullptr ?
+		const imtcol::IObjectIdFilter* objectIdFilterPtr = paramsSetPtr == nullptr ?
 					nullptr :
-					dynamic_cast<const imtcol::IDocumentIdFilter*>(paramsSetPtr->GetParameter(QByteArrayLiteral("DocumentIdFilter")));
+					dynamic_cast<const imtcol::IObjectIdFilter*>(paramsSetPtr->GetParameter(imtcol::IObjectIdFilter::PARAM_ID));
 
-		isDocumentIdFilterSent = documentIdFilterPtr != nullptr;
-		documentIds = isDocumentIdFilterSent ? documentIdFilterPtr->GetDocumentIds() : QByteArrayList();
-		isDocumentIdIn = isDocumentIdFilterSent && documentIdFilterPtr->GetConditionType() == imtcol::IDocumentIdFilter::CT_IN;
+		isObjectIdFilterSent = objectIdFilterPtr != nullptr;
+		objectIds = isObjectIdFilterSent ? objectIdFilterPtr->GetObjectIds() : QByteArrayList();
+		isObjectIdIn = isObjectIdFilterSent && objectIdFilterPtr->GetConditionType() == imtcol::IObjectIdFilter::CT_IN;
 
 		representation.insert(QStringLiteral("parameters"), QJsonArray());
 
@@ -102,7 +100,7 @@ public:
 
 // private slots
 
-void CGqlObjectCollectionDelegateTest::ObjectIdFilterIsSentAsDocumentIdFilterTest()
+void CGqlObjectCollectionDelegateTest::ObjectIdFilterIsSentTest()
 {
 	CRemoteDelegateSetup setup;
 
@@ -115,15 +113,14 @@ void CGqlObjectCollectionDelegateTest::ObjectIdFilterIsSentAsDocumentIdFilterTes
 
 	const std::unique_ptr<imtgql::IGqlRequest> requestPtr(setup.delegate.CreateGetElementCountRequest(&params));
 	QVERIFY(requestPtr != nullptr);
-	QVERIFY(setup.representationPtr->isDocumentIdFilterSent);
-	QCOMPARE(setup.representationPtr->documentIds, QByteArrayList({QByteArrayLiteral("Alpha"), QByteArrayLiteral("Beta")}));
-	QVERIFY(setup.representationPtr->isDocumentIdIn);
+	QVERIFY(setup.representationPtr->isObjectIdFilterSent);
+	QCOMPARE(setup.representationPtr->objectIds, QByteArrayList({QByteArrayLiteral("Alpha"), QByteArrayLiteral("Beta")}));
+	QVERIFY(setup.representationPtr->isObjectIdIn);
 }
 
 
 /**
-	An older server reads a DocumentIdFilter without IDs as no filter and skips the ObjectIdFilter, so an empty list with
-	IN is not sent: it would select, count or remove all objects. An empty list with NOT IN restricts nothing anyway.
+	An empty list with IN has nothing to select and is not sent. An empty list with NOT IN restricts nothing and is sent.
 */
 void CGqlObjectCollectionDelegateTest::ObjectIdFilterWithoutIdsIsNotSentTest()
 {
@@ -142,76 +139,8 @@ void CGqlObjectCollectionDelegateTest::ObjectIdFilterWithoutIdsIsNotSentTest()
 	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
 
 	QVERIFY(std::unique_ptr<imtgql::IGqlRequest>(setup.delegate.CreateGetElementCountRequest(&params)) != nullptr);
-	QVERIFY(!setup.representationPtr->isDocumentIdFilterSent);
-}
-
-
-void CGqlObjectCollectionDelegateTest::GivenDocumentIdFilterIsJoinedTest_data()
-{
-	QTest::addColumn<QByteArrayList>("objectIds");
-	QTest::addColumn<bool>("isObjectIn");
-	QTest::addColumn<QByteArrayList>("givenIds");
-	QTest::addColumn<int>("givenConditionType");
-	QTest::addColumn<bool>("isSent");
-	QTest::addColumn<QByteArrayList>("expectedIds");
-	QTest::addColumn<bool>("isExpectedIn");
-
-	const QByteArray alpha = QByteArrayLiteral("Alpha");
-	const QByteArray beta = QByteArrayLiteral("Beta");
-	const QByteArray gamma = QByteArrayLiteral("Gamma");
-
-	const int givenNone		= imtcol::IDocumentIdFilter::CT_NONE;
-	const int givenIn		= imtcol::IDocumentIdFilter::CT_IN;
-	const int givenNotIn	= imtcol::IDocumentIdFilter::CT_NOT_IN;
-
-	QTest::newRow("IN and IN") << QByteArrayList({alpha, beta}) << true << QByteArrayList({beta, gamma}) << givenIn << true << QByteArrayList({beta}) << true;
-	QTest::newRow("IN and NOT IN") << QByteArrayList({alpha, beta}) << true << QByteArrayList({beta}) << givenNotIn << true << QByteArrayList({alpha}) << true;
-	QTest::newRow("NOT IN and IN") << QByteArrayList({alpha}) << false << QByteArrayList({alpha, beta}) << givenIn << true << QByteArrayList({beta}) << true;
-	QTest::newRow("NOT IN and NOT IN") << QByteArrayList({alpha}) << false << QByteArrayList({beta}) << givenNotIn << true << QByteArrayList({alpha, beta}) << false;
-	QTest::newRow("Given filter without IDs") << QByteArrayList({alpha}) << true << QByteArrayList() << givenIn << true << QByteArrayList({alpha}) << true;
-	QTest::newRow("Given filter without condition") << QByteArrayList({alpha}) << true << QByteArrayList({alpha}) << givenNone << true << QByteArrayList({alpha}) << true;
-	QTest::newRow("IN and IN without common IDs") << QByteArrayList({alpha}) << true << QByteArrayList({beta}) << givenIn << false << QByteArrayList() << true;
-	QTest::newRow("NOT IN of all given IDs") << QByteArrayList({alpha}) << false << QByteArrayList({alpha}) << givenIn << false << QByteArrayList() << true;
-}
-
-
-/**
-	An older server applies only the DocumentIdFilter, so a given one is replaced by the IDs that both filters select.
-	A given filter without condition selects all. A request whose filters select no ID is not sent.
-*/
-void CGqlObjectCollectionDelegateTest::GivenDocumentIdFilterIsJoinedTest()
-{
-	QFETCH(QByteArrayList, objectIds);
-	QFETCH(bool, isObjectIn);
-	QFETCH(QByteArrayList, givenIds);
-	QFETCH(int, givenConditionType);
-	QFETCH(bool, isSent);
-	QFETCH(QByteArrayList, expectedIds);
-	QFETCH(bool, isExpectedIn);
-
-	CRemoteDelegateSetup setup;
-
-	imtcol::CObjectIdFilter objectIdFilter;
-	objectIdFilter.SetObjectIds(objectIds);
-	objectIdFilter.SetConditionType(isObjectIn ? imtcol::IObjectIdFilter::CT_IN : imtcol::IObjectIdFilter::CT_NOT_IN);
-
-	imtcol::CDocumentIdFilter givenFilter;
-	givenFilter.SetDocumentIds(givenIds);
-	givenFilter.SetConditionType(static_cast<imtcol::IDocumentIdFilter::ConditionType>(givenConditionType));
-
-	iprm::CParamsSet params;
-	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
-	params.SetEditableParameter(QByteArrayLiteral("DocumentIdFilter"), &givenFilter);
-
-	const std::unique_ptr<imtgql::IGqlRequest> requestPtr(setup.delegate.CreateGetElementListRequest(0, -1, &params));
-	QCOMPARE(requestPtr != nullptr, isSent);
-	if (!isSent){
-		return;
-	}
-
-	QVERIFY(setup.representationPtr->isDocumentIdFilterSent);
-	QCOMPARE(setup.representationPtr->documentIds, expectedIds);
-	QCOMPARE(setup.representationPtr->isDocumentIdIn, isExpectedIn);
+	QVERIFY(setup.representationPtr->isObjectIdFilterSent);
+	QVERIFY(!setup.representationPtr->isObjectIdIn);
 }
 
 

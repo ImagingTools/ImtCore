@@ -26,7 +26,7 @@ Rectangle {
 	height: contentColumn.height + 2 * Style.marginM
 	color: mouseArea.containsMouse ? Style.alternateBaseColor : Style.baseColor
 	border.color: Style.focusRingColor
-	border.width: notificationDelegate.activeFocus ? Style.focusRingWidth : 0
+	border.width: notificationDelegate.activeFocus && KeyboardFocus.isShown ? Style.focusRingWidth : 0
 
 	activeFocusOnTab: true
 
@@ -71,7 +71,7 @@ Rectangle {
 			return ""
 		}
 
-		return Qt.formatDateTime(new Date(notificationDelegate.notificationItem.createdAt), "dd.MM.yyyy hh:mm")
+		return Functions.dateTimeText(notificationDelegate.notificationItem.createdAt)
 	}
 
 	function titleText(){

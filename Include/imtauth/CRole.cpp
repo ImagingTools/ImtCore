@@ -23,8 +23,7 @@ namespace imtauth
 // public methods
 
 CRole::CRole()
-	:m_permissionProviderPtr(nullptr),
-	m_isDefault(false),
+	:m_isDefault(false),
 	m_isGuest(false),
 	m_roleInfoProviderPtr(nullptr)
 {
@@ -40,12 +39,6 @@ void CRole::SetParentRoleProvider(const IRoleInfoProvider* parentRoleProvider)
 const IRoleInfoProvider* CRole::GetParentRolesProvider() const
 {
 	return m_roleInfoProviderPtr;
-}
-
-
-const imtlic::IFeatureInfoProvider* CRole::GetPermissionProvider() const
-{
-	return m_permissionProviderPtr;
 }
 
 
@@ -319,7 +312,6 @@ bool CRole::CopyFrom(const IChangeable& object, CompatibilityMode mode)
 		m_isGuest = sourcePtr->m_isGuest;
 
 		if (mode == CM_WITH_REFS){
-			m_permissionProviderPtr = sourcePtr->m_permissionProviderPtr;
 			m_roleInfoProviderPtr = sourcePtr->m_roleInfoProviderPtr;
 		}
 

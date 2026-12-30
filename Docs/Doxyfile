@@ -931,7 +931,6 @@ EXCLUDE_PATTERNS       = */Generated/* \
                          */GeneratedFiles/* \
                          */Wrapped/* \
                          */VC*/* \
-                         */QMake/* \
                          */Xcd/* \
                          */.svn \
                          */export.h \

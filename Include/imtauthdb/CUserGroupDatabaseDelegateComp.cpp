@@ -2,6 +2,9 @@
 #include <imtauthdb/CUserGroupDatabaseDelegateComp.h>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include <iprm/IIdParam.h>
 #include <iprm/TParamsPtr.h>
@@ -13,22 +16,14 @@
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserGroupFilter.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
 {
 
 
-// Only the direct members are stored: GetUsers() also returns the users of the parent groups.
-static imtauth::IUserGroupInfo::UserIds GetOwnUserIds(const imtauth::IUserGroupInfo& groupInfo)
-{
-	const imtauth::CUserGroupInfo* groupImplPtr = dynamic_cast<const imtauth::CUserGroupInfo*>(&groupInfo);
-	if (groupImplPtr != nullptr){
-		return groupImplPtr->GetOwnUsers();
-	}
-
-	return groupInfo.GetUsers();
-}
+static const QString s_descriptionColumn = QStringLiteral("DocumentDescription");
 
 
 // public methods
@@ -52,7 +47,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CUserGroupDatabaseDelegateComp::C
 	const QString groupName = groupInfoPtr->GetName().isEmpty() ? objectName : groupInfoPtr->GetName();
 	NewObjectQuery retVal = BaseClass::CreateNewObjectQuery(typeId, proposedObjectId, groupName, objectDescription, valuePtr, operationContextPtr);
 	
-	imtauth::IUserGroupInfo::UserIds userIds = GetOwnUserIds(*groupInfoPtr);
+	imtauth::IUserGroupInfo::UserIds userIds = imtauth::CUserGroupInfo::GetOwnUsers(*groupInfoPtr);
 	for (const QByteArray& userId : userIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
@@ -102,20 +97,22 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateUpdateObjectQuery(
 	}
 	
 	if (useExternDelegate){
-		imtauth::IUserGroupInfo::UserIds oldUserIds = GetOwnUserIds(*oldGroupInfoPtr);
-		imtauth::IUserGroupInfo::UserIds newUserIds = GetOwnUserIds(*newGroupInfoPtr);
+		imtauth::IUserGroupInfo::UserIds oldUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*oldGroupInfoPtr);
+		imtauth::IUserGroupInfo::UserIds newUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*newGroupInfoPtr);
+		const QSet<QByteArray> oldUserIdSet(oldUserIds.cbegin(), oldUserIds.cend());
+		const QSet<QByteArray> newUserIdSet(newUserIds.cbegin(), newUserIds.cend());
 		
 		imtauth::IUserGroupInfo::UserIds addedUsers;
 		imtauth::IUserGroupInfo::UserIds removedUsers;
 		
 		for (const QByteArray& userId : newUserIds){
-			if (!oldUserIds.contains(userId)){
+			if (!oldUserIdSet.contains(userId)){
 				addedUsers.append(userId);
 			}
 		}
 		
 		for (const QByteArray& userId : oldUserIds){
-			if (!newUserIds.contains(userId)){
+			if (!newUserIdSet.contains(userId)){
 				removedUsers.append(userId);
 			}
 		}
@@ -213,11 +210,34 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
+bool CUserGroupDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
+{
+	if (!BaseClass::SetCollectionItemMetaInfoFromRecord(record, metaInfo)){
+		return false;
+	}
+
+	if (record.contains(s_descriptionColumn)){
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, record.value(s_descriptionColumn).toString());
+	}
+
+	return true;
+}
+
+
+// The description is stored only in the document, which holds the users of the group too: the database takes it out
+QByteArray CUserGroupDatabaseDelegateComp::GetCustomColumnsQuery() const
+{
+	const QString value = IsSQLite() ? QStringLiteral(R"(json_extract(root."Document", '$.Description'))") : QStringLiteral(R"(root."Document"->>'Description')");
+
+	return (value + QStringLiteral(R"( AS "%1")").arg(s_descriptionColumn)).toUtf8();
+}
+
+
 bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
 	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId)
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_roleFilterId)
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_parentFilterId))
 	{
 		return false;
 	}
@@ -257,7 +277,7 @@ bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IP
 				FROM descendants d
 				WHERE d."DocumentId" = root."DocumentId"
 			)
-					)").arg(targetId);
+					)").arg(imtdb::EscapeSql(QString::fromUtf8(targetId)));
 	}
 
 	return true;

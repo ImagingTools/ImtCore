@@ -6,39 +6,48 @@
 #include <QtCore/QUrlQuery>
 
 // ImtCore includes
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/IResponse.h>
+#include <imtauth/ExternalHttp.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/IResponse.h>
 
 
 namespace imtauthgql
 {
 
 
+// The browser key lives as long as the sessions of the sign-in are remembered
+constexpr int s_browserCookieMaxAgeSecs	= 30 * 24 * 3600;
+
+
+// "__Host-": only set over HTTPS, for the whole server and no other host
+
+
 // protected methods
 
 // reimplemented (imtrest::CHttpServletCompBase)
 
-imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::OnGet(
+imthttp::ConstResponsePtr CExternalLoginCallbackServletComp::OnGet(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& commandParams,
+			const imthttp::IRequest::CommandParams& commandParams,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	return ProcessCallback(commandParams, request);
 }
 
 
-imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::OnPost(
+imthttp::ConstResponsePtr CExternalLoginCallbackServletComp::OnPost(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	// application/x-www-form-urlencoded: '+' encodes a space.
 	QByteArray body = request.GetBody();
 	body.replace('+', ' ');
 
-	imtrest::IRequest::CommandParams params;
+	imthttp::IRequest::CommandParams params;
 
 	const QUrlQuery query(QString::fromUtf8(body));
 	const QList<QPair<QString, QString>> items = query.queryItems(QUrl::FullyDecoded);
@@ -52,29 +61,31 @@ imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::OnPost(
 
 // private methods
 
-imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::ProcessCallback(
-			const imtrest::IRequest::CommandParams& params,
-			const imtrest::CHttpRequest& request) const
+imthttp::ConstResponsePtr CExternalLoginCallbackServletComp::ProcessCallback(
+			const imthttp::IRequest::CommandParams& params,
+			const imthttp::CHttpRequest& request) const
 {
 	const QByteArray state = params.value(QByteArrayLiteral("state"));
 	const QByteArray code = params.value(QByteArrayLiteral("code"));
 	const QString providerError = QString::fromUtf8(params.value(QByteArrayLiteral("error")));
 
 	if (state.isEmpty()){
-		return CreatePageResponse(false, QStringLiteral("The sign-in response is incomplete. Please start the sign-in again."), request);
+		return CreatePageResponse(false, QStringLiteral("The sign-in response is incomplete. Please start the sign-in again."), QByteArray(), request);
 	}
 
 	QString message;
-	const bool isSuccessful = m_callbackHandlerCompPtr->HandleCallback(state, code, providerError, message);
+	QByteArray browserKey;
+	const bool isSuccessful = m_callbackHandlerCompPtr->HandleCallback(state, code, providerError, message, browserKey);
 
-	return CreatePageResponse(isSuccessful, message, request);
+	return CreatePageResponse(isSuccessful, message, isSuccessful ? browserKey : QByteArray(), request);
 }
 
 
-imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
+imthttp::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 			bool isSuccessful,
 			const QString& message,
-			const imtrest::CHttpRequest& request) const
+			const QByteArray& browserKey,
+			const imthttp::CHttpRequest& request) const
 {
 	const QString title = isSuccessful ? QStringLiteral("Signed in") : QStringLiteral("Sign-in failed");
 
@@ -88,12 +99,29 @@ imtrest::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 				"</head><body><main><h1>%1</h1><p>%2</p></main></body></html>")
 				.arg(title.toHtmlEscaped(), message.toHtmlEscaped());
 
-	imtrest::ConstResponsePtr retVal;
+	imthttp::ConstResponsePtr retVal;
 	retVal.SetPtr(request.GetProtocolEngine().CreateResponse(
 				request,
-				imtrest::IProtocolEngine::SC_OK,
+				imthttp::IProtocolEngine::SC_OK,
 				page.toUtf8(),
 				QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
+
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(retVal.GetPtr()));
+	if (httpResponsePtr != nullptr){
+		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		headers.insert(QByteArrayLiteral("Cache-Control"), QByteArrayLiteral("no-store"));
+
+		// The key is base64url: no character of it needs quoting in a cookie
+		if (!browserKey.isEmpty()){
+			headers.insert(
+						QByteArrayLiteral("Set-Cookie"),
+						imtauth::ExternalHttp::GetBrowserKeyCookieName() + '=' + browserKey +
+									QByteArrayLiteral("; Path=/; Max-Age=") + QByteArray::number(s_browserCookieMaxAgeSecs) +
+									QByteArrayLiteral("; Secure; HttpOnly; SameSite=None"));
+		}
+
+		httpResponsePtr->SetHeaders(headers);
+	}
 
 	return retVal;
 }

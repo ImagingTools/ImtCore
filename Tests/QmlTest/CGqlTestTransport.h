@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
+#include <QtCore/QUrl>
 #include <QtCore/QVariantMap>
 #include <QtQml/QQmlNetworkAccessManagerFactory>
 
@@ -79,6 +80,17 @@ public:
 	Q_INVOKABLE QVariantMap parseRequest(const QString& requestBody) const;
 	Q_INVOKABLE QVariantMap parseLastRequest() const;
 
+	/**
+		URLs the client opened with Qt.openUrlExternally since the last reset; no browser is started.
+	*/
+	Q_INVOKABLE QStringList openedUrls() const;
+
+public Q_SLOTS:
+	/**
+		Handler of QDesktopServices for http, https and file.
+	*/
+	void OpenUrl(const QUrl& url);
+
 Q_SIGNALS:
 	void requestReceived();
 	void responseChanged();
@@ -94,6 +106,7 @@ private:
 	QMap<QString, QList<int>> m_queuedDelays;
 	QStringList m_requestedCommands;
 	QVariantList m_requests;
+	QStringList m_openedUrls;
 };
 
 

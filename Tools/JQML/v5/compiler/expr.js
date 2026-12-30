@@ -2,6 +2,7 @@
 // which returns replacement JS source or null to keep the name (JS globals).
 const U = require('uglify-js')
 const { colorWrites } = require('./valueWrites')
+const { forIn } = require('./forIn')
 
 const replacementCache = new Map()
 
@@ -117,11 +118,15 @@ function scopedMember(node, shadow){
     return key === null || shadow.names.has(key)
 }
 
-// `this` of a method of the root: not in the functions the method makes, but in its arrow functions
-function markRootThis(fn){
+// `this` of a method is its object, that of a method of the root is the root: not in the functions the method makes, but
+// in its arrow functions
+function markThis(fn, isRoot){
     fn.walk(new U.TreeWalker(function(node){
         if(node !== fn && node instanceof U.AST_Lambda && !(node instanceof U.AST_Arrow)) return true
-        if(node instanceof U.AST_This) node.$qmlRoot = true
+        if(node instanceof U.AST_This){
+            node.$qmlSelf = true
+            if(isRoot) node.$qmlRoot = true
+        }
     }))
 }
 
@@ -143,7 +148,7 @@ function transformFree(ast, resolve, free){
         }
         return undefined
     }
-    return colorWrites(ast.transform(new U.TreeTransformer(before, function(node){
+    return forIn(colorWrites(ast.transform(new U.TreeTransformer(before, function(node){
         // value instanceof __qmlas__(Type): JQ.as(value, Type) (rewriteAs)
         if(node instanceof U.AST_Binary && node.operator === 'instanceof' && node.right instanceof U.AST_Call
             && node.right.expression instanceof U.AST_SymbolRef && node.right.expression.name === '__qmlas__'){
@@ -156,6 +161,7 @@ function transformFree(ast, resolve, free){
             if(free) free.add(node.name)
             let replacement = replacementNode(source)
             if(shadow && source === shadow.root) replacement.$qmlRoot = true
+            if(node.name === 'Qt') replacement.$qmlQt = true
             return replacement
         }
         if(shadow && scopedMember(node, shadow)){
@@ -168,6 +174,23 @@ function transformFree(ast, resolve, free){
             && node.expression.expression.expression instanceof U.AST_SymbolRef && node.expression.expression.expression.name === 'JQ'){
             node.expression.expression.property = 'ctxValue'
             return node
+        }
+        if(node instanceof U.AST_Call && !node.optional && !inOptionalChain(node.expression)){
+            let connection = connectionCall(node)
+            if(connection) return connection
+        }
+        if(isMethodValue(node, this.parent())) return methodValue(node)
+        if(resolve.isQmlMethod && node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && !node.optional && !node.expression.optional
+            && resolve.isQmlMethod(receiverOf(node.expression.expression), node.expression.property)){
+            node.expression.property = require('../Runtime').directName(node.expression.property)
+            return node
+        }
+        if(node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'callLater' && node.expression.expression.$qmlQt){
+            let first = node.args[0]
+            if((first instanceof U.AST_Dot || first instanceof U.AST_Sub) && !inOptionalChain(first) && !(first.expression instanceof U.AST_Super)){
+                // Read the callback before evaluating the remaining arguments.
+                node.args[0] = methodValue(first)
+            }
         }
         if(resolve.callingContext && node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'createComponent'){
             return new U.AST_Call({
@@ -187,7 +210,57 @@ function transformFree(ast, resolve, free){
             })
         }
         return undefined
-    })))
+    }))))
+}
+
+// obj.name, read and not called, of a name of a method of a type of the runtime (item.forceActiveFocus): a value bound to
+// obj, as a QObjectMethod is (JQ.methodValue checks at run time that obj[name] is such a method). Not a call, not a place
+// to write to, not the object of another member (timer.start.call)
+let methodNamesCache = null
+function methodNames(){
+    if(!methodNamesCache) methodNamesCache = require('../Runtime').methodNames()
+    return methodNamesCache
+}
+
+// a?.b.name: the chain ends at a null a and the whole of it is undefined, a call of the runtime in it would not end it
+function inOptionalChain(node){
+    for(let e = node; e instanceof U.AST_PropAccess || e instanceof U.AST_Call; e = e.expression){
+        if(e.optional) return true
+    }
+    return false
+}
+
+function isMethodValue(node, parent){
+    if(!(node instanceof U.AST_Dot) || inOptionalChain(node) || node.expression instanceof U.AST_Super || !methodNames().has(node.property)) return false
+    if(node.expression instanceof U.AST_SymbolRef && node.expression.name === 'JQ') return false
+    if(!parent) return true
+    if((parent instanceof U.AST_Call || parent instanceof U.AST_PropAccess) && parent.expression === node) return false
+    if(parent instanceof U.AST_Template && parent.tag === node) return false
+    if(parent instanceof U.AST_Assign && parent.left === node) return false
+    if(parent instanceof U.AST_Unary && (parent.operator === '++' || parent.operator === '--' || parent.operator === 'delete')) return false
+    if(parent instanceof U.AST_ForEnumeration && parent.init === node) return false
+    if(parent instanceof U.AST_DefaultValue && parent.name === node) return false
+    return !(parent instanceof U.AST_Destructured || parent instanceof U.AST_DestructuredKeyVal)
+}
+
+// the object a call is made on, when its type is known (codegen resolver): 'self' or the slot of an id of the component
+function receiverOf(node){
+    if(node instanceof U.AST_SymbolRef && node.name === '$self' || node.$qmlSelf) return 'self'
+    if(node instanceof U.AST_Sub && node.expression instanceof U.AST_SymbolRef && node.expression.name === '$s' && node.property instanceof U.AST_Number) return node.property.value
+    return null
+}
+
+// object.signal.connect(...): JQ.connectTo(object, "signal", ...)
+function connectionCall(node){
+    let method = node.expression, signal = method instanceof U.AST_Dot && method.expression
+    if(!signal || method.property !== 'connect' && method.property !== 'disconnect' || !(signal instanceof U.AST_PropAccess) || signal.expression instanceof U.AST_Super) return null
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode(method.property === 'connect' ? 'JQ.connectTo' : 'JQ.disconnectFrom'),
+        args: [signal.expression, signal instanceof U.AST_Dot ? new U.AST_String({ value: signal.property }) : signal.property].concat(node.args) })
+}
+
+function methodValue(node){
+    let key = node instanceof U.AST_Dot ? new U.AST_String({ value: node.property }) : node.property
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.methodValue'), args: [node.expression, key] })
 }
 
 const PRINT = { beautify: false, comments: false, ascii_only: false }
@@ -304,7 +377,7 @@ function rewriteMethod(raw, prologue, resolve, where, waitNames = null){
         fn = ast.body[0].body
     }
     fn.body.unshift(U.parse(prologue).body[0])
-    if(resolve.shadow && resolve.shadow.selfIsRoot) markRootThis(fn)
+    markThis(fn, resolve.shadow && resolve.shadow.selfIsRoot)
     ast.figure_out_scope()
     ast = transformFree(ast, resolve, null)
     let code = ast.print_to_string(PRINT).replace(/;$/, '')

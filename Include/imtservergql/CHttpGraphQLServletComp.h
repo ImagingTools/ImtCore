@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtrest/CHttpServletCompBase.h>
 #include <imtgql/IGqlRequestHandler.h>
 #include <imtgql/IGqlContextCreator.h>
@@ -19,7 +19,7 @@ class CHttpGraphQLServletComp: public imtrest::CHttpServletCompBase, virtual pub
 {
 public:
 	using BaseClass = imtrest::CHttpServletCompBase;
-	using StatusCode = imtrest::IProtocolEngine::StatusCode;
+	using StatusCode = imthttp::IProtocolEngine::StatusCode;
 
 	I_BEGIN_COMPONENT(CHttpGraphQLServletComp);
 		I_REGISTER_INTERFACE(imtgql::IGqlRequestProvider);
@@ -32,21 +32,21 @@ protected:
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
 
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnPost(const QByteArray& commandId, const imtrest::IRequest::CommandParams& commandParams, const HeadersMap& headers, const imtrest::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnPost(const QByteArray& commandId, const imthttp::IRequest::CommandParams& commandParams, const HeadersMap& headers, const imthttp::CHttpRequest& request) const override;
 
 	// reimplemented (imtgql::IGqlRequestProvider)
 	virtual const imtgql::IGqlRequest* GetGqlRequest() const override;
 
 private:
-	imtrest::ConstResponsePtr CreateResponse(
+	imthttp::ConstResponsePtr CreateResponse(
 				const StatusCode& statusCode,
 				const QByteArray& payload,
-				const imtrest::IRequest& request,
+				const imthttp::IRequest& request,
 				const QByteArray& contentTypeId = "text/plain; charset=utf-8") const;
-	imtrest::ConstResponsePtr GenerateError(
+	imthttp::ConstResponsePtr GenerateError(
 				const StatusCode& errorCode,
 				const QString& errorString,
-				const imtrest::CHttpRequest& request) const;
+				const imthttp::CHttpRequest& request) const;
 	QByteArray BuildGqlErrorJson(
 				const QByteArray& gqlCommand,
 				const QString& message,

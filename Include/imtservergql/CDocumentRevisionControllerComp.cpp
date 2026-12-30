@@ -5,9 +5,13 @@
 
 
 // ImtCore includes
+#include <imtauth/CTenantFilterParam.h>
+#include <imtauthgql/imtauthgql.h>
 #include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CObjectCollection.h>
+#include <imtcol/imtcol.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace
@@ -90,6 +94,17 @@ imtbase::IDocumentChangeGenerator* CDocumentRevisionControllerComp::FindDocument
 }
 
 
+const IObjectChangeChecker* CDocumentRevisionControllerComp::FindObjectChangeChecker(const QByteArray& collectionId) const
+{
+	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
+	if (index < 0 || index >= m_objectChangeCheckersCompPtr.GetCount()){
+		return nullptr;
+	}
+
+	return m_objectChangeCheckersCompPtr[index];
+}
+
+
 bool CDocumentRevisionControllerComp::CheckRevisionChange(
 			const ::imtgql::CGqlRequest& gqlRequest,
 			const QByteArray& collectionId,
@@ -98,8 +113,8 @@ bool CDocumentRevisionControllerComp::CheckRevisionChange(
 			int revision,
 			QString& errorMessage) const
 {
-	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
-	if (index < 0 || index >= m_objectChangeCheckersCompPtr.GetCount() || m_objectChangeCheckersCompPtr[index] == nullptr){
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr == nullptr){
 		return true;
 	}
 
@@ -113,7 +128,67 @@ bool CDocumentRevisionControllerComp::CheckRevisionChange(
 		return false;
 	}
 
-	return m_objectChangeCheckersCompPtr[index]->CheckObjectChange(gqlRequest, objectId, dataPtr.GetPtr(), errorMessage);
+	return checkerPtr->CheckObjectChange(gqlRequest, objectId, dataPtr.GetPtr(), errorMessage);
+}
+
+
+bool CDocumentRevisionControllerComp::CheckDocumentAccess(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& collectionId,
+			const imtbase::IObjectCollection& collection,
+			const QByteArray& objectId,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			QString& errorMessage) const
+{
+	if (IsAccessCheckBypassed(gqlRequest)){
+		return true;
+	}
+
+	const bool filterEnabled = m_tenantFilterEnabledAttrPtr.IsValid() ? *m_tenantFilterEnabledAttrPtr : false;
+	if (!filterEnabled){
+		QByteArrayList systemObjectIds;
+		if (!SelectSystemDocuments(collection, {objectId}, systemObjectIds)){
+			errorMessage = QStringLiteral("The space of the document '%1' could not be read").arg(QString::fromUtf8(objectId));
+
+			return false;
+		}
+
+		if (systemObjectIds.isEmpty()){
+			return true;
+		}
+	}
+
+	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(gqlRequest));
+	if (!tenantFilterPtr.IsValid()){
+		return true;
+	}
+
+	SetEffectiveShares(*tenantFilterPtr, FindDocumentShareManager(collectionId));
+
+	if (AreObjectsInSharingScope(collection, *tenantFilterPtr, {objectId}, imtauth::SS_ACCESSIBLE, accessLevel)){
+		return true;
+	}
+
+	// Whether the document exists is no business of a request that may not read it
+	const bool isReadable = accessLevel != imtauth::IDocumentShareInfo::DAL_VIEW
+				&& AreObjectsInSharingScope(collection, *tenantFilterPtr, {objectId}, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	errorMessage = isReadable
+				? QStringLiteral("The revisions of the document '%1' cannot be changed by the user").arg(QString::fromUtf8(objectId))
+				: QStringLiteral("The document '%1' does not exist").arg(QString::fromUtf8(objectId));
+
+	return false;
+}
+
+
+const imtauth::IDocumentShareManager* CDocumentRevisionControllerComp::FindDocumentShareManager(const QByteArray& collectionId) const
+{
+	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
+	if (index < 0 || index >= m_documentShareManagersCompPtr.GetCount()){
+		return nullptr;
+	}
+
+	return m_documentShareManagersCompPtr[index];
 }
 
 
@@ -148,6 +223,15 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 	const imtbase::IObjectCollection* objectCollectionPtr = FindObjectCollection(collectionId);
 	if (objectCollectionPtr == nullptr){
 		errorMessage = QStringLiteral("Unable to get revision list. Error: No collection configured for '%1'").arg(collectionId);
+		return sdl::V1_0::imtbase::CRevisionInfoList();
+	}
+
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage)){
+		return sdl::V1_0::imtbase::CRevisionInfoList();
+	}
+
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr != nullptr && !checkerPtr->CheckObjectRead(gqlRequest, documentId, errorMessage)){
 		return sdl::V1_0::imtbase::CRevisionInfoList();
 	}
 
@@ -204,7 +288,7 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 		revisionItem.revision = revisionInfo.revision;
 		revisionItem.user = revisionInfo.user;
 		revisionItem.isActive = (revisionInfo.isRevisionAvailable);
-		revisionItem.timestamp = revisionInfo.timestamp.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		revisionItem.timestamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::FromStoredTime(revisionInfo.timestamp));
 
 		if (documentChangeGeneratorPtr != nullptr){
 			imtbase::CObjectCollection changeCollection;
@@ -295,6 +379,10 @@ sdl::V1_0::imtbase::CRestoreRevisionResponse CDocumentRevisionControllerComp::On
 		return {};
 	}
 
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
+		return {};
+	}
+
 	if (!CheckRevisionChange(gqlRequest, collectionId, *objectCollectionPtr, documentId, revisionNumber, errorMessage)){
 		return {};
 	}
@@ -322,23 +410,11 @@ sdl::V1_0::imtbase::CExportRevisionResponse CDocumentRevisionControllerComp::OnE
 
 sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnDeleteRevision(
 	const sdl::V1_0::imtbase::CDeleteRevisionGqlRequest& deleteRevisionRequest,
-	const ::imtgql::CGqlRequest& /*gqlRequest*/,
+	const ::imtgql::CGqlRequest& gqlRequest,
 	QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CDeleteRevisionResponse response;
 
-	const imtgql::IGqlContext* gqlContextPtr = deleteRevisionRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			if (!userInfoPtr->IsAdmin()){
-				errorMessage = QStringLiteral("Unable to delete revision. Error: Invalid permission for user '%1'").arg(userInfoPtr->GetName());
-
-				return {};
-			}
-		}
-	}
-	
 	sdl::V1_0::imtbase::DeleteRevisionRequestArguments arguments = deleteRevisionRequest.GetRequestedArguments();
 	if (!arguments.input.has_value()){
 		errorMessage = QStringLiteral("Unable to delete revision. Error: Request invalid");
@@ -369,6 +445,15 @@ sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnD
 	if (objectCollectionPtr == nullptr){
 		errorMessage = QStringLiteral("Unable to delete revision '%1' for document '%2'. Error: No collection configured for '%3'")
 					.arg(QString::number(revisionNumber), documentId, collectionId);
+		return {};
+	}
+
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
+		return {};
+	}
+
+	const IObjectChangeChecker* checkerPtr = FindObjectChangeChecker(collectionId);
+	if (checkerPtr != nullptr && !checkerPtr->CheckObjectChange(gqlRequest, documentId, nullptr, errorMessage)){
 		return {};
 	}
 

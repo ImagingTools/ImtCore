@@ -115,6 +115,8 @@ ElementView {
 		}
 	}
 
+	readonly property int __pickerItemWidth: 280
+
 	// Opens the picker below anchorItem, e.g. an add button placed outside this view.
 	function openSelector(anchorItem) {
 		var known = []
@@ -125,8 +127,11 @@ ElementView {
 			ids.push(item.id)
 		}
 		var point = anchorItem.mapToItem(null, 0, anchorItem.height)
+		// Without room to the right the picker ends at the right edge of the button
+		var pickerWidth = itemSelectElementView.__pickerItemWidth + 2 * Style.marginL
+		var hasRoom = !ModalDialogManager.activeView || point.x + pickerWidth + Style.marginL <= ModalDialogManager.activeView.width
 		ModalDialogManager.openDialog(selectComp, {
-			"x": point.x,
+			"x": hasRoom ? point.x : point.x + anchorItem.width - pickerWidth,
 			"y": point.y,
 			"knownItems": known,
 			"preselectedIds": ids
@@ -166,7 +171,7 @@ ElementView {
 			id: addBtn
 
 			// Test instrumentation: this reusable control has no objectName of its own (it's a plain
-			// Text with a MouseArea, not a Button-derived control that would auto-derive one from
+			// Text with a ClickArea, not a Button-derived control that would auto-derive one from
 			// `text`), and it's used more than once per document (e.g. UserView.qml's "Roles" AND
 			// "Groups" sections) - derive a distinct name from `label` (e.g. "AddRoles"/"AddGroups") so
 			// each usage is addressable. Inert - no runtime/visual effect.
@@ -178,16 +183,9 @@ ElementView {
 			font.bold: true
 			color: itemSelectElementView.accentColor
 
-			MouseArea {
-				// Test instrumentation: click()'s mouseAreaOf() helper specifically looks for
-				// [objectName="MouseArea"] inside the target - every other clickable control in this
-				// codebase names its inner MouseArea this way (see TabDelegate.qml etc.); this one had
-				// none. Inert - no runtime/visual effect.
-				objectName: "MouseArea"
-
+			ClickArea {
 				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				anchors.margins: -Style.spacingXS
 				onClicked: {
 					itemSelectElementView.openSelector(addBtn)
 				}
@@ -224,6 +222,7 @@ ElementView {
 							anchors.right: chipRemove.left
 							anchors.rightMargin: 2
 							anchors.verticalCenter: parent.verticalCenter
+							textFormat: Text.PlainText
 							text: modelData.name || modelData.id
 							font.pixelSize: Style.fontSizeM
 							color: itemSelectElementView.accentColor
@@ -285,7 +284,7 @@ ElementView {
 		FilterableSelectPopup {
 			dataProvider: itemSelectElementView ? itemSelectElementView.dataProvider : null
 
-			itemWidth: 280
+			itemWidth: itemSelectElementView ? itemSelectElementView.__pickerItemWidth : Style.sizeHintXXS
 			showCheckBox: true
 			showSelectedGroup: true
 			filterPlaceholder: itemSelectElementView ? itemSelectElementView.filterPlaceholder : ""

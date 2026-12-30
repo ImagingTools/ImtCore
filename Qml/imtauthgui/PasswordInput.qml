@@ -13,6 +13,9 @@ Column {
 	property bool currentPasswordInputVisible: true;
 	property string login: "";
 	property string errorText: "";
+	// The refusal of the server, shown at the field until it is edited
+	property string currentPasswordRefusal: "";
+	property string newPasswordRefusal: "";
 
 	// PasswordPolicyController instance, injected by the owning view. Without it
 	// only the "passwords match" check applies.
@@ -24,17 +27,24 @@ Column {
 		}
 	}
 
+	function refuseCurrentPassword(reason){
+		root.currentPasswordRefusal = reason;
+		currentPasswordInput.forceActiveFocus();
+	}
+
+	function refuseNewPassword(reason){
+		root.newPasswordRefusal = reason;
+		newPasswordInput1.forceActiveFocus();
+	}
+
 	function checkPassword(){
 		let matching = newPasswordInput1.text !== "" && newPasswordInput1.text == newPasswordInput2.text;
 		let violatedRules = root.policy ? root.policy.validate(root.login, newPasswordInput1.text) : [];
 
-		root.accepted = matching && (violatedRules.length === 0);
+		root.accepted = matching && (!root.policy || root.policy.loaded) && (violatedRules.length === 0) &&
+					(!root.currentPasswordInputVisible || currentPasswordInput.text !== "");
 
-		// Nothing is reported for an empty form, so the requirements stay visible until the user types
-		if (violatedRules.length > 0){
-			root.errorText = root.policy.describeFailure(violatedRules, "");
-		}
-		else if (!matching && newPasswordInput2.text !== ""){
+		if (!matching && newPasswordInput2.text !== ""){
 			root.errorText = qsTr("Passwords don't match");
 		}
 		else{
@@ -44,7 +54,7 @@ Column {
 		newPasswordInput1.acceptableInput = root.accepted;
 		newPasswordInput2.acceptableInput = root.accepted;
 
-		newPasswordInput2.bottomComp = (root.errorText === "") ? emptyComp : errorComp;
+		newPasswordInput2.bottomComp = (root.errorText === "") ? null : errorComp;
 	}
 
 	Component.onCompleted: {
@@ -56,7 +66,7 @@ Column {
 			currentPasswordInput.forceActiveFocus();
 		}
 		else{
-			oldPasswordGroup.forceActiveFocus();
+			newPasswordInput1.forceActiveFocus();
 		}
 	}
 
@@ -81,31 +91,23 @@ Column {
 		}
 	}
 	
-	Component {
-		id: emptyComp;
-		
-		BaseText {
-		}
-	}
-	
 	TextInputElementView {
 		id: currentPasswordInput;
+		objectName: "CurrentPasswordInput";
 		width: parent.width;
+		refusalText: root.currentPasswordRefusal;
 		name: qsTr("Current password");
 		echoMode: TextInput.Password;
 		placeHolderText: qsTr("Enter the current password");
 		visible: root.currentPasswordInputVisible;
-		onVisibleChanged: {
-			if (!visible){
-				text = " ";
-			}
-		}
 		
-		onEditingFinished: {
+		onTextEdited: {
+			root.currentPasswordRefusal = "";
 		}
-		
-		KeyNavigation.tab: newPasswordInput1;
-		KeyNavigation.backtab: newPasswordInput2;
+
+		onTextChanged: {
+			root.checkPassword();
+		}
 	}
 	
 	GroupElementView {
@@ -113,40 +115,38 @@ Column {
 		width: parent.width;
 		TextInputElementView {
 			id: newPasswordInput1;
+			objectName: "NewPasswordInput";
+			refusalText: root.newPasswordRefusal;
 			name: qsTr("New password");
 			echoMode: TextInput.Password;
 			placeHolderText: qsTr("Enter the new password");
 			readOnly: currentPasswordInput.visible && currentPasswordInput.text === "";
+			onTextEdited: {
+				root.newPasswordRefusal = "";
+			}
 			onTextChanged: {
 				root.checkPassword();
 			}
-			KeyNavigation.tab: newPasswordInput2;
-			KeyNavigation.backtab: currentPasswordInput.visible ? currentPasswordInput : newPasswordInput2;
 		}
 		
 		TextInputElementView {
 			id: newPasswordInput2;
+			objectName: "ConfirmPasswordInput";
 			name: qsTr("Confirm password");
 			echoMode: TextInput.Password;
 			placeHolderText: qsTr("Confirm password");
 			readOnly: newPasswordInput1.readOnly;
-			bottomComp: emptyComp;
 			onTextChanged: {
 				root.checkPassword();
 			}
-			KeyNavigation.tab: currentPasswordInput.visible ? currentPasswordInput : newPasswordInput1;
-			KeyNavigation.backtab: newPasswordInput1;
 		}
 	}
 
-	Text {
+	PasswordRequirementsView {
 		width: parent.width;
-		wrapMode: Text.WordWrap;
-		text: root.policy ? root.policy.requirementsText(true) : "";
-		visible: (text !== "") && (root.errorText === "");
-		color: Style.inactiveTextColor;
-		font.family: Style.fontFamily;
-		font.pixelSize: Style.fontSizeM;
+		policy: root.policy;
+		login: root.login;
+		password: newPasswordInput1.text;
 	}
 }
 

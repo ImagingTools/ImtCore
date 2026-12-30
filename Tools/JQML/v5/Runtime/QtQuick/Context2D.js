@@ -470,6 +470,7 @@ function curvesForArc(x, y, w, h, startAngle, sweepLength){
 class PainterPath {
     constructor(){
         this.elements = []
+        this.cachedPath = null
         this.cStart = 0
         this.requireMoveTo = false
     }
@@ -477,6 +478,7 @@ class PainterPath {
     elementCount(){ return this.elements.length }
 
     ensureData(){
+        this.cachedPath = null
         if(!this.elements.length){
             this.elements.push({ t: M, x: 0, y: 0 })
             this.cStart = 0
@@ -540,6 +542,7 @@ class PainterPath {
     }
 
     closeSubpath(){
+        this.cachedPath = null
         if(!this.elements.length) return
         this.requireMoveTo = true
         let first = this.elements[this.cStart], last = this.last()
@@ -606,50 +609,34 @@ class PainterPath {
         this.requireMoveTo = true
     }
 
-    // the bounds of the points and the control points
-    controlBounds(){
-        let xs = [], ys = []
-        for(let e of this.elements){
-            xs.push(e.x)
-            ys.push(e.y)
-            if(e.t === C){
-                xs.push(e.c1x, e.c2x)
-                ys.push(e.c1y, e.c2y)
-            }
-        }
-        if(!xs.length) return { width: 0, height: 0 }
-        return { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+    // closePath only needs to know if the control bounds have any extent.
+    hasExtent(){
+        const first = this.elements[0]
+        return this.elements.some(e => e.x !== first.x || e.y !== first.y ||
+            (e.t === C && (e.c1x !== first.x || e.c1y !== first.y || e.c2x !== first.x || e.c2y !== first.y)))
     }
 
-    // the subpaths: lists of elements from a move
-    subpaths(){
-        let out = []
-        for(let e of this.elements){
-            if(e.t === M || !out.length) out.push([e])
-            else out[out.length - 1].push(e)
-        }
-        return out
-    }
-
-    // a Path2D of the path with the matrix applied to its points; a subpath back at its start is closed (the stroker
-    // joins it)
+    // Reuse a single immutable DOM path across fill/stroke until geometry or transform changes.
     toPath2D(m){
-        let path = new Path2D()
-        for(let sub of this.subpaths()){
-            let first = sub[0]
-            let [fx, fy] = mapPoint(m, first.x, first.y)
-            path.moveTo(fx, fy)
-            for(let i = 1; i < sub.length; i++){
-                let e = sub[i]
-                let [x, y] = mapPoint(m, e.x, e.y)
-                if(e.t === C){
-                    let [ax, ay] = mapPoint(m, e.c1x, e.c1y), [bx, by] = mapPoint(m, e.c2x, e.c2y)
-                    path.bezierCurveTo(ax, ay, bx, by, x, y)
-                } else path.lineTo(x, y)
-            }
-            let last = sub[sub.length - 1]
-            if(sub.length > 1 && last.x === first.x && last.y === first.y) path.closePath()
+        if(this.cachedPath && m.every((v, i) => v === this.cachedMatrix[i])) return this.cachedPath
+        const path = new Path2D()
+        let first = null, last = null
+        for(const e of this.elements){
+            const x = m[0] * e.x + m[2] * e.y + m[4]
+            const y = m[1] * e.x + m[3] * e.y + m[5]
+            if(e.t === M || !first){
+                if(first && last !== first && last.x === first.x && last.y === first.y) path.closePath()
+                first = e
+                path.moveTo(x, y)
+            } else if(e.t === C){
+                const [ax, ay] = mapPoint(m, e.c1x, e.c1y), [bx, by] = mapPoint(m, e.c2x, e.c2y)
+                path.bezierCurveTo(ax, ay, bx, by, x, y)
+            } else path.lineTo(x, y)
+            last = e
         }
+        if(first && last !== first && last.x === first.x && last.y === first.y) path.closePath()
+        this.cachedMatrix = m.slice()
+        this.cachedPath = path
         return path
     }
 
@@ -1244,10 +1231,7 @@ class Context2D {
 
     // closePath: only a path that is not a point
     closePath(){
-        if(this.$path.elementCount()){
-            let b = this.$path.controlBounds()
-            if(b.width || b.height) this.$path.closeSubpath()
-        }
+        if(this.$path.hasExtent()) this.$path.closeSubpath()
         return this
     }
 
@@ -1322,6 +1306,7 @@ class Context2D {
         }
         let first = had ? Object.assign({}, local.elements[0]) : null
         build(local)
+        path.cachedPath = null
         let mapped = (e) => {
             let [x, y] = mapPoint(m, e.x, e.y)
             if(e.t === C){

@@ -79,7 +79,7 @@ bool CProgressManagerPublisherComp::PublishSession(const QByteArray& sessionId)
 	sdl::V1_0::imtbase::CTaskProgress mainTask;
 
 	QByteArray commandId;
-	QList<const imtrest::IRequest*> requests;
+	QList<const imthttp::IRequest*> requests;
 
 	for (const RequestNetworks& networkRequest : m_registeredSubscribers){
 		if (networkRequest.networkRequests.contains(sessionId)){
@@ -122,7 +122,7 @@ bool CProgressManagerPublisherComp::PublishSession(const QByteArray& sessionId)
 	QByteArray data = jsonDoc.toJson(QJsonDocument::Compact);
 
 	bool retVal = true;
-	for (const imtrest::IRequest* requestPtr : requests){
+	for (const imthttp::IRequest* requestPtr : requests){
 		Q_ASSERT(requestPtr != nullptr);
 		if (requestPtr == nullptr){
 			continue;

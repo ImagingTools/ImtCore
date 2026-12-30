@@ -43,12 +43,16 @@ private Q_SLOTS:
 
 	// Features a product takes through requirements
 	void testProductTakesRequiredGroup();
+	void testMergedRootKeepsOwnSubFeatures();
 
 	// Requirements in the context of a request
 	void testImpliedPermissionsAreLimitedByTenant();
 	void testImpliedPermissionsComeFromProductOfRequest();
 	void testRequirementsBeforeTokenIntersection();
 	void testTokenBoundaryCannotExpand();
+	void testSpaceAccessPermissionBoundariesApplyAfterExpansion();
+	void testSpaceAccessPermissionBoundariesIntersectForOrganizationUmbrella();
+	void testRemoteSpaceAccessAppliesRequestBoundary();
 	void testPrincipalAndBoundaryCopyReset();
 	void testOnlySessionTokenOpensSessions();
 

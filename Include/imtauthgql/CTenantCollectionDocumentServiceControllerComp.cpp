@@ -105,10 +105,11 @@ CDM::CDocumentOperationStatus CTenantCollectionDocumentServiceControllerComp::On
 {
 	QByteArray tenantId;
 	const auto& arguments = saveDocumentRequest.GetRequestedArguments();
-	if (arguments.input.has_value() && arguments.input->documentId){
+	// A document not open in the workspace of the request is refused by the base class as an invalid ID
+	if (arguments.input.has_value() && arguments.input->documentId && IsDocumentOpened(GetWorkspaceId(gqlRequest), *arguments.input->documentId)){
 		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 		const QByteArray sessionTenantId = (contextPtr != nullptr) ? contextPtr->GetTenantId() : QByteArray();
-		tenantId = GetCollectionObjectId(GetUserId(gqlRequest), *arguments.input->documentId);
+		tenantId = GetCollectionObjectId(GetWorkspaceId(gqlRequest), *arguments.input->documentId);
 		if (tenantId.isEmpty() && (contextPtr == nullptr || !CanCreateOrganization(*contextPtr))){
 			errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Add");
 			CDM::CDocumentOperationStatus retVal;
@@ -139,6 +140,26 @@ CDM::CDocumentOperationStatus CTenantCollectionDocumentServiceControllerComp::On
 	}
 
 	return retVal;
+}
+
+
+// reimplemented (imtservergql::CCollectionDocumentServiceControllerComp)
+
+bool CTenantCollectionDocumentServiceControllerComp::CheckObjectAccess(
+		const ::imtgql::CGqlRequest& gqlRequest,
+		const QByteArray& objectId,
+		imtauth::IDocumentShareInfo::AccessLevel /*accessLevel*/,
+		QString& errorMessage) const
+{
+	// An organization is no document of an organization: it is the organization of the session itself
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || objectId == contextPtr->GetTenantId()){
+		return true;
+	}
+
+	errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
+
+	return false;
 }
 
 

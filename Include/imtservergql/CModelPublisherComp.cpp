@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include<imtrest/IProtocolEngine.h>
+#include<imthttp/IProtocolEngine.h>
 
 
 namespace imtservergql

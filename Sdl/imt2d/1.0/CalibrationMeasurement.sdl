@@ -1,0 +1,77 @@
+schema {
+	namespace: imt2d
+	version: 1.0
+	query: Query
+}
+
+import {
+	"Geometry.sdl"
+	"Calibration.sdl"
+}
+
+## Exact calculations with the original calibrations on the server (imt2dgql::CCalibrationControllerComp,
+## i2d::ITransformation2d::EM_EXACT). The client calculates for the display only (QML GraphicsCalibration2d,
+## a LUT calibration there is a sampled grid); measurements in logical units come from here.
+## The calibration ID is the object ID in the calibration collection of the controller.
+
+## LOGICAL_TO_VIEW: logical coordinates (e.g. mm) to view coordinates (pixels), i2d::ICalibration2d::GetPositionAt.
+## VIEW_TO_LOGICAL: view coordinates to logical coordinates, i2d::ICalibration2d::GetInvPositionAt.
+enum CalibrationDirection {
+	LOGICAL_TO_VIEW
+	VIEW_TO_LOGICAL
+}
+
+input GetCalibrationInput {
+	calibrationId: ID!
+	lutGridStep: Int                   ## step of the LUT grid in pixels; missing: 32
+}
+
+input TransformPositionsInput {
+	calibrationId: ID!
+	direction: CalibrationDirection!
+	positions: [Point2d]!
+}
+
+## position is missing where the calibration is not defined
+type TransformedPosition {
+	position: Point2d
+}
+
+## positions[i] is the result for input.positions[i]
+type TransformedPositions {
+	calibrationId: ID!
+	direction: CalibrationDirection!
+	positions: [TransformedPosition]!
+	unit: UnitInfo                     ## unit of the results: the argument unit for VIEW_TO_LOGICAL, else the result unit
+}
+
+## The distances of the lines: LOGICAL_TO_VIEW: the lines in logical coordinates, the distances in the view
+## (i2d::ITransformation2d::GetDistance); VIEW_TO_LOGICAL: the lines in view coordinates, the distances in logical units
+input MeasureDistancesInput {
+	calibrationId: ID!
+	direction: CalibrationDirection!
+	lines: [Line2d]!
+}
+
+## isMeasured is false and distance is missing where the calibration is not defined
+## (a QML client cannot tell a missing number from 0)
+type MeasuredDistance {
+	isMeasured: Boolean!
+	distance: Double
+}
+
+## distances[i] is the result for input.lines[i]
+type MeasuredDistances {
+	calibrationId: ID!
+	direction: CalibrationDirection!
+	distances: [MeasuredDistance]!
+	unit: UnitInfo
+}
+
+## GetCalibration: the calibration for the display (Calibration2d of Calibration.sdl).
+## TransformPositions, MeasureDistances: exact results, at most MaxPositionsPerRequest positions or lines.
+type Query {
+	GetCalibration (input: GetCalibrationInput): Calibration2d!
+	TransformPositions (input: TransformPositionsInput): TransformedPositions!
+	MeasureDistances (input: MeasureDistancesInput): MeasuredDistances!
+}

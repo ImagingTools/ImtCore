@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtclientgql/CRemoteFileSystemStructureProviderComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystem.h>
+#include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystemUpload.h>
 
 // Qt includes
 #include <QtCore/QJsonDocument>
@@ -16,6 +17,7 @@
 #include <imtgql/CGqlFieldObject.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
+#include <imtservergql/CFileUploadSdlTools.h>
 
 
 namespace imtclientgql
@@ -114,6 +116,44 @@ QString GetListingFailure(const QString& path)
 	return IsRootPath(path)
 				? QStringLiteral("Unable to get the entries of the root folder")
 				: QStringLiteral("Unable to get the entries of '%1'").arg(path);
+}
+
+
+/**
+	The fields of a payload of an upload operation: its status and its message, and the given ones.
+*/
+void AddStatusFields(imtgql::CGqlRequest& gqlRequest, const QStringList& fields = QStringList())
+{
+	using StatusFields = sdl::V1_0::imtbase::CCancelFileUploadPayload::CancelFileUploadPayloadFields;
+	gqlRequest.AddSimpleField(StatusFields::Status.toUtf8());
+	gqlRequest.AddSimpleField(StatusFields::Message.toUtf8());
+	for (const QString& field : fields){
+		gqlRequest.AddSimpleField(field.toUtf8());
+	}
+}
+
+
+/**
+	The ticket and the URLs of a payload (FileUploadDescriptor, FileUploadTicketPayload).
+*/
+template <class Payload>
+imtrest::IFileUploadManager::UploadTarget GetUploadTarget(const Payload& payload)
+{
+	imtrest::IFileUploadManager::UploadTarget retVal;
+	if (payload.ticket.has_value()){
+		retVal.ticket = payload.ticket->toUtf8();
+	}
+	if (payload.url.has_value()){
+		retVal.url = *payload.url;
+	}
+	if (payload.alternativeUrls.has_value()){
+		retVal.alternativeUrls = payload.alternativeUrls->ToList();
+	}
+	if (payload.ticketExpiresAt.has_value()){
+		retVal.ticketExpiresAt = QDateTime::fromString(*payload.ticketExpiresAt, Qt::ISODate);
+	}
+
+	return retVal;
 }
 
 
@@ -253,6 +293,307 @@ bool CRemoteFileSystemStructureProviderComp::GetDownloadLink(
 	}
 
 	return true;
+}
+
+
+// reimplemented (imtfile::IFileSystemFolderCreator)
+
+bool CRemoteFileSystemStructureProviderComp::CreateFolder(const QString& path, QString& folderPath, QString& error)
+{
+	folderPath.clear();
+	error.clear();
+
+	const QString failureMessage = QStringLiteral("Unable to create the folder '%1'").arg(path);
+
+	sdl::V1_0::imtbase::CreateFileSystemFolderRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->path = path;
+
+	// The schema declares the operation in Mutation; SetupGqlRequest() does not set the type
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
+	if (!sdl::V1_0::imtbase::CCreateFileSystemFolderGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		ReportFailure(QStringLiteral("Unable to build CreateFileSystemFolder request"), failureMessage, error);
+
+		return false;
+	}
+
+	using PayloadFields = sdl::V1_0::imtbase::CCreateFileSystemFolderPayload::CreateFileSystemFolderPayloadFields;
+	gqlRequest.AddSimpleField(PayloadFields::Path.toUtf8());
+
+	QJsonObject commandData;
+	if (!SendRequest(gqlRequest, failureMessage, commandData, error)){
+		return false;
+	}
+
+	sdl::V1_0::imtbase::CCreateFileSystemFolderPayload payload;
+	if (!payload.ReadFromJsonObject(commandData) || !payload.path.has_value()){
+		ReportFailure(QStringLiteral("Unable to parse remote CreateFileSystemFolder payload"), failureMessage, error);
+
+		return false;
+	}
+
+	folderPath = *payload.path;
+
+	return true;
+}
+
+
+// reimplemented (imtrest::IFileUploadManager)
+
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::BeginUpload(
+			const UploadRequest& request,
+			UploadDescriptor& upload,
+			QString& message)
+{
+	upload = UploadDescriptor();
+	message.clear();
+
+	const QString failureMessage = QStringLiteral("Unable to begin the upload of '%1'").arg(request.path);
+
+	// The optional fields go only when they are set: a remote side takes its defaults for the others
+	sdl::V1_0::imtbase::BeginFileUploadRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->path = request.path;
+	arguments.input->size = request.size;
+	if (request.isNewVersion){
+		arguments.input->newVersion = true;
+	}
+	if (!request.sha256.isEmpty()){
+		arguments.input->sha256 = request.sha256;
+	}
+	if (!request.mimeType.isEmpty()){
+		arguments.input->mimeType = request.mimeType;
+	}
+	if (!request.description.isEmpty()){
+		arguments.input->description = request.description;
+	}
+	if (!request.versionComment.isEmpty()){
+		arguments.input->versionComment = request.versionComment;
+	}
+	if (request.isSameContentAllowed){
+		arguments.input->allowSameContent = true;
+	}
+	if (!request.idempotencyKey.isEmpty()){
+		arguments.input->idempotencyKey = request.idempotencyKey;
+	}
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
+	if (!sdl::V1_0::imtbase::CBeginFileUploadGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		ReportFailure(QStringLiteral("Unable to build BeginFileUpload request"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	// Every field of the descriptor; the names come from the SDL types
+	using PayloadFields = sdl::V1_0::imtbase::CBeginFileUploadPayload::BeginFileUploadPayloadFields;
+	using DescriptorFields = sdl::V1_0::imtbase::CFileUploadDescriptor::FileUploadDescriptorFields;
+	AddStatusFields(gqlRequest);
+	imtgql::CGqlFieldObject uploadFields;
+	uploadFields.InsertField(DescriptorFields::UploadId.toUtf8());
+	uploadFields.InsertField(DescriptorFields::VersionNumber.toUtf8());
+	uploadFields.InsertField(DescriptorFields::Ticket.toUtf8());
+	uploadFields.InsertField(DescriptorFields::Url.toUtf8());
+	uploadFields.InsertField(DescriptorFields::AlternativeUrls.toUtf8());
+	uploadFields.InsertField(DescriptorFields::ChunkSize.toUtf8());
+	uploadFields.InsertField(DescriptorFields::MaxChunkSize.toUtf8());
+	uploadFields.InsertField(DescriptorFields::ExpiresAt.toUtf8());
+	uploadFields.InsertField(DescriptorFields::TicketExpiresAt.toUtf8());
+	gqlRequest.AddField(PayloadFields::Upload.toUtf8(), uploadFields);
+
+	QJsonObject commandData;
+	if (!SendRequest(gqlRequest, failureMessage, commandData, message)){
+		return Status::InternalError;
+	}
+
+	sdl::V1_0::imtbase::CBeginFileUploadPayload payload;
+	if (!payload.ReadFromJsonObject(commandData) || !payload.status.has_value()){
+		ReportFailure(QStringLiteral("Unable to parse remote BeginFileUpload payload"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	if (payload.message.has_value()){
+		message = *payload.message;
+	}
+
+	const Status status = imtservergql::CFileUploadSdlTools::FromSdlStatus(*payload.status);
+	if (status != Status::Ok){
+		return status;
+	}
+
+	if (!payload.upload.has_value()){
+		ReportFailure(QStringLiteral("The remote BeginFileUpload payload has no descriptor"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	const sdl::V1_0::imtbase::CFileUploadDescriptor& descriptor = *payload.upload;
+	if (descriptor.uploadId.has_value()){
+		upload.uploadId = *descriptor.uploadId;
+	}
+	if (descriptor.versionNumber.has_value()){
+		upload.versionNumber = *descriptor.versionNumber;
+	}
+	upload.target = GetUploadTarget(descriptor);
+	if (descriptor.chunkSize.has_value()){
+		upload.chunkSize = *descriptor.chunkSize;
+	}
+	if (descriptor.maxChunkSize.has_value()){
+		upload.maxChunkSize = *descriptor.maxChunkSize;
+	}
+	if (descriptor.expiresAt.has_value()){
+		upload.expiresAt = QDateTime::fromString(*descriptor.expiresAt, Qt::ISODate);
+	}
+
+	return Status::Ok;
+}
+
+
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::RenewUploadTicket(
+			const QByteArray& uploadId,
+			UploadTarget& target,
+			QString& message)
+{
+	target = UploadTarget();
+	message.clear();
+
+	const QString failureMessage = QStringLiteral("Unable to renew the ticket of the upload '%1'").arg(QString::fromUtf8(uploadId));
+
+	sdl::V1_0::imtbase::RenewFileUploadTicketRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->uploadId = uploadId;
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
+	if (!sdl::V1_0::imtbase::CRenewFileUploadTicketGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		ReportFailure(QStringLiteral("Unable to build RenewFileUploadTicket request"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	using PayloadFields = sdl::V1_0::imtbase::CFileUploadTicketPayload::FileUploadTicketPayloadFields;
+	AddStatusFields(gqlRequest, {PayloadFields::Ticket, PayloadFields::Url, PayloadFields::AlternativeUrls, PayloadFields::TicketExpiresAt});
+
+	QJsonObject commandData;
+	if (!SendRequest(gqlRequest, failureMessage, commandData, message)){
+		return Status::InternalError;
+	}
+
+	sdl::V1_0::imtbase::CFileUploadTicketPayload payload;
+	if (!payload.ReadFromJsonObject(commandData) || !payload.status.has_value()){
+		ReportFailure(QStringLiteral("Unable to parse remote RenewFileUploadTicket payload"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	if (payload.message.has_value()){
+		message = *payload.message;
+	}
+
+	const Status status = imtservergql::CFileUploadSdlTools::FromSdlStatus(*payload.status);
+	if (status == Status::Ok){
+		target = GetUploadTarget(payload);
+	}
+
+	return status;
+}
+
+
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::CancelUpload(const QByteArray& uploadId, QString& message)
+{
+	message.clear();
+
+	const QString failureMessage = QStringLiteral("Unable to cancel the upload '%1'").arg(QString::fromUtf8(uploadId));
+
+	sdl::V1_0::imtbase::CancelFileUploadRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->uploadId = uploadId;
+
+	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
+	if (!sdl::V1_0::imtbase::CCancelFileUploadGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		ReportFailure(QStringLiteral("Unable to build CancelFileUpload request"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	AddStatusFields(gqlRequest);
+
+	QJsonObject commandData;
+	if (!SendRequest(gqlRequest, failureMessage, commandData, message)){
+		return Status::InternalError;
+	}
+
+	sdl::V1_0::imtbase::CCancelFileUploadPayload payload;
+	if (!payload.ReadFromJsonObject(commandData) || !payload.status.has_value()){
+		ReportFailure(QStringLiteral("Unable to parse remote CancelFileUpload payload"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	if (payload.message.has_value()){
+		message = *payload.message;
+	}
+
+	return imtservergql::CFileUploadSdlTools::FromSdlStatus(*payload.status);
+}
+
+
+imtrest::IFileUploadManager::Status CRemoteFileSystemStructureProviderComp::GetUploadStatus(
+			const QByteArray& uploadId,
+			UploadStatus& status,
+			QString& message) const
+{
+	status = UploadStatus();
+	message.clear();
+
+	const QString failureMessage = QStringLiteral("Unable to get the state of the upload '%1'").arg(QString::fromUtf8(uploadId));
+
+	sdl::V1_0::imtbase::GetFileUploadStatusRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->uploadId = uploadId;
+
+	imtgql::CGqlRequest gqlRequest;
+	if (!sdl::V1_0::imtbase::CGetFileUploadStatusGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+		ReportFailure(QStringLiteral("Unable to build GetFileUploadStatus request"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	using PayloadFields = sdl::V1_0::imtbase::CFileUploadStatusPayload::FileUploadStatusPayloadFields;
+	AddStatusFields(gqlRequest, {PayloadFields::UploadId, PayloadFields::UploadState, PayloadFields::ExpiresAt});
+
+	QJsonObject commandData;
+	if (!SendRequest(gqlRequest, failureMessage, commandData, message)){
+		return Status::InternalError;
+	}
+
+	sdl::V1_0::imtbase::CFileUploadStatusPayload payload;
+	if (!payload.ReadFromJsonObject(commandData) || !payload.status.has_value()){
+		ReportFailure(QStringLiteral("Unable to parse remote GetFileUploadStatus payload"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	if (payload.message.has_value()){
+		message = *payload.message;
+	}
+
+	const Status requestStatus = imtservergql::CFileUploadSdlTools::FromSdlStatus(*payload.status);
+	if (requestStatus != Status::Ok){
+		return requestStatus;
+	}
+
+	if (!payload.uploadState.has_value()){
+		ReportFailure(QStringLiteral("The remote GetFileUploadStatus payload has no state"), failureMessage, message);
+
+		return Status::InternalError;
+	}
+
+	status.state = imtservergql::CFileUploadSdlTools::FromSdlState(*payload.uploadState);
+	if (payload.expiresAt.has_value()){
+		status.expiresAt = QDateTime::fromString(*payload.expiresAt, Qt::ISODate);
+	}
+
+	return Status::Ok;
 }
 
 

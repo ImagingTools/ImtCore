@@ -23,7 +23,7 @@ namespace imtlic
 
 // public methods
 
-// reimplemented (imtrest::IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CProductControllerComp::GetData(
 			QByteArray& data,
@@ -75,7 +75,7 @@ bool CProductControllerComp::GetData(
 }
 
 
-// reimplemented (imtrest::IBinaryDataController)
+// reimplemented (imtbase::IBinaryDataController)
 
 bool CProductControllerComp::SetData(const QByteArray& data, QByteArray& dataId) const
 {

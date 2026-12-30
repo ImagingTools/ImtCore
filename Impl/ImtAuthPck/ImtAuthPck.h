@@ -28,7 +28,11 @@
 #include <imtauth/CLdapCredentialControllerComp.h>
 #include <imtauth/CCredentialControllerComp.h>
 #include <imtauth/CAccountLockoutControllerComp.h>
+#include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CSecurityAuditLogComp.h>
+#include <imtauth/CAuditLogComp.h>
+#include <imtauth/CAuditMessageComp.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CLdapUserGroupSynchronizerComp.h>
@@ -56,6 +60,11 @@
 #include <imtauth/CAppleOidcProviderComp.h>
 #include <imtauth/CFacebookOidcProviderComp.h>
 #include <imtauth/CGenericOidcProviderComp.h>
+#include <imtauth/CMicrosoftOidcProviderComp.h>
+#include <imtauth/CMicrosoftGraphDirectoryComp.h>
+#include <imtauth/CExternalAccountSyncComp.h>
+#include <imtauth/CJsonOidcProviderListComp.h>
+#include <imtauth/CExternalLoginRecord.h>
 #include <imtauth/CUserRecentActionComp.h>
 #include <imtauth/CTenantInfoComp.h>
 #include <imtauth/CTenantManagerComp.h>
@@ -69,6 +78,7 @@
 #include <imtauth/CDocumentShareManagerComp.h>
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CContractPartyPrivateInfoComp.h>
+#include <imtauth/CContractMemberAcceptanceComp.h>
 #include <imtauth/CContractEventInfoComp.h>
 #include <imtauth/CContractManagerComp.h>
 #include <imtauth/CContractReminderComp.h>
@@ -78,20 +88,12 @@
 #include <imtauth/CSystemPartyRoleComp.h>
 #include <imtauth/CPartyRoleCatalogComp.h>
 #include <imtauth/CPartyRoleTemplateSyncComp.h>
+#include <imtauth/CContractMemberSyncComp.h>
 #include <imtauth/CContractTypeInfoComp.h>
 #include <imtauth/CSystemContractTypeComp.h>
 #include <imtauth/CContractTypeCatalogComp.h>
 #include <imtauth/CTenantDirectoryProfileComp.h>
 #include <imtauth/CTenantDirectoryComp.h>
-#include <imtauth/CTenantConnectionRequestComp.h>
-#include <imtauth/CTenantConnectionRequestManagerComp.h>
-#include <imtauth/CTenantConnectionCodeComp.h>
-#include <imtauth/CTenantConnectionComp.h>
-#include <imtauth/CCrossTenantMessageComp.h>
-#include <imtauth/CCrossTenantMessageProjectionComp.h>
-#include <imtauth/CCrossTenantMessageBrokerComp.h>
-#include <imtauth/COrderRequestComp.h>
-#include <imtauth/COrderRequestHandlerComp.h>
 #include <imtauth/CTenantDocumentNameProviderComp.h>
 #include <imtauth/CRoleDocumentNameProviderComp.h>
 #include <imtauth/CUserDocumentNameProviderComp.h>
@@ -142,7 +144,11 @@ typedef imtauth::CCredentialControllerComp CredentialController;
 typedef imtauth::CPasswordPolicyControllerComp PasswordPolicy;
 typedef imtauth::CLdapCredentialControllerComp LdapCredentialController;
 typedef imtauth::CAccountLockoutControllerComp AccountLockoutController;
+typedef imtauth::CPendingConfirmationStoreComp PendingConfirmationStore;
 typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
+typedef imtauth::CAuditLogComp AuditLog;
+typedef icomp::TModelCompWrap<imtauth::CAuditMessageComp> AuditMessage;
+typedef imtauth::CSetupTokenComp SetupToken;
 typedef imtauth::CSettingsAuditComp SettingsAudit;
 typedef imtauth::CLdapUserGroupSynchronizerComp LdapUserGroupSynchronizer;
 typedef imtauth::CUserChangeGeneratorComp UserChangeGenerator;
@@ -193,6 +199,15 @@ typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;
 typedef imtauth::CFacebookOidcProviderComp FacebookOidcProvider;
 typedef imtauth::CGenericOidcProviderComp GenericOidcProvider;
+typedef imtauth::CMicrosoftOidcProviderComp MicrosoftOidcProvider;
+typedef imtauth::CMicrosoftGraphDirectoryComp MicrosoftGraphDirectory;
+typedef imtauth::CExternalAccountSyncComp ExternalAccountSync;
+typedef imtauth::CJsonOidcProviderListComp JsonOidcProviderList;
+typedef icomp::TModelCompWrap<
+			icomp::TMakeComponentWrap <
+						imtauth::CExternalLoginRecord,
+						iser::ISerializable,
+						istd::IChangeable>> ExternalLoginRecord;
 typedef icomp::TModelCompWrap<imtauth::CUserRecentActionComp> UserRecentAction;
 typedef icomp::TModelCompWrap<imtauth::CTenantInfoComp> TenantInfo;
 typedef icomp::TModelCompWrap<imtauth::CTenantManagerComp> TenantManager;
@@ -206,6 +221,7 @@ typedef icomp::TModelCompWrap<imtauth::CDocumentShareInfoComp> DocumentShareInfo
 typedef icomp::TModelCompWrap<imtauth::CDocumentShareManagerComp> DocumentShareManager;
 typedef icomp::TModelCompWrap<imtauth::CContractInfoComp> ContractInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractPartyPrivateInfoComp> ContractPartyPrivateInfo;
+typedef icomp::TModelCompWrap<imtauth::CContractMemberAcceptanceComp> ContractMemberAcceptance;
 typedef icomp::TModelCompWrap<imtauth::CContractEventInfoComp> ContractEventInfo;
 typedef icomp::TModelCompWrap<imtauth::CContractManagerComp> ContractManager;
 typedef imtauth::CContractReminderComp ContractReminder;
@@ -215,20 +231,12 @@ typedef icomp::TModelCompWrap<imtauth::CPartyRoleInfoComp> PartyRoleInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemPartyRoleComp> SystemPartyRole;
 typedef icomp::TModelCompWrap<imtauth::CPartyRoleCatalogComp> PartyRoleCatalog;
 typedef imtauth::CPartyRoleTemplateSyncComp PartyRoleTemplateSync;
+typedef imtauth::CContractMemberSyncComp ContractMemberSync;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeInfoComp> ContractTypeInfo;
 typedef icomp::TModelCompWrap<imtauth::CSystemContractTypeComp> SystemContractType;
 typedef icomp::TModelCompWrap<imtauth::CContractTypeCatalogComp> ContractTypeCatalog;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryProfileComp> TenantDirectoryProfile;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryComp> TenantDirectory;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestComp> TenantConnectionRequestInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestManagerComp> TenantConnectionRequestManager;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionCodeComp> TenantConnectionCodeInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionComp> TenantConnectionInfo;
-typedef icomp::TModelCompWrap<imtauth::CCrossTenantMessageComp> CrossTenantMessageInfo;
-typedef imtauth::CCrossTenantMessageProjectionComp CrossTenantMessageProjection;
-typedef icomp::TModelCompWrap<imtauth::CCrossTenantMessageBrokerComp> CrossTenantMessageBroker;
-typedef icomp::TModelCompWrap<imtauth::COrderRequestComp> OrderRequestInfo;
-typedef icomp::TModelCompWrap<imtauth::COrderRequestHandlerComp> OrderRequestHandler;
 typedef imtauth::CTenantDocumentNameProviderComp TenantDocumentNameProvider;
 typedef imtauth::CRoleDocumentNameProviderComp RoleDocumentNameProvider;
 typedef imtauth::CUserDocumentNameProviderComp UserDocumentNameProvider;

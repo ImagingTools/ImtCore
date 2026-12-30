@@ -31,8 +31,10 @@ namespace imtservergql
 */
 /// The credentials expired or their session is closed: the client authenticates again.
 static const inline QByteArray s_subscriptionUnauthorizedCode = QByteArrayLiteral("Unauthorized");
-/// The access is refused: subscribing again does not help.
+/// The access to the subscription is refused: subscribing again does not help.
 static const inline QByteArray s_subscriptionForbiddenCode = QByteArrayLiteral("Forbidden");
+/// The session itself is refused, e.g. its organization is closed to the user or the user is disabled: the client leaves it.
+static const inline QByteArray s_subscriptionSessionForbiddenCode = QByteArrayLiteral("SessionForbidden");
 /// The permissions changed: a new registration decides on the current ones.
 static const inline QByteArray s_subscriptionPermissionsChangedCode = QByteArrayLiteral("PermissionsChanged");
 /// The access could not be confirmed for now: the client subscribes again later.
@@ -49,6 +51,37 @@ inline QByteArray GetPermissionPath(const imtgql::CGqlRequest& gqlRequest)
 	}
 
 	return permissionPath;
+}
+
+
+/**
+	Get the key of the documents the session of this request has opened: its user in its organization.
+	A document opened in one organization is not seen, nor reached, from another one.
+*/
+inline QByteArray GetDocumentWorkspaceId(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	if (userInfoPtr == nullptr){
+		return QByteArray();
+	}
+
+	// The login may hold the separator: escaped, the key of a personal space is never the key of another user in an organization
+	QByteArray retVal = userInfoPtr->GetId();
+	retVal.replace('%', QByteArrayLiteral("%25"));
+	retVal.replace('/', QByteArrayLiteral("%2F"));
+
+	const QByteArray tenantId = contextPtr->GetTenantId();
+	if (!retVal.isEmpty() && !tenantId.isEmpty()){
+		retVal += '/';
+		retVal += tenantId;
+	}
+
+	return retVal;
 }
 
 
@@ -249,10 +282,16 @@ inline bool CheckPermissions(
 		return false;
 	}
 
-	const imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
+	imtauth::IUserInfo::FeatureIds heldPermissions = imtauth::CollectHeldPermissions(
 				GetUserPermissions(*gqlContextPtr),
 				gqlContextPtr->GetOrganizationPermissions(),
 				applicablePermissions);
+	if (gqlContextPtr->HasPermissionBoundary()){
+		const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+		heldPermissions.removeIf([&boundary](const QByteArray& permission){
+			return !imtauth::IsPermissionPathDeclared(boundary, permission);
+		});
+	}
 
 	const QByteArray permissionPath = GetPermissionPath(gqlRequest);
 	if (!permissionPath.isEmpty()){

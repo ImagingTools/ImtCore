@@ -87,6 +87,12 @@ QString CGoogleOidcProviderComp::GetDefaultScopes() const
 }
 
 
+QString CGoogleOidcProviderComp::GetDefaultJwksUri() const
+{
+	return QStringLiteral("https://www.googleapis.com/oauth2/v3/certs");
+}
+
+
 } // namespace imtauth
 
 

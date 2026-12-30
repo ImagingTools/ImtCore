@@ -2,6 +2,10 @@
 #include <imttagdb/CTagDbDelegateComp.h>
 
 
+// ImtCore includes
+#include <imtdb/imtdb.h>
+
+
 namespace imttagdb
 {
 
@@ -10,8 +14,7 @@ namespace imttagdb
 
 QString CTagDbDelegateComp::CreateIsSystemCondition() const
 {
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid() && (m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper() == "QSQLITE");
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		return QStringLiteral(R"(json_extract(root."Document", '$.IsSystem') IN (1, 'true'))");
 	}
 
@@ -31,13 +34,8 @@ QByteArray CTagDbDelegateComp::CreateDeleteObjectsQuery(
 		return query;
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& tagId : objectIds){
-		quotedIds.append(QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(tagId))));
-	}
-
 	const QString assignmentsQuery = QStringLiteral(R"(DELETE FROM %1 WHERE "TagId" IN (%2);)")
-				.arg(CreateTagTableReference(GetTagAssignmentsTableName()), quotedIds.join(','));
+				.arg(CreateTagTableReference(GetTagAssignmentsTableName()), imtdb::SqlValueList(objectIds));
 
 	return query + assignmentsQuery.toUtf8();
 }

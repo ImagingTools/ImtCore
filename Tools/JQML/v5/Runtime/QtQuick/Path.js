@@ -90,7 +90,7 @@ function curvePoints(out, controls, coarse){
         }
         for(let q of pts) q.dl = length / n
     }
-    out.points.push(...pts)
+    for(let point of pts) out.points.push(point)
 }
 
 class PathQuad extends PathElement {

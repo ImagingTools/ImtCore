@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
@@ -25,12 +25,25 @@ Rectangle {
 	// Setup service of the second factor (MfaApiClient), given by the application
 	property MfaApiClient mfaApiClient: null;
 
-	property string appName: context ? context.appName : ""
+	// Reads the organizations of the user to choose the one to enter after the sign-in (ProfileApiClient contract), given by
+	// the application. The implementation only follows the contract, it is not a ProfileApiClient: a typed property refuses it
+	property var profileApiClient: null;
+
+	LoginOrganizationChoice {
+		id: loginOrganizationChoice;
+
+		profileApiClient: authPageContainer.profileApiClient;
+	}
+
+	// The application gives the context property "context"; without it (a test, another host) there is no name
+	property string appName: typeof context !== "undefined" && context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
 
 	// The password was right and the server asks for the code of the second factor
 	property bool isMfaStep: false;
+	// The external sign-in waits for the code of the second factor
+	property bool isExternalMfaStep: false;
 	// The code of a new account is asked in its own dialog, one at a time
 	property bool isRegistrationConfirmationOpen: false;
 
@@ -42,14 +55,25 @@ Rectangle {
 	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
 	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
 
-	// Sync rememberMe with AuthorizationController
+	// Sync rememberMe with AuthorizationController. The choice stays after the page is gone: restoring the old value
+	// would forget a remembered sign-in as soon as the session starts
 	Binding {
 		target: AuthorizationController
 		property: "rememberMe"
 		value: authPageContainer.rememberMe
+		restoreMode: Binding.RestoreNone
+	}
+
+	Component.onDestruction: {
+		// Its refusal goes with the page, e.g. when the connection is lost
+		PopupManager.closeMessage("LoginFailed");
+
+		if (AuthorizationController.organizationChooser === loginOrganizationChoice)
+			AuthorizationController.organizationChooser = null;
 	}
 
 	Component.onCompleted: {
+		AuthorizationController.organizationChooser = loginOrganizationChoice;
 		decoratorPause.start();
 
 		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
@@ -82,6 +106,18 @@ Rectangle {
 		titleLogin.text = qsTr("Username or e-mail")
 	}
 
+	// Every new attempt starts without the answer to the last one
+	onIsAuthenticatingChanged: {
+		if (authPageContainer.isAuthenticating){
+			PopupManager.closeMessage("LoginFailed");
+		}
+	}
+
+	// Tells why the sign-in was refused, until the message is closed or the next attempt
+	function showRefusal(message){
+		PopupManager.addErrorMessage(message, false, "LoginFailed");
+	}
+
 	onVisibleChanged: {
 		if (authPageContainer.visible){
 			loginTextInput.forceActiveFocus();
@@ -94,12 +130,17 @@ Rectangle {
 		function onLoginFailed(message){
 			authPageContainer.isAuthenticating = false;
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
-			// Stays until closed and replaces the reason shown on loading: a refusal such as a missing connection is long to read
+			// Replaces the reason shown on loading
 			PopupManager.closeMessage("SuperuserCheckFailed");
-			PopupManager.addErrorMessage(errorText, false, "LoginFailed");
+			authPageContainer.showRefusal(errorText);
 
 			// A notification that could not be read is shown as none: read it again, the refusal may be for it
 			AuthorizationController.loadSystemUseNotification();
+
+			// Nothing was refused: the same data are sent again when the server is back
+			if (AuthorizationController.userTokenProvider.isServerUnreachable){
+				return;
+			}
 
 			// A wrong code of the second factor: the password stays, only the code is entered again
 			if (authPageContainer.isMfaStep){
@@ -115,7 +156,29 @@ Rectangle {
 		}
 
 		function onExternalLoginFailed(message){
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isExternalMfaStep = false;
+			mfaCodeInput.text = "";
 			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onExternalLoginMfaRequired(message){
+			// The code was asked for already: it was wrong
+			if (authPageContainer.isExternalMfaStep){
+				authPageContainer.showRefusal(message !== "" ? message : qsTr("The code is not correct"));
+			}
+
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = true;
+			mfaCodeInput.text = "";
+			mfaCodeInput.forceActiveFocus();
+		}
+
+		function onExternalProviderRequired(providerId, providerName){
+			authPageContainer.isAuthenticating = false;
+			passwordTextInput.text = "";
+			authPageContainer.showRefusal(qsTr("Your organization signs in with %1. Use the button \"%1\" below.").arg(providerName));
 		}
 
 		function onMfaRequired(){
@@ -134,42 +197,13 @@ Rectangle {
 			PopupManager.closeMessage("LoginFailed");
 			authPageContainer.isAuthenticating = false;
 			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = false;
 			mfaCodeInput.text = "";
 		}
 
 		function onPasswordChangeRequired(){
 			authPageContainer.isAuthenticating = false;
 			ModalDialogManager.openDialog(expiredPasswordDialogComp, {});
-		}
-	}
-
-	// The expired password is changed with the one just entered, then the login is repeated with the new one.
-	Connections {
-		id: expiredPasswordConnections;
-		target: AuthorizationController;
-		enabled: false;
-
-		property string newPassword: "";
-
-		function onChangePasswordSuccessfully(){
-			expiredPasswordConnections.enabled = false;
-			passwordTextInput.text = expiredPasswordConnections.newPassword;
-			expiredPasswordConnections.newPassword = "";
-			authPageContainer.isAuthenticating = true;
-			authPageContainer.login(loginTextInput.text, passwordTextInput.text);
-		}
-
-		function onChangePasswordFailed(message, violatedRules){
-			expiredPasswordConnections.enabled = false;
-			expiredPasswordConnections.newPassword = "";
-			authPageContainer.isAuthenticating = false;
-
-			let fallback = qsTr("Unable to change the password.");
-			PopupManager.addErrorMessage(
-						authPageContainer.passwordPolicy
-							? authPageContainer.passwordPolicy.describeFailure(violatedRules, fallback)
-							: fallback,
-						true);
 		}
 	}
 
@@ -222,8 +256,31 @@ Rectangle {
 		onClicked: {}
 	}
 
+	// With a notice, the code of the second factor or external sign-ins the form can be higher than the window
+	Flickable {
+		id: pageFlickable;
+		objectName: "SignInScroll";
+
+		anchors.fill: parent;
+
+		contentWidth: pageFlickable.width;
+		contentHeight: Math.max(pageFlickable.height, loginContainer.height + 2 * Style.marginM);
+		// Not automatic: a form that fits again would stay scrolled after the window has grown
+		flickableDirection: Flickable.VerticalFlick;
+		boundsBehavior: Flickable.StopAtBounds;
+	}
+
+	CustomScrollbar {
+		anchors.right: pageFlickable.right;
+		anchors.top: pageFlickable.top;
+		secondSize: Style.spacingS;
+		targetItem: pageFlickable;
+	}
+
 	Rectangle {
 		id: loginContainer;
+
+		parent: pageFlickable.contentItem;
 
 		anchors.horizontalCenter: parent.horizontalCenter;
 		anchors.verticalCenter: parent.verticalCenter;
@@ -320,13 +377,27 @@ Rectangle {
 
 				Flickable {
 					id: systemUseNotificationFlickable;
+					objectName: "SystemUseNotificationScroll";
 
 					anchors.fill: parent;
 					anchors.margins: Style.marginM;
+					// The place of the scrollbar
+					anchors.rightMargin: Style.marginM + Style.spacingS;
 
 					clip: true;
 					contentHeight: systemUseNotificationText.height;
 					boundsBehavior: Flickable.StopAtBounds;
+					// A long notice is read to the end with the keyboard as well
+					activeFocusOnTab: systemUseNotificationFlickable.contentHeight > systemUseNotificationFlickable.height;
+
+					Keys.onUpPressed: {
+						systemUseNotificationFlickable.contentY = Math.max(0, systemUseNotificationFlickable.contentY - Style.controlHeightM);
+					}
+
+					Keys.onDownPressed: {
+						let end = Math.max(0, systemUseNotificationFlickable.contentHeight - systemUseNotificationFlickable.height);
+						systemUseNotificationFlickable.contentY = Math.min(end, systemUseNotificationFlickable.contentY + Style.controlHeightM);
+					}
 
 					Text {
 						id: systemUseNotificationText;
@@ -342,6 +413,18 @@ Rectangle {
 
 						text: AuthorizationController.systemUseNotificationText;
 					}
+				}
+
+				CustomScrollbar {
+					anchors.right: parent.right;
+					anchors.rightMargin: Style.marginXXS;
+					anchors.verticalCenter: parent.verticalCenter;
+					secondSize: Style.spacingS;
+					targetItem: systemUseNotificationFlickable;
+				}
+
+				FocusRing {
+					active: systemUseNotificationFlickable.activeFocus;
 				}
 			}
 
@@ -359,6 +442,7 @@ Rectangle {
 					AuthorizationController.systemUseNotificationAccepted = systemUseNotificationCheckBox.checkState === Qt.Checked;
 					// The prepared external sign-ins were made before the acceptance
 					if (AuthorizationController.systemUseNotificationAccepted){
+						PopupManager.closeMessage("LoginFailed");
 						AuthorizationController.prepareExternalLogins(false);
 					}
 				}
@@ -391,8 +475,6 @@ Rectangle {
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("Enter your username or e-mail");
-				KeyNavigation.tab: passwordTextInput;
-				KeyNavigation.backtab: passwordTextInput;
 
 				// Another user starts the sign-in from the beginning
 				onTextChanged: {
@@ -444,12 +526,8 @@ Rectangle {
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("Enter your password");
+				// The show-password button is the field's own: it leaves room for it, so nothing covers the button.
 				echoMode: TextInput.Password;
-				// The page draws its own show-password button next to the field.
-				passwordRevealEnabled: false;
-
-				KeyNavigation.tab: loginTextInput;
-				KeyNavigation.backtab: loginTextInput;
 
 				onAccepted: {
 					if (!authPageContainer.isAuthenticating && passwordTextInput.text != "" && loginTextInput.text != ""){
@@ -465,42 +543,18 @@ Rectangle {
 
 					}
 				}
-
-				ToolButton {
-					id: eyeButton;
-					objectName: "EyeButton"
-
-					anchors.verticalCenter: parent.verticalCenter;
-					anchors.right: parent.right;
-					anchors.rightMargin: 4;
-
-					height: Math.min(24, parent.height - 10);
-					width: height;
-					z: 20
-					enabled: !authPageContainer.isAuthenticating
-
-					iconSource: passwordTextInput.echoMode == TextInput.Password ? "../../../" + Style.getIconPath("Icons/ShownPassword", Icon.State.On, Icon.Mode.Normal) :
-																				   "../../../" + Style.getIconPath("Icons/HiddenPassword", Icon.State.On, Icon.Mode.Normal) ;
-
-					onClicked: {
-						if(passwordTextInput.echoMode == TextInput.Password){
-							passwordTextInput.echoMode = TextInput.Normal;
-						}
-						else if(passwordTextInput.echoMode == TextInput.Normal){
-							passwordTextInput.echoMode = TextInput.Password;
-						}
-					}
-				}
 			}
 
 			Text {
 				id: titleMfaCode;
 
-				visible: authPageContainer.isMfaStep;
+				width: mfaCodeInput.width;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				color: Style.textColor;
 				font.family: Style.fontFamilyBold;
 				font.pixelSize: Style.fontSizeM;
+				wrapMode: Text.WordWrap;
 
 				text: qsTr("Code from your authenticator app or a recovery code");
 			}
@@ -511,7 +565,7 @@ Rectangle {
 
 				width: Style.sizeHintXS;
 				height: Style.controlHeightM;
-				visible: authPageContainer.isMfaStep;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("6-digit code");
@@ -565,15 +619,14 @@ Rectangle {
 					}
 				}
 
-				MouseArea{
+				ClickArea {
 					id: passwordRecoveryMA;
 					objectName: "PasswordRecoveryLink"
 
 					anchors.fill: titlePasswordRecovery;
+					anchors.margins: -Style.spacingXS;
 					visible: authPageContainer.canRecoveryPassword;
 					enabled: !authPageContainer.isAuthenticating;
-					cursorShape: Qt.PointingHandCursor;
-					hoverEnabled: true;
 					onClicked: {
 						authPageContainer.passwordRecovery();
 					}
@@ -603,18 +656,26 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
+						enabled: authPageContainer.isExternalMfaStep ? !authPageContainer.isAuthenticating && mfaCodeInput.text != "" : !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
 
-						text: authPageContainer.isMfaStep ? qsTr("Verify") : qsTr("Sign in");
+						text: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep ? qsTr("Verify") : qsTr("Sign in");
 
 						onClicked: {
+							// The external account is known already: only its second factor is sent
+							if (authPageContainer.isExternalMfaStep){
+								authPageContainer.isAuthenticating = true;
+								AuthorizationController.completeExternalLoginWithCode(mfaCodeInput.text);
+
+								return;
+							}
+
 							// Enter in a field calls this too, also before the notification is read or accepted
 							if (AuthorizationController.systemUseNotificationLoading){
 								return;
 							}
 
 							if (!authPageContainer.isSystemUseNotificationAccepted){
-								PopupManager.addErrorMessage(qsTr("Accept the notice above to sign in"), true);
+								authPageContainer.showRefusal(qsTr("Accept the notice above to sign in"));
 
 								return;
 							}
@@ -717,6 +778,7 @@ Rectangle {
 								enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && !AuthorizationController.externalLoginInProgress;
 
 								onClicked: {
+									PopupManager.closeMessage("LoginFailed");
 									AuthorizationController.loginWithExternalProvider(String(modelData.id));
 								}
 							}
@@ -752,15 +814,16 @@ Rectangle {
 
 						text: qsTr("Cancel");
 
-						MouseArea {
+						ClickArea {
 							objectName: "ExternalLoginCancel"
 
 							anchors.fill: parent;
-							cursorShape: Qt.PointingHandCursor;
-							hoverEnabled: true;
+							anchors.margins: -Style.spacingXS;
 
 							onClicked: {
 								AuthorizationController.cancelExternalLogin();
+								authPageContainer.isExternalMfaStep = false;
+								authPageContainer.isAuthenticating = false;
 							}
 						}
 					}
@@ -795,12 +858,11 @@ Rectangle {
 					}
 				}
 
-				MouseArea{
+				ClickArea {
 					anchors.fill: registerUserText;
+					anchors.margins: -Style.spacingXS;
 					objectName: "RegisterUser"
 					enabled: !authPageContainer.isAuthenticating;
-					cursorShape: Qt.PointingHandCursor;
-					hoverEnabled: true;
 					onClicked: {
 						ModalDialogManager.openDialog(registerDialogComp, {});
 					}
@@ -816,21 +878,23 @@ Rectangle {
 		}//bodyColumn
 	}
 
+	// The expired password is changed with the one just entered, then the login is repeated with the new one.
 	Component {
 		id: expiredPasswordDialogComp;
 		ChangePasswordDialog {
-			title: qsTr("Your password has expired");
+			// Neutral: the password may be expired as well as one that was given out for the first login
+			title: qsTr("Set a new password");
 			currentPasswordInputVisible: false;
 			login: loginTextInput.text;
+			knownPassword: passwordTextInput.text;
 			policy: authPageContainer.passwordPolicy;
+			onPasswordChanged: {
+				passwordTextInput.text = newPassword;
+				authPageContainer.isAuthenticating = true;
+				authPageContainer.login(loginTextInput.text, newPassword);
+			}
 			onFinished: {
-				if (buttonId == Enums.save){
-					authPageContainer.isAuthenticating = true;
-					expiredPasswordConnections.newPassword = contentItem.newPassword;
-					expiredPasswordConnections.enabled = true;
-					AuthorizationController.changePassword(loginTextInput.text, passwordTextInput.text, contentItem.newPassword);
-				}
-				else{
+				if (buttonId === Enums.cancel || buttonId === Enums.close){
 					passwordTextInput.text = "";
 					passwordTextInput.forceActiveFocus();
 				}
@@ -840,7 +904,15 @@ Rectangle {
 
 	Component{
 		id: passwordRecoveryDialogComp;
-		PasswordRecoveryDialog {}
+		PasswordRecoveryDialog {
+			id: passwordRecoveryDialog;
+
+			onPasswordRecovered: {
+				loginTextInput.text = passwordRecoveryDialog.login;
+				passwordTextInput.text = "";
+				passwordTextInput.forceActiveFocus();
+			}
+		}
 	}
 
 	// After the setup the sign-in goes on with a code of the new second factor
@@ -884,7 +956,11 @@ Rectangle {
 				target: AuthorizationController;
 
 				function onRegisterSuccessfully(){
+					// The new user signs in next, only the password is missing
+					loginTextInput.text = userDataModel.m_username;
+					passwordTextInput.text = "";
 					registerDialog.finished(Enums.close);
+					passwordTextInput.forceActiveFocus();
 				}
 
 				function onRegistrationConfirmationRequired(registrationId){
@@ -911,10 +987,17 @@ Rectangle {
 				addButton(Enums.close, qsTr("Close"), true);
 			}
 
+			Keys.onPressed: {
+				if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && registerDialog.buttonIsEnabled(Enums.save)){
+					event.accepted = true;
+					registerDialog.finished(Enums.save);
+				}
+			}
+
 			contentComp: Component {
 				Item {
 					width: registerDialog.width;
-					height: Math.min(userGeneralEditor.height + Style.marginL, ModalDialogManager.activeView.height - 2 * Style.marginXL - 2 * Style.controlHeightL - Style.marginL * 2);
+					height: Math.min(userGeneralEditor.height + 2 * Style.marginL, ModalDialogManager.activeView.height - 2 * Style.marginXL - 2 * Style.controlHeightL - Style.marginL * 2);
 
 					property alias editor: userGeneralEditor;
 
@@ -937,11 +1020,13 @@ Rectangle {
 
 					Flickable {
 						id: flickable;
+						anchors.top: parent.top;
+						anchors.topMargin: Style.marginL;
 						anchors.left: parent.left;
 						anchors.leftMargin: Style.marginXL;
 						anchors.right: parent.right
 						anchors.rightMargin: Style.marginXL;
-						height: parent.height;
+						height: parent.height - Style.marginL;
 
 						contentHeight: userGeneralEditor.height;
 						contentWidth: width;
@@ -952,6 +1037,10 @@ Rectangle {
 							userData: userDataModel;
 							passwordPolicy: authPageContainer.passwordPolicy;
 							deferValidationErrors: true;
+
+							Component.onCompleted: {
+								userGeneralEditor.usernameInput.forceActiveFocus();
+							}
 
 							onEmitUpdateModel: {
 								userGeneralEditor.updateModel();
@@ -968,8 +1057,12 @@ Rectangle {
 					if (editor){
 						editor.revealValidationErrors();
 						if (!editor.inputsAcceptable()){
+							editor.focusFirstError();
 							return;
 						}
+
+						// The click on the button does not wait until the last edited field has reported its text
+						editor.updateModel();
 					}
 
 					registerDialog.buttons.setButtonState(Enums.save, false);
@@ -992,17 +1085,21 @@ Rectangle {
 			property string registrationId: "";
 			property var userData: null;
 			property string code: "";
+			property string codeRefusal: "";
 
 			Connections {
 				target: AuthorizationController;
 
+				// The answer to "Send the code again"
 				function onRegistrationConfirmationRequired(registrationId){
 					confirmRegistrationDialog.registrationId = registrationId;
+					confirmRegistrationDialog.codeRefusal = "";
+					PopupManager.addInfoMessage(qsTr("A new code is on its way to your e-mail"), true, "RegistrationCodeSent");
 				}
 
 				function onRegistrationConfirmationFailed(message){
 					confirmRegistrationDialog.buttons.setButtonState(Enums.save, true);
-					PopupManager.addErrorMessage(message !== "" ? message : qsTr("Unable to confirm the e-mail"), true, "ConfirmRegistrationError");
+					confirmRegistrationDialog.codeRefusal = message !== "" ? message : qsTr("Unable to confirm the e-mail");
 				}
 
 				function onRegisterSuccessfully(){
@@ -1013,6 +1110,13 @@ Rectangle {
 			Component.onCompleted: {
 				addButton(Enums.save, qsTr("Confirm"), false);
 				addButton(Enums.close, qsTr("Close"), true);
+			}
+
+			Keys.onPressed: {
+				if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && confirmRegistrationDialog.buttonIsEnabled(Enums.save)){
+					event.accepted = true;
+					confirmRegistrationDialog.finished(Enums.save);
+				}
 			}
 
 			contentComp: Component {
@@ -1035,7 +1139,9 @@ Rectangle {
 							objectName: "RegistrationCodeInput";
 							name: qsTr("Code");
 							placeHolderText: qsTr("Enter the code");
-							description: qsTr("A code was sent to the e-mail of the new account. The account is created when you enter it.");
+							// The letter is sent in the background: whether it went out is known only to the log of the server
+							description: qsTr("The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.").arg(confirmRegistrationDialog.userData ? confirmRegistrationDialog.userData.m_email : "");
+							refusalText: confirmRegistrationDialog.codeRefusal;
 
 							Component.onCompleted: {
 								codeInput.forceActiveFocus();
@@ -1044,6 +1150,10 @@ Rectangle {
 							onTextChanged: {
 								confirmRegistrationDialog.code = codeInput.text;
 								confirmRegistrationDialog.setButtonEnabled(Enums.save, codeInput.text !== "");
+							}
+
+							onTextEdited: {
+								confirmRegistrationDialog.codeRefusal = "";
 							}
 						}
 

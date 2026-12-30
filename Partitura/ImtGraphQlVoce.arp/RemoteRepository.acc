@@ -46,7 +46,7 @@
         <Element Id="GqlObjectCollectionDelegate" PackageId="ImtServerAppPck" ComponentId="GqlObjectCollectionDelegate">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AccessTokenParam" Type="Reference" ExportId="AccessTokenParam">
+                    <AttributeInfo Id="ServerCredentialProvider" Type="Reference" ExportId="ServerCredentialProvider">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CollectionId" Type="Id" ExportId="CollectionId">
@@ -76,12 +76,18 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="UseServerTokenWithoutCaller" Type="Boolean" ExportId="UseServerTokenWithoutCaller">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
         <Element Id="ObjectCollectionChangeNotifier" PackageId="ImtServerGqlPck" ComponentId="ObjectCollectionChangeNotifier">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="DataSpaceScoped" Type="Boolean" ExportId="DataSpaceScoped">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ReadPermissions" Type="Id[]" ExportId="ReadPermissions">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

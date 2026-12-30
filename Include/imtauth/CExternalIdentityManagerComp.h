@@ -30,12 +30,18 @@ public:
 	// reimplemented (imtauth::IExternalIdentityManager)
 	virtual IExternalIdentitySharedPtr FindIdentity(const QByteArray& providerId, const QString& subject) const override;
 	virtual Identities GetUserIdentities(const QByteArray& userId) const override;
+	virtual Identities GetProviderIdentities(const QByteArray& providerId, bool* isCompletePtr = nullptr) const override;
 	virtual QByteArray LinkIdentity(const QByteArray& userId, const QByteArray& providerId, const QString& subject, const QString& email) const override;
 	virtual bool RegisterSignIn(const QByteArray& identityId, const QString& email) const override;
 	virtual bool RemoveIdentity(const QByteArray& identityId) const override;
 
 private:
-	Identities FindIdentities(const QByteArray& fieldId, const QVariant& value, const QByteArray& secondFieldId = QByteArray(), const QVariant& secondValue = QVariant()) const;
+	Identities FindIdentities(
+				const QByteArray& fieldId,
+				const QVariant& value,
+				const QByteArray& secondFieldId = QByteArray(),
+				const QVariant& secondValue = QVariant(),
+				bool* isCompletePtr = nullptr) const;
 	IExternalIdentitySharedPtr GetIdentity(const QByteArray& identityId) const;
 
 private:

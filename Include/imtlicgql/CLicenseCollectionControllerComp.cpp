@@ -10,6 +10,7 @@
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/IProductInfo.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtcol/imtcol.h>
 #include <imtservergql/CTagInfoRepresentation.h>
 #include <imttaggql/imttaggql.h>
 
@@ -73,6 +74,11 @@ bool CLicenseCollectionControllerComp::CreateRepresentationFromObject(
 		representationObject.licenseId = QByteArray(licenseInfoPtr->GetLicenseId());
 	}
 
+	// The common name of a collection item: the dialogs of every collection (tags, sharing, transfer) show it
+	if (requestInfo.items.isNameRequested){
+		representationObject.name = QString(licenseInfoPtr->GetLicenseName());
+	}
+
 	if (requestInfo.items.isLicenseNameRequested){
 		representationObject.licenseName = QString(licenseInfoPtr->GetLicenseName());
 	}
@@ -112,19 +118,11 @@ bool CLicenseCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = std::move(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isTimeStampRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("TimeStamp").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.timeStamp = std::move(lastModified);
+		representationObject.timeStamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "TimeStamp"));
 	}
 
 	if (requestInfo.items.isTagsRequested && imttaggql::CanViewTags(licensesListRequest.GetRequestContext())){
@@ -156,7 +154,6 @@ istd::IChangeableUniquePtr CLicenseCollectionControllerComp::CreateObjectFromRep
 	}
 
 	if (!FillObjectFromRepresentation(licenseDataRepresentation, *licenseInstancePtr, newObjectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to create object from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CLicenseCollectionControllerComp");
 
 		return nullptr;
@@ -242,7 +239,6 @@ bool CLicenseCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 	sdl::V1_0::imtlic::CLicenseDefinitionData licenseData = *arguments.input->item;
 
 	if (!FillObjectFromRepresentation(licenseData, *licenseInfoPtr, objectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to update object from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CLicenseCollectionControllerComp");
 
 		return false;

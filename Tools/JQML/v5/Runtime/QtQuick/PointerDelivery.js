@@ -16,6 +16,11 @@ function scenePos(item){
 
 // QQuickItem::contains (Qt 6): the right and the bottom edge are outside
 function contains(item, x, y){
+    let mask = item.$v[Item.CONTAINMENTMASK]
+    if(mask && mask !== item && typeof mask.contains === 'function'){
+        if(mask instanceof Item){ x -= mask.x; y -= mask.y }
+        return !!mask.contains({ x, y })
+    }
     return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
 }
 
@@ -42,7 +47,7 @@ function paintOrder(item){
 // handling it here (TextInput, TextEdit: setAcceptedMouseButtons(Qt::LeftButton), their native control does the rest)
 const handlesMouseItself = (item) => item.$mousePress !== undefined || item.$acceptsMouse !== undefined || item.$acceptsHover !== undefined || item.$wheel !== undefined
 // or through its pointer handlers (PointerHandlers.js)
-const handlesMouse = (item) => handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
+const handlesMouse = (item) => (item.$v[Item.FOCUSPOLICY] & 2) || handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
 
 // Items under a scene point that take mouse events (all items with `all`), topmost first, each with the point in its
 // own coordinates. Invisible or disabled items hide their subtree; a clipping item hides children outside it. With
@@ -110,6 +115,7 @@ const scene = {
     roots: [],
     element: null,
     grabber: null,
+    nativeReceiver: null,       // the TextInput or TextEdit whose native control has the press
     pressedButtons: NoButton,
     hovered: [],
     hoverHandlers: new Set(),   // the hovered HoverHandlers
@@ -118,6 +124,8 @@ const scene = {
     y: -1,
     modifiers: 0,
     contextMenuGrabbed: false,
+    // QPointingDevice::type of the pointer events: 1 the mouse, 2 the touch screen (PointerDevice)
+    device: 1,
     // the timestamp of the event being delivered (QInputEvent::timestamp, ms), null: the clock's time
     eventTime: null,
 }
@@ -158,11 +166,11 @@ function dragPassive(x, y, buttons, modifiers){
 }
 
 // the press ends for the handlers that saw it
-function endPassive(canceled){
+function endPassive(canceled, x, y){
     let handlers = scene.passive
     scene.passive = []
     for(let handler of handlers){
-        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled)
+        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled, x, y)
     }
 }
 
@@ -184,7 +192,8 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             return
         }
         scene.grabber = null
-        endPassive(false)
+        scene.nativeReceiver = null
+        endPassive(true)
         let filtered = new Set()
         // once an item has the press, the items below it only give it to their handlers (handlersOnly of
         // QQuickDeliveryAgentPrivate::deliverPressOrReleaseEvent)
@@ -197,6 +206,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
                     if(handler.$press && handler.$press(target.x, target.y, x, y, button, modifiers)) scene.passive.push(handler)
                 }
             }
+            if(!handlersOnly && button === LeftButton && item.$v[Item.FOCUSPOLICY] & 2) item.forceActiveFocus()
             if(handlersOnly || !handlesMouseItself(item)) continue
             let filter = filterChildEvent('press', item, x, y, buttons, filtered)
             if(filter.filtered){
@@ -206,6 +216,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             }
             if(native && item === native){
                 reached = true
+                scene.nativeReceiver = native
                 handlersOnly = true
                 continue
             }
@@ -266,7 +277,7 @@ function release(x, y, button, buttons, modifiers){
         scene.pressedButtons = buttons
         scene.modifiers = modifiers
         let grabber = scene.grabber
-        if(!buttons) endPassive(false)
+        if(!buttons) endPassive(false, x, y)
         if(grabber && grabber.$isHandler){
             if(!buttons) scene.grabber = null
         } else if(grabber && !(grabber.$f & engine.DESTROYED)){
@@ -274,9 +285,14 @@ function release(x, y, button, buttons, modifiers){
             let p = local(grabber, x, y)
             if(!filter.filtered && grabber.$mouseRelease) grabber.$mouseRelease(p.x, p.y, button, buttons, modifiers)
             else if(filter.filtered && grabber.$ungrabMouse) grabber.$ungrabMouse()
+        } else if(!buttons && scene.nativeReceiver && !(scene.nativeReceiver.$f & engine.DESTROYED)){
+            // the native control has no grab here, but a Flickable around it saw the press and waits for the release:
+            // still pressed, it would not end its next movement and take the press after it
+            filterChildEvent('release', scene.nativeReceiver, x, y, buttons, null)
         }
         if(!buttons){
             scene.grabber = null
+            scene.nativeReceiver = null
             hover(x, y, modifiers)
         }
     })
@@ -413,7 +429,7 @@ function leaveWindow(){
 }
 
 // the wheel: the items under the point from the topmost, the WheelHandlers of an item before the item, until one takes it
-function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers){
+function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser = false){
     let accepted = false
     engine.batch(() => {
         for(let target of targetsAt(x, y, false, true)){
@@ -423,7 +439,7 @@ function wheel(x, y, angleDelta, pixelDelta, buttons, modifiers){
                 break
             }
             if(target.disabled) continue
-            if(item.$wheel && item.$wheel(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers)){
+            if(item.$wheel && item.$wheel(target.x, target.y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser)){
                 accepted = true
                 break
             }
@@ -521,7 +537,9 @@ function modifiersOf(e){
         | (e.ctrlKey ? (mac ? 0x10000000 : 0x04000000) : 0) | (e.metaKey ? (mac ? 0x04000000 : 0x10000000) : 0)
 }
 
+// e: an event of the mouse or a Touch, which alone has an identifier
 function pointOf(e){
+    scene.device = e.identifier >= 0 ? 2 : 1
     let rect = scene.element.getBoundingClientRect()
     return { x: e.clientX - rect.left, y: e.clientY - rect.top }
 }
@@ -544,14 +562,19 @@ function listen(element){
         // the second press of a double click also delivers MouseButtonDblClick to the grabber. The press goes down
         // the scene as in Qt: when it reaches the TextInput of the native control under it, that control takes it
         let native = isNative(e) ? e.target.$item : null
-        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)) return
+        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)){
+            // only now: a control behind other items (a dialog) must not take the focus by a press on them
+            engine.batch(() => native.$mouseDown(e))
+            return
+        }
         // the browser would blur the focused input and start a text selection; in Qt a press moves focus only
         // when QML asks for it (forceActiveFocus, activeFocusOnPress)
         e.preventDefault()
     })
     window.addEventListener('mousemove', (e) => {
         let p = pointOf(e)
-        move(p.x, p.y, scene.grabber ? e.buttons : NoButton, modifiersOf(e))
+        // A DragHandler needs the held buttons while it is still waiting for the drag threshold.
+        move(p.x, p.y, scene.grabber || scene.passive.length ? e.buttons : NoButton, modifiersOf(e))
     })
     window.addEventListener('mouseup', (e) => {
         let p = pointOf(e)
@@ -566,19 +589,51 @@ function listen(element){
         let unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 120 * 3 : 1.2
         let angleDelta = { x: Math.round(-e.deltaX * unit), y: Math.round(-e.deltaY * unit) }
         let pixelDelta = e.deltaMode === 0 ? { x: -e.deltaX, y: -e.deltaY } : { x: 0, y: 0 }
-        if(wheel(p.x, p.y, angleDelta, pixelDelta, e.buttons, modifiersOf(e))) e.preventDefault()
+        if(wheel(p.x, p.y, angleDelta, pixelDelta, e.buttons, modifiersOf(e), true)) e.preventDefault()
     }, { passive: false })
     document.documentElement.addEventListener('mouseleave', leaveWindow)
     // QQuickDeliveryAgent: a single touch point is delivered as the left button (mouse synthesized from touch); the
     // browser does not pan or zoom the page, the views flick
     if(element && element.style) element.style.touchAction = 'none'
     let touchId = null
+    // Keep ownership across moves, even when the centroid leaves the area.
+    let touchOwner = null
+    function deliverTouch(event){
+        if(!touchOwner && (event.type !== 'touchstart' || !event.touches.length)) return false
+        const points = Array.from(event.touches, touch => ({
+            ...pointOf(touch), id: touch.identifier, pressure: touch.force,
+        })).sort((a, b) => a.id - b.id)
+        if(!touchOwner){
+            for(let { item } of targetsAt(points[0].x, points[0].y, true)){
+                let receiver = [...(item.$handlers || []), item].find(o => o.$acceptTouch && o.$acceptTouch(points.length))
+                if(!receiver) continue
+                if(!points.every(p => { const at = local(item, p.x, p.y); return contains(item, at.x, at.y) })) continue
+                touchOwner = { receiver, item }
+                break
+            }
+        }
+        if(!touchOwner) return false
+        const { receiver, item } = touchOwner
+        const canceled = event.type === 'touchcancel' || !item.visible || !item.enabled || !receiver.enabled
+        const localPoints = points.map(p => ({ ...local(item, p.x, p.y), sx: p.x, sy: p.y, id: p.id, pressure: p.pressure }))
+        engine.batch(() => {
+            if(touchId !== null){
+                touchId = null
+                endPassive(true)
+                transferGrab(null)
+                scene.pressedButtons = NoButton
+            }
+            if(receiver.$f & engine.DESTROYED || !receiver.$touch(localPoints, canceled)) touchOwner = null
+        })
+        if(event.cancelable) event.preventDefault()
+        return true
+    }
     const touchPoint = (e) => {
         for(let touch of e.changedTouches) if(touch.identifier === touchId) return touch
         return null
     }
     window.addEventListener('touchstart', (e) => {
-        if(touchId !== null || e.touches.length !== 1) return
+        if(deliverTouch(e) || touchId !== null || e.touches.length !== 1) return
         let touch = e.changedTouches[0]
         if(isNative(e) && !e.target.$item) return
         touchId = touch.identifier
@@ -588,6 +643,7 @@ function listen(element){
         if(e.cancelable) e.preventDefault()
     }, { passive: false })
     window.addEventListener('touchmove', (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         let p = pointOf(touch)
@@ -595,6 +651,7 @@ function listen(element){
         if(scene.grabber && e.cancelable) e.preventDefault()
     }, { passive: false })
     const touchEnd = (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         touchId = null

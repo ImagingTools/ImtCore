@@ -1,0 +1,185 @@
+schema {
+	query: Query
+	mutation: Mutation
+	namespace: imtauth
+	version: 1.0
+}
+
+# --- Connections of the users to the organizations ---
+# A connected user is a contact of the organization: it may be added to its contracts with people and sees the
+# organization among its own. A connection gives no access. The users an organization created are connected to it for ever.
+
+enum UserConnectionChannel {
+	# The user asked by the connection code of the organization
+	Code
+	# The user asked an organization listed in the directory
+	Directory
+	# The organization invited the user by its login or e-mail
+	Invitation
+	# The user accepted a contract of the organization
+	Contract
+	# The organization created the user
+	Creation
+}
+
+enum UserConnectionDirection {
+	UserAsks
+	OrganizationInvites
+}
+
+enum UserConnectionRequestStatus {
+	Pending
+	Approved
+	Rejected
+	Canceled
+}
+
+type UserTenantConnection {
+	tenantId: ID!
+	tenantName: String
+	userId: ID!
+	userName: String
+	channel: UserConnectionChannel
+	connectedAt: String
+	# The connection to the creator is never removed
+	isRemovable: Boolean
+}
+
+type UserConnectionRequest {
+	id: ID!
+	tenantId: ID!
+	tenantName: String
+	# Of the user who asked; an invitation not accepted gives none
+	userId: ID
+	# The user who asked, or the login or e-mail an invitation was sent by until it is accepted
+	userName: String
+	direction: UserConnectionDirection
+	channel: UserConnectionChannel
+	message: String
+	status: UserConnectionRequestStatus
+	createdAt: String
+	respondedAt: String
+}
+
+type GetUserConnectionsPayload {
+	connections: [UserTenantConnection]
+	# The connections the text selects, of every portion
+	totalCount: Int
+	errorMessage: String
+}
+
+type GetUserConnectionRequestsPayload {
+	requests: [UserConnectionRequest]
+	totalCount: Int
+	errorMessage: String
+}
+
+type UserConnectionRequestPayload {
+	requestId: ID
+	errorMessage: String
+}
+
+type UserConnectionCommandPayload {
+	success: Boolean
+	errorMessage: String
+}
+
+# --- The user: its own connections, from wherever it works ---
+
+input GetMyConnectionsInput {
+	# A part of the name of the organization
+	text: String
+	offset: Int
+	# 0 for the count only; at most 100
+	count: Int
+}
+
+# The pending requests the user sent and the invitations it got
+input GetMyConnectionRequestsInput {
+	# Only the invitations, which wait for the answer of the user
+	toAnswerOnly: Boolean
+	offset: Int
+	count: Int
+}
+
+# The organization by its connection code, or one listed in the directory
+input RequestConnectionInput {
+	connectionCode: String
+	tenantId: ID
+	message: String
+}
+
+input MyConnectionRequestInput {
+	requestId: ID!
+}
+
+input AnswerConnectionInvitationInput {
+	requestId: ID!
+	isAccepted: Boolean!
+}
+
+input RemoveMyConnectionInput {
+	tenantId: ID!
+}
+
+# --- The organization: the users connected to it ---
+
+input GetUserConnectionsInput {
+	tenantId: ID!
+	# A part of the name of the user
+	text: String
+	offset: Int
+	count: Int
+}
+
+# The pending requests of the users and the invitations the organization sent
+input GetUserConnectionRequestsInput {
+	tenantId: ID!
+	# Only the requests of the users, which wait for the answer of the organization
+	toAnswerOnly: Boolean
+	text: String
+	offset: Int
+	count: Int
+}
+
+# The answer is the same whether a user has the identifier or not: the users stay unseen
+input InviteUserConnectionInput {
+	tenantId: ID!
+	# The login or the e-mail of the user
+	identifier: String!
+	message: String
+}
+
+input AnswerUserConnectionRequestInput {
+	tenantId: ID!
+	requestId: ID!
+	isApproved: Boolean!
+}
+
+input TenantUserConnectionRequestInput {
+	tenantId: ID!
+	requestId: ID!
+}
+
+input RemoveUserConnectionInput {
+	tenantId: ID!
+	userId: ID!
+}
+
+type Query {
+	GetMyConnections (input: GetMyConnectionsInput): GetUserConnectionsPayload!
+	GetMyConnectionRequests (input: GetMyConnectionRequestsInput): GetUserConnectionRequestsPayload!
+	GetUserConnections (input: GetUserConnectionsInput): GetUserConnectionsPayload!
+	GetUserConnectionRequests (input: GetUserConnectionRequestsInput): GetUserConnectionRequestsPayload!
+}
+
+type Mutation {
+	RequestConnection (input: RequestConnectionInput): UserConnectionRequestPayload!
+	CancelMyConnectionRequest (input: MyConnectionRequestInput): UserConnectionCommandPayload!
+	AnswerConnectionInvitation (input: AnswerConnectionInvitationInput): UserConnectionCommandPayload!
+	RemoveMyConnection (input: RemoveMyConnectionInput): UserConnectionCommandPayload!
+	InviteUserConnection (input: InviteUserConnectionInput): UserConnectionRequestPayload!
+	AnswerUserConnectionRequest (input: AnswerUserConnectionRequestInput): UserConnectionCommandPayload!
+	CancelUserConnectionInvitation (input: TenantUserConnectionRequestInput): UserConnectionCommandPayload!
+	RemoveUserConnection (input: RemoveUserConnectionInput): UserConnectionCommandPayload!
+}

@@ -246,6 +246,15 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CRemoteObjectCollectionControll
 }
 
 
+sdl::V1_0::imtbase::CTransferDocumentsPayload CRemoteObjectCollectionControllerComp::OnTransferDocuments(
+			const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& /*transferDocumentsRequest*/,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtbase::CTransferDocumentsPayload>(gqlRequest, errorMessage);
+}
+
+
 // reimplemented (imtgql::IGqlRequestHandler)
 
 bool CRemoteObjectCollectionControllerComp::IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const

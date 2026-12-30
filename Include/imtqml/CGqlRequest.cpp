@@ -17,7 +17,8 @@ namespace imtqml
 
 
 CGqlRequest::CGqlRequest(QObject *parent)
-	:BaseClass(parent)
+	:BaseClass(parent),
+	m_httpStatus(0)
 {
 }
 
@@ -60,6 +61,10 @@ bool CGqlRequest::SetGqlQuery(QString query, QVariantMap headers)
 			}
 		}
 
+		if (!CGqlModel::s_languageId.isEmpty() && !networkRequest.hasRawHeader(imtbase::s_languageIdHeaderId)){
+			networkRequest.setRawHeader(imtbase::s_languageIdHeaderId, CGqlModel::s_languageId.toUtf8());
+		}
+
 		QNetworkReply* reply = accessManager->post(networkRequest, query.toUtf8());
 		reply->setProperty("requestBody", query.toUtf8());
 
@@ -79,7 +84,19 @@ void CGqlRequest::replyFinished()
 {
 	QNetworkReply* reply = dynamic_cast<QNetworkReply*>(sender());
 	if(reply){
+		// Known before the state changes: the handlers of the state tell the replies apart by it
+		QString replyRequestId = QString::fromLatin1(reply->request().rawHeader("X-Request-ID"));
+		if (m_replyRequestId != replyRequestId){
+			m_replyRequestId = replyRequestId;
+
+			Q_EMIT replyRequestIdChanged(m_replyRequestId);
+		}
+
 		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		SetHttpStatus(statusCode);
+
+		// Concurrent replies can have the same outcome. Each must notify the sender.
+		SetState("Loading");
 		if (statusCode == 401){
 			SetState("Unauthorized");
 		}
@@ -93,10 +110,6 @@ void CGqlRequest::replyFinished()
 				SetState("Error");
 			}
 			else{
-				if (m_state == "Ready"){
-					SetState("Loading");
-				}
-
 				SetState("Ready");
 			}
 		}
@@ -167,6 +180,28 @@ void CGqlRequest::SetJson(const QString& json)
 		m_json = json;
 
 		Q_EMIT jsonChanged(m_json);
+	}
+}
+
+
+QString CGqlRequest::GetReplyRequestId() const
+{
+	return m_replyRequestId;
+}
+
+
+int CGqlRequest::GetHttpStatus() const
+{
+	return m_httpStatus;
+}
+
+
+void CGqlRequest::SetHttpStatus(int httpStatus)
+{
+	if (m_httpStatus != httpStatus){
+		m_httpStatus = httpStatus;
+
+		Q_EMIT httpStatusChanged(m_httpStatus);
 	}
 }
 

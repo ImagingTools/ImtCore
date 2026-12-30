@@ -22,6 +22,9 @@ QtObject {
     property bool isSuperuser: false;
     property bool isTokenGlobal: true
 
+    // The last sign-in failed without an answer of the server: nothing is known about the password
+    property bool isServerUnreachable: false;
+
     // Days until the password expires, reported by the last login (0 = no warning)
     property int passwordExpiresInDays: 0;
 
@@ -32,6 +35,8 @@ QtObject {
     signal mfaRequired();
     // The password was right; a second factor must be set up first
     signal mfaSetupRequired();
+    // The organization of the user signs in with this external provider only, the password was refused
+    signal externalProviderRequired(string providerId, string providerName);
 
     property string modelState: container.authorizationGqlModel.state;
 
@@ -74,6 +79,13 @@ QtObject {
             Component {
             AuthorizationPayload {
                 onFinished: {
+                    // The payload carries no token: the user signs in with the provider of the organization
+                    if (hasExternalProviderRequired()){
+                        container.externalProviderRequired(m_externalProviderRequired.m_id, m_externalProviderRequired.m_name);
+
+                        return;
+                    }
+
                     // The password was right, but the payload carries no token until the second factor is given
                     if (m_mfaSetupRequired === true){
                         container.mfaSetupRequired();
@@ -90,6 +102,7 @@ QtObject {
                     // Credentials were accepted but the account is deactivated: the payload
                     // carries no token, so this must not go through setLoginData().
                     if (m_accountDisabled === true){
+                        container.isServerUnreachable = false;
                         container.failed(qsTr("This account has been deactivated. Please contact your administrator."));
 
                         return;
@@ -115,7 +128,8 @@ QtObject {
         // Suppress the generic ModalDialog error for credential failures.
         // Emit failed so the login page shows a non-modal message near the button.
         function onError(message, type){
-            container.failed(message || "");
+            container.isServerUnreachable = container.request.state === "Error";
+            container.failed(container.isServerUnreachable ? qsTr("The server cannot be reached. Check the connection and try again.") : message || "");
         }
     }
 

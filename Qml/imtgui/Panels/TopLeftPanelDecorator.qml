@@ -27,7 +27,7 @@ DecoratorBase {
 			height: Math.min(Style.fontSizeXXXL, parent.height - Style.marginM)
 			width: visible ? height : 0
 			visible: source !== ''
-			source: context && context.appIcon && context.appIcon !== '' ? context.appIcon
+			source: typeof context !== "undefined" && context && context.appIcon && context.appIcon !== '' ? context.appIcon
 				: "qrc:/" + Style.getLogoIconPath(Icon.State.On, Icon.Mode.Normal)
 			sourceSize.width: width;
 			sourceSize.height: height;
@@ -43,7 +43,7 @@ DecoratorBase {
 			font.family: Style.fontFamilyBold;
 			font.pixelSize: Style.fontSizeXL;
 			color: Style.titleColor;
-			text: context && context.appName && context.appName !== "" ? context.appName : "";
+			text: typeof context !== "undefined" && context && context.appName && context.appName !== "" ? context.appName : "";
 			elide: Text.ElideRight;
 		}
 	}

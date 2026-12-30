@@ -64,14 +64,30 @@ of its own config, the folders of the includes come first. Every `.ts` file ther
 vanished messages are left out, as lrelease does) and embedded by the name of the file without `.ts`
 (`ImtCore_ru_RU`). A folder that is not there is a warning of the build.
 
-`context.language` takes the catalogs `<prefix>_<language>` of every prefix of `context.application`
-(`["ImtCore", "ProLife"]`) from the bundle at once, so the texts are translated in the same update and nothing
-is loaded. A prefix that the bundle has no catalog of in any language (a product whose config has no
-`translation_dir` yet) is still loaded from `../Translations/<prefix>_<language>.ts` in the background; this
-goes away with the resource `qmlTranslationsWeb.qrc` once the products name their folders in their configs.
+The folders of `--translations <dir>` are embedded after those of the config: `jq_compile_web` gives it the folders of
+`jqmltranslationdirs`, for a product whose config has no `translation_dir`.
+
+`Qt.uiLanguage` chooses the language, as in Qt: its texts are those of every embedded catalog `<name>_<language>`, merged
+in the order of the folders, in the same update and with nothing loaded. `context.language` of an application of ImtCore
+(`Qml/imtqml/ClientUserContext.qml`) sets it.
 
 All languages of all folders are in the bundle: the catalogs of ImtCore (12 languages) add about 320 KB
 compressed (gzip) to it.
+
+## The types of ImtCore in v5
+
+The runtime of v5 has no code of ImtCore: it runs the same QML as Qt.
+
+- `BaseClass` and `BaseModel` are the files of `Qml/imtcontrols/Base`, on the desktop and in the browser.
+- The types that C++ registers on the desktop as `com.imtcore.imtqml` (`TreeItemModel`, `GqlModel`, `GqlRequest`,
+  `RemoteFileController`, `FileIO`, `Process`, the singleton `KeyboardFocus`) are the QML module `Qml/imtqml` in the browser. `typeDirs` of
+  `Qml/web/imtcore.json` names it; v4 does not read `typeDirs` and keeps its own classes. The desktop never loads it.
+- The object `context` (`CClientUserContextComp`) is `Qml/imtqml/ClientUserContext.qml`: `contextProperties` of
+  `Qml/web/imtcore.json` names the objects of the root context, as `QQmlContext::setContextProperty` does in C++.
+
+QML is not written for the browser. When a document behaves otherwise in v5 than in Qt, v5 is corrected. A change of one
+of these types needs a case in `Tests/QmlTest` (`imtqml/tst_TreeItemModel.qml`, `imtcontrols/tst_BaseClass.qml`): the same
+file runs with the types of C++ (`ImtCoreQmlTest`) and in v5 (`Tools/JQML/v5/tests/unit/ImtQml.test.js`).
 
 ## Changing v5
 
@@ -107,14 +123,14 @@ Nothing is installed during the build; everything v5 needs is in the repository:
 `Qml/web/imtcore.json` for the modules of ImtCore. The translations:
 
 - v4 embeds the `.ts` files of the `translation_dir` of the config and of its includes into `index.js`;
-- v5 loads `Translations/<application>_<language>.ts` at run time from the resource `qmlTranslationsWeb.qrc`, which
-  `jq_compile_web` builds from `Impl/ImtCoreLoc/Translations` and the folders a product lists in `jqmltranslationdirs`:
+- v5 embeds them too, and besides `Impl/ImtCoreLoc/Translations` and the folders a product lists in `jqmltranslationdirs`
+  (`jq_compile_web` also serves the files of these folders at `Translations/`, from `qmlTranslationsWeb.qrc`):
 
 ```
 set(jqmltranslationdirs "${PROLIFEDIR}/Impl/ProLifeLoc/Translations")
 ```
 
-A product sets both: `translation_dir` in its config for v4, `jqmltranslationdirs` for v5.
+`translation_dir` in the config of a product is enough for both versions.
 
 The `webdirs` pairs and the macros `getImtCoreQmlWebDirs`, `getImtBaseQmlWebDirs` and the like are removed: they
 listed the folders that the copying compilers v1 and v2 copied, and `jq_compile_web` only looked for `.ts` files in
@@ -123,5 +139,5 @@ them.
 ## Removed versions
 
 v1, v2 and v3 were removed together with `jqml_compile_web`, `jqml_compile_web2` (CMake), `compyleWeb` and
-`prepareWebQml` (QMake, `Config/QMake/QmlControls.pri`). A product that still calls them has to move to
-`jq_compile_web` (QMake: `jqCompileWeb`). `JQML_VERSION=v3` is refused at configure time.
+`prepareWebQml` (QMake). A product that still calls them has to move to
+`jq_compile_web`. `JQML_VERSION=v3` is refused at configure time. The QMake build was removed altogether.

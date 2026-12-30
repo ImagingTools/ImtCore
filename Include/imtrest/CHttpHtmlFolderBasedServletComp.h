@@ -12,7 +12,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtrest/IRequestServlet.h>
+#include <imthttp/IRequestServlet.h>
 
 
 namespace imtrest
@@ -24,7 +24,7 @@ namespace imtrest
  */
 class CHttpHtmlFolderBasedServletComp:
 			public ilog::CLoggerComponentBase,
-			virtual public IRequestServlet
+			virtual public imthttp::IRequestServlet
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
@@ -32,7 +32,7 @@ public:
 	CHttpHtmlFolderBasedServletComp();
 
 	I_BEGIN_COMPONENT(CHttpHtmlFolderBasedServletComp);
-		I_REGISTER_INTERFACE(IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN(m_commandIdAttrPtr, "CommandId", "List of command-ID used with corresponded handlers", true, "");
 		I_ASSIGN(m_homeDirPathAttrPtr, "HomePath", "Home path", true, QDir::currentPath());
 		I_ASSIGN(m_pathsProblemsAutoSolveAttrPtr, "AutoSolvePathsProblems", "If 'true' servelt'll automatically solve paths problems", true, true);
@@ -43,9 +43,9 @@ public:
 	QByteArray GenerateSingleEntry(const QFileInfo& fileInfo, const QString& commandId = QString()) const;
 	QByteArray GetMimeType(const QFileInfo& fileInfo) const;
 
-	// reimplemented (IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual ConstResponsePtr ProcessRequest(const IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 private:
 	I_ATTR (QString, m_homeDirPathAttrPtr);

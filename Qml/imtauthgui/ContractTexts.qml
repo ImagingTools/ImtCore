@@ -53,6 +53,17 @@ QtObject {
 		return state || ""
 	}
 
+	// The answer of a user of a group of an internal contract
+	function memberStateText(state) {
+		if (state === "Pending" || state === "Transition")
+			return qsTr("Not answered")
+		if (state === "Accepted")
+			return qsTr("Accepted")
+		if (state === "Declined")
+			return qsTr("Refused")
+		return state || ""
+	}
+
 	function channelText(channel) {
 		if (channel === "Initiator")
 			return qsTr("Initiator")
@@ -122,6 +133,10 @@ QtObject {
 			return qsTr("Permissions given to groups")
 		if (eventType === "ReminderSent")
 			return qsTr("Reminder sent")
+		if (eventType === "TermsAccepted")
+			return qsTr("Terms accepted by a user")
+		if (eventType === "TermsDeclined")
+			return qsTr("Terms refused by a user")
 		if (eventType === "DocumentDistributionChanged")
 			return qsTr("Received documents given to groups")
 		if (eventType === "DocumentsShared")
@@ -136,7 +151,118 @@ QtObject {
 			return qsTr("Documents taken again")
 		if (eventType === "PermissionsChanged")
 			return qsTr("Permissions changed by the template")
+		if (eventType === "AudienceAdded")
+			return qsTr("Users added to the list")
+		if (eventType === "AudienceRemoved")
+			return qsTr("Users removed from the list")
+		if (eventType === "FrameworkEndChanged")
+			return qsTr("End of the framework contract changed")
 		return eventType || ""
+	}
+
+	// The framework contract ends for the party before its own notice does, if it gave one
+	function endsWithFramework(party) {
+		if (!party || !party.frameworkEndAt)
+			return false
+		return !party.withdrawAt || new Date(party.frameworkEndAt) < new Date(party.withdrawAt)
+	}
+
+	// The kinds of the records the journal of a contract can be narrowed to
+	function journalFilterItems() {
+		return [{"id": "All", "name": qsTr("All entries")},
+				{"id": "Terms", "name": qsTr("Terms and signing")},
+				{"id": "Permissions", "name": qsTr("Permissions")},
+				{"id": "Documents", "name": qsTr("Shared documents")},
+				{"id": "Users", "name": qsTr("Answers of the users")},
+				{"id": "Internal", "name": qsTr("Internal entries")}]
+	}
+
+	// The event types of a kind of journalFilterItems(); empty for all
+	function journalFilterTypes(filterId) {
+		if (filterId === "Terms")
+			return ["Created", "Updated", "PartyAdded", "Submitted", "Cancelled", "ChangesRequested", "Approved", "Signed", "Declined",
+					"Concluded", "AttachmentAdded", "AttachmentReplaced", "NoticeGiven", "NoticeRevoked", "Withdrawn", "NonRenewalNotice",
+					"Superseded", "FrameworkEndChanged"]
+		if (filterId === "Permissions")
+			return ["PermissionsGiven", "PermissionsWithdrawn", "AllocationGroupsChanged", "PermissionsChanged"]
+		if (filterId === "Documents")
+			return ["DocumentDistributionChanged", "DocumentsShared", "DocumentSharesChanged", "DocumentSharesRevoked",
+					"DocumentSharesDeclined", "DocumentSharesAccepted"]
+		if (filterId === "Users")
+			return ["TermsAccepted", "TermsDeclined", "AudienceAdded", "AudienceRemoved"]
+		if (filterId === "Internal")
+			return ["PrivateInfoChanged", "ReminderSent"]
+		return []
+	}
+
+	// --- The list of the users of a contract with people ---
+
+	// How a user came into the list
+	function audienceSourceText(source) {
+		if (source === "Manual")
+			return qsTr("Chosen")
+		if (source === "Import")
+			return qsTr("Imported")
+		if (source === "CreatedUsers")
+			return qsTr("Created users")
+		if (source === "Filter")
+			return qsTr("By a filter")
+		if (source === "UserRequest")
+			return qsTr("Asked by the user")
+		return source || ""
+	}
+
+	// Whether the user must accept the terms: the entry's own choice, or the contract's when it has none
+	function audienceAcceptanceText(acceptanceRequired, contractRequires) {
+		if (acceptanceRequired === true)
+			return qsTr("Must accept")
+		if (acceptanceRequired === false)
+			return qsTr("Signed automatically")
+		return contractRequires === true ? qsTr("Must accept (as the contract)") : qsTr("Signed automatically (as the contract)")
+	}
+
+	// The choices of the acceptance for the users added: -1 as the contract, 1 required, 0 not required
+	function audienceAcceptanceItems() {
+		return [{"id": "-1", "name": qsTr("As the contract requires")},
+				{"id": "1", "name": qsTr("The users must accept")},
+				{"id": "0", "name": qsTr("Signed automatically")}]
+	}
+
+	// The answers the list is filtered by; empty for every answer
+	// The answer of the user to a contract of its own (GetMyContracts)
+	function myContractAnswerText(contract) {
+		if (!contract)
+			return ""
+		if (contract.memberState === "Accepted")
+			return qsTr("Accepted")
+		if (contract.memberState === "Declined")
+			return qsTr("Refused")
+		var isInForce = contract.state === "Signed" || contract.state === "Active"
+		if (!isInForce)
+			return qsTr("Not answered")
+		return contract.isAnswerAsked === true ? qsTr("Waiting for your answer") : qsTr("In force, you may refuse it")
+	}
+
+	function audienceStateItems() {
+		return [{"id": "All", "name": qsTr("Every answer")},
+				{"id": "Pending", "name": qsTr("Not answered")},
+				{"id": "Accepted", "name": qsTr("Accepted")},
+				{"id": "Declined", "name": qsTr("Refused")}]
+	}
+
+	// What a change of the list did
+	function audienceChangeText(change) {
+		var parts = []
+		if (change.addedCount > 0)
+			parts.push(qsTr("Users added to the list: %1").arg(change.addedCount))
+		if (change.alreadyCount > 0)
+			parts.push(qsTr("already in the list: %1").arg(change.alreadyCount))
+		if (change.removedCount > 0)
+			parts.push(qsTr("Users removed from the list: %1").arg(change.removedCount))
+		var notFound = change.notFound || []
+		if (notFound.length > 0)
+			parts.push(qsTr("not found: %1").arg(notFound.length > 10 ? notFound.slice(0, 10).join(", ") + " …" : notFound.join(", ")))
+		return parts.length > 0 ? parts.join("; ") : qsTr("Nothing changed")
 	}
 
 	// --- The permissions an organization gives ---
@@ -217,6 +343,34 @@ QtObject {
 		return value < 10 ? "0" + value : String(value)
 	}
 
+	// How a user got connected to an organization (UserConnectionChannel)
+	function connectionChannelText(channel) {
+		if (channel === "Code")
+			return qsTr("By the connection code")
+		if (channel === "Directory")
+			return qsTr("Through the directory")
+		if (channel === "Invitation")
+			return qsTr("By an invitation")
+		if (channel === "Contract")
+			return qsTr("By a contract")
+		if (channel === "Creation")
+			return qsTr("Created by the organization")
+		return ""
+	}
+
+	// The state of a contract a user proposed (ContractProposalStatus)
+	function proposalStatusText(status) {
+		if (status === "Pending")
+			return qsTr("Waiting for the organization")
+		if (status === "Accepted")
+			return qsTr("Accepted, being prepared")
+		if (status === "Declined")
+			return qsTr("Declined")
+		if (status === "Withdrawn")
+			return qsTr("Withdrawn")
+		return ""
+	}
+
 	// "dd.MM.yyyy" of a time of the API, empty for none
 	function dateText(isoTime) {
 		if (!isoTime || isoTime === "")
@@ -260,6 +414,16 @@ QtObject {
 	// The time of the API of the date of the field, empty for none
 	function pickerIso(picker) {
 		return texts.isoOfDate(picker.getDateAsString())
+	}
+
+	// The time of the API of the end of the date of the field: a last day is in force until midnight. Empty for none
+	function pickerEndIso(picker) {
+		var start = texts.pickerIso(picker)
+		if (start === "")
+			return ""
+		var date = new Date(start)
+		date.setHours(23, 59, 59, 0)
+		return date.toISOString()
 	}
 
 	// --- The choices of the enumerations: [{id, name}] ---

@@ -46,7 +46,7 @@
 | `ListView/Flickable.onMovementStarted/Ended`, `onFlickStarted` | ≈7 | |
 | `Drag.*`, `MouseArea.drag.target`, `DropArea` | 1–3 | перетаскивание между элементами |
 | корневой `Window` (`IotPlatformWeb.qml`, `MainWindow.qml`, `ModalDialogManager.qml:264`) | 3 | тип неизвестен, `title`, `flags`, `onClosing` не работают |
-| `Item.defaultFieldFilter.m_fieldId` / `m_filterValueType` | 15–23 | значения группового свойства теряются (`TenantCollectionView.qml:478`, `UserActionCollectionView.qml:39`); **проверить на живом приложении**, возможно особенность проверки |
+| `Item.defaultFieldFilter.m_fieldId` / `m_filterValueType` | 15–23 | значения группового свойства теряются (`UserActionCollectionView.qml:39`); **проверить на живом приложении**, возможно особенность проверки |
 
 ### Только мобильные и настольные, в вебе вряд ли нужны
 

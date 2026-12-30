@@ -6,6 +6,7 @@
 #include <icomp/CComponentBase.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantRelationshipProvider.h>
@@ -29,10 +30,23 @@ public:
 		I_REGISTER_INTERFACE(ITenantRelationshipProvider);
 		I_ASSIGN(m_contractProviderCompPtr, "ContractProvider", "Contracts of the organizations", true, "ContractProvider");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Current names of the organizations", false, "TenantManager");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users of the contracts with people", true, "ContractAudience");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
 	virtual RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+	virtual AudienceSharingContracts GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual RelatedTenantInfos GetPersonalShareTargets(
+				const QByteArray& userId,
+				const QByteArray& productId,
+				const QByteArray& contractId = QByteArray(),
+				bool* isReadPtr = nullptr) const override;
+	virtual bool FilterBoundAudience(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				QByteArrayList& boundUserIds) const override;
 
 private:
 	/**
@@ -48,6 +62,7 @@ private:
 private:
 	I_REF(IContractProvider, m_contractProviderCompPtr);
 	I_REF(ITenantManager, m_tenantManagerCompPtr);
+	I_REF(IContractAudience, m_contractAudienceCompPtr);
 };
 
 

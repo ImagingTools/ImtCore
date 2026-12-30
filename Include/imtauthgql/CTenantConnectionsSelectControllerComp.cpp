@@ -6,8 +6,6 @@
 #include <QSet>
 
 // ImtCore includes
-#include <imtauth/CollectionSelection.h>
-#include <imtauth/ITenantConnectionInfo.h>
 #include "imtbasesdl/SDL/1.0/CPP/FilterableSelect.h"
 
 
@@ -23,7 +21,7 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CTenantConnectionsSelectControlle
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	if (!m_tenantConnectionCollectionCompPtr.IsValid()){
+	if (!m_connectionManagerCompPtr.IsValid()){
 		return sdl::V1_0::imtbase::CGetSelectableItemsPayload();
 	}
 
@@ -43,27 +41,8 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CTenantConnectionsSelectControlle
 		return payload;
 	}
 
-	QSet<QByteArray> connectedTenantIds;
-	const imtauth::CollectionSelection::FilterExpression tenantExpression =
-				imtauth::CollectionSelection::AnyColumnEquals("TenantAId", "TenantBId", currentTenantId);
-	for (const QByteArray& connectionId : imtauth::CollectionSelection::SelectIds(*m_tenantConnectionCollectionCompPtr, tenantExpression)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (!m_tenantConnectionCollectionCompPtr->GetObjectData(connectionId, dataPtr)){
-			continue;
-		}
-
-		const imtauth::ITenantConnectionInfo* connectionInfoPtr = dynamic_cast<const imtauth::ITenantConnectionInfo*>(dataPtr.GetPtr());
-		if (connectionInfoPtr == nullptr || connectionInfoPtr->GetStatus() != imtauth::ITenantConnectionInfo::CS_ACTIVE){
-			continue;
-		}
-
-		if (connectionInfoPtr->GetTenantAId() == currentTenantId){
-			connectedTenantIds.insert(connectionInfoPtr->GetTenantBId());
-		}
-		else if (connectionInfoPtr->GetTenantBId() == currentTenantId){
-			connectedTenantIds.insert(connectionInfoPtr->GetTenantAId());
-		}
-	}
+	const QByteArrayList tenantIds = m_connectionManagerCompPtr->GetConnectedTenantIds(currentTenantId);
+	const QSet<QByteArray> connectedTenantIds(tenantIds.cbegin(), tenantIds.cend());
 
 	imtsdl::TElementList<sdl::V1_0::imtbase::CSelectableItemData> filteredItems;
 	for (const auto& item : payload.items->ToList()){

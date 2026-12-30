@@ -67,6 +67,15 @@ bool CDuckDatabaseEngineComp::CancelTransaction() const
 }
 
 
+bool CDuckDatabaseEngineComp::IsTransactionActive() const
+{
+	// The thread of the transaction holds the recursive lock: who does not get it now is not inside the transaction
+	const std::unique_lock<std::recursive_mutex> lock(m_connectionMutex, std::try_to_lock);
+
+	return lock.owns_lock() && m_isTransactionActive;
+}
+
+
 QByteArray CDuckDatabaseEngineComp::GetDatabaseDriverId() const
 {
 	return QByteArrayLiteral("DUCKDB");

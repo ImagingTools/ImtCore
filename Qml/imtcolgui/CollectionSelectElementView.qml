@@ -62,7 +62,12 @@ ElementView {
 	property string selectedText
 
 	property string placeHolderText: qsTr("Select an item")
+	// The document still refers to an item, but it was removed or is out of reach: its name is not known
+	property string missingItemText: qsTr("No longer available")
+	readonly property string __emptyText: collectionSelectView.selectedId !== "" ? collectionSelectView.missingItemText : collectionSelectView.placeHolderText
 	property string filterPlaceholder: qsTr("Search")
+	// What to do when there is nothing to choose from yet; a filter that finds nothing says so itself
+	property string nothingToChooseText: ""
 	property bool changeable: true
 	property bool clearable: false
 	property bool isSelectionRequired: false
@@ -71,6 +76,10 @@ ElementView {
 	property int popupMaxVisibleItems: 6
 
 	property bool isOpen: false
+
+	//! The rows offered: the collection list request above, or a FilterableSelectDataProvider of the host that reads its
+	//! rows ({ id, title }) through a query of its own, a portion at a time.
+	property var dataProvider: itemsProvider
 
 	//! A row was picked (\c item is { id, title, values }) or the value was cleared (\c item is null).
 	signal itemSelected(string itemId, var item)
@@ -97,6 +106,29 @@ ElementView {
 		return value === undefined || value === null ? "" : String(value)
 	}
 
+	// The fields asked for: the ones of the host, and the id, title and description fields the rows are made of
+	function requestedFields(){
+		let result = collectionSelectView.fields ? collectionSelectView.fields.slice() : []
+		let needed = [collectionSelectView.idField, collectionSelectView.titleField, collectionSelectView.descriptionField]
+		for (let i = 0; i < needed.length; i++){
+			if (needed[i] && needed[i] !== "" && result.indexOf(needed[i]) < 0){
+				result.push(needed[i])
+			}
+		}
+
+		return result
+	}
+
+	// The text of a chosen row: its title field, else the title its provider made
+	function itemText(item, itemId){
+		let text = collectionSelectView.itemValue(item, collectionSelectView.titleField)
+		if (text !== ""){
+			return text
+		}
+
+		return item && item.title ? String(item.title) : itemId
+	}
+
 	function clearSelection(){
 		collectionSelectView.selectedId = ""
 		collectionSelectView.selectedText = ""
@@ -109,8 +141,7 @@ ElementView {
 		}
 
 		let point = collectionSelectView.controlItem.mapToItem(null, 0, 0)
-		let popupWidth = collectionSelectView.controlItem.width + 2 * Style.marginL
-		let maxX = ModalDialogManager.activeView.width - popupWidth - Style.marginL
+		let maxX = ModalDialogManager.activeView.width - collectionSelectView.controlItem.width - Style.marginL
 
 		internal.anchorTop = point.y
 		internal.anchorBottom = point.y + collectionSelectView.controlItem.height
@@ -145,7 +176,7 @@ ElementView {
 
 		multiSelect: false
 		commandId: collectionSelectView.commandId
-		fields: collectionSelectView.fields
+		fields: collectionSelectView.requestedFields()
 		idField: collectionSelectView.idField
 		titleField: collectionSelectView.titleField
 		textFilterFieldIds: collectionSelectView.textFilterFieldIds
@@ -211,8 +242,9 @@ ElementView {
 				anchors.rightMargin: Style.marginS
 				anchors.verticalCenter: parent.verticalCenter
 
-				text: collectionSelectView.selectedId !== "" ? collectionSelectView.selectedText : collectionSelectView.placeHolderText
-				color: collectionSelectView.selectedId !== "" ? Style.textColor : Style.placeHolderTextColor
+				textFormat: Text.PlainText
+				text: collectionSelectView.selectedText !== "" ? collectionSelectView.selectedText : collectionSelectView.__emptyText
+				color: collectionSelectView.selectedText !== "" ? Style.textColor : Style.placeHolderTextColor
 				font.family: Style.fontFamily
 				font.pixelSize: Style.fontSizeM
 				elide: Text.ElideRight
@@ -263,13 +295,15 @@ ElementView {
 		FilterableSelectPopup {
 			id: popup
 
-			dataProvider: itemsProvider
-			itemWidth: collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth
+			dataProvider: collectionSelectView.dataProvider
+			// The popup adds its margins to the rows: together they are as wide as the control
+			itemWidth: (collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth) - 2 * Style.marginL
 			itemHeight: collectionSelectView.popupItemHeight
 			maxVisibleItems: collectionSelectView.popupMaxVisibleItems
 			showSelectedGroup: collectionSelectView.clearable
 			maxSelectedGroupItems: 1
 			filterPlaceholder: collectionSelectView.filterPlaceholder
+			nothingToChooseText: collectionSelectView.nothingToChooseText
 			preselectedIds: collectionSelectView.selectedId !== "" ? [collectionSelectView.selectedId] : []
 			knownItems: collectionSelectView.selectedId !== "" ? [{ "id": collectionSelectView.selectedId, "title": collectionSelectView.selectedText }] : []
 
@@ -306,6 +340,7 @@ ElementView {
 
 						Text {
 							width: parent.width
+							textFormat: Text.PlainText
 							text: popup.getItemText(rowDelegate.rowIndex)
 							color: Style.textColor
 							font.family: Style.fontFamily
@@ -316,6 +351,7 @@ ElementView {
 						Text {
 							width: parent.width
 							visible: collectionSelectView.descriptionField !== ""
+							textFormat: Text.PlainText
 							text: collectionSelectView.itemValue(popup.getItem(rowDelegate.rowIndex), collectionSelectView.descriptionField)
 							color: Style.subtitleColor
 							font.family: Style.fontFamily
@@ -352,7 +388,7 @@ ElementView {
 				let selectedItems = popup.dataProvider.getSelectedItems()
 				let item = selectedItems.length > 0 ? selectedItems[0] : popup.getItem(index)
 				collectionSelectView.selectedId = itemId
-				collectionSelectView.selectedText = item ? item.title : itemId
+				collectionSelectView.selectedText = collectionSelectView.itemText(item, itemId)
 				collectionSelectView.itemSelected(itemId, item)
 			}
 

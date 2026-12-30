@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
@@ -286,15 +287,18 @@ CAuthorizationServerProductInfoComp::ProductInfoPtr CAuthorizationServerProductI
 		return treePtr;
 	}
 
-	// A permission of the authorization server is given by it: a copy in the tree of the product gives way
+	// A permission of the authorization server is given by it: a copy in the tree of the product gives way,
+	// but the sub-features of the product that the authorization server does not know stay.
 	const imtbase::ICollectionInfo::Ids importedIds = importedCollectionPtr->GetElementIds();
 	const QSet<QByteArray> importedFeatureIds(importedIds.cbegin(), importedIds.cend());
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> replacedFeatures;
 	for (const imtbase::ICollectionInfo::Id& elementId : ownCollectionPtr->GetElementIds()){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const imtlic::IFeatureInfo* featureInfoPtr = ownCollectionPtr->GetObjectData(elementId, dataPtr)
 					? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr())
 					: nullptr;
 		if (featureInfoPtr != nullptr && importedFeatureIds.contains(featureInfoPtr->GetFeatureId())){
+			replacedFeatures.insert(featureInfoPtr->GetFeatureId(), dataPtr);
 			treePtr->RemoveFeature(elementId);
 		}
 	}
@@ -304,9 +308,20 @@ CAuthorizationServerProductInfoComp::ProductInfoPtr CAuthorizationServerProductI
 		const imtlic::IFeatureInfo* featureInfoPtr = importedCollectionPtr->GetObjectData(elementId, dataPtr)
 					? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr())
 					: nullptr;
-		if (featureInfoPtr != nullptr){
-			treePtr->AddFeature(elementId, *featureInfoPtr);
+		if (featureInfoPtr == nullptr){
+			continue;
 		}
+
+		imtlic::CIdentifiableFeatureInfo mergedFeatureInfo;
+		mergedFeatureInfo.CopyFrom(*featureInfoPtr);
+
+		const imtbase::IObjectCollection::DataPtr replacedDataPtr = replacedFeatures.value(featureInfoPtr->GetFeatureId());
+		const imtlic::IFeatureInfo* ownFeatureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(replacedDataPtr.GetPtr());
+		if (ownFeatureInfoPtr != nullptr){
+			imtlic::MergeSubFeatures(*ownFeatureInfoPtr, mergedFeatureInfo);
+		}
+
+		treePtr->AddFeature(elementId, mergedFeatureInfo);
 	}
 
 	return treePtr;

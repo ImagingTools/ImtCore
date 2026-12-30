@@ -28,6 +28,7 @@ bool CDocumentCollectionFilterRepresentationController::DocumentCollectionFilter
 				break;
 			case Filter::DocumentState::INACTIVE:
 				filterModel.AddDocumentState(IDocumentCollectionFilter::DS_INACTIVE);
+				break;
 			case Filter::DocumentState::DISABLED:
 				filterModel.AddDocumentState(IDocumentCollectionFilter::DS_DISABLED);
 				break;

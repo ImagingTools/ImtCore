@@ -145,6 +145,19 @@ Item {
 const tick = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', CORE]]){
+    test(name + ': header delegates receive the required headerView before validation', t => {
+        const file = path.join(__dirname, '../diff/cases/header_delegates.qml')
+        const app = compileQml({ 'Main.qml': fs.readFileSync(file, 'utf8') })
+        const loaded = load(app, { core })
+        t.after(() => loaded.dispose())
+        const [, horizontal, vertical] = loaded.root.$children
+        for(const view of [horizontal, vertical]){
+            const cell = view.itemAtCell(0, 0)
+            assert.equal(cell.headerView, view)
+            assert.ok(cell.contentItem.text)
+        }
+    })
+
     // the view of the document in the pointer scene, the mouse in its coordinates
     function open(){
         let warnings = []
@@ -322,5 +335,5 @@ test('compiler: the test functions that wait are async and await their waiting c
     assert.match(code, /"test_b_helper",\(async function\(/)
     assert.match(code, /"test_c_nested",\(function\(/)
     assert.match(code, /await \$self\.wait\(60\)/)
-    assert.match(code, /await \$self\.settle\(60\)/)
+    assert.match(code, /await \$self\.\$q_settle\(60\)/)
 })

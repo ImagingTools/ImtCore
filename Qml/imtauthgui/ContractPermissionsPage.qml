@@ -51,7 +51,8 @@ Item {
 		// The names of the permissions; one request at a time, the provider keeps one pending request
 		if (permissionsPage.editor && permissionsPage.editor.tenantApiClient)
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
-		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0)
+		// A user of a group reads what the groups get: the groups of the organization are no business of the user
+		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0 && !permissionsPage.editor.isMemberView)
 			permissionsPage.__groupProvider.fetch("")
 	}
 
@@ -96,16 +97,28 @@ Item {
 		ModalDialogManager.openDialog(groupsPopupComp, values)
 	}
 
-	// The names of the permissions; the ones given by a role of the parties are counted, with the role
+	// The name of a single permission, the count of several ones: a click shows them all. With the role of the parties giving them
 	function __permissionsText(allocation, catalog) {
-		var names = ContractTexts.permissionNames(allocation.permissionIds || [], catalog)
-		if (!allocation.templateRoleId || allocation.templateRoleId === "")
-			return names
+		if (!allocation.templateRoleId || allocation.templateRoleId === "") {
+			var ids = allocation.permissionIds || []
+			return ids.length > 1 ? qsTr("%1 permissions").arg(ids.length) : ContractTexts.permissionNames(ids, catalog)
+		}
 		var roleName = allocation.templateRoleName || allocation.templateRoleId
 		var count = (allocation.permissionIds || []).length
 		if (count === 1)
 			return qsTr("1 permission (role %1)").arg(roleName)
 		return count > 0 ? qsTr("%1 permissions (role %2)").arg(count).arg(roleName) : qsTr("Nothing for now (role %1)").arg(roleName)
+	}
+
+	// The whole list: a party reads what is given before it signs
+	function __showPermissions(row) {
+		var texts = [qsTr("%1 gives to %2").arg(row.grantor).arg(row.grantee)]
+		if (row.validUntil !== "")
+			texts.push(qsTr("until %1").arg(row.validUntil))
+		if (row.comment !== "")
+			texts.push(row.comment)
+		ModalDialogManager.openDialog(detailsDialogComp, {"description": texts.join(" · "), "catalog": permissionsPage.__catalog,
+									  "permissionIds": permissionsPage.__allocations[row.index].permissionIds || []})
 	}
 
 	function __stateText(allocation) {
@@ -119,11 +132,25 @@ Item {
 
 	// The receiver chooses its groups and only it sees them; where the choice comes from is told
 	function __groupsText(allocation, isReceived, groupItems) {
+		// A group of the organization and the users of a list take the permissions themselves: no receiver chooses groups
+		var grantee = permissionsPage.editor.contractParty(allocation.granteeTenantId)
+		if (grantee && (grantee.kind === "Group" || grantee.kind === "Audience"))
+			return ""
 		if (!isReceived)
 			return qsTr("Set by receiver")
 		var groupIds = permissionsPage.editor.allocationGroupIds(allocation.allocationId)
 		var source = permissionsPage.editor.allocationGroupsSource(allocation.allocationId)
 		return ContractTexts.groupsText(groupIds, groupItems) + " (" + permissionsPage.__sourceText(source) + ")"
+	}
+
+	// Who loses the permissions taken back: the users of the list or the members of a group of the organization, or the partner
+	function __takeBackText(granteeTenantId) {
+		var grantee = permissionsPage.editor.contractParty(granteeTenantId)
+		if (grantee && grantee.kind === "Audience")
+			return qsTr("Take back these permissions? The users of the list lose them at once.")
+		if (grantee && grantee.kind === "Group")
+			return qsTr("Take back these permissions? The members of the group lose them at once.")
+		return qsTr("Take back these permissions? The members of the other organization lose them at once.")
 	}
 
 	function __allocationRows(allocations, privateInfo, catalog, groupItems) {
@@ -135,6 +162,7 @@ Item {
 			rows.push({"id": String(i),
 					   "index": i,
 					   "allocationId": allocation.allocationId || "",
+					   "granteeTenantId": allocation.granteeTenantId || "",
 					   "grantor": permissionsPage.editor.partyName(allocation.grantorTenantId),
 					   "grantee": permissionsPage.editor.partyName(allocation.granteeTenantId),
 					   "permissions": permissionsPage.__permissionsText(allocation, catalog || []),
@@ -168,7 +196,15 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 			wrapMode: Text.WordWrap
 			text: (permissionsPage.allocationRows.length === 0 ? qsTr("No permissions are given yet.") + " " : "")
-				+ qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.")
+				+ (permissionsPage.editor && permissionsPage.editor.isInternal
+				   ? (permissionsPage.editor.hasAudience
+					  ? (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.")
+						 : qsTr("The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required."))
+					  : (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.")
+						 : qsTr("Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.")))
+				   : qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups."))
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}
@@ -315,23 +351,52 @@ Item {
 			addHeader("groups", qsTr("Groups"), false, false)
 			addHeader("state", qsTr("State"), false, false)
 			addHeader("actions", "", false, false)
+			allocationsTable.setColumnContentById("permissions", permissionsLinkComp)
 			allocationsTable.setColumnContentById("actions", allocationActionsComp)
 			allocationsTable.headers = allocationsHeaders
 
-			// The permissions get the widest column (they name the role of the parties), the buttons their own width only
+			// The permissions and the state get the widest columns (they name the role of the parties), the buttons their own width only
 			allocationsTable.setWidth()
 			let permissionsIndex = allocationsTable.getHeaderIndex("permissions")
 			let actionsIndex = allocationsTable.getHeaderIndex("actions")
 			let groupsIndex = allocationsTable.getHeaderIndex("groups")
-			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0
-					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex)){
-				allocationsTable.widthDecorator.setData("WidthPercent", 24, permissionsIndex)
+			let stateIndex = allocationsTable.getHeaderIndex("state")
+			let untilIndex = allocationsTable.getHeaderIndex("validUntil")
+			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0 && stateIndex >= 0 && untilIndex >= 0
+					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex, stateIndex, untilIndex)){
+				allocationsTable.widthDecorator.setData("WidthPercent", 20, permissionsIndex)
+				allocationsTable.widthDecorator.setData("WidthPercent", 18, stateIndex)
 				// The groups name where the choice comes from
 				allocationsTable.widthDecorator.setData("WidthPercent", 20, groupsIndex)
+				// A date is never shortened
+				allocationsTable.widthDecorator.setData("WidthPercent", 11, untilIndex)
 				allocationsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				allocationsTable.setWidth()
 			}
+		}
+	}
+
+	Component {
+		id: permissionsLinkComp
+
+		TextLinkCellDelegate {
+			id: permissionsLink
+
+			readonly property var rowData: permissionsLink.getRowData()
+
+			text: permissionsLink.rowData ? permissionsLink.rowData.permissions : ""
+
+			onLinkActivated: {
+				permissionsPage.__showPermissions(permissionsLink.rowData)
+			}
+		}
+	}
+
+	Component {
+		id: detailsDialogComp
+
+		ContractAllocationDetailsDialog {
 		}
 	}
 
@@ -371,11 +436,11 @@ Item {
 					onClicked: {
 						var allocationId = allocationActions.rowData.allocationId
 						ModalDialogManager.showConfirmationDialog(qsTr("Take back permissions"),
-																  qsTr("Take back these permissions? The members of the other organization lose them at once."),
+																  permissionsPage.__takeBackText(allocationActions.rowData.granteeTenantId),
 																  function(result) {
 																	  if (result === Enums.yes)
 																		  permissionsPage.editor.withdrawPermissions(allocationId)
-																  })
+																  }, true)
 					}
 				}
 			}

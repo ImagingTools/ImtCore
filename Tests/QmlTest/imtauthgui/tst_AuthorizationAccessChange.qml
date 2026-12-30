@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
@@ -20,6 +21,17 @@ TestCase {
 
 		function onAccessChanged(){
 			testCase.accessChangedCount++
+		}
+	}
+
+	Component {
+		id: stateManagerComp
+
+		TenantEditorStateManager {
+			tenantData: QtObject {
+				property string m_id: "t1"
+				property var m_currentUserOrganizationPermissions: ["/OrganizationManagement/Connections/ViewCode"]
+			}
 		}
 	}
 
@@ -131,5 +143,147 @@ TestCase {
 		wait(350)
 		compare(AuthorizationController.getPermissions(), ["/Current"])
 		compare(testCase.accessChangedCount, 1)
+	}
+
+	// The clients no longer list the organizations: the session watches its memberships, not the collection
+	function test_organizationsAreNotWatchedAsACollection(){
+		let previousTenantsEnabled = ApplicationInfoProvider.tenantsEnabled
+		ApplicationInfoProvider.tenantsEnabled = false
+		signIn()
+		ApplicationInfoProvider.tenantsEnabled = true
+
+		let registered = testCase.registeredCommands
+		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
+		verify(registered.indexOf("OnMembershipNotification") >= 0, "Registered: " + registered)
+		compare(registered.indexOf("OnTenantsCollectionChanged"), -1)
+	}
+
+	// The installation may have no connection codes: the pages then do not offer to connect by a code
+	function test_theConnectionCodesAreReadOnSignIn(){
+		let previousTenantsEnabled = ApplicationInfoProvider.tenantsEnabled
+		ApplicationInfoProvider.tenantsEnabled = true
+		let stateManager = createTemporaryObject(stateManagerComp, testCase)
+		verify(stateManager.canViewOrganizationConnectionCode)
+
+		GqlTestTransport.queueResponse("GetConnectionCodeSettings", JSON.stringify({"data": {"GetConnectionCodeSettings": {"enabled": false}}}))
+		signIn()
+		AuthorizationController.loggedIn()
+		tryCompare(AuthorizationController, "connectionCodesEnabled", false)
+		verify(!stateManager.canViewOrganizationConnectionCode, "The permission alone shows no code")
+
+		AuthorizationController.connectionCodesEnabled = true
+		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
+	}
+
+	function membershipRemoved(tenantId, userId){
+		let values = {"notificationType": "MembershipRemoved", "tenantId": tenantId, "userId": userId}
+		let data = {
+			"containsKey": function(key){ return values[key] !== undefined },
+			"getData": function(key){ return values[key] }
+		}
+		AuthorizationController.__membershipSubscription.messageReceived(data)
+	}
+
+	// Notes the messages instead of showing them
+	Component {
+		id: popupContainerComp
+
+		PopupContainer {
+			property var messages: []
+
+			function addMessage(type, text, autoClose, id){
+				messages.push([type, text, autoClose])
+			}
+		}
+	}
+
+	function test_leavingTheCurrentOrganizationSwitchesToNone_data(){
+		return [
+			{"tag": "the user left the current organization", "tenantId": "org-1", "userId": "user-id", "switches": 1},
+			{"tag": "another member left it", "tenantId": "org-1", "userId": "other-id", "switches": 0},
+			{"tag": "the user left another organization", "tenantId": "org-2", "userId": "user-id", "switches": 0}
+		]
+	}
+
+	// The token of the left organization is refused, also to select: the refresh opens the session without it
+	function test_leavingTheCurrentOrganizationSwitchesToNone(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+
+		membershipRemoved(data.tenantId, data.userId)
+		membershipRemoved(data.tenantId, data.userId)
+
+		wait(50)
+		compare(requestCount("RefreshToken"), data.switches)
+		compare(requestCount("SelectTenant"), 0)
+	}
+
+	// Left or removed by the user: the session leaves it as well, only the notification is not told again
+	function test_organizationClosedByTheUser(){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		AuthorizationController.setOrganizationClosedByUser("org-1")
+
+		membershipRemoved("org-1", "user-id")
+
+		wait(50)
+		compare(requestCount("RefreshToken"), 1)
+		compare(AuthorizationController.organizationClosedByUser, "org-1")
+		AuthorizationController.logoutForce()
+		compare(AuthorizationController.organizationClosedByUser, "")
+	}
+
+	// The documents close with the organization: who had unsaved changes there is told that they are lost
+	function test_theLostChangesAreTold_data(){
+		return [
+			{"tag": "nothing unsaved", "hasUnsavedWork": false, "type": "info", "autoClose": true, "told": "You are no longer a member of \"Alpha\". You work in your personal space now."},
+			{"tag": "unsaved changes", "hasUnsavedWork": true, "type": "warning", "autoClose": false,
+				"told": "You are no longer a member of \"Alpha\". You work in your personal space now. The changes you had not saved there are lost."}
+		]
+	}
+
+	function test_theLostChangesAreTold(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		AuthorizationController.currentTenantName = "Alpha"
+		let container = createTemporaryObject(popupContainerComp, testCase)
+		let previous = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(container)
+		let answer = function(request){ request.blocked = data.hasUnsavedWork }
+		AuthorizationController.checkImplicitTenantSwitch.connect(answer)
+
+		membershipRemoved("org-1", "user-id")
+
+		AuthorizationController.checkImplicitTenantSwitch.disconnect(answer)
+		PopupManager.registerPopupContainer(previous)
+		compare(container.messages, [[data.type, data.told, data.autoClose]])
+		AuthorizationController.logoutForce()
+	}
+
+	function test_whatIsToldAboutTheClosedOrganization_data(){
+		return [
+			{"tag": "refused", "closedByUser": "", "message": "", "isLeaving": true, "isRefused": true,
+				"told": "The organization \"Alpha\" is no longer open to you. You work in your personal space now."},
+			{"tag": "its notification told it", "closedByUser": "", "message": "", "isLeaving": true, "isRefused": false, "told": ""},
+			{"tag": "left by the user", "closedByUser": "org-1", "message": "", "isLeaving": true, "isRefused": false, "told": ""},
+			{"tag": "deactivated by the user, refused before the answer", "closedByUser": "org-1", "message": "Inactive now", "isLeaving": true, "isRefused": false,
+				"told": "Inactive now"},
+			{"tag": "deactivated by the user, told by a refresh", "closedByUser": "org-1", "message": "Inactive now", "isLeaving": false, "isRefused": false,
+				"told": "Inactive now"}
+		]
+	}
+
+	function test_whatIsToldAboutTheClosedOrganization(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		AuthorizationController.currentTenantName = "Alpha"
+		AuthorizationController.setOrganizationClosedByUser(data.closedByUser, data.message)
+		AuthorizationController.__tenantRemovalSwitchInProgress = data.isLeaving
+		AuthorizationController.__organizationRefused = data.isRefused
+
+		compare(AuthorizationController.__getClosedOrganizationMessage(), data.told)
+		AuthorizationController.logoutForce()
 	}
 }

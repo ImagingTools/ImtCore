@@ -13,6 +13,9 @@
         <Element ComponentName="GetCollectionHeaders" X="600" Y="150" Note=""/>
         <Element ComponentName="GetCommands" X="600" Y="250" Note=""/>
         <Element ComponentName="GetDataMetaInfo" X="975" Y="750" Note=""/>
+        <Element ComponentName="GetDocumentAccess" X="1300" Y="150" Note=""/>
+        <Element ComponentName="GetDocumentShareTargets" X="1300" Y="350" Note=""/>
+        <Element ComponentName="GetDocumentShares" X="1300" Y="250" Note=""/>
         <Element ComponentName="GetElementIds" X="225" Y="650" Note=""/>
         <Element ComponentName="GetElementMetaInfo" X="975" Y="150" Note=""/>
         <Element ComponentName="GetObjectData" X="975" Y="650" Note=""/>
@@ -25,9 +28,12 @@
         <Element ComponentName="RemoveElements" X="225" Y="150" Note=""/>
         <Element ComponentName="RestoreObjectSet" X="600" Y="350" Note=""/>
         <Element ComponentName="RestoreObjects" X="225" Y="350" Note=""/>
+        <Element ComponentName="RevokeDocumentShares" X="1300" Y="550" Note=""/>
         <Element ComponentName="SetObjectData" X="975" Y="550" Note=""/>
         <Element ComponentName="SetObjectDescription" X="975" Y="450" Note=""/>
         <Element ComponentName="SetObjectName" X="975" Y="350" Note=""/>
+        <Element ComponentName="ShareDocuments" X="1300" Y="450" Note=""/>
+        <Element ComponentName="TransferDocuments" X="1300" Y="650" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

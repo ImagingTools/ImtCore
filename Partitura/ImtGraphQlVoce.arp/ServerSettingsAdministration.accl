@@ -13,6 +13,7 @@
         <Element ComponentName="EnableableParamRepresentation" X="600" Y="400" Note=""/>
         <Element ComponentName="SchedulerParamsRepresentation" X="350" Y="400" Note=""/>
         <Element ComponentName="SecretParamRepresentation" X="850" Y="400" Note=""/>
+        <Element ComponentName="SelectionParamRepresentation" X="475" Y="525" Note=""/>
         <Element ComponentName="ServerSettingsController" X="525" Y="75" Note=""/>
         <Element ComponentName="SettingsAudit" X="800" Y="225" Note=""/>
         <Element ComponentName="TextParamRepresentation" X="1100" Y="400" Note=""/>

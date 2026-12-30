@@ -24,6 +24,15 @@ CONSTRAINT "FK_TenantConnectionRequests_TargetTenantId" FOREIGN KEY ("TargetTena
 CREATE INDEX IF NOT EXISTS "IdxTenantConnectionRequestsSourceTenantId" ON "TenantConnectionRequests" ("SourceTenantId");
 CREATE INDEX IF NOT EXISTS "IdxTenantConnectionRequestsTargetTenantId" ON "TenantConnectionRequests" ("TargetTenantId");
 
+-- Two organizations have one pending request, whichever asks. Older databases may hold more: the oldest stays, the others are cancelled
+UPDATE "TenantConnectionRequests" SET "Status" = 3, "RespondedAt" = (now() AT TIME ZONE 'UTC') WHERE "Id" IN (
+SELECT "Id" FROM (
+SELECT "Id", ROW_NUMBER() OVER (PARTITION BY LEAST("SourceTenantId", "TargetTenantId"), GREATEST("SourceTenantId", "TargetTenantId") ORDER BY "CreatedAt", "Id") AS "Number"
+FROM "TenantConnectionRequests" WHERE "Status" = 0) AS "PendingRequests"
+WHERE "Number" > 1);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "UqTenantConnectionRequestsPending" ON "TenantConnectionRequests" ((LEAST("SourceTenantId", "TargetTenantId")), (GREATEST("SourceTenantId", "TargetTenantId"))) WHERE "Status" = 0;
+
 CREATE TABLE IF NOT EXISTS "TenantConnections" (
 "Id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 "TenantAId" UUID NOT NULL,

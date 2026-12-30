@@ -1,7 +1,29 @@
 // Value kinds of QML properties: default value and coercion on write.
 // Coercion rules are the ones of the current runtime (QtQml/Int.js, Real.js, Bool.js, String.js).
 
+const { QPointF, QSizeF, QRectF } = require('./ValueTypes')
+
+function geometryKind(Class, fields){
+    return {
+        initial: undefined,
+        create: () => new Class(),
+        coerce(value){
+            if(value === null) return new Class()
+            if(typeof value === 'string'){
+                let parts = value.split(/[x,]/)
+                if(parts.length === fields.length && parts.every(part => part.trim() && Number.isFinite(Number(part)))) return new Class(...parts.map(Number))
+            } else if(value && typeof value === 'object'){
+                return new Class(...fields.map(field => value[field] === undefined ? undefined : Number(value[field])))
+            }
+            throw 'Cannot assign value to ' + Class.name
+        },
+    }
+}
+
 const kinds = {
+    point: geometryKind(QPointF, ['x', 'y']),
+    size: geometryKind(QSizeF, ['width', 'height']),
+    rect: geometryKind(QRectF, ['x', 'y', 'width', 'height']),
     // list<T> of a QML document (QQmlListProperty of QQmlVMEMetaObject): an empty list until set; an array is copied,
     // one object is a list of it
     list: {
@@ -24,6 +46,9 @@ const kinds = {
             if(value === undefined) throw 'Cannot assign [undefined] to int'
             if(value === null) throw 'Cannot assign std::nullptr_t to int'
             if(typeof value === 'number'){
+                // The common case is already an int. Return the original number
+                // to preserve -0 and leave larger values to the existing conversion.
+                if((value | 0) === value) return value
                 if(value !== value || value === Infinity || value === -Infinity) return -2147483648
                 return Math.trunc(value)
             }

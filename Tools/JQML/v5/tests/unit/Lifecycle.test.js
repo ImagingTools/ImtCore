@@ -34,6 +34,19 @@ function cases(name, runtime){
         assert.equal(engine.hasSubscribers(loader, Item.SIGNAL_widthChanged), true)
     })
 
+    // QQmlComponentAttached: the type and the place it is used at both have a Component.onCompleted, the object is
+    // completed once and each of the handlers runs once - also when it is not in the item tree (a model in a property)
+    test(name + ': an object with two Component.onCompleted handlers is completed once', () => {
+        let made = 0
+        let previous = engine.beginCreate()
+        let obj = new QtObject(null)
+        obj.$on(QtObject.SIGNAL_completed, () => { made++ })
+        engine.scheduleCompleted(obj)
+        engine.scheduleCompleted(obj)
+        engine.endCreate(previous)
+        assert.equal(made, 1)
+    })
+
     // QAbstractItemModel::beginInsertRows of any count: the rows are not passed to a function as its arguments, which
     // overflows the call stack past about 100000 of them
     test(name + ': 150000 rows inserted, appended and moved at once in a ListModel shown by a ListView', () => {
@@ -140,7 +153,8 @@ function cases(name, runtime){
         engine.connect(obj, QtObject.SIGNAL_objectNameChanged, () => {})
         obj.$on(QtObject.SIGNAL_completed, () => {}, null)
         assert.equal(engine.stats.links, before + 2)
-        engine.batch(() => obj.destroy())
+        // the delete destroy() posts, as the event loop does it
+        engine.batch(() => obj.$destroyNow())
         assert.equal(engine.stats.links, before)
     })
 }
@@ -163,20 +177,76 @@ Item {
     id: root
     property int called: 0
     property bool secondGone: false
+    property int calledWhenSecondGone: -1
     Component { id: first; Item { property var partner: null; Component.onDestruction: { Qt.callLater(function(){ root.called++ }); partner.destroy() } } }
-    Component { id: second; Item { Component.onDestruction: root.secondGone = true } }
+    Component { id: second; Item { Component.onDestruction: { root.secondGone = true; root.calledWhenSecondGone = root.called } } }
     function make(){ let a = first.createObject(root); a.partner = second.createObject(root); return a }
 }` })
 
 for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', require('../bench/lib').CORE]]){
-    // QObject::deleteLater and QMetaObject::invokeMethod(Qt::QueuedConnection) from ~QObject: the event loop takes both at
-    // once; here no other event may come to run them
-    test(name + ': a call and a delete queued by Component.onDestruction of a deleted object run in the same update', () => {
+    // QObject::deleteLater posts its delete to the event loop (QDeferredDeleteEvent), Qt.callLater the call of its queue
+    // (QQmlDelayedCallQueue::ticked): what ~QObject posts comes in the next pass, in the order it was posted; a closure of
+    // the handler has no guard, it runs although its object is gone
+    test(name + ': the delete and the call posted by Component.onDestruction come in the next pass, in their order', async () => {
         let { JQ, root, dispose } = load(DELETES, { core })
         let a = root.make()
         JQ.batch(() => a.destroy())
-        assert.equal(root.called, 1)
+        assert.equal(a.$f & 1, 0, 'deleted by the event loop')
+        let start = Date.now()
+        while(!root.secondGone && Date.now() - start < 5000) await new Promise((resolve) => setTimeout(resolve, 1))
         assert.equal(root.secondGone, true)
+        assert.equal(root.calledWhenSecondGone, 1, 'the call was posted first')
+        dispose()
+    })
+}
+
+// The rows of a large list: children of one parent that they all name in a property
+const ROWS = compileQml({ 'Main.qml': `import QtQuick 2.15
+Item {
+    id: root
+    property var rows: []
+    property int destroyed: 0
+    property int ownerChanges: 0
+    QtObject { id: owner }
+    Item { id: visual }
+    Component { id: row; QtObject { property var holder: null; property var again: null; onHolderChanged: root.ownerChanges++; Component.onDestruction: root.destroyed++ } }
+    function make(count){ for(let i = 0; i < count; i++){ let r = row.createObject(owner); r.holder = owner; if(i % 3 === 0) r.again = owner; root.rows.push(r) } }
+    function free(from, to){ for(let i = from; i < to; i++) root.rows[i].destroy() }
+    function held(){ return root.rows.filter(function(r){ return r.holder === owner }).length }
+    function dropOwner(){ owner.destroy() }
+}` })
+
+for(let [name, core] of [['Runtime', sourcesCore], ['dist/core.js', require('../bench/lib').CORE]]){
+    test(name + ': many children deleted at once leave their parent, the others stay with it', () => {
+        let { JQ, root, dispose } = load(ROWS, { core })
+        JQ.batch(() => root.make(300))
+        let rows = [...root.rows], parent = rows[0].parent
+        assert.equal(parent.$children.length, 300)
+
+        JQ.batch(() => root.free(50, 250))
+        JQ.engine.sendPostedEvents()
+        assert.equal(root.destroyed, 200)
+        assert.deepEqual([...parent.$children], [...rows.slice(0, 50), ...rows.slice(250)])
+        assert.ok(rows.slice(50, 250).every(r => r.$f & 1 && r.$parent === null))
+        dispose()
+    })
+
+    test(name + ': an object held by many: a holder lets go of it, its destruction sets the others to null once', () => {
+        let { JQ, root, dispose } = load(ROWS, { core })
+        JQ.batch(() => root.make(300))
+        let rows = [...root.rows], owner = rows[0].parent
+        // three hundred hold it in one property, a hundred of them in two
+        JQ.batch(() => { rows[0].again = null; rows[1].holder = null; for(let r of rows) r.$setParent(null) })
+        JQ.batch(() => root.free(10, 200))
+        JQ.engine.sendPostedEvents()
+        assert.equal(rows[0].holder, owner)
+        let changes = root.ownerChanges
+
+        JQ.batch(() => root.dropOwner())
+        JQ.engine.sendPostedEvents()
+        let left = [...rows.slice(0, 10), ...rows.slice(200)]
+        assert.ok(left.every(r => r.holder === null && r.again === null))
+        assert.equal(root.ownerChanges - changes, left.length - 1, 'rows[1] had let go of it')
         dispose()
     })
 }

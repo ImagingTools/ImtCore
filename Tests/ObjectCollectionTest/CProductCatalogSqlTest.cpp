@@ -6,7 +6,12 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+// ACF includes
+#include <iprm/CParamsSet.h>
+
 // ImtCore includes
+#include <imtbase/CObjectCollection.h>
+#include <imtlicgql/CatalogSelection.h>
 #include <imtauthdb/ProductCatalogSql.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
 
@@ -58,6 +63,66 @@ void CProductCatalogSqlTest::DuplicateMigrationPreservesData()
 	QVERIFY(query.exec("SELECT COUNT(*) FROM products"));
 	QVERIFY(query.next());
 	QCOMPARE(query.value(0).toInt(), 2);
+}
+
+
+void CProductCatalogSqlTest::ScopedCatalogRead()
+{
+	class Catalog: public imtbase::CObjectCollection
+	{
+	public:
+		const iprm::IParamsSet* scopePtr = nullptr;
+		bool failLoad = false;
+		bool failIterator = false;
+		mutable int selections = 0;
+
+		imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+					const QByteArray&, int, int, const iprm::IParamsSet*) const override
+		{
+			if (failIterator){
+				QSqlQuery query;
+				auto* iteratorPtr = new imtdb::CSqlDatabaseObjectCollectionIterator(query, nullptr);
+				iteratorPtr->SetElementsCount(-1);
+				return iteratorPtr;
+			}
+
+			return nullptr;
+		}
+
+		Ids GetElementIds(int, int, const iprm::IParamsSet* paramsPtr, ilog::IMessageConsumer*) const override
+		{
+			++selections;
+			return paramsPtr == scopePtr ? Ids{"local"} : Ids{"local", "other"};
+		}
+
+		bool GetObjectData(const Id& id, DataPtr& dataPtr, const iprm::IParamsSet*) const override
+		{
+			if (failLoad || id != "local"){
+				return false;
+			}
+
+			dataPtr.FromUnique(istd::IChangeableUniquePtr(new iprm::CParamsSet));
+			return true;
+		}
+	};
+
+	iprm::CParamsSet scope;
+	Catalog catalog;
+	catalog.scopePtr = &scope;
+	QByteArrayList visited;
+	const auto visit = [&visited](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		visited.append(id);
+		return dataPtr.IsValid();
+	};
+
+	QVERIFY(imtlicgql::ReadCatalog(catalog, scope, visit));
+	QCOMPARE(visited, QByteArrayList{"local"});
+	catalog.failLoad = true;
+	QVERIFY(!imtlicgql::ReadCatalog(catalog, scope, visit));
+	catalog.failLoad = false;
+	catalog.failIterator = true;
+	QVERIFY(!imtlicgql::ReadCatalog(catalog, scope, visit));
+	QCOMPARE(catalog.selections, 2);
 }
 
 

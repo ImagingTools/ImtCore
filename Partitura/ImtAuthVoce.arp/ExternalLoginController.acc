@@ -10,6 +10,66 @@
     <Description>Sign-in with Google, Apple and Facebook accounts; a provider is offered once its client ID is set in the settings</Description>
     <Keywords>OIDC OAuth Google Apple Facebook</Keywords>
     <ElementsList>
+        <Element Id="AccountSync" PackageId="ImtAuthPck" ComponentId="ExternalAccountSync">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ExternalLoginController" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalLoginController"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SyncInterval" Type="Integer" ExportId="ExternalAccountSyncInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="MicrosoftDirectory" PackageId="ImtAuthPck" ComponentId="MicrosoftGraphDirectory">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="MicrosoftProvider" PackageId="ImtAuthPck" ComponentId="MicrosoftOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AllowedTenantIdsParam" Type="Reference" ExportId="MicrosoftAllowedTenantIdsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientCertificateParam" Type="Reference" ExportId="MicrosoftClientCertificateParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientIdParam" Type="Reference" ExportId="MicrosoftClientIdParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientPrivateKeyParam" Type="Reference" ExportId="MicrosoftClientPrivateKeyParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientSecretParam" Type="Reference" ExportId="MicrosoftClientSecretParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="EmailDomainsParam" Type="Reference" ExportId="MicrosoftEmailDomainsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupsClaim" Type="String" ExportId="MicrosoftGroupsClaim">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordSignInDisabled" Type="Boolean" ExportId="MicrosoftPasswordSignInDisabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantIdParam" Type="Reference" ExportId="MicrosoftTenantIdParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="AppleProvider" PackageId="ImtAuthPck" ComponentId="AppleOidcProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -17,6 +77,18 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ClientSecretParam" Type="Reference" ExportId="AppleClientSecretParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="KeyIdParam" Type="Reference" ExportId="AppleKeyIdParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PrivateKeyParam" Type="Reference" ExportId="ApplePrivateKeyParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TeamIdParam" Type="Reference" ExportId="AppleTeamIdParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -81,6 +153,16 @@
                     <AttributeInfo Id="CallbackUrlParam" Type="Reference" ExportId="CallbackUrlParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="Directories" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>MicrosoftDirectory</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="UserGroupCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="IdentityManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ExternalIdentityManager"/>
                     </AttributeInfo>
@@ -90,17 +172,30 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PostLogoutRedirectUrlParam" Type="Reference" ExportId="PostLogoutRedirectUrlParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderList" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="OrganizationProviders"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Providers" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>GoogleProvider</Value>
                                 <Value>AppleProvider</Value>
                                 <Value>FacebookProvider</Value>
+                                <Value>MicrosoftProvider</Value>
                                 <Value>OidcProvider</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="RecordCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="LoginRecords"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RoleCollection" Type="Reference" ExportId="RoleCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
@@ -140,6 +235,18 @@
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="LoginRecords" PackageId="ImtAuthVoce" ComponentId="ExternalLoginRecordRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -191,7 +298,16 @@
                     <AttributeInfo Id="ClientSecretParam" Type="Reference" ExportId="OidcClientSecretParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EmailDomainsParam" Type="Reference" ExportId="OidcEmailDomainsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupsClaim" Type="String" ExportId="OidcGroupsClaim">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="IssuerParam" Type="Reference" ExportId="OidcIssuerParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordSignInDisabled" Type="Boolean" ExportId="OidcPasswordSignInDisabled">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ProviderNameParam" Type="Reference" ExportId="OidcProviderNameParam">
@@ -201,6 +317,18 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserInfoEndpointParam" Type="Reference" ExportId="OidcUserInfoEndpointParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="OrganizationProviders" PackageId="ImtAuthPck" ComponentId="JsonOidcProviderList">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ConfigurationParam" Type="Reference" ExportId="OidcProvidersParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

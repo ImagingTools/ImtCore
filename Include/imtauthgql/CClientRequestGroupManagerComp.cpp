@@ -110,30 +110,12 @@ imtauth::IUserGroupInfoUniquePtr CClientRequestGroupManagerComp::GetGroup(const 
 
 bool CClientRequestGroupManagerComp::AddUsersToGroup(const QByteArray& groupId, const QByteArrayList& userIds)
 {
-	if (userIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CGroupData groupData;
-	bool ok = GetGroupDataSdl(groupId, groupData);
-	if (!ok){
+	if (userIds.isEmpty() || !GetGroupDataSdl(groupId, groupData) || !groupData.users.HasValue()){
 		return false;
 	}
 
-	if (!groupData.users.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentUserIds = CAssignmentCollector::GetDirectIds(groupData.users);
-
-	QByteArrayList result = currentUserIds;
-	for (const QByteArray& userId : userIds){
-		if (!result.contains(userId)){
-			result << userId;
-		}
-	}
-
-	groupData.users = CAssignmentCollector::CreateDirectAssignments(result);
+	groupData.users = CAssignmentCollector::ChangeDirectIds(groupData.users, userIds, true);
 
 	return SetGroupDataSdl(groupId, groupData);
 }
@@ -141,30 +123,12 @@ bool CClientRequestGroupManagerComp::AddUsersToGroup(const QByteArray& groupId, 
 
 bool CClientRequestGroupManagerComp::RemoveUsersFromGroup(const QByteArray& groupId, const QByteArrayList& userIds)
 {
-	if (userIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CGroupData groupData;
-	bool ok = GetGroupDataSdl(groupId, groupData);
-	if (!ok){
+	if (userIds.isEmpty() || !GetGroupDataSdl(groupId, groupData) || !groupData.users.HasValue()){
 		return false;
 	}
 
-	if (!groupData.users.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentUserIds = CAssignmentCollector::GetDirectIds(groupData.users);
-
-	QByteArrayList result = currentUserIds;
-	for (const QByteArray& userId : userIds){
-		if (result.contains(userId)){
-			result.removeAll(userId);
-		}
-	}
-
-	groupData.users = CAssignmentCollector::CreateDirectAssignments(result);
+	groupData.users = CAssignmentCollector::ChangeDirectIds(groupData.users, userIds, false);
 
 	return SetGroupDataSdl(groupId, groupData);
 }
@@ -172,30 +136,12 @@ bool CClientRequestGroupManagerComp::RemoveUsersFromGroup(const QByteArray& grou
 
 bool CClientRequestGroupManagerComp::AddRolesToGroup(const QByteArray& groupId, const QByteArrayList& roleIds)
 {
-	if (roleIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CGroupData groupData;
-	bool ok = GetGroupDataSdl(groupId, groupData);
-	if (!ok){
+	if (roleIds.isEmpty() || !GetGroupDataSdl(groupId, groupData) || !groupData.users.HasValue()){
 		return false;
 	}
 
-	if (!groupData.users.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentRoleIds = CAssignmentCollector::GetDirectIds(groupData.roles);
-
-	QByteArrayList result = currentRoleIds;
-	for (const QByteArray& roleId : roleIds){
-		if (!result.contains(roleId)){
-			result << roleId;
-		}
-	}
-
-	groupData.roles = CAssignmentCollector::CreateDirectAssignments(result);
+	groupData.roles = CAssignmentCollector::ChangeDirectIds(groupData.roles, roleIds, true);
 
 	return SetGroupDataSdl(groupId, groupData);
 }
@@ -203,30 +149,12 @@ bool CClientRequestGroupManagerComp::AddRolesToGroup(const QByteArray& groupId, 
 
 bool CClientRequestGroupManagerComp::RemoveRolesFromGroup(const QByteArray& groupId, const QByteArrayList& roleIds)
 {
-	if (roleIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CGroupData groupData;
-	bool ok = GetGroupDataSdl(groupId, groupData);
-	if (!ok){
+	if (roleIds.isEmpty() || !GetGroupDataSdl(groupId, groupData) || !groupData.users.HasValue()){
 		return false;
 	}
 
-	if (!groupData.users.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentRoleIds = CAssignmentCollector::GetDirectIds(groupData.roles);
-
-	QByteArrayList result = currentRoleIds;
-	for (const QByteArray& roleId : roleIds){
-		if (result.contains(roleId)){
-			result.removeAll(roleId);
-		}
-	}
-
-	groupData.roles = CAssignmentCollector::CreateDirectAssignments(result);
+	groupData.roles = CAssignmentCollector::ChangeDirectIds(groupData.roles, roleIds, false);
 
 	return SetGroupDataSdl(groupId, groupData);
 }

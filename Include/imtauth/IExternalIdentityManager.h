@@ -31,6 +31,12 @@ public:
 	virtual Identities GetUserIdentities(const QByteArray& userId) const = 0;
 
 	/**
+		All accounts of the provider linked to users.
+		\param isCompletePtr	[out, optional] false if some links could not be read; they are missing in the result.
+	*/
+	virtual Identities GetProviderIdentities(const QByteArray& providerId, bool* isCompletePtr = nullptr) const = 0;
+
+	/**
 		Link the external account to the user.
 		\return ID of the new link, empty if the account is already linked or the link could not be stored.
 	*/

@@ -23,6 +23,7 @@ public:
 		I_REGISTER_INTERFACE(imtauth::IPasswordHashStore);
 		I_ASSIGN(m_userGroupDatabaseDelegateCompPtr, "UserGroupDatabaseSqlDelegate", "User group database sql delegate", false, "UserGroupDatabaseSqlDelegate");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User group collection", false, "UserGroupCollection");
+		I_ASSIGN(m_creatorBindingEntityTypeAttrPtr, "CreatorBindingEntityType", "Entity type of the binding that records forever the organization that created a user", true, "CreatedUsers");
 	I_END_COMPONENT
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
@@ -57,6 +58,11 @@ protected:
 
 	// reimplemented (imtdb::CSqlDatabaseDocumentDelegateCompBase)
 	virtual QString CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE) const override;
+	/**
+		A user created in an organization records that organization as its creator, forever: the binding is written once, on creation.
+	*/
+	virtual QByteArray CreateTenantBindingInsertQuery(const QByteArray& tenantId, const QByteArray& entityId, const imtbase::IOperationContext* operationContextPtr) const override;
+	virtual QByteArray CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const override;
 	virtual QVariantMap GetAdditionalInsertValues(const istd::IChangeable& object) const override;
 	virtual QString CreateJsonExtractSql(
 				const QString& jsonName,
@@ -65,8 +71,18 @@ protected:
 				const QString& tableAlias = QString()) const override;
 
 private:
+	QByteArray GetCreatorBindingEntityType() const;
+	/**
+		The statement run only on a table of its own, not on a foreign table.
+	*/
+	QString OnOwnTable(const QString& statement) const;
+	void EnsureLoginIndex() const;
+	void EnsureNameIndex() const;
+
+private:
 	I_REF(imtdb::ISqlDatabaseObjectDelegate, m_userGroupDatabaseDelegateCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
+	I_ATTR(QByteArray, m_creatorBindingEntityTypeAttrPtr);
 };
 
 

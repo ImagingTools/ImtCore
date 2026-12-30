@@ -17,6 +17,7 @@ Item {
 	property alias color: input.color;
 
 	property string placeHolderText: "dd.MM.yyyy";
+	readonly property int fullDateLength: 10;
 
 	property var dateRegDay: /^([0-3]\d)$/
 	property var dateRegMonth: /^((0[1-9])|(1[0-2]))$/
@@ -302,8 +303,6 @@ Item {
 				//borderColorConst:  (dateInput.isError || dateInput.isMonthError || dateInput.isDayError) ? Style.errorTextColor : input.textInputActiveFocus ? Style.iconColorOnSelected: Style.borderColor;
 				borderColor: Style.iconColorOnSelected;
 
-				KeyNavigation.tab: dateInput.tabKeyItem;
-
 				placeHolderText: dateInput.placeHolderText;
 				placeHolderTextSize: dateInput.fontSize-2;
 
@@ -315,6 +314,13 @@ Item {
 				onVisibleChanged: {
 					if(text == ""){
 						isEmpty = true;
+					}
+				}
+
+				// A completely typed date is taken at once: a click on a command does not end the editing
+				onTextEdited: {
+					if (input.text.length === dateInput.fullDateLength){
+						dateInput.applyText();
 					}
 				}
 

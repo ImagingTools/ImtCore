@@ -9,10 +9,10 @@
 #include <QtCore/QRegularExpression>
 
 // ImtCore includes
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -145,7 +145,7 @@ bool ContainsAddress(const QList<QHostAddress>& addresses, const QHostAddress& a
 } // anonymous namespace
 
 
-// reimplemented (IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
 bool CRateLimitedServletComp::IsCommandSupported(const QByteArray& commandId) const
 {
@@ -153,21 +153,21 @@ bool CRateLimitedServletComp::IsCommandSupported(const QByteArray& commandId) co
 }
 
 
-ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request, const QByteArray& subCommandId) const
+imthttp::ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId) const
 {
 	if (!m_servletPtr.IsValid()){
-		return ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
 	QHostAddress remoteAddress;
 	QByteArray forwardedFor;
-	const CHttpRequest* httpRequestPtr = dynamic_cast<const CHttpRequest*>(&request);
+	const imthttp::CHttpRequest* httpRequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(&request);
 	if (httpRequestPtr != nullptr){
 		remoteAddress = httpRequestPtr->GetRemoteAddress();
 		forwardedFor = httpRequestPtr->GetHeaderValue("x-forwarded-for");
 	}
 	else{
-		const CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const CWebSocketRequest*>(&request);
+		const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
 		if (webSocketRequestPtr != nullptr){
 			remoteAddress = webSocketRequestPtr->GetRemoteAddress();
 		}
@@ -197,16 +197,16 @@ ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const IRequest& request
 		return m_servletPtr->ProcessRequest(request, subCommandId);
 	}
 
-	ConstResponsePtr retVal;
-	IResponseUniquePtr responsePtr = request.GetProtocolEngine().CreateResponse(
+	imthttp::ConstResponsePtr retVal;
+	imthttp::IResponseUniquePtr responsePtr = request.GetProtocolEngine().CreateResponse(
 				request,
-				IProtocolEngine::SC_TOO_MANY_REQUESTS,
+				imthttp::IProtocolEngine::SC_TOO_MANY_REQUESTS,
 				CreateTooManyRequestsBody(retryAfterSecs),
 				QByteArrayLiteral("application/json; charset=utf-8"));
 
-	CHttpResponse* httpResponsePtr = dynamic_cast<CHttpResponse*>(responsePtr.GetPtr());
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(responsePtr.GetPtr());
 	if (httpResponsePtr != nullptr){
-		IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 		headers.insert(QByteArrayLiteral("Retry-After"), QByteArray::number(retryAfterSecs));
 		httpResponsePtr->SetHeaders(headers);
 	}

@@ -275,8 +275,8 @@ exactly that, not a verified conclusion.
   ProcessGqlRequest()`'s bare `m_workerManagerCompPtr->ProcessRequest(request)` call
   looks like in isolation (forwarding the raw `CWebSocketRequest` with no headers/
   commandId set - looks broken on its own). In production,
-  `imtrest::CWebSocketThread::OnWebSocketTextMessage()`
-  (`Include/imtrest/CWebSocketThread.cpp:179-203`) intercepts `MT_QUERY` **before**
+  `imthttp::CWebSocketThread::OnWebSocketTextMessage()`
+  (`Include/imthttp/CWebSocketThread.cpp:179-203`) intercepts `MT_QUERY` **before**
   it reaches the servlet and converts it into a real `CHttpRequest` with headers
   copied in from the WS envelope's `"headers"` JSON field, *then* hands that off to
   the worker pool. So for the WS path, the token travels as data on the request
@@ -316,8 +316,8 @@ receiving the request as a parameter) - so this is a deliberate "current request
 this servlet instance" pattern, safe only as long as a given servlet instance never
 processes two requests concurrently/reentrantly.
 
-Separately, `imtrest::CWorkerManagerComp::ProcessRequest()`
-(`Include/imtrest/CWorkerManagerComp.cpp:45-84`) **reuses an existing idle
+Separately, `imthttp::CWorkerManagerComp::ProcessRequest()`
+(`Include/imthttp/CWorkerManagerComp.cpp:45-84`) **reuses an existing idle
 (`ST_CLOSE`) worker thread/servlet instance** for subsequent requests rather than
 spinning up a fresh one each time - this is consistent with the original evidence
 that `CreateResponse()` was *always* on the same thread ID across the whole test run

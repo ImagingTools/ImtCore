@@ -45,3 +45,38 @@ type AnnulusSegment {
 	beginAngle: Double!
 	endAngle: Double!
 }
+
+## i2d::COrientedCircle: a circle with an orientation (the inside or the outside is the "positive" side)
+type OrientedCircle {
+	center: Point2d!
+	radius: Double!
+	isOrientedOutside: Bool!
+}
+
+## i2d::CAffine2d: p -> translation + axisX * p.x + axisY * p.y.
+## A parallelogram (i2d::CParallelogram) has its corners at translation, + axisX, + axisY and + axisX + axisY;
+## an affine transformation (i2d::CAffineTransformation2d) maps the coordinate system of the view.
+type Affine2d {
+	axisX: Point2d!
+	axisY: Point2d!
+	translation: Point2d!
+}
+
+## i2d::CSpline: an open spline through the points
+type Spline2d {
+	points: [Point2d]!
+}
+
+## i2d::CTubeNode at a node of a tube polyline: the tube from tubeMin to tubeMax along the knee vector of the node
+## (the left border at point - knee * tubeMin, the right one at point - knee * tubeMax)
+type TubeNode {
+	point: Point2d!
+	tubeMin: Double!
+	tubeMax: Double!
+}
+
+## i2d::CTubePolyline
+type TubePolyline2d {
+	nodes: [TubeNode]!
+	isClosed: Bool!
+}

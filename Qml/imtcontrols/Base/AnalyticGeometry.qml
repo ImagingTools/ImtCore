@@ -16,6 +16,26 @@ QtObject {
 		 return Math.sqrt((point2.x - point1.x)*(point2.x - point1.x) + (point2.y - point1.y)*(point2.y - point1.y))
 	}
 
+	// Distance of the point to the line segment; outside the segment to the nearest end point (i2d::CLine2d::GetDistance)
+	function distanceBetweenPointAndSegment2d(point, linePoint1, linePoint2){
+		let diffX = linePoint2.x - linePoint1.x
+		let diffY = linePoint2.y - linePoint1.y
+		let point1DiffX = point.x - linePoint1.x
+		let point1DiffY = point.y - linePoint1.y
+
+		let dotProduct = point1DiffX * diffX + point1DiffY * diffY
+		if(dotProduct <= 0){
+			return distanceBetweenPoints2d(linePoint1, point)
+		}
+
+		let diffLength2 = diffX * diffX + diffY * diffY
+		if(dotProduct >= diffLength2){
+			return distanceBetweenPoints2d(linePoint2, point)
+		}
+
+		return Math.abs(diffX * point1DiffY - diffY * point1DiffX) / Math.sqrt(diffLength2)
+	}
+
 	function distanceBetweenPointAndLineSection2d(point, linePoint1, linePoint2){
 		let withinSection =
 			point.x >= Math.min(linePoint1.x, linePoint2.x)

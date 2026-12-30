@@ -15,7 +15,7 @@ MetaInfoViewDelegateBase {
 
 		property string dateStr: root.viewData
 		onDateStrChanged: {
-			text = Qt.formatDateTime(new Date(dateStr), "dd.MM.yyyy hh:mm:ss")
+			text = Functions.dateTimeText(dateStr)
 		}
 	}
 }

@@ -10,7 +10,7 @@
     <Description></Description>
     <Keywords></Keywords>
     <ElementsList>
-        <Element Id="TcpProtocolEngine" PackageId="ImtRestPck" ComponentId="TcpProtocolEngine">
+        <Element Id="TcpProtocolEngine" PackageId="ImtHttpPck" ComponentId="TcpProtocolEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -22,7 +22,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="TcpServer" PackageId="ImtRestPck" ComponentId="TcpServer">
+        <Element Id="TcpServer" PackageId="ImtHttpPck" ComponentId="TcpServer">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="">
@@ -55,7 +55,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="WorkerManager" PackageId="ImtRestPck" ComponentId="WorkerManager">
+        <Element Id="WorkerManager" PackageId="ImtHttpPck" ComponentId="WorkerManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -79,8 +79,8 @@
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
-        <Interface InterfaceId="imtrest::IResponseDispatcher" ComponentId="TcpServer"/>
-        <Interface InterfaceId="imtrest::IServer" ComponentId="TcpServer"/>
+        <Interface InterfaceId="imthttp::IResponseDispatcher" ComponentId="TcpServer"/>
+        <Interface InterfaceId="imtcom::IServer" ComponentId="TcpServer"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="TcpServer"/>
     </ExportedInterfaces>
     <ExportedComponents/>

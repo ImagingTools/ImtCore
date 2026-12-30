@@ -53,7 +53,7 @@ declare_target_dependencies(imtauth  imtdoc imtlic imtmail
     Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 ```
 
-Everything `imtauth` needs transitively (`imtbase`, `imtcrypt`, `imtrest`, …)
+Everything `imtauth` needs transitively (`imtbase`, `imtcrypt`, `imtdb`, …)
 arrives automatically because those libraries declare *their* direct deps too.
 
 ---

@@ -12,6 +12,7 @@
 #include <imtdoc/IDocumentService.h>
 #include <imtauth/IUserActionManager.h>
 #include <imtauth/IDocumentShareManager.h>
+#include <imtservergql/IObjectChangeChecker.h>
 #include <imtbasesdl/SDL/1.0/CPP/CollectionDocumentService_fwd.h>
 #include <imtbasesdl/SDL/1.0/CPP/UndoManager_fwd.h>
 
@@ -33,8 +34,10 @@ public:
 		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Change generator producing the document history entries on save", false, "DocumentChangeGenerator");
 		I_ASSIGN(m_collectionIdAttrPtr, "CollectionId", "ID of the underlaying document collection", true, "");
 		I_ASSIGN(m_userActionManagerCompPtr, "UserActionManager", "Records the save of a document as a user action", false, "UserActionManager");
-		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Document collection; if set, opening and saving a document require the organization to have access to it", false, "ObjectCollection");
+		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Document collection: opening and saving a document require the organization to have access to it; if not set, both are refused", true, "ObjectCollection");
+		I_ASSIGN(m_isOrganizationCheckedAttrPtr, "IsOrganizationChecked", "The organization of the request must have access to the document; switched off only if the documents belong to persons and their handler checks who may see and change them", true, true);
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Document shares; if set, a share grants access only while the organizations are related", false, "DocumentShareManager");
+		I_ASSIGN(m_objectChangeCheckerCompPtr, "ObjectChangeChecker", "Tells who may open and save a document; if set, it decides instead of the organization", false, "ObjectChangeChecker");
 	I_END_COMPONENT
 
 protected:
@@ -86,22 +89,29 @@ protected:
 	// reimplemented (::imtservergql::CPermissibleGqlRequestHandlerComp)
 	bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 
-	QByteArray GetUserId(const ::imtgql::CGqlRequest& gqlRequest) const;
+	QByteArray GetWorkspaceId(const ::imtgql::CGqlRequest& gqlRequest) const;
 	/**
 		Get the ID of the collection element an open document instance is bound to.
 		Returns an empty ID for documents which were never saved before.
 	*/
-	QByteArray GetCollectionObjectId(const QByteArray& userId, const QByteArray& documentId) const;
+	QByteArray GetCollectionObjectId(const QByteArray& workspaceId, const QByteArray& documentId) const;
+
+	/**
+		Check whether the document instance is open in the given workspace.
+	*/
+	bool IsDocumentOpened(const QByteArray& workspaceId, const QByteArray& documentId) const;
 
 	/**
 		Check whether an open document instance can only be closed (e.g.\ it was opened from an object revision).
 	*/
-	bool IsDocumentReadOnly(const QByteArray& userId, const QByteArray& documentId) const;
+	bool IsDocumentReadOnly(const QByteArray& workspaceId, const QByteArray& documentId) const;
 
 	/**
 		Check that the organization of the request may access the collection object with at least the given level.
+		Without the collection every access is refused. ObjectChangeChecker decides instead of the organization if it is set.
+		Without it nothing is checked if IsOrganizationChecked is off.
 	*/
-	bool CheckObjectAccess(
+	virtual bool CheckObjectAccess(
 				const ::imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
 				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
@@ -114,11 +124,12 @@ private:
 		the given document instance, so that the collection can store them as history.
 	*/
 	void GenerateDocumentChanges(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				imtbase::IOperationContext& operationContext) const;
+	QString GetObjectTypeName(const QByteArray& typeId) const;
 	void CreateUserActionLog(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& actionTypeId,
 				const QString& documentName,
@@ -131,6 +142,8 @@ private:
 	I_REF(imtauth::IUserActionManager, m_userActionManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_objectCollectionCompPtr);
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
+	I_ATTR(bool, m_isOrganizationCheckedAttrPtr);
+	I_REF(IObjectChangeChecker, m_objectChangeCheckerCompPtr);
 };
 
 

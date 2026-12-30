@@ -11,7 +11,7 @@ namespace imtchat
 {
 
 
-// reimplemented (imtrest::IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CAttachmentBinaryDataProviderComp::GetData(
 			QByteArray& data,
@@ -43,7 +43,7 @@ bool CAttachmentBinaryDataProviderComp::GetData(
 }
 
 
-// reimplemented (imtrest::IBinaryDataController)
+// reimplemented (imtbase::IBinaryDataController)
 
 bool CAttachmentBinaryDataProviderComp::SetData(const QByteArray& data, QByteArray& dataId) const
 {

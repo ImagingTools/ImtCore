@@ -215,19 +215,6 @@
 - `pathKindFile: int` — только чтение
 - `pathKindDir: int` — только чтение
 
-<a id="b-imtcontrols-IconTest"></a>
-#### `IconTest` · **singleton** · _не экспортируется (внутренний/по пути)_
-
-Вспомогательный компонент.
-
-- **Файл:** [Base/IconTest.qml](imtcontrols/Base/IconTest.qml)
-- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
-
-**Свойства**
-
-- `mode: QtObject`
-- `state: QtObject`
-
 <a id="b-imtcontrols-MainWindow"></a>
 #### `MainWindow`
 

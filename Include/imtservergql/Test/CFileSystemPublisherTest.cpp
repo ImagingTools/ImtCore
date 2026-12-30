@@ -9,8 +9,8 @@
 #include <itest/CStandardTestExecutor.h>
 #include <imtfile/IFileSystemChangeNotifier.h>
 #include <imtgql/CGqlRequest.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtservergql/CFileSystemPublisherComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystem.h>
 
@@ -19,13 +19,18 @@ namespace
 {
 
 
-class CProtocolEngineStub: virtual public imtrest::IProtocolEngine
+class CProtocolEngineStub: virtual public imthttp::IProtocolEngine
 {
 public:
-	// reimplemented (imtrest::IProtocolEngine)
+	// reimplemented (imthttp::IProtocolEngine)
 	QByteArray GetProtocolTypeId() const override
 	{
 		return QByteArrayLiteral("websocket");
+	}
+
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_STREAMING;
 	}
 
 	const iser::IVersionInfo* GetProtocolVersion() const override
@@ -38,13 +43,13 @@ public:
 		return false;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequest(const imtrest::IRequestServlet& /*requestHandler*/) const override
+	imthttp::IRequestUniquePtr CreateRequest(const imthttp::IRequestServlet& /*requestHandler*/) const override
 	{
 		return nullptr;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequestForSend(
-				const imtrest::IRequestServlet& /*requestHandler*/,
+	imthttp::IRequestUniquePtr CreateRequestForSend(
+				const imthttp::IRequestServlet& /*requestHandler*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -52,8 +57,8 @@ public:
 		return nullptr;
 	}
 
-	imtrest::IResponseUniquePtr CreateResponse(
-				const imtrest::IRequest& /*request*/,
+	imthttp::IResponseUniquePtr CreateResponse(
+				const imthttp::IRequest& /*request*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -138,7 +143,7 @@ protected:
 				const QByteArray& subscriptionId,
 				const QByteArray& commandId,
 				const QByteArray& data,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				const bool /*useAwsStyle*/) const override
 	{
 		sentEvents.append({GetConnectionId(networkRequest), subscriptionId, commandId, QJsonDocument::fromJson(data).object()});
@@ -163,16 +168,16 @@ struct CPublisherFixture
 	}
 
 	// The WebSocket request of a subscription, as the servlet makes it
-	std::unique_ptr<imtrest::CWebSocketRequest> MakeNetworkRequest(const QByteArray& connectionId, const QByteArray& subscriptionId)
+	std::unique_ptr<imthttp::CWebSocketRequest> MakeNetworkRequest(const QByteArray& connectionId, const QByteArray& subscriptionId)
 	{
-		auto requestPtr = std::make_unique<imtrest::CWebSocketRequest>(engine);
+		auto requestPtr = std::make_unique<imthttp::CWebSocketRequest>(engine);
 		requestPtr->SetConnectionId(connectionId);
 		requestPtr->SetBody(QByteArrayLiteral("{\"type\": \"start\", \"id\": \"") + subscriptionId + QByteArrayLiteral("\"}"));
 
 		return requestPtr;
 	}
 
-	bool Subscribe(const imtrest::CWebSocketRequest& networkRequest, const QString& path, QString& error)
+	bool Subscribe(const imthttp::CWebSocketRequest& networkRequest, const QString& path, QString& error)
 	{
 		sdl::V1_0::imtbase::OnFileSystemChangedRequestArguments arguments;
 		arguments.input.emplace();
@@ -197,7 +202,7 @@ struct CPublisherFixture
 void CFileSystemPublisherTest::SubscriptionWatchesItsFolderTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));
@@ -209,8 +214,8 @@ void CFileSystemPublisherTest::SubscriptionWatchesItsFolderTest()
 void CFileSystemPublisherTest::ChangeReachesItsSubscriberOnlyTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> firstRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription");
-	const std::unique_ptr<imtrest::CWebSocketRequest> secondRequestPtr = fixture.MakeNetworkRequest("connection-2", "subscription");
+	const std::unique_ptr<imthttp::CWebSocketRequest> firstRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription");
+	const std::unique_ptr<imthttp::CWebSocketRequest> secondRequestPtr = fixture.MakeNetworkRequest("connection-2", "subscription");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*firstRequestPtr, QStringLiteral("/A"), error), qPrintable(error));
@@ -232,7 +237,7 @@ void CFileSystemPublisherTest::ChangeDuringTheWatchIsSentTest()
 {
 	CPublisherFixture fixture;
 	fixture.notifier->changeDuringTheWatch = QStringLiteral("/Releases");
-	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));
@@ -245,7 +250,7 @@ void CFileSystemPublisherTest::ChangeDuringTheWatchIsSentTest()
 
 	// The change is sent once, not kept for later
 	fixture.notifier->changeDuringTheWatch.clear();
-	const std::unique_ptr<imtrest::CWebSocketRequest> otherRequestPtr = fixture.MakeNetworkRequest("connection-2", "subscription-2");
+	const std::unique_ptr<imthttp::CWebSocketRequest> otherRequestPtr = fixture.MakeNetworkRequest("connection-2", "subscription-2");
 	QVERIFY2(fixture.Subscribe(*otherRequestPtr, QStringLiteral("/Other"), error), qPrintable(error));
 	QCOMPARE(fixture.publisher->sentEvents.size(), 1);
 }
@@ -255,7 +260,7 @@ void CFileSystemPublisherTest::ChangeDuringTheWatchIsSentTest()
 void CFileSystemPublisherTest::RefusedWatchRefusesTheSubscriptionTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 	fixture.notifier->refusal = QStringLiteral("The folder '/Missing' was not found");
 
 	QString error;
@@ -273,7 +278,7 @@ void CFileSystemPublisherTest::RefusedWatchRefusesTheSubscriptionTest()
 void CFileSystemPublisherTest::RefusedSubscriptionStartsNoWatchTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));
@@ -286,8 +291,8 @@ void CFileSystemPublisherTest::RefusedSubscriptionStartsNoWatchTest()
 void CFileSystemPublisherTest::RepeatedSubscriptionIdIsRefusedTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> firstRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
-	const std::unique_ptr<imtrest::CWebSocketRequest> secondRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> firstRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> secondRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*firstRequestPtr, QStringLiteral("/A"), error), qPrintable(error));
@@ -304,7 +309,7 @@ void CFileSystemPublisherTest::RepeatedSubscriptionIdIsRefusedTest()
 void CFileSystemPublisherTest::UnsubscribingEndsTheWatchTest()
 {
 	CPublisherFixture fixture;
-	const std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	const std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));
@@ -320,7 +325,7 @@ void CFileSystemPublisherTest::UnsubscribingEndsTheWatchTest()
 void CFileSystemPublisherTest::DroppedConnectionEndsTheWatchTest()
 {
 	CPublisherFixture fixture;
-	std::unique_ptr<imtrest::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
+	std::unique_ptr<imthttp::CWebSocketRequest> networkRequestPtr = fixture.MakeNetworkRequest("connection-1", "subscription-1");
 
 	QString error;
 	QVERIFY2(fixture.Subscribe(*networkRequestPtr, QStringLiteral("/Releases"), error), qPrintable(error));

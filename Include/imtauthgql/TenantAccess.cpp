@@ -8,6 +8,7 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <istd/CChangeNotifier.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
 #include <ilog/CMessageContainer.h>
@@ -16,6 +17,7 @@
 #include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantMembership.h>
+#include <imtauth/TenantEvents.h>
 #include <imtgql/IGqlContext.h>
 
 
@@ -90,6 +92,99 @@ bool HasAnyOrganizationPermission(const QByteArrayList& heldPermissions, const Q
 }
 
 
+bool TenantUserAccess::IsOwnerOrCreator() const
+{
+	return isOwner || isCreator;
+}
+
+
+bool TenantUserAccess::WorksInTenant() const
+{
+	return IsOwnerOrCreator() || isMember;
+}
+
+
+bool TenantUserAccess::Holds(const QByteArrayList& requestedPermissions) const
+{
+	return IsOwnerOrCreator() || (isMember && HasAnyOrganizationPermission(permissions, requestedPermissions));
+}
+
+
+TenantUserAccess ReadTenantUserAccess(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArray& userId,
+			const QByteArray& tenantId)
+{
+	TenantUserAccess access;
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
+	if (tenantPtr.IsValid()){
+		access.isTenantRead = true;
+		access.ownerId = tenantPtr->GetOwnerId();
+		access.isOwner = !userId.isEmpty() && access.ownerId == userId;
+		access.isCreator = !userId.isEmpty() && tenantPtr->GetCreatorId() == userId;
+	}
+
+	if (userId.isEmpty() || access.IsOwnerOrCreator() || membershipManagerPtr == nullptr){
+		return access;
+	}
+
+	imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManagerPtr->FindMembership(userId, tenantId);
+	if (membershipPtr.IsValid()){
+		access.hasMembership = true;
+		access.isMember = membershipPtr->IsActive();
+		if (access.isMember){
+			access.permissions = membershipPtr->GetOrganizationPermissions();
+		}
+	}
+
+	return access;
+}
+
+
+QSet<QByteArray> FilterUsersHolding(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArrayList& userIds,
+			const QByteArray& tenantId,
+			const QByteArrayList& requestedPermissions)
+{
+	QSet<QByteArray> retVal;
+	const imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
+	for (const QByteArray& userId : userIds){
+		if (tenantPtr.IsValid() && !userId.isEmpty() && (userId == tenantPtr->GetOwnerId() || userId == tenantPtr->GetCreatorId())){
+			retVal.insert(userId);
+		}
+	}
+
+	std::vector<imtauth::ITenantMembershipUniquePtr> memberships;
+	if (membershipManagerPtr != nullptr){
+		membershipManagerPtr->FindMemberships(userIds, tenantId, memberships);
+	}
+
+	for (const imtauth::ITenantMembershipUniquePtr& membershipPtr : memberships){
+		if (membershipPtr->IsActive() && HasAnyOrganizationPermission(membershipPtr->GetOrganizationPermissions(), requestedPermissions)){
+			retVal.insert(membershipPtr->GetUserId());
+		}
+	}
+
+	return retVal;
+}
+
+
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId)
+{
+	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
+	if (!tenantId.isEmpty()){
+		changeSet += imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED;
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, tenantId);
+	}
+
+	istd::CChangeNotifier changeNotifier(&model, &changeSet);
+}
+
+
 bool HasTenantIsolationAccess(
 			const imtauth::ITenantManager& tenantManager,
 			const imtauth::ITenantMembershipManager* membershipManagerPtr,
@@ -126,12 +221,7 @@ bool HasTenantIsolationAccess(
 		return false;
 	}
 
-	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
-	if (tenantPtr.IsValid() && (tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId)){
-		return true;
-	}
-
-	if (membershipManagerPtr != nullptr && membershipManagerPtr->IsMember(userId, tenantId)){
+	if (ReadTenantUserAccess(tenantManager, membershipManagerPtr, userId, tenantId).WorksInTenant()){
 		return true;
 	}
 
@@ -171,21 +261,15 @@ bool HasTenantManageAccess(
 		return false;
 	}
 
-	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
-	if (!tenantPtr.IsValid()){
+	// Without a permission that opens the command only the owner and the creator pass: the membership is not read
+	const TenantUserAccess access = ReadTenantUserAccess(tenantManager, requiredOrgPermissions.isEmpty() ? nullptr : membershipManagerPtr, userId, tenantId);
+	if (!access.isTenantRead){
 		errorMessage = QStringLiteral("Organization not found");
 		return false;
 	}
 
-	if (tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId){
+	if (access.Holds(requiredOrgPermissions)){
 		return true;
-	}
-
-	if (!requiredOrgPermissions.isEmpty() && membershipManagerPtr != nullptr){
-		imtauth::ITenantMembershipUniquePtr msPtr = membershipManagerPtr->FindMembership(userId, tenantId);
-		if (msPtr.IsValid() && msPtr->IsActive() && HasAnyOrganizationPermission(msPtr->GetOrganizationPermissions(), requiredOrgPermissions)){
-			return true;
-		}
 	}
 
 	errorMessage = QStringLiteral("Access denied: insufficient permissions to manage tenant");
@@ -220,6 +304,7 @@ bool CheckTenantPermissionsChange(
 			const QByteArray& creatorId,
 			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
+			const QByteArray& creatorTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
@@ -230,7 +315,7 @@ bool CheckTenantPermissionsChange(
 		return true;
 	}
 
-	if (!creatorId.isEmpty() && !imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
+	if (!imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, creatorTenantId, contextUserId, isSuperuser)){
 		errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 		return false;
 	}
@@ -243,6 +328,58 @@ bool CheckTenantPermissionsChange(
 				return false;
 			}
 		}
+	}
+
+	return creatorTenantId.isEmpty() || CheckPartnerTenantPermissions(tenantManager, creatorTenantId, newPermissions, errorMessage);
+}
+
+
+bool CheckPartnerTenantPermissions(
+			const imtauth::ITenantManager& tenantManager,
+			const QByteArray& creatorTenantId,
+			const QByteArrayList& permissions,
+			QString& errorMessage)
+{
+	bool isRead = false;
+	const imtauth::ITenantInfoUniquePtr creatorTenantPtr = tenantManager.GetTenant(creatorTenantId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The organization that set this one up could not be read. Try again.");
+		return false;
+	}
+
+	if (!creatorTenantPtr.IsValid()){
+		errorMessage = QStringLiteral("The organization that set this one up no longer exists");
+		return false;
+	}
+
+	const QByteArrayList creatorPermissions = creatorTenantPtr->GetTenantPermissions();
+	for (const QByteArray& permission : permissions){
+		if (!imtauth::HasPermission(creatorPermissions, permission, false)){
+			errorMessage = QStringLiteral("Permission '%1' is not available to the organization that set this one up").arg(permission);
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage)
+{
+	if (!isSuperuser && (contextUserId.isEmpty() || tenant.GetOwnerId() != contextUserId)){
+		errorMessage = QStringLiteral("Only the current owner can transfer ownership");
+		return false;
+	}
+
+	if (!membershipManager.IsMember(newOwnerId, tenant.GetTenantId())){
+		errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		return false;
 	}
 
 	return true;
@@ -335,6 +472,44 @@ bool CheckTenantRemoval(const imtbase::IObjectCollection& tenantCollection, cons
 				},
 				errorMessage);
 }
+
+QList<QVariantMap> CollectMembershipRemovals(const imtauth::ITenantMembershipManager& membershipManager, const QByteArray& tenantId, const QString& tenantName)
+{
+	namespace te = imtauth::TenantEvent;
+
+	QList<QVariantMap> retVal;
+	for (const QByteArray& membershipId : membershipManager.GetMembershipsByTenant(tenantId)){
+		const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager.GetMembership(membershipId);
+		if (!membershipPtr.IsValid() || membershipPtr->GetUserId().isEmpty()){
+			continue;
+		}
+
+		retVal.append({
+					{te::s_type, te::s_membershipRemoved},
+					{te::s_membershipId, membershipId},
+					{te::s_userId, membershipPtr->GetUserId()},
+					{te::s_tenantId, tenantId},
+					{te::s_tenantName, tenantName}});
+	}
+
+	return retVal;
+}
+
+
+void PublishMembershipRemovals(imtauth::ITenantMembershipManager& membershipManager, const QList<QVariantMap>& removals)
+{
+	if (removals.isEmpty()){
+		return;
+	}
+
+	// One notification of the manager for all members
+	istd::CChangeNotifier changeNotifier(&membershipManager);
+
+	for (const QVariantMap& removal : removals){
+		imtauth::TenantEvent::Publish(&membershipManager, removal);
+	}
+}
+
 
 } // namespace imtauthgql
 

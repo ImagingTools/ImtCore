@@ -151,8 +151,7 @@ function translateId(catalog, id, n){
 // ---- the catalogs of a bundle ----------------------------------------------------------------
 // The compiler reads the .ts files of the translation_dir of the config with parseTs and embeds the catalogs into the
 // bundle (compiler/translations.js); the page takes them from there, so a language is there at once and no .ts file is
-// loaded or parsed in the browser. A catalog is embedded by the name of its file without .ts ("ImtCore_ru_RU"), the
-// name the context of the application looks for (WebContext: <application>_<language>).
+// loaded or parsed in the browser. A catalog is embedded by the name of its file without .ts ("ImtCore_ru_RU").
 
 // a catalog as plain data: { language, contexts: { context: { source\u0004disambiguation: translation } }, ids: { id: translation } }
 function toData(catalog){
@@ -179,24 +178,26 @@ function mergeData(data, catalog = emptyCatalog()){
 
 const embedded = new Map()      // the name of a .ts file without .ts -> the data of its catalog
 
-function addEmbedded(catalogs){
-    for(let name of Object.keys(catalogs || {})) embedded.set(name, catalogs[name])
+function addEmbedded(added){
+    for(let name of Object.keys(added || {})) embedded.set(name, added[name])
+    catalogs.clear()
 }
 
-// merges the embedded catalog of the file name into catalog; false when the bundle has none
-function mergeEmbedded(catalog, name){
-    let data = embedded.get(name)
-    if(!data) return false
-    mergeData(data, catalog)
-    return true
-}
+// The translations of a language (Qt.uiLanguage): the embedded catalogs <name>_<language>, merged in the order of the
+// folders of the config, so a product translates over the library it includes; null when there are none
+const catalogs = new Map()      // language -> catalog or null
 
-// the bundle has a catalog of the prefix in some language (a prefix without one is no translation_dir of the config)
-function embedsPrefix(prefix){
-    for(let name of embedded.keys()){
-        if(prefix ? name.startsWith(prefix + '_') : /^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?$/.test(name)) return true
+function catalogOf(language){
+    if(!language) return null
+    let catalog = catalogs.get(language)
+    if(catalog !== undefined) return catalog
+    catalog = null
+    for(let [name, data] of embedded){
+        if(name === language || name.endsWith('_' + language)) catalog = mergeData(data, catalog || emptyCatalog())
     }
-    return false
+    if(catalog && !catalog.language) catalog.language = language
+    catalogs.set(language, catalog)
+    return catalog
 }
 
-module.exports = { emptyCatalog, parseTs, lookup, pluralForm, replacePercentN, translate, translateId, toData, mergeData, addEmbedded, mergeEmbedded, embedsPrefix }
+module.exports = { emptyCatalog, parseTs, lookup, pluralForm, replacePercentN, translate, translateId, toData, mergeData, addEmbedded, catalogOf }

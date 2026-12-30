@@ -23,6 +23,9 @@ bool CDatabaseConnectorComp::ConnectToDatabase(const IDatabaseLoginSettings& log
 	QString name = loginSettings.GetDatabaseName();
 	QString userName = loginSettings.GetUserName();
 	QString password = loginSettings.GetPassword();
+	const int port = loginSettings.GetPort();
+	// The port comes from the remote database settings, not the local libpq defaults.
+	const QString portOption = port > 0 ? QStringLiteral(", port ''%1''").arg(port) : QString();
 	
 	QString importQuery = QStringLiteral(R"(IMPORT FOREIGN SCHEMA %0 FROM SERVER "%1" INTO public;)");
 	
@@ -65,7 +68,7 @@ bool CDatabaseConnectorComp::ConnectToDatabase(const IDatabaseLoginSettings& log
 				SELECT COUNT(*) INTO server_count FROM pg_foreign_server WHERE srvname = server_nam;
 				IF server_count = 0 THEN
 					EXECUTE format(
-						'CREATE SERVER %I FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host %L, dbname %L)',
+						'CREATE SERVER %I FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host %L, dbname %L%2)',
 						server_nam, db_host, db_name
 					);
 				END IF;
@@ -81,7 +84,7 @@ bool CDatabaseConnectorComp::ConnectToDatabase(const IDatabaseLoginSettings& log
 				%1
 			END;
 			$$ LANGUAGE plpgsql;
-		)").arg(*m_serverNameAttrPtr, importQuery);
+		)").arg(*m_serverNameAttrPtr, importQuery, portOption);
 	
 	query +=
 		QStringLiteral(R"(

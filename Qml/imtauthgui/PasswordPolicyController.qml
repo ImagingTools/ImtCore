@@ -166,60 +166,42 @@ QtObject {
 		return qsTr("The password does not meet the requirements: %1.").arg(requirements.join(qsTr(", ")));
 	}
 
-	// Hint shown next to the input, so the user knows all rules before typing.
-	// includeHistory: the reuse rule only applies when an existing password is changed.
-	function requirementsText(includeHistory){
+	// Show actionable requirements; the server reports blocklist and history failures.
+	function visibleRequirementIds(violatedRules){
 		if (!root.loaded){
-			return "";
+			return [];
 		}
 
 		let requirements = [];
 
 		if (root.minLength > 0){
-			requirements.push(root.describeRule("MinLength"));
+			requirements.push("MinLength");
 		}
 
 		if (root.maxLength > 0){
-			requirements.push(root.describeRule("MaxLength"));
+			requirements.push("MaxLength");
 		}
 
 		if (root.requireLowercase){
-			requirements.push(root.describeRule("LowercaseRequired"));
+			requirements.push("LowercaseRequired");
 		}
 
 		if (root.requireUppercase){
-			requirements.push(root.describeRule("UppercaseRequired"));
+			requirements.push("UppercaseRequired");
 		}
 
 		if (root.requireDigit){
-			requirements.push(root.describeRule("DigitRequired"));
+			requirements.push("DigitRequired");
 		}
 
 		if (root.requireSpecialChar){
-			requirements.push(root.describeRule("SpecialCharRequired"));
+			requirements.push("SpecialCharRequired");
 		}
 
-		if (root.rejectLoginAsPassword){
-			requirements.push(root.describeRule("LoginAsPassword"));
+		if (violatedRules.indexOf("LoginAsPassword") >= 0){
+			requirements.push("LoginAsPassword");
 		}
 
-		if (root.blocklistUsed){
-			requirements.push(root.describeRule("BlocklistedPassword"));
-		}
-
-		if (includeHistory && root.historyDepth > 0){
-			requirements.push(root.describeRule("PasswordReused"));
-		}
-
-		if (requirements.length <= 0){
-			return "";
-		}
-
-		let text = qsTr("Password requirements:");
-		for (let index = 0; index < requirements.length; ++index){
-			text += "\n\u2022 " + requirements[index];
-		}
-
-		return text;
+		return requirements;
 	}
 }

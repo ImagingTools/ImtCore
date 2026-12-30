@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/ExternalHttp.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtauth/CUserConnectionInfo.h>
 #include <imtauth/ITenantInfo.h>
@@ -20,6 +21,148 @@
 
 namespace imtauthgql
 {
+
+
+// reimplemented (imtauthgql::ISpaceAccessProvider)
+
+bool CAuthorizationControllerComp::GetSpaceAccess(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			SpaceAccess& access) const
+{
+	access = SpaceAccess();
+
+	// A personal access token is bound by its scopes, which the permissions of a space would bypass
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr != nullptr && gqlContextPtr->HasPermissionBoundary()){
+		access.hasPermissionBoundary = true;
+		access.permissionBoundary = gqlContextPtr->GetPermissionBoundary();
+	}
+
+	const QByteArray userId = GetSessionUserId(gqlRequest);
+	if (userId.isEmpty() || tenantId.isEmpty()){
+		access.errorMessage = QStringLiteral("The space is not known or the request carries no user session");
+
+		return true;
+	}
+
+	// Nobody works in the space of the system documents: the superuser changes them without entering it
+	if (tenantType == imtbase::TT_SYSTEM){
+		access.errorMessage = QStringLiteral("The space of the system documents cannot be entered");
+
+		return true;
+	}
+
+	if (!m_userCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	// The permissions in another space come from the stored user, not from the one adapted to the space of the session
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const imtauth::IUserInfo* userInfoPtr = m_userCollectionCompPtr->GetObjectData(userId, userDataPtr)
+				? dynamic_cast<const imtauth::IUserInfo*>(userDataPtr.GetPtr())
+				: nullptr;
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	const QByteArray productId = (gqlContextPtr != nullptr) ? gqlContextPtr->GetProductId() : QByteArray();
+	const bool isAdmin = userInfoPtr->IsAdmin();
+
+	if (tenantType == imtbase::TT_USER){
+		if (tenantId != userId){
+			imtbase::IObjectCollection::DataPtr ownerDataPtr;
+			if (!isAdmin || !m_userCollectionCompPtr->GetObjectData(tenantId, ownerDataPtr)){
+				access.errorMessage = QStringLiteral("The personal space is not available");
+
+				return true;
+			}
+		}
+
+		// What a request in the personal space is checked against: the roles bound to no organization
+		bool isComplete = true;
+		const QByteArrayList permissions = GetEffectiveUserPermissions(
+					userId,
+					*userInfoPtr,
+					QByteArray(),
+					productId,
+					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+					nullptr,
+					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr,
+					&isComplete);
+
+		// A binding that could not be read may hide a role of an organization among the global ones
+		if (!isComplete){
+			return false;
+		}
+
+		access.hasAccess = true;
+		access.permissions = permissions;
+
+		return true;
+	}
+
+	if (!m_tenantManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	bool isRead = true;
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isRead);
+	if (!isRead){
+		return false;
+	}
+
+	if (!tenantPtr.IsValid()){
+		access.errorMessage = QStringLiteral("Organization not found");
+
+		return true;
+	}
+
+	if (!tenantPtr->IsActive()){
+		access.errorMessage = QStringLiteral("The organization is not active");
+
+		return true;
+	}
+
+	const bool isMember = imtauth::IsOrganizationMember(
+				tenantId,
+				tenantPtr->GetOwnerId(),
+				tenantPtr->GetCreatorId(),
+				userId,
+				m_tenantMembershipManagerCompPtr.IsValid() ? m_tenantMembershipManagerCompPtr.GetPtr() : nullptr,
+				&access.organizationPermissions,
+				&isRead);
+	if (!isRead){
+		access = SpaceAccess();
+
+		return false;
+	}
+
+	if (!isMember && !isAdmin){
+		access.errorMessage = QStringLiteral("You are not an active member of this organization");
+
+		return true;
+	}
+
+	if (!isMember){
+		access.organizationPermissions = {imtauth::s_organizationManagementPermission};
+	}
+
+	const QByteArrayList tenantPermissions = tenantPtr->GetTenantPermissions();
+	access.hasAccess = true;
+	access.tenantPermissions = tenantPermissions;
+	access.permissions = CalculateTenantPermissions(
+				userId,
+				*userInfoPtr,
+				tenantId,
+				productId,
+				tenantPermissions,
+				tenantPtr->GetOwnerId() == userId,
+				nullptr);
+
+	return true;
+}
 
 
 // protected methods
@@ -55,25 +198,6 @@ bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired
 				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
 				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled() &&
 				!GetSystemUseNotificationText().isEmpty();
-}
-
-
-bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
-			const imtgql::CGqlRequest& gqlRequest,
-			QByteArray& login,
-			QByteArray& password,
-			QByteArray& productId) const
-{
-	const imtgql::CGqlParamObject* gqlInputParamPtr = gqlRequest.GetParamObject("input");
-	if (gqlInputParamPtr == nullptr){
-		return false;
-	}
-
-	login = gqlInputParamPtr->GetParamArgumentValue("login").toByteArray();
-	productId = gqlInputParamPtr->GetParamArgumentValue("productId").toByteArray();
-	password = gqlInputParamPtr->GetParamArgumentValue("password").toByteArray();
-
-	return true;
 }
 
 
@@ -122,42 +246,56 @@ QByteArrayList CAuthorizationControllerComp::CalculateGlobalPermissions(
 			const QByteArray& userId,
 			const QByteArray& productId) const
 {
-	QSet<QByteArray> userPermissionsSet;
-	for (const QByteArray& permissionId : userInfo.GetPermissions(productId)){
-		if (!permissionId.isEmpty()){
-			userPermissionsSet.insert(permissionId);
-		}
-	}
+	// As a request in the personal space is checked (\see GetSpaceAccess): the roles bound to no organization
+	QByteArrayList globalPermissions = GetEffectiveUserPermissions(
+				userId,
+				userInfo,
+				QByteArray(),
+				productId,
+				m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+				nullptr,
+				m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
 
-	QSet<QByteArray> tenantPermissionsSet;
-	if (m_tenantMembershipManagerCompPtr.IsValid() && m_tenantManagerCompPtr.IsValid()){
-		QSet<QByteArray> tenantIds;
-		const QByteArrayList membershipIds = m_tenantMembershipManagerCompPtr->GetMembershipsByUser(userId);
-		for (const QByteArray& membershipId : membershipIds){
-			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->GetMembership(membershipId);
-			if (membershipPtr.IsValid() && membershipPtr->IsActive() && !membershipPtr->GetTenantId().isEmpty()){
-				tenantIds.insert(membershipPtr->GetTenantId());
-			}
-		}
-
-		for (const QByteArray& tenantId : std::as_const(tenantIds)){
-			for (const QByteArray& permissionId : m_tenantManagerCompPtr->GetTenantPermissions(tenantId)){
-				if (!permissionId.isEmpty()){
-					tenantPermissionsSet.insert(permissionId);
-				}
-			}
-		}
-	}
-
-	QByteArrayList globalPermissions;
-	for (const QByteArray& permissionId : std::as_const(userPermissionsSet)){
-		if (!tenantPermissionsSet.contains(permissionId)){
-			globalPermissions.push_back(permissionId);
-		}
-	}
-
+	globalPermissions.removeAll(QByteArray());
 	std::sort(globalPermissions.begin(), globalPermissions.end());
+	globalPermissions.erase(std::unique(globalPermissions.begin(), globalPermissions.end()), globalPermissions.end());
+
 	return globalPermissions;
+}
+
+
+QByteArrayList CAuthorizationControllerComp::CalculateTenantPermissions(
+			const QByteArray& userId,
+			const imtauth::IUserInfo& userInfo,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const QByteArrayList& tenantPermissions,
+			bool holdsWholeScope,
+			const imtauth::IDelegatedAccess* delegatedAccessPtr) const
+{
+	// Within an organization only its scope applies: the owner holds all of it, an empty scope grants nothing
+	if (holdsWholeScope){
+		return tenantPermissions;
+	}
+
+	const QByteArrayList userPermissions = GetEffectiveUserPermissions(
+				userId,
+				userInfo,
+				tenantId,
+				productId,
+				m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
+				delegatedAccessPtr,
+				m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
+
+	const QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
+	QByteArrayList permissions;
+	for (const QByteArray& permissionId : userPermissions){
+		if (tenantSet.contains(permissionId)){
+			permissions.push_back(permissionId);
+		}
+	}
+
+	return permissions;
 }
 
 
@@ -415,11 +553,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	payload.systemId = systemId;
 	payload.isSuperuser = userInfo.IsAdmin();
 
-	// During initial Authorization/UserToken flow tenant is not selected yet.
-	// Return only non-tenant (global) permissions here; tenant-scoped permissions
-	// are returned by GetPermissions after tenant selection.
-	// Global permissions are calculated as all user permissions minus the union
-	// of permissions from all tenants доступных пользователю.
+	// The sign-in opens the personal space: its permissions, as the server checks them there
 	if (!productId.isEmpty()){
 		QByteArrayList globalPermissions = CalculateGlobalPermissions(userInfo, objectId, productId);
 		payload.permissions = globalPermissions.join(';');
@@ -447,31 +581,9 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 		userConnectionInfoPtr->SetUserId(objectId);
 		userConnectionInfoPtr->SetLastConnection(QDateTime::currentDateTimeUtc());
 
-		imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-		fieldFilter.fieldId = "DocumentId";
-		fieldFilter.filterValue = objectId;
-
-		imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-		groupFilter.fieldFilters << fieldFilter;
-
-		imtbase::CComplexCollectionFilter complexFilter;
-		complexFilter.SetFilterExpression(groupFilter);
-
-		iprm::CParamsSet filterParam;
-		filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-		imtbase::ICollectionInfo::Ids ids = m_userConnectionCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-		if (ids.isEmpty()){
-			QByteArray typeId = userConnectionInfoPtr->GetFactoryId();
-			QByteArray result = m_userConnectionCollectionCompPtr->InsertNewObject(typeId, "", "", userConnectionInfoPtr.GetPtr(), objectId);
-			if (result.isEmpty()){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
-		}
-		else{
-			if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
-				SendWarningMessage(0, errorMessage, "imtgql::CAuthorizationControllerComp");
-			}
+		// One row per user, written in place: the first sign-in inserts it
+		if (!m_userConnectionCollectionCompPtr->SetObjectData(objectId, *userConnectionInfoPtr.GetPtr())){
+			SendWarningMessage(0, QStringLiteral("The last sign-in of the user '%1' could not be stored").arg(QString::fromUtf8(objectId)), "imtgql::CAuthorizationControllerComp");
 		}
 	}
 
@@ -707,6 +819,78 @@ bool CAuthorizationControllerComp::AuthenticateForMfa(
 }
 
 
+bool CAuthorizationControllerComp::CheckExternalSecondFactor(
+			const QByteArray& loginId,
+			imtauth::IExternalLoginController::LoginResult result,
+			const imtauth::CUserInfo& userInfo,
+			const QByteArray& mfaCode,
+			sdl::V1_0::imtauth::CExternalLoginPayload& response) const
+{
+	if (!m_mfaManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	// The provider has checked several factors already
+	if (*m_trustExternalMultiFactorAttrPtr && result.isMultiFactorAuthenticated){
+		return true;
+	}
+
+	const QByteArray login = userInfo.GetId();
+	const QByteArray userObjectId = result.userId;
+
+	sdl::V1_0::imtauth::CAuthorizationPayload mfaPayload;
+	QString mfaError;
+	if (CheckSecondFactor(userObjectId, userInfo, login, mfaCode, QByteArray(), mfaPayload, mfaError)){
+		return true;
+	}
+
+	QString message = mfaError;
+	QByteArray status = QByteArrayLiteral("Failed");
+
+	if (mfaPayload.mfaSetupRequired.HasValue() && *mfaPayload.mfaSetupRequired){
+		// The second factor is set up with the password (MfaCredentialsInput); without one the provider has to check it
+		const bool hasPassword = !userInfo.GetSystemInfos().isEmpty();
+		if (hasPassword){
+			status = QByteArrayLiteral("MfaSetupRequired");
+			message = QStringLiteral("Your account needs a second factor. Sign in with your password once to set it up.");
+		}
+		else{
+			message = QStringLiteral("Your account needs a second factor. Sign in at the provider with a second factor, or ask your administrator.");
+		}
+
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					login,
+					login,
+					QStringLiteral("External sign-in without the required second factor"),
+					result.productId);
+	}
+	else if (mfaPayload.mfaRequired.HasValue() && *mfaPayload.mfaRequired && !IsAccountLocked(login)){
+		// Each return counts, with or without code, so a login cannot be kept open by asking again
+		++result.secondFactorAttempts;
+		if (m_externalLoginControllerCompPtr->ReturnLoginResult(loginId, result)){
+			status = QByteArrayLiteral("MfaRequired");
+		}
+		else{
+			message = QStringLiteral("Too many attempts. Please start the sign-in again.");
+		}
+	}
+
+	if (status == QByteArrayLiteral("Failed") && message.isEmpty()){
+		message = QStringLiteral("The second factor could not be checked. Please start the sign-in again.");
+	}
+
+	response.status = status;
+	if (!message.isEmpty()){
+		response.message = message;
+	}
+
+	return false;
+}
+
+
 sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::AuthorizeWithPassword(
 			const istd::TNullableValue<sdl::V1_0::imtauth::CAuthorizationInput>& inputArgument,
 			const imtgql::CGqlRequest& gqlRequest,
@@ -782,6 +966,40 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		return CreateAccountDisabledResponse(login);
 	}
 
+	// The organization of the user signs in with its provider only. The superuser keeps the password, so an outage
+	// of the provider cannot lock the administration of the server out. Checked after the password, as the states above.
+	if (m_externalLoginControllerCompPtr.IsValid() && !userInfoPtr->IsAdmin()){
+		// The stored e-mail and an entered name that looks like one: either can name the organization
+		imtauth::IExternalLoginController::ProviderInfo requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(userInfoPtr->GetMail());
+		if (requiredProvider.id.isEmpty() && enteredName.contains('@')){
+			requiredProvider = m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(QString::fromUtf8(enteredName));
+		}
+
+		if (!requiredProvider.id.isEmpty()){
+			RegisterAccessAttempt(login, true);
+			imtauth::ReportSecurityEvent(
+						m_securityAuditLogCompPtr.GetPtr(),
+						imtauth::SecurityAuditEvents::s_signInDenied,
+						imtauth::ISecurityAuditLog::O_FAILURE,
+						login,
+						login,
+						QStringLiteral("Password sign-in refused, the organization signs in with '%1'").arg(QString::fromUtf8(requiredProvider.id)),
+						productId);
+
+			// Reported through the payload: a non-empty errorMessage would make the handler drop it
+			sdl::V1_0::imtauth::CExternalLoginProvider provider;
+			provider.id = requiredProvider.id;
+			provider.name = requiredProvider.name;
+			provider.providerType = requiredProvider.type;
+
+			sdl::V1_0::imtauth::CAuthorizationPayload payload;
+			payload.username = login;
+			payload.externalProviderRequired = provider;
+
+			return payload;
+		}
+	}
+
 	// The second factor comes before the attempt counts as successful: a wrong code is a failed attempt
 	QByteArray mfaCode;
 	if (inputArgument->mfaCode){
@@ -819,6 +1037,14 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 			response.ok = false;
 			return response;
 		}
+
+		// A session opened with an external account also ends at its provider, when the browser opens this URL
+		if (m_externalLoginControllerCompPtr.IsValid() && !sessionId.isEmpty()){
+			const QString logoutUrl = m_externalLoginControllerCompPtr->EndSession(sessionId);
+			if (!logoutUrl.isEmpty()){
+				response.logoutUrl = logoutUrl;
+			}
+		}
 	}
 
 	// The login, as in the sign-in event; the user object ID only if the context has no user
@@ -831,7 +1057,9 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 				auditUserId,
 				auditUserId,
 				QString(),
-				gqlContextPtr->GetProductId());
+				gqlContextPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				gqlContextPtr->GetTenantId());
 
 	response.ok = true;
 
@@ -878,7 +1106,7 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 	if (!patPrefix.isEmpty() && token.size() > patPrefix.size() && token.startsWith(patPrefix)){
 		isPat = true;
 		if (!m_personalAccessTokenManagerCompPtr.IsValid() ||
-			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes)){
+			!m_personalAccessTokenManagerCompPtr->ValidateToken(token, userId, tokenId, tokenScopes, nullptr, nullptr, nullptr, &tenantId)){
 			SendWarningMessage(0, "GetPermissions called with invalid or expired personal access token", "imtauthgql::CAuthorizationControllerComp");
 			return response;
 		}
@@ -927,16 +1155,65 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
-	QByteArrayList userPermissions = tenantId.isEmpty()
-		? (productId.isEmpty() ? userInfoPtr->GetPermissions() : userInfoPtr->GetPermissions(productId))
-		: GetEffectiveUserPermissions(
-					userId,
-					*userInfoPtr,
-					tenantId,
-					productId,
-					m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr,
-					m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr,
-					m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr);
+	QByteArrayList tenantPermissions;
+	bool isTenantOwner = false;
+	if (!tenantId.isEmpty()){
+		if (!m_tenantManagerCompPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot resolve organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		bool isTenantRead = false;
+		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isTenantRead);
+		if (!isTenantRead || !tenantPtr.IsValid()){
+			SendWarningMessage(0, "GetPermissions cannot read organization for provided token", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+		if (!tenantPtr->IsActive()){
+			SendWarningMessage(0, "GetPermissions called with token for inactive organization", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+
+		tenantPermissions = tenantPtr->GetTenantPermissions();
+		isTenantOwner = tenantPtr->GetOwnerId() == userId;
+		bool hasOrganizationAccess = isTenantOwner || tenantPtr->GetCreatorId() == userId || !m_tenantMembershipManagerCompPtr.IsValid();
+		if (!hasOrganizationAccess && m_tenantMembershipManagerCompPtr.IsValid()){
+			bool isMembershipRead = false;
+			imtauth::ITenantMembershipUniquePtr membershipPtr = m_tenantMembershipManagerCompPtr->FindMembership(userId, tenantId, &isMembershipRead);
+			if (!isMembershipRead){
+				SendWarningMessage(0, "GetPermissions cannot read organization membership for provided token", "imtauthgql::CAuthorizationControllerComp");
+				return response;
+			}
+			hasOrganizationAccess = membershipPtr.IsValid() && membershipPtr->IsActive();
+		}
+		if (!hasOrganizationAccess){
+			// A user who selected this organization through a contract is not a member.
+			// Only return the current contract allocation, never the organization's roles.
+			// Require the authorization context to correspond to this exact session.
+			if (!isPat && !productId.isEmpty() && gqlContextPtr != nullptr &&
+						gqlContextPtr->GetToken() == token &&
+						gqlContextPtr->GetUserId() == userId &&
+						gqlContextPtr->GetTenantId() == tenantId &&
+						imtauth::GetJwtProductId(token) == productId &&
+						m_delegatedAccessCompPtr.IsValid()){
+				bool areDelegationsRead = false;
+				QByteArrayList delegatedPermissions = m_delegatedAccessCompPtr->GetDelegatedPermissions(
+							userId, tenantId, productId, &areDelegationsRead);
+				if (areDelegationsRead && !delegatedPermissions.isEmpty()){
+					const QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
+					delegatedPermissions.removeIf([&tenantSet](const QByteArray& permissionId){
+						return !tenantSet.contains(permissionId);
+					});
+					std::sort(delegatedPermissions.begin(), delegatedPermissions.end());
+					response.permissions.Emplace().FromList(delegatedPermissions);
+					return response;
+				}
+			}
+
+			SendWarningMessage(0, "GetPermissions called with token for an organization not open to its user", "imtauthgql::CAuthorizationControllerComp");
+			return response;
+		}
+	}
 
 	const imtauth::IUserInfo::FeatureIds organizationAccessPermissions = (!isPat && gqlContextPtr != nullptr)
 				? imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, userId)
@@ -959,26 +1236,18 @@ sdl::V1_0::imtauth::CPermissionList CAuthorizationControllerComp::OnGetPermissio
 		return response;
 	}
 
-	QByteArrayList tenantPermissions;
-	bool isTenantOwner = false;
-	if (m_tenantManagerCompPtr.IsValid()){
-		tenantPermissions = m_tenantManagerCompPtr->GetTenantPermissions(tenantId);
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		isTenantOwner = tenantPtr.IsValid() && tenantPtr->GetOwnerId() == userId;
-	}
-
-	// Within an organization only its scope applies: the owner holds all of it, an empty scope grants nothing
-	QByteArrayList permissions;
-	if (isTenantOwner && !isPat){
-		permissions = tenantPermissions;
-	}
-	else{
-		QSet<QByteArray> tenantSet(tenantPermissions.begin(), tenantPermissions.end());
-		for (const QByteArray& permissionId : userPermissions){
-			if (tenantSet.contains(permissionId)){
-				permissions.push_back(permissionId);
-			}
-		}
+	QByteArrayList permissions = CalculateTenantPermissions(
+				userId,
+				*userInfoPtr,
+				tenantId,
+				productId,
+				tenantPermissions,
+				isTenantOwner,
+				m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr);
+	if (isPat){
+		permissions.removeIf([&tokenScopes](const QByteArray& permission){
+			return !imtauth::HasPermission(tokenScopes, permission, false);
+		});
 	}
 
 	permissions += organizationAccessPermissions;
@@ -1011,6 +1280,35 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CAuthorizationControllerComp::OnG
 
 	sdl::V1_0::imtauth::CExternalLoginProviderList response;
 	response.providers.Emplace().FromList(providers);
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CFindExternalLoginProviderPayload CAuthorizationControllerComp::OnFindExternalLoginProvider(
+			const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CFindExternalLoginProviderPayload response;
+	response.passwordSignInDisabled = false;
+
+	const istd::TNullableValue<sdl::V1_0::imtauth::CFindExternalLoginProviderInput> input = findExternalLoginProviderRequest.GetRequestedArguments().input;
+	if (!m_externalLoginControllerCompPtr.IsValid() || !input.HasValue() || !input->email.HasValue()){
+		return response;
+	}
+
+	// The answer depends on the domain only, never on the account: it tells nothing about the users
+	const imtauth::IExternalLoginController::ProviderInfo providerInfo = m_externalLoginControllerCompPtr->FindProviderForEmail(*input->email);
+	if (!providerInfo.id.isEmpty()){
+		sdl::V1_0::imtauth::CExternalLoginProvider provider;
+		provider.id = providerInfo.id;
+		provider.name = providerInfo.name;
+		provider.providerType = providerInfo.type;
+		response.provider = provider;
+	}
+
+	response.passwordSignInDisabled = !m_externalLoginControllerCompPtr->GetRequiredProviderForEmail(*input->email).id.isEmpty();
 
 	return response;
 }
@@ -1155,6 +1453,26 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 	}
 
 	const imtauth::IExternalLoginController::LoginResult result = m_externalLoginControllerCompPtr->TakeLoginResult(*input->loginId);
+
+	// The OAuth sign-in page sends the cookie of its browser: someone who only knows the page of the request must not
+	// finish the sign-in another person made at the provider
+	if (input->browserKey.HasValue() && result.status == imtauth::IExternalLoginController::LS_SIGNED_IN &&
+				!imtauth::ExternalHttp::IsBrowserKeyOf(input->browserKey->toUtf8(), result.browserKeyHash)){
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					result.userId,
+					result.userId,
+					QStringLiteral("External sign-in refused, it was finished in another browser"),
+					result.productId);
+
+		response.status = QByteArrayLiteral("Failed");
+		response.message = QStringLiteral("The sign-in was made in another browser. Start the sign-in again in this browser.");
+
+		return response;
+	}
+
 	switch (result.status){
 	case imtauth::IExternalLoginController::LS_PENDING:
 		response.status = QByteArrayLiteral("Pending");
@@ -1198,6 +1516,11 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 		return response;
 	}
 
+	const QByteArray mfaCode = input->mfaCode.HasValue() ? input->mfaCode->toUtf8() : QByteArray();
+	if (!CheckExternalSecondFactor(*input->loginId, result, *userInfoPtr, mfaCode, response)){
+		return response;
+	}
+
 	QString sessionErrorMessage;
 	sdl::V1_0::imtauth::CAuthorizationPayload authorization = CreateAuthorizationSuccessfulResponse(*userInfoPtr, QByteArray(), result.productId, sessionErrorMessage);
 	imtauth::ReportSecurityEvent(
@@ -1212,6 +1535,14 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 		response.message = sessionErrorMessage;
 
 		return response;
+	}
+
+	// Remembered for the sign-out at the provider and for its back-channel logout
+	if (m_jwtSessionControllerCompPtr.IsValid() && authorization.token.HasValue()){
+		const QByteArray sessionId = m_jwtSessionControllerCompPtr->GetSessionFromJwt(*authorization.token);
+		if (!sessionId.isEmpty()){
+			m_externalLoginControllerCompPtr->RegisterSession(sessionId, result, QDateTime());
+		}
 	}
 
 	response.status = QByteArrayLiteral("SignedIn");
@@ -1240,8 +1571,12 @@ sdl::V1_0::imtauth::CExternalLoginCallbackPayload CAuthorizationControllerComp::
 	const QString providerError = input->error.HasValue() ? *input->error : QString();
 
 	QString message;
-	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message);
+	QByteArray browserKey;
+	response.ok = m_externalLoginControllerCompPtr->HandleCallback(*input->state, code, providerError, message, browserKey);
 	response.message = message;
+	if (!browserKey.isEmpty()){
+		response.browserKey = QString::fromLatin1(browserKey);
+	}
 
 	return response;
 }
@@ -1319,6 +1654,41 @@ sdl::V1_0::imtauth::CMfaStatusPayload CAuthorizationControllerComp::OnGetMfaStat
 	response.recoveryCodesLeft = status.recoveryCodesLeft;
 	if (status.enrolledAt.isValid()){
 		response.enrolledAt = status.enrolledAt.toUTC().toString(Qt::ISODate);
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CSpaceAccessPayload CAuthorizationControllerComp::OnGetSpaceAccess(
+			const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& getSpaceAccessRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CSpaceAccessPayload response;
+	response.hasAccess = false;
+
+	const istd::TNullableValue<sdl::V1_0::imtauth::CGetSpaceAccessInput> input = getSpaceAccessRequest.GetRequestedArguments().input;
+	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+	if (!input.HasValue() || !input->tenantId.HasValue() || !input->tenantType.HasValue() || !imtbase::TenantTypeFromString(*input->tenantType, tenantType)){
+		errorMessage = QStringLiteral("The space is required: tenantId and tenantType (Organization or User)");
+
+		return response;
+	}
+
+	SpaceAccess access;
+	if (!GetSpaceAccess(gqlRequest, *input->tenantId, tenantType, access)){
+		errorMessage = QStringLiteral("The access to the space could not be read");
+
+		return response;
+	}
+
+	response.hasAccess = access.hasAccess;
+	response.permissions.Emplace().FromList(access.permissions);
+	response.organizationPermissions.Emplace().FromList(access.organizationPermissions);
+	response.tenantPermissions.Emplace().FromList(access.tenantPermissions);
+	if (!access.errorMessage.isEmpty()){
+		response.errorMessage = access.errorMessage;
 	}
 
 	return response;
@@ -1556,13 +1926,25 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	}
 
 	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(sessionUserInfoPtr->GetId())), "CAuthorizationControllerComp");
+
+	// The event belongs to the organization of the request only if the user is a member of it.
+	// Otherwise it would show up in the audit log of an organization the user has nothing to do with.
+	QByteArray eventTenantId;
+	const QByteArray contextTenantId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	if (!contextTenantId.isEmpty() && m_tenantMembershipManagerCompPtr.IsValid() && m_tenantMembershipManagerCompPtr->IsMember(userObjectId, contextTenantId)){
+		eventTenantId = contextTenantId;
+	}
+
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				imtauth::SecurityAuditEvents::s_secondFactorRemoved,
 				imtauth::ISecurityAuditLog::O_SUCCESS,
 				sessionUserInfoPtr->GetId(),
 				userObjectId,
-				QStringLiteral("Reset by an administrator"));
+				QStringLiteral("Reset by an administrator"),
+				QByteArray(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				eventTenantId);
 	response.ok = true;
 
 	return response;

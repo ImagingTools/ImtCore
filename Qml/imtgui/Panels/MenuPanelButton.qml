@@ -35,6 +35,26 @@ ControlBase {
 
     signal clicked;
 
+	activeFocusOnTab: container.enabled;
+
+	Keys.onPressed: {
+		if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space){
+			event.accepted = true;
+			container.clicked();
+		}
+		else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down){
+			event.accepted = true;
+			container.nextItemInFocusChain(event.key === Qt.Key_Down).forceActiveFocus();
+		}
+	}
+
+	FocusRing {
+		z: 1;
+		anchors.leftMargin: Style.marginS;
+		anchors.rightMargin: Style.marginS;
+		active: container.activeFocus;
+	}
+
     Rectangle {
         id: mainRect;
 

@@ -4,7 +4,6 @@
 
 
 // Qt includes
-#include <QMap>
 #include <QSet>
 
 // ACF includes
@@ -19,7 +18,11 @@
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
+#include <imtauth/AuditLog.h>
+#include <imtauth/TenantEvents.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace
@@ -47,12 +50,12 @@ namespace
 // An unsaved organization is edited anywhere (inside one it becomes a sub-organization), a stored one only from inside it.
 bool IsOrganizationContextValid(
 			const imtdoc::IDocumentService& documentService,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QByteArray& contextTenantId)
 {
 	QByteArray storedTenantId;
-	const imtdoc::IDocumentService::DocumentList documentList = documentService.GetOpenedDocumentList(userId);
+	const imtdoc::IDocumentService::DocumentList documentList = documentService.GetOpenedDocumentList(workspaceId);
 	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			storedTenantId = imtdoc::SourceRefToObjectId(documentItem.documentSourceRef);
@@ -126,6 +129,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 		response.creatorName = imtauth::GetUserName(*m_userCollectionCompPtr, tenantPtr->GetCreatorId());
 	}
 	response.isActive = tenantPtr->IsActive();
+	response.canSwitchOrganizationActive = tenantId.isEmpty() || isSystemAdmin || isCreator || isOwner;
 	response.createdAt = tenantPtr->GetCreatedAt();
 	response.updatedAt = tenantPtr->GetUpdatedAt();
 
@@ -152,7 +156,11 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 	const bool canViewMemberPermissions = isSystemAdmin || isCreator || isOwner
 				|| HasAnyOrganizationPermission(currentUserOrganizationPermissions, {s_viewOrganizationPermissionsPermission});
 
-	if (m_membershipManagerCompPtr.IsValid()){
+	// Every member and invitation is read only for a client that asks for them: the editor reads them a portion at a time
+	// (GetOrganizationMembers)
+	const sdl::V1_0::imtauth::GetTenantRepresentationRequestInfo requestInfo = getTenantRepresentationRequest.GetRequestInfo();
+
+	if (requestInfo.isMembersRequested && m_membershipManagerCompPtr.IsValid()){
 		QByteArrayList membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
 		response.members.Emplace();
 
@@ -201,7 +209,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 		}
 	}
 
-	if (m_invitationManagerCompPtr.IsValid()){
+	if (requestInfo.isPendingInvitationsRequested && m_invitationManagerCompPtr.IsValid()){
 		imtauth::ITenantInvitationManager::Statuses statuses;
 		statuses.append(imtauth::ITenantInvitation::TIS_PENDING);
 		QByteArrayList invitationIds = m_invitationManagerCompPtr->GetInvitationsByTenant(tenantId, statuses);
@@ -268,9 +276,25 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 	}
 	response.isSystemTenant = (tenantPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
+	// The organization that set this one up tells the editor who chooses the permissions
+	const QByteArray creatorTenantId = tenantPtr->GetCreatorTenantId();
+	response.creatorTenantId = creatorTenantId;
+	if (!creatorTenantId.isEmpty() && m_tenantManagerCompPtr.IsValid()){
+		imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(creatorTenantId);
+		if (creatorTenantPtr.IsValid()){
+			response.creatorTenantName = creatorTenantPtr->GetTenantName();
+		}
+	}
+
 	// The creator, the superuser and the owner of a sub-organization edit the scope; the others read it.
 	response.canEditTenantPermissions = tenantId.isEmpty()
-				|| imtauth::IsTenantPermissionScopeEditor(tenantPtr->GetCreatorId(), tenantPtr->GetOwnerId(), tenantPtr->GetParentTenantId(), userObjectId, isSystemAdmin);
+				|| imtauth::IsTenantPermissionScopeEditor(
+							tenantPtr->GetCreatorId(),
+							tenantPtr->GetOwnerId(),
+							tenantPtr->GetParentTenantId(),
+							tenantPtr->GetCreatorTenantId(),
+							userObjectId,
+							isSystemAdmin);
 	if (*response.canEditTenantPermissions && !parentTenantId.isEmpty() && m_tenantManagerCompPtr.IsValid()){
 		response.parentTenantPermissions.Emplace().FromList(m_tenantManagerCompPtr->GetTenantPermissions(parentTenantId));
 	}
@@ -306,15 +330,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		contextTenantId = gqlContextPtr->GetTenantId();
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
-	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, userLogin, documentId, contextTenantId)){
+	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, workspaceId, documentId, contextTenantId)){
 		errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
 		return response;
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -337,19 +361,14 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool isNewTenant = tenantId.isEmpty();
 
 	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
-	const bool isCreator = access.isCreator;
-	const bool isOwner = access.isOwner;
-	const bool isAdmin = access.isAdmin;
-	const bool isMember = access.isMember;
-	const bool canInviteOrganizationMember = access.isSystemAdmin || HasAnyOrganizationPermission(access.permissions, {s_inviteOrganizationMemberPermission});
-	const bool canExcludeOrganizationMember = access.isSystemAdmin || HasAnyOrganizationPermission(access.permissions, {s_excludeOrganizationMemberPermission});
 
 	// Block updates from non-members (e.g., invited users who haven't accepted yet)
-	if (!isNewTenant && !isOwner && !isCreator && !isMember){
+	if (!isNewTenant && !access.isOwner && !access.isCreator && !access.isMember){
 		return response;
 	}
 
-	// A stored organization changes its name, description and state only by SetTenantProperties
+	// A stored organization changes its name, description and state only by SetTenantProperties,
+	// and its members only by the commands of the memberships and the invitations: the members sent here are not read
 	if (isNewTenant){
 		if (tenantData.name){
 			tenantPtr->SetTenantName(*tenantData.name);
@@ -375,10 +394,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		tenantPtr->SetOwnerId(*tenantData.ownerId);
 	}
 
-	// CreatorId and OwnerId are set once on first save.
+	// CreatorId and OwnerId are set once on first save: who edits a stored organization without them does not become either.
 	// Prefer explicit ownerId from representation; otherwise fallback to context user.
 	QByteArray resolvedOwnerId = tenantPtr->GetOwnerId();
-	if (resolvedOwnerId.isEmpty()){
+	if (isNewTenant && resolvedOwnerId.isEmpty()){
 		if (tenantData.ownerId && !tenantData.ownerId->isEmpty()){
 			resolvedOwnerId = *tenantData.ownerId;
 		}
@@ -392,7 +411,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	QByteArray resolvedCreatorId = tenantPtr->GetCreatorId();
-	if (resolvedCreatorId.isEmpty()){
+	if (isNewTenant && resolvedCreatorId.isEmpty()){
 		if (!contextUserId.isEmpty()){
 			resolvedCreatorId = contextUserId;
 		}
@@ -430,6 +449,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 						tenantPtr->GetCreatorId(),
 						tenantPtr->GetOwnerId(),
 						tenantPtr->GetParentTenantId(),
+						tenantPtr->GetCreatorTenantId(),
 						currentPermissions,
 						newPermissions,
 						contextUserId,
@@ -442,108 +462,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		}
 	}
 
-	// Only Owner/Admin can manage members (add/remove/change roles)
-	// Exception: any member can remove themselves (leave)
-	if (!tenantId.isEmpty() && tenantData.members && m_membershipManagerCompPtr.IsValid()){
-		QByteArrayList currentMembershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
-		QMap<QByteArray, QByteArray> userIdToMembershipId;
-		QSet<QByteArray> currentUserIds;
-		for (const QByteArray& membershipId : currentMembershipIds){
-			imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
-			if (membershipPtr.IsValid() && membershipPtr->IsActive()){
-				currentUserIds.insert(membershipPtr->GetUserId());
-				userIdToMembershipId[membershipPtr->GetUserId()] = membershipId;
-			}
-		}
-
-		QSet<QByteArray> newUserIds;
-		if (tenantData.members){
-			for (const sdl::V1_0::imtauth::CTenantMemberEntry& member : tenantData.members->ToList()){
-				newUserIds.insert(*member.id);
-			}
-		}
-
-		QSet<QByteArray> removedUserIds = currentUserIds;
-		for (const QByteArray& userId : newUserIds){
-			removedUserIds.remove(userId);
-		}
-
-		QSet<QByteArray> addedUserIds = newUserIds;
-		for (const QByteArray& userId : currentUserIds){
-			addedUserIds.remove(userId);
-		}
-
-		// Determine if current user is leaving (self-removal)
-		bool isSelfLeaving = isMember && !isOwner && !isCreator && currentUserIds.contains(contextUserId) && !newUserIds.contains(contextUserId);
-
-		bool removesOthers = false;
-		for (const QByteArray& removedUserId : removedUserIds){
-			if (removedUserId != contextUserId){
-				removesOthers = true;
-				break;
-			}
-		}
-
-		if (removesOthers && !isCreator && !isOwner && !isAdmin && !canExcludeOrganizationMember){
-			errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Exclude");
-			return response;
-		}
-
-		if (!addedUserIds.isEmpty() && !isCreator && !isOwner && !isAdmin && !canInviteOrganizationMember){
-			errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Invite");
-			return response;
-		}
-
-		if (isOwner || isCreator || isAdmin || isNewTenant){
-			// Creator/Owner/Admin can remove any member (except creator/owner) and add new ones
-			QByteArray ownerId = tenantPtr->GetOwnerId();
-			QByteArray creatorId = tenantPtr->GetCreatorId();
-			QByteArrayList excludedUserIds;
-			for (const QByteArray& existingUserId : currentUserIds){
-				if (!newUserIds.contains(existingUserId) && existingUserId != ownerId && existingUserId != creatorId){
-					excludedUserIds << existingUserId;
-				}
-			}
-
-			// The invitations of the excluded members go first: after a membership is gone a failed revocation could not be repeated.
-			// A failure stops before the document and the members change; the invitations already revoked stay revoked.
-			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, excludedUserId, contextUserId)){
-					errorMessage = QStringLiteral("The invitations an excluded member sent could not be revoked. Try again.");
-					return response;
-				}
-			}
-
-			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId.value(excludedUserId))){
-					errorMessage = QStringLiteral("A member could not be excluded. Try again.");
-					return response;
-				}
-			}
-
-			for (const QByteArray& addUserId : newUserIds){
-				if (!currentUserIds.contains(addUserId)){
-					if (m_invitationManagerCompPtr.IsValid()){
-						m_invitationManagerCompPtr->CreateInvitation(contextUserId, addUserId, tenantId);
-					}
-				}
-			}
-		} else if (isSelfLeaving){
-			// Non-admin member can only remove themselves; the own invitations go first
-			if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, contextUserId, contextUserId)){
-				errorMessage = QStringLiteral("The invitations you sent could not be revoked. Try again.");
-				return response;
-			}
-
-			if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId.value(contextUserId))){
-				errorMessage = QStringLiteral("You could not leave the organization. Try again.");
-				return response;
-			}
-		}
+	if (!CommitTenantDocument(workspaceId, documentId, *documentPtr, gqlRequest, errorMessage)){
+		return response;
 	}
 
-	if (!CommitTenantDocument(userLogin, documentId, *documentPtr, gqlRequest, errorMessage)){
-		return response;
+	// A new organization has no audit log yet: its ID is given by the save
+	if (!tenantId.isEmpty() && hasPermissionsChange){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
 	}
 
 	if (!tenantId.isEmpty()){
@@ -615,15 +540,15 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray contextTenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
-	const QByteArray userLogin = GetUserId(gqlRequest);
+	const QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
-	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, userLogin, documentId, contextTenantId)){
+	if (!IsOrganizationContextValid(*m_documentManagerCompPtr, workspaceId, documentId, contextTenantId)){
 		errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
 		return response;
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	imtauth::ITenantInfo* tenantPtr = dynamic_cast<imtauth::ITenantInfo*>(documentPtr.GetPtr());
 	if (tenantPtr == nullptr){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
@@ -640,8 +565,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
 
-	// As in UpdateTenantFromRepresentation: invited users and other non-members change nothing
-	if (!access.isOwner && !access.isCreator && !access.isMember){
+	// Invited users and other non-members change nothing
+	const bool hasFullAccess = access.HasFullAccess();
+	if (!hasFullAccess && !access.isMember){
 		errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
@@ -649,8 +575,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool hasNameChange = properties.name && (*properties.name != tenantPtr->GetTenantName());
 	const bool hasDescriptionChange = properties.description && (*properties.description != tenantPtr->GetTenantDescription());
 	const bool hasActiveChange = properties.isActive && (*properties.isActive != tenantPtr->IsActive());
-
-	const bool hasFullAccess = access.isSystemAdmin || access.isCreator || access.isOwner;
 
 	if (hasNameChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
 		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
@@ -662,8 +586,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
-	if (hasActiveChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, GetEditOrganizationPermissions())){
-		errorMessage = QStringLiteral("Permission denied: ChangeOrganization");
+	// The same rule as in SetTenantActive: a permission to edit the organization does not switch it on or off
+	if (hasActiveChange && !hasFullAccess){
+		errorMessage = QStringLiteral("Permission denied: only the owner, the creator and a system administrator activate and deactivate the organization");
 		return response;
 	}
 
@@ -686,8 +611,29 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	// The scope does not change here, so the sub-organizations are not narrowed (UpdateTenantFromRepresentation does it)
-	if (!CommitTenantDocument(userLogin, documentId, *documentPtr, gqlRequest, errorMessage)){
+	if (!CommitTenantDocument(workspaceId, documentId, *documentPtr, gqlRequest, errorMessage)){
 		return response;
+	}
+
+	const QByteArray tenantId = tenantPtr->GetTenantId();
+	if (hasNameChange && m_tenantManagerCompPtr.IsValid()){
+		imtauth::TenantEvent::Publish(m_tenantManagerCompPtr.GetPtr(), {
+					{imtauth::TenantEvent::s_type, imtauth::TenantEvent::s_tenantRenamed},
+					{imtauth::TenantEvent::s_tenantId, tenantId},
+					{imtauth::TenantEvent::s_tenantName, tenantPtr->GetTenantName()}});
+	}
+
+	if (hasNameChange || hasDescriptionChange){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
+	}
+
+	if (hasActiveChange){
+		WriteAuditEvent(
+					gqlRequest,
+					tenantId,
+					*properties.isActive ? imtauth::ApplicationAuditEvents::s_organizationActivated : imtauth::ApplicationAuditEvents::s_organizationDeactivated,
+					tenantId,
+					tenantPtr->GetTenantName());
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -703,12 +649,12 @@ bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
-		QByteArray userId = savedEventPtr->GetUserId();
+		QByteArray workspaceId = savedEventPtr->GetWorkspaceId();
 		QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 
 		istd::IChangeableSharedPtr documentPtr;
 		imtauth::ITenantInfo* documentTicketPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
+		if (m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
 			documentTicketPtr = dynamic_cast<imtauth::ITenantInfo*>(documentPtr.GetPtr());
 		}
 
@@ -717,10 +663,10 @@ bool CTenantCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 			if (tenantId.isEmpty()){
 				documentTicketPtr->SetTenantId(objectId);
 
-				m_documentManagerCompPtr->SetDocumentData(userId, documentId, *documentPtr);
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 				imtdoc::IDocumentService::TaskParams saveParams;
-				saveParams.userId = userId;
+				saveParams.workspaceId = workspaceId;
 				saveParams.documentId = documentId;
 				QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 				m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
@@ -750,18 +696,18 @@ istd::IChangeableSharedPtr CTenantCollectionDocumentServiceComp::GetReadableTena
 		return istd::IChangeableSharedPtr();
 	}
 
-	const QByteArray userLogin = GetUserId(gqlRequest);
+	const QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray contextTenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 
 	// A just created organization is still read back outside of any organization before the client switches into it.
-	if (!contextTenantId.isEmpty() && !IsOrganizationContextValid(*m_documentManagerCompPtr, userLogin, documentId, contextTenantId)){
+	if (!contextTenantId.isEmpty() && !IsOrganizationContextValid(*m_documentManagerCompPtr, workspaceId, documentId, contextTenantId)){
 		errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
 		return istd::IChangeableSharedPtr();
 	}
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		errorMessage = QStringLiteral("Document not found");
 		return istd::IChangeableSharedPtr();
@@ -839,8 +785,6 @@ CTenantCollectionDocumentServiceComp::EditorAccess CTenantCollectionDocumentServ
 		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(contextUserId, tenantId);
 		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
 			access.isMember = true;
-			access.isAdmin = access.isOwner || access.isCreator
-						|| HasAnyOrganizationPermission(membershipPtr->GetOrganizationPermissions(), GetEditOrganizationMemberPermissions());
 
 			// Organization permissions control org-internal operations (member management, roles, groups, etc.)
 			// and are not part of the product permissions of the organization.
@@ -859,7 +803,7 @@ CTenantCollectionDocumentServiceComp::EditorAccess CTenantCollectionDocumentServ
 
 
 bool CTenantCollectionDocumentServiceComp::CommitTenantDocument(
-			const QByteArray& userLogin,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const istd::IChangeable& changedDocument,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -870,7 +814,7 @@ bool CTenantCollectionDocumentServiceComp::CommitTenantDocument(
 
 	// A change the save refuses (a duplicate name, say) is undone below, so it neither stays in the document nor fails every next change
 	idoc::IUndoManager* undoManagerPtr = nullptr;
-	if (m_documentManagerCompPtr->GetDocumentUndoManager(userLogin, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->GetDocumentUndoManager(workspaceId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK){
 		undoManagerPtr = nullptr;
 	}
 	const int undoStepsBeforeChange = undoManagerPtr != nullptr ? undoManagerPtr->GetAvailableUndoSteps() : 0;
@@ -878,10 +822,10 @@ bool CTenantCollectionDocumentServiceComp::CommitTenantDocument(
 	// The undo buffer drops its oldest step when full, so the step count may not grow: the document is restored from this copy then
 	istd::IChangeableSharedPtr previousDocumentPtr;
 	if (isStored){
-		m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, previousDocumentPtr);
+		m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, previousDocumentPtr);
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, changedDocument) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, changedDocument) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("The organization document could not be changed");
 		return false;
 	}
@@ -908,7 +852,7 @@ bool CTenantCollectionDocumentServiceComp::CommitTenantDocument(
 	}
 
 	imtdoc::IDocumentService::TaskParams saveParams;
-	saveParams.userId = userLogin;
+	saveParams.workspaceId = workspaceId;
 	saveParams.documentId = documentId;
 	saveParams.operationContextPtr = gqlContextPtr != nullptr ? &operationContext : nullptr;
 	saveParams.languageId = gqlContextPtr != nullptr ? gqlContextPtr->GetLanguageId() : QByteArray();
@@ -925,7 +869,7 @@ bool CTenantCollectionDocumentServiceComp::CommitTenantDocument(
 		undoManagerPtr->DoUndo(changeSteps);
 	}
 	else if (previousDocumentPtr.IsValid()){
-		m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *previousDocumentPtr);
+		m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *previousDocumentPtr);
 	}
 
 	return false;
@@ -959,6 +903,17 @@ void CTenantCollectionDocumentServiceComp::SyncStoredData(imtauth::ITenantInfo& 
 	tenant.SetTenantName(storedTenantPtr->GetTenantName());
 	tenant.SetTenantDescription(storedTenantPtr->GetTenantDescription());
 	tenant.SetActive(storedTenantPtr->IsActive());
+}
+
+
+void CTenantCollectionDocumentServiceComp::WriteAuditEvent(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QByteArray& eventId,
+			const QByteArray& subjectId,
+			const QString& text) const
+{
+	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, eventId, subjectId, text);
 }
 
 

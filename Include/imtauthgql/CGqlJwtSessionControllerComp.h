@@ -101,6 +101,14 @@ private:
 	AuthorizationState CheckAuthorizationServer(const ::imtgql::CGqlRequest& gqlRequest, QByteArray& productId, QString& message) const;
 	QByteArray GetAuthenticatedUserId(const ::imtgql::CGqlRequest& gqlRequest) const;
 	bool CanUseTenant(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, QString& errorMessage) const;
+	enum TenantUse
+	{
+		TU_ALLOWED,
+		TU_REFUSED,
+		/// The organization, the membership or the contracts could not be read
+		TU_UNKNOWN
+	};
+	TenantUse CheckTenantUse(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, QString& errorMessage) const;
 	/// The user that cannot be read (null) needs a change: a refresh fails closed
 	bool IsPasswordChangeRequired(const imtauth::IUserInfo* userInfoPtr) const;
 	sdl::V1_0::imtauth::CUserSession CreateUserSessionData(

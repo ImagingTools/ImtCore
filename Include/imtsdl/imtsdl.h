@@ -148,9 +148,7 @@ struct QtResourceModelParamIds
 };
 
 
-
 } // namespace imtsdl
-
 
 
 /// Custom specialization of std::hash for \c imtsdl::IncludeDirective

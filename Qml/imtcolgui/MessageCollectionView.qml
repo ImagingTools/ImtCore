@@ -48,7 +48,7 @@ RemoteCollectionView {
 				if (result === Enums.yes){
 					clearLogRequest.send()
 				}
-			})
+			}, true)
 	}
 
 	GqlSdlRequestSender {

@@ -98,8 +98,8 @@ Document, image, and content management. File operations and compression are in 
 ### Communication & Integration (4 libraries)
 Network communication, email, and web services. Core communication protocols are in Core Infrastructure.
 
-- **imthttp** - HTTP client and server implementation
-- **imtrest** - REST API framework
+- **imthttp** - Protocol and server layer (HTTP, WebSocket, TCP, UDP), HTTP clients
+- **imtrest** - REST API on top of imthttp
 - **imtmail** - SMTP email client and message handling
 - **imtservice** - Service and daemon framework
 

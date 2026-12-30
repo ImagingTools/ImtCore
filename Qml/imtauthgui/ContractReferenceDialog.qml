@@ -4,13 +4,15 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtcolgui 1.0
 import imtauthgui 1.0
 
 /**
  * ContractReferenceDialog
  *
  * A reference of a contract to another sent contract of the organization: the one it replaces,
- * the framework contract it is concluded under, or a related one.
+ * the framework contract it is concluded under, or a related one. The contracts are searched on the server,
+ * a portion at a time, so an organization with many contracts is never read whole.
  *
  * The result is read in onFinished from contentItem: contractId, contractNumber, contractName, referenceType.
  */
@@ -19,12 +21,15 @@ Dialog {
 
 	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
 
-	// [{id, number, name}]
-	property var contracts: []
+	// ContractsApiClient
+	property var contractsApiClient: null
+	property string tenantId: ""
+	// The contract the reference is chosen for: it is not offered
+	property string excludedContractId: ""
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.ok, qsTr("Add"), referenceDialog.contracts.length > 0, false, "primary")
+		addButton(Enums.ok, qsTr("Add"), false, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (referenceDialog.contentItem)
 			referenceDialog.contentItem.init()
@@ -37,32 +42,32 @@ Dialog {
 			width: referenceDialog.width
 			height: referenceColumn.height + 2 * Style.marginXL
 
-			readonly property string contractId: contractModel.idAt(contractCB.currentIndex)
-			readonly property var contract: referenceContent.__contractById(referenceContent.contractId)
-			readonly property string contractNumber: referenceContent.contract ? (referenceContent.contract.number || "") : ""
-			readonly property string contractName: referenceContent.contract ? (referenceContent.contract.name || "") : ""
+			property string contractId: ""
+			property string contractNumber: ""
+			property string contractName: ""
 			readonly property string referenceType: typeModel.idAt(typeCB.currentIndex) !== "" ? typeModel.idAt(typeCB.currentIndex) : "Related"
 
-			function __contractById(contractId) {
-				for (var i = 0; i < referenceDialog.contracts.length; i++) {
-					if (referenceDialog.contracts[i].id === contractId)
-						return referenceDialog.contracts[i]
-				}
-				return null
-			}
+			onContractIdChanged: referenceDialog.setButtonEnabled(Enums.ok, referenceContent.contractId !== "")
 
 			function init() {
-				var contracts = []
-				for (var i = 0; i < referenceDialog.contracts.length; i++) {
-					var contract = referenceDialog.contracts[i]
-					contracts.push({"id": contract.id, "name": (contract.number || "") + " " + (contract.name || "")})
-				}
-				contractCB.currentIndex = contractModel.fill(contracts, "id", "name", contracts.length > 0 ? contracts[0].id : "")
 				typeCB.currentIndex = typeModel.fill(ContractTexts.referenceTypeItems(), "id", "name", "Related")
 			}
 
-			ChoiceModel {
-				id: contractModel
+			// A row of the choice of the contract
+			function rowOf(contract) {
+				var number = contract.number || ""
+				var name = contract.name || ""
+				return {"id": contract.id, "title": number !== "" ? number + " " + name : name, "number": number, "name": name}
+			}
+
+			ContractListDataProvider {
+				id: contractsProvider
+				pageSize: 20
+				contractsApiClient: referenceDialog.contractsApiClient
+				tenantId: referenceDialog.tenantId
+				sentOnly: true
+				excludedContractId: referenceDialog.excludedContractId
+				rowBuilder: referenceContent
 			}
 
 			ChoiceModel {
@@ -81,26 +86,25 @@ Dialog {
 
 				spacing: Style.marginL
 
-				BaseText {
-					width: parent.width
-					visible: referenceDialog.contracts.length === 0
-					wrapMode: Text.WordWrap
-					text: qsTr("The organization has no other sent contract to refer to.")
-					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
-				}
-
 				GroupElementView {
 					width: parent.width
-					visible: referenceDialog.contracts.length > 0
 
-					ComboBoxElementView {
-						id: contractCB
-						isRequired: true
+					CollectionSelectElementView {
+						id: contractSelect
+						objectName: "ContractReferenceSelect"
+						name: qsTr("Contract")
+						placeHolderText: qsTr("Choose a sent contract")
+						filterPlaceholder: qsTr("Number or name")
 						isSelectionRequired: true
 						errorText: qsTr("Choose the contract")
-						name: qsTr("Contract")
-						model: contractModel
+						dataProvider: contractsProvider
+						selectedId: referenceContent.contractId
+						selectedText: referenceContent.contractNumber !== "" ? referenceContent.contractNumber + " " + referenceContent.contractName : referenceContent.contractName
+						onItemSelected: {
+							referenceContent.contractNumber = item ? (item.number || "") : ""
+							referenceContent.contractName = item ? (item.name || "") : ""
+							referenceContent.contractId = itemId
+						}
 					}
 
 					ComboBoxElementView {

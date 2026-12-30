@@ -59,6 +59,7 @@ If you add a helper, such as a selection by columns, an access check or an event
 - Never keep a raw pointer into a `DataPtr` that goes out of scope. Copy the data or keep the `DataPtr`.
 - Do not add "fallback" lookups that query the same key as the direct lookup. Such a fallback is dead code that hides real errors.
 - A full scan of a collection (`GetElementIds()` without a filter) is not acceptable in a request path. Select by indexed columns.
+- Declare the `input` of a command as required (`input: CreateTenantInput!`) when its handler reads it. The generated request refuses a call without it, whereas with an optional `input` the handler dereferences an empty value and the server crashes.
 
 ## 7. A read that can fail must say so before anything destructive or trusting
 
@@ -84,7 +85,12 @@ When you reorder an operation (for example a cascade before the change), list th
 - Mutation-check every new test: break the code it protects, see the test fail, and restore the code.
 - Cover the paths from item 2, the states from item 1 and the failed reads from item 7, not only the happy path.
 
-## 10. Before you say "done"
+## 10. Keep state between requests out of the handler tree
+
+Every worker thread owns its own copy of the handler tree, so a controller member written by one request is not seen by the next one. State that a later request reads (pending confirmations, counters, caches) belongs in a shared component created once at server level. See [SharedRequestState.md](SharedRequestState.md).
+*Example:* the registrations that wait for their code were kept in `CUserControllerComp`; the confirmation reached another worker and failed with "The code is wrong or expired".
+
+## 11. Before you say "done"
 
 - Run a strict code review of your own diff and verify each finding against the code.
 - Build and run the QtTests of every affected repository, including product tests that are not built by default (for example, Puma `pumatest` requires `BUILD_TESTING`).

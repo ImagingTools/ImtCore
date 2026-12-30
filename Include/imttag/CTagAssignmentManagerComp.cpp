@@ -13,27 +13,13 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IOperationContext.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtbase/imtbase.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imttag/CTagOperationContext.h>
 
 
 namespace imttag
 {
-
-
-static QByteArrayList UniqueIds(const QByteArrayList& ids)
-{
-	QByteArrayList retVal;
-	QSet<QByteArray> seen;
-	for (const QByteArray& id : ids){
-		if (!id.isEmpty() && !seen.contains(id)){
-			seen.insert(id);
-			retVal << id;
-		}
-	}
-
-	return retVal;
-}
 
 
 // reimplemented (imttag::ITagAssignmentManager)
@@ -97,7 +83,7 @@ ITagAssignmentManager::EntityTagIds CTagAssignmentManagerComp::GetTagIds(
 		return retVal;
 	}
 
-	const QByteArrayList visibleEntityIds = GetVisibleIds(*entityCollectionPtr, UniqueIds(entityIds), operationContextPtr);
+	const QByteArrayList visibleEntityIds = GetVisibleIds(*entityCollectionPtr, imtbase::UniqueIds(entityIds), operationContextPtr);
 	const QMap<QByteArray, QMap<QByteArray, QByteArray>> assignments = LoadAssignments(entityType, visibleEntityIds);
 
 	QByteArrayList assignedTagIds;
@@ -105,7 +91,7 @@ ITagAssignmentManager::EntityTagIds CTagAssignmentManagerComp::GetTagIds(
 		assignedTagIds << entityAssignments.keys();
 	}
 
-	const TagSnapshots visibleTags = LoadVisibleTags(UniqueIds(assignedTagIds), operationContextPtr);
+	const TagSnapshots visibleTags = LoadVisibleTags(imtbase::UniqueIds(assignedTagIds), operationContextPtr);
 
 	for (const QByteArray& entityId : visibleEntityIds){
 		QByteArrayList entityTagIds;
@@ -123,17 +109,48 @@ ITagAssignmentManager::EntityTagIds CTagAssignmentManagerComp::GetTagIds(
 }
 
 
-QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(const QByteArrayList& tagIds) const
+QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(
+			const QByteArrayList& tagIds,
+			const imtbase::IOperationContext* operationContextPtr) const
 {
 	QMap<QByteArray, int> retVal;
+	if (m_usageCounterCompPtr.IsValid()){
+		m_usageCounterCompPtr->CountTagUsages(
+					imtbase::UniqueIds(tagIds),
+					operationContextPtr != nullptr ? operationContextPtr->GetTenantId() : QByteArray(),
+					retVal);
+	}
 
-	if (!m_assignmentCollectionCompPtr.IsValid()){
+	return retVal;
+}
+
+
+QByteArrayList CTagAssignmentManagerComp::GetTaggedEntityTypes(const QByteArrayList& tagIds) const
+{
+	QByteArrayList retVal;
+
+	const QByteArrayList uniqueTagIds = imtbase::UniqueIds(tagIds);
+	if (!m_assignmentCollectionCompPtr.IsValid() || uniqueTagIds.isEmpty()){
 		return retVal;
 	}
 
-	for (const QByteArray& tagId : UniqueIds(tagIds)){
+	imtbase::IComplexCollectionFilter::FilterExpression tagExpression;
+	tagExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+	for (const QByteArray& tagId : uniqueTagIds){
+		tagExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("TagId", QString::fromUtf8(tagId));
+	}
+
+	for (int i = 0; i < m_entityTypesCompPtr.GetCount(); ++i){
+		const imtbase::IEntityTypeProvider* entityTypePtr = m_entityTypesCompPtr[i];
+		if (entityTypePtr == nullptr){
+			continue;
+		}
+
+		const QString entityType = entityTypePtr->GetEntityTypeId();
+
 		imtbase::IComplexCollectionFilter::FilterExpression filterExpression;
-		filterExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("TagId", QString::fromUtf8(tagId));
+		filterExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("EntityType", entityType);
+		filterExpression.filterExpressions << tagExpression;
 
 		imtbase::CComplexCollectionFilter complexFilter;
 		complexFilter.SetFilterExpression(filterExpression);
@@ -141,10 +158,24 @@ QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(const QByteArray
 		iprm::CParamsSet filterParams;
 		filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
-		retVal[tagId] = m_assignmentCollectionCompPtr->GetElementsCount(&filterParams);
+		// One assignment is enough, a tag may have very many of them
+		if (!m_assignmentCollectionCompPtr->GetElementIds(0, 1, &filterParams).isEmpty()){
+			retVal << entityType.toUtf8();
+		}
 	}
 
 	return retVal;
+}
+
+
+void CTagAssignmentManagerComp::NotifyEntityTagsChanged(const QByteArrayList& entityTypes) const
+{
+	for (const QByteArray& entityType : entityTypes){
+		const imtbase::IObjectCollection* entityCollectionPtr = GetEntityCollection(entityType);
+		if (entityCollectionPtr != nullptr){
+			NotifyEntitiesChanged(*entityCollectionPtr);
+		}
+	}
 }
 
 
@@ -193,17 +224,17 @@ bool CTagAssignmentManagerComp::ChangeTags(
 		return SetError(errorMessagePtr, QStringLiteral("Entity type '%1' is not taggable").arg(QString::fromUtf8(entityType)));
 	}
 
-	const QByteArrayList uniqueEntityIds = UniqueIds(entityIds);
+	const QByteArrayList uniqueEntityIds = imtbase::UniqueIds(entityIds);
 	if (uniqueEntityIds.isEmpty()){
 		return SetError(errorMessagePtr, QStringLiteral("No entities given"));
 	}
 
 	const QByteArrayList visibleEntityIds = GetVisibleIds(*entityCollectionPtr, uniqueEntityIds, operationContextPtr);
 	if (visibleEntityIds.count() != uniqueEntityIds.count()){
-		return SetError(errorMessagePtr, QStringLiteral("One or more entities do not exist"));
+		return SetError(errorMessagePtr, QStringLiteral("One of the documents was removed, or you have no access to it. Reload the list."));
 	}
 
-	const QByteArrayList requestedTagIds = UniqueIds(tagIds);
+	const QByteArrayList requestedTagIds = imtbase::UniqueIds(tagIds);
 	if ((mode != CM_REPLACE) && requestedTagIds.isEmpty()){
 		return SetError(errorMessagePtr, QStringLiteral("No tags given"));
 	}
@@ -216,10 +247,10 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	}
 
 	// Assignments of deleted or foreign tags are invisible and stay untouched.
-	const TagSnapshots visibleTags = LoadVisibleTags(UniqueIds(involvedTagIds), operationContextPtr);
+	const TagSnapshots visibleTags = LoadVisibleTags(imtbase::UniqueIds(involvedTagIds), operationContextPtr);
 	for (const QByteArray& tagId : requestedTagIds){
 		if (!visibleTags.contains(tagId)){
-			return SetError(errorMessagePtr, QStringLiteral("Tag '%1' does not exist").arg(QString::fromUtf8(tagId)));
+			return SetError(errorMessagePtr, QStringLiteral("The tag was deleted, or it belongs to another organization. Reload the page."));
 		}
 	}
 
@@ -297,15 +328,21 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	changeSet.SetChangeInfo("Changes", changeList);
 	istd::CChangeNotifier notifier(this, &changeSet);
 
-	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(entityCollectionPtr);
+	NotifyEntitiesChanged(*entityCollectionPtr);
+
+	return true;
+}
+
+
+void CTagAssignmentManagerComp::NotifyEntitiesChanged(const imtbase::IObjectCollection& entityCollection) const
+{
+	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(&entityCollection);
 
 	imtbase::ICollectionInfo::MultiElementNotifierInfo allChangedInfo;
 
 	istd::IChangeable::ChangeSet entityChangeSet(istd::IChangeable::CF_ANY);
 	entityChangeSet.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(allChangedInfo));
 	istd::CChangeNotifier entityNotifier(mutableCollectionPtr, &entityChangeSet);
-
-	return true;
 }
 
 
@@ -454,7 +491,7 @@ QByteArrayList CTagAssignmentManagerComp::GetVisibleIds(
 	iprm::CParamsSet scopeParams;
 	InitScopeParams(scopeParams, ids, operationContextPtr);
 
-	// Collections that ignore DocumentIdFilter return everything they see.
+	// Collections that ignore ObjectIdFilter return everything they see.
 	const imtbase::ICollectionInfo::Ids foundIds = collection.GetElementIds(0, -1, &scopeParams);
 	const QSet<QByteArray> foundIdSet(foundIds.cbegin(), foundIds.cend());
 
@@ -474,10 +511,10 @@ void CTagAssignmentManagerComp::InitScopeParams(
 			const QByteArrayList& ids,
 			const imtbase::IOperationContext* operationContextPtr) const
 {
-	imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter;
-	documentIdFilterPtr->SetDocumentIds(ids);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
-	paramsSet.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+	imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter;
+	objectIdFilterPtr->SetObjectIds(ids);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+	paramsSet.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 
 	if (operationContextPtr != nullptr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = new imtauth::CTenantFilterParam;

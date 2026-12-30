@@ -32,6 +32,7 @@ GraphicsShapeBase {
 		}
 		else {//rotation
 			let transformMatrix = LinearAlgebra.multiplyByMatrix3x3(viewItem.viewMatrix.matrix, layer.layerMatrix.matrix)
+			transformMatrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrix, getOriginMatrix())
 			transformMatrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrix, shapeMatrixBackup.matrix)
 			let rotationMatrix = LinearAlgebra.multiplyByMatrix3x3(transformMatrix, rotationTempMatrix.matrix)
 
@@ -309,6 +310,7 @@ GraphicsShapeBase {
 			let angleRad = (Math.PI / 180) * (angle - angle0);
 
 			let matrixLayer = LinearAlgebra.multiplyByMatrix3x3(viewItem.viewMatrix.matrix, layer.layerMatrix.matrix)
+			matrixLayer = LinearAlgebra.multiplyByMatrix3x3(matrixLayer, getOriginMatrix())
 			let matrixShape = LinearAlgebra.multiplyByMatrix3x3(matrixLayer, shapeMatrixBackup.matrix)
 			let matrixShapeInv = LinearAlgebra.getInvertedMatrix3x3(matrixShape)
 			let logPositionCenter = LinearAlgebra.transformPoint2d(center, matrixShapeInv)

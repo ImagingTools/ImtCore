@@ -19,6 +19,8 @@ ViewBase {
 	property bool canResetFilters: true;
 	property bool headerRightClickEnabled: true;
 	property alias isMultiCheckable: tableInternal.isMultiCheckable;
+	//! The user can pick cells and columns and copy them, for example into a spreadsheet; off by default.
+	property alias cellSelectionEnabled: tableInternal.cellSelectionEnabled;
 	
 	property alias filterMenu: filterMenu_;
 	property alias loading: loading_;
@@ -54,6 +56,8 @@ ViewBase {
 	
 	signal selectionChanged(var ids, var indexes);
 	signal checkedItemsChanged();
+	// The list could not be loaded, the user asks to load it again
+	signal retryRequested();
 	signal rightButtonMouseClicked(int mouseX, int mouseY);
 	signal doubleClicked(string id, int index);
 
@@ -82,6 +86,37 @@ ViewBase {
 	
 	function onModelChanged(){}
 	
+	// One selected row is what the user is working on: EntityContext hands it to e.g. the support assistant.
+	function reportEntityContext(selectedIndexes){
+		if (!collectionViewBaseContainer.visible || collectionViewBaseContainer.collectionId === ""){
+			return
+		}
+
+		let elements = tableInternal.elements
+		if (!elements || !selectedIndexes || selectedIndexes.length !== 1){
+			EntityContext.clearSelection()
+			return
+		}
+
+		let index = selectedIndexes[0]
+		let objectId = elements.getData("id", index)
+		if (!objectId){
+			EntityContext.clearSelection()
+			return
+		}
+
+		let typeId = elements.containsKey && elements.containsKey("typeId", index) ? elements.getData("typeId", index) : ""
+		let name = ""
+		let nameKeys = ["name", "title", "m_name", "m_title"]
+		for (let i = 0; i < nameKeys.length && !name; i++){
+			if (elements.containsKey && elements.containsKey(nameKeys[i], index)){
+				name = elements.getData(nameKeys[i], index)
+			}
+		}
+
+		EntityContext.select(collectionViewBaseContainer.collectionId, String(objectId), typeId ? String(typeId) : "", name ? String(name) : "")
+	}
+
 	function getSelectedIds(){
 		return selectionManager.selectedIds
 	}
@@ -133,7 +168,7 @@ ViewBase {
 			if (collectioFilter){
 				let sortingInfo = collectioFilter.getSortingInfo()
 				if (sortingInfo){
-					tableInternal.setSortingInfo(sortingInfo.m_fieldId, sortingInfo.m_sortingOrder)
+					tableInternal.changeSortingInfo(sortingInfo.m_fieldId, sortingInfo.m_sortingOrder)
 				}
 			}
 
@@ -151,6 +186,9 @@ ViewBase {
 			}
 
 			tableInternal.clearSortingInfo(beQuiet)
+			if (collectionViewBaseContainer.collectionFilter && tableInternal.currentHeaderId !== ""){
+				collectionViewBaseContainer.collectionFilter.setSortingInfo(tableInternal.currentHeaderId, tableInternal.currentSortOrder)
+			}
 		}
 	}
 	}
@@ -162,9 +200,13 @@ ViewBase {
 			let headerId = table.getHeaderId(i);
 			if (!table.tableViewParams.headerIsExists(headerId)){
 				table.tableViewParams.setHeaderSize(headerId, -1);
-				table.tableViewParams.setHeaderVisible(headerId, true);
+				table.tableViewParams.setHeaderVisible(headerId, !table.hiddenHeaderIds.includes(headerId));
 				table.tableViewParams.setHeaderOrder(headerId, i);
 			}
+		}
+
+		if (table.hiddenHeaderIds.length > 0){
+			table.updateWidthFromViewParams();
 		}
 	}
 	
@@ -309,6 +351,7 @@ ViewBase {
 				}
 				
 				collectionViewBaseContainer.selectionChanged(collectionViewBaseContainer.selectionManager.selectedIds, selectionManager.selectedIndexes);
+				collectionViewBaseContainer.reportEntityContext(selection);
 			}
 			
 			onCheckedItemsChanged: {
@@ -364,7 +407,10 @@ ViewBase {
 			}
 			
 			onHeaderRightMouseClicked: {
-				if(collectionViewBaseContainer.headerRightClickEnabled){
+				if (collectionViewBaseContainer.cellSelectionEnabled){
+					collectionViewBaseContainer.openHeaderMenu(headerId, mouseX, mouseY);
+				}
+				else if (collectionViewBaseContainer.headerRightClickEnabled){
 					ModalDialogManager.openDialog(tableHeaderParamComp, {});
 				}
 			}
@@ -428,7 +474,7 @@ ViewBase {
 				}
 
 				return emptyState.filtered
-					? qsTr("%1 filters are narrowing this list down.").arg(collectionViewBaseContainer.activeFilterCount)
+					? qsTr("Active filters: %1").arg(collectionViewBaseContainer.activeFilterCount)
 					: qsTr("Items added to this collection will show up here.")
 			}
 
@@ -461,6 +507,18 @@ ViewBase {
 				text: emptyState.getDescription();
 				color: Style.subtitleColor;
 				wrapMode: Text.WordWrap;
+			}
+
+			Button {
+				anchors.horizontalCenter: parent.horizontalCenter;
+
+				visible: emptyState.failed;
+				text: qsTr("Try again");
+				widthFromDecorator: true;
+
+				onClicked: {
+					collectionViewBaseContainer.retryRequested();
+				}
 			}
 
 			// Offered only when the filters are what emptied the list - the way
@@ -633,6 +691,77 @@ ViewBase {
 		}
 	}
 	
+	// Wide enough for the translated names of the copy commands
+	readonly property int copyMenuWidth: Style.sizeHintXXS + Style.sizeHintBXS / 2;
+
+	// The commands that copy the picked cells or the selected rows, for a context menu
+	function addCopyCommands(menuModel){
+		collectionViewBaseContainer.addMenuCommand(menuModel, "CopyCells", qsTr("Copy"), "Icons/Copy");
+		collectionViewBaseContainer.addMenuCommand(menuModel, "CopyCellsWithHeaders", qsTr("Copy with headers"), "Icons/Copy");
+	}
+
+	function addMenuCommand(menuModel, commandId, name, icon){
+		let index = menuModel.insertNewItem();
+
+		menuModel.setData("id", commandId, index);
+		menuModel.setData("name", name, index);
+		menuModel.setData("icon", icon, index);
+	}
+
+	// False when the command is not one of addCopyCommands()
+	function handleCopyCommand(commandId){
+		if (commandId !== "CopyCells" && commandId !== "CopyCellsWithHeaders"){
+			return false;
+		}
+
+		tableInternal.copyCells(commandId === "CopyCellsWithHeaders");
+
+		return true;
+	}
+
+	function openHeaderMenu(headerId, x, y){
+		headerMenuModel.clear();
+		collectionViewBaseContainer.addMenuCommand(headerMenuModel, "SelectColumn", qsTr("Select column"), "Icons/Table");
+		collectionViewBaseContainer.addCopyCommands(headerMenuModel);
+		if (collectionViewBaseContainer.headerRightClickEnabled){
+			collectionViewBaseContainer.addMenuCommand(headerMenuModel, "ColumnSettings", qsTr("Column settings"), "Icons/Settings");
+		}
+
+		ModalDialogManager.openDialog(headerMenuComp, {"x": x, "y": y, "model": headerMenuModel, "headerId": headerId, "itemWidth": collectionViewBaseContainer.copyMenuWidth});
+	}
+
+	TreeItemModel {
+		id: headerMenuModel;
+	}
+
+	Component {
+		id: headerMenuComp;
+
+		PopupMenuDialog {
+			id: headerMenu;
+
+			property string headerId: "";
+
+			onFinished: {
+				if (commandId === ""){
+					return;
+				}
+
+				if (commandId === "ColumnSettings"){
+					ModalDialogManager.openDialog(tableHeaderParamComp, {});
+					return;
+				}
+
+				// The menu belongs to the column it was opened on, unless that one is picked with others
+				if (!tableInternal.cellSelectionManager.isColumnSelected(headerMenu.headerId)){
+					tableInternal.cellSelectionManager.selectColumn(headerMenu.headerId);
+				}
+				tableInternal.elementsList.forceActiveFocus();
+				collectionViewBaseContainer.handleCopyCommand(commandId);
+			}
+		}
+	}
+
 	Component {
 		id: tableHeaderParamComp;
 		

@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtbase/IMetaInfoCreator.h>
+#include <imtbase/IUpdateRevisionBase.h>
 #include <imtdb/IDatabaseObjectDelegate.h>
 
 
@@ -64,6 +65,14 @@ public:
 		Get scheme of the collection table in the SQL database.
 	*/
 	virtual QByteArray GetTableScheme() const = 0;
+
+	/**
+		Read the revisions that the object \a objectId has now in the database.
+		A table without revisions, or an object that has none, gives a state that is not valid.
+		\return false if the state could not be read.
+		\sa imtbase::IUpdateRevisionBase
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const = 0;
 };
 
 

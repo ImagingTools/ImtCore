@@ -182,7 +182,7 @@ bool CheckProductIdentity(
 {
 	const QByteArray productId = productInfo.GetProductId();
 	if (productId.isEmpty()){
-		errorMessage = QT_TR_NOOP("Product Name cannot be empty");
+		errorMessage = QT_TR_NOOP("The name cannot be empty");
 
 		return false;
 	}
@@ -195,7 +195,7 @@ bool CheckProductIdentity(
 
 	const QString name = productInfo.GetName();
 	if (name.trimmed().isEmpty()){
-		errorMessage = QT_TR_NOOP("Product Name is empty");
+		errorMessage = QT_TR_NOOP("The name cannot be empty");
 
 		return false;
 	}

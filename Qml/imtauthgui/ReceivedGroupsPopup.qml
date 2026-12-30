@@ -13,8 +13,11 @@ import imtcolgui 1.0
 FilterableSelectPopup {
 	id: receivedGroupsPopup
 
+	// What the ticked groups are, above the filter
+	property string title: qsTr("Groups receiving the permissions")
 	// The text of the button dropping the choice; empty hides it
 	property string inheritText: ""
+	property string acceptText: qsTr("Save")
 	property var newSelection: []
 
 	signal saveRequested(var groupIds)
@@ -24,7 +27,16 @@ FilterableSelectPopup {
 	showCheckBox: true
 	// Only the ids of the chosen groups are known: they are ticked in the one list
 	showSelectedGroup: false
-	filterPlaceholder: qsTr("Groups receiving the permissions")
+	filterPlaceholder: qsTr("Filter groups...")
+
+	headerComponent: Component {
+		BaseText {
+			text: receivedGroupsPopup.title
+			font.pixelSize: Style.fontSizeM
+			font.bold: true
+			elide: Text.ElideRight
+		}
+	}
 
 	footerComponent: Component {
 		Item {
@@ -46,7 +58,7 @@ FilterableSelectPopup {
 			Button {
 				id: saveGroupsButton
 				anchors.right: parent.right
-				text: qsTr("Save")
+				text: receivedGroupsPopup.acceptText
 				variant: "primary"
 				onClicked: {
 					receivedGroupsPopup.saveRequested(receivedGroupsPopup.newSelection)

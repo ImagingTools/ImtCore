@@ -20,14 +20,15 @@ public:
 	typedef CExternalOidcProviderCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CGenericOidcProviderComp);
-		I_ASSIGN(m_authorizationEndpointAttrPtr, "AuthorizationEndpoint", "Authorization endpoint URL", true, "");
-		I_ASSIGN(m_tokenEndpointAttrPtr, "TokenEndpoint", "Token endpoint URL", true, "");
+		I_ASSIGN(m_authorizationEndpointAttrPtr, "AuthorizationEndpoint", "Authorization endpoint URL, the discovery document if not set", true, "");
+		I_ASSIGN(m_tokenEndpointAttrPtr, "TokenEndpoint", "Token endpoint URL, the discovery document if not set", true, "");
 		I_ASSIGN(m_userInfoEndpointAttrPtr, "UserInfoEndpoint", "User info endpoint URL, claims are taken from the ID token if not set", false, "");
 		I_ASSIGN_MULTI_0(m_issuersAttrPtr, "Issuers", "Accepted 'iss' claim values of the ID token", false);
 		I_ASSIGN(m_subjectClaimAttrPtr, "SubjectClaim", "Claim holding the account identifier", false, "sub");
 		I_ASSIGN(m_isOpenIdConnectAttrPtr, "OpenIdConnect", "Provider issues an ID token (OpenID Connect)", true, true);
 		I_ASSIGN(m_isPkceSupportedAttrPtr, "PkceSupported", "Provider supports PKCE (RFC 7636)", true, true);
 		I_ASSIGN(m_isEmailVerifiedByProviderAttrPtr, "EmailVerifiedByProvider", "Every e-mail returned by the provider is verified", true, false);
+		I_ASSIGN(m_isDiscoveryEnabledAttrPtr, "DiscoveryEnabled", "Endpoints and keys that are not set are read from the discovery document of the issuer", true, true);
 		I_ASSIGN(m_providerNameParamCompPtr, "ProviderNameParam", "Provider name from the settings, used instead of ProviderName if not empty", false, "ProviderNameParam");
 		I_ASSIGN(m_authorizationEndpointParamCompPtr, "AuthorizationEndpointParam", "Authorization endpoint from the settings, used instead of AuthorizationEndpoint if not empty", false, "AuthorizationEndpointParam");
 		I_ASSIGN(m_tokenEndpointParamCompPtr, "TokenEndpointParam", "Token endpoint from the settings, used instead of TokenEndpoint if not empty", false, "TokenEndpointParam");
@@ -46,6 +47,7 @@ public:
 	virtual bool IsOpenIdConnect() const override;
 	virtual bool IsPkceSupported() const override;
 	virtual bool IsEmailVerifiedByProvider() const override;
+	virtual bool IsDiscoveryEnabled() const override;
 
 protected:
 	// reimplemented (CExternalOidcProviderCompBase)
@@ -70,6 +72,7 @@ private:
 	I_ATTR(bool, m_isOpenIdConnectAttrPtr);
 	I_ATTR(bool, m_isPkceSupportedAttrPtr);
 	I_ATTR(bool, m_isEmailVerifiedByProviderAttrPtr);
+	I_ATTR(bool, m_isDiscoveryEnabledAttrPtr);
 };
 
 

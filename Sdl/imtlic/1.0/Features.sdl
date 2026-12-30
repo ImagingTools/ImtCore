@@ -58,11 +58,11 @@ input FeatureItemInput {
 
 type Query {
 	FeaturesList (input:FeaturesListInput): FeaturesListPayload!
-	GetFeatureItem (input: FeatureItemInput): FeatureData!
+	GetFeatureItem (input: FeatureItemInput!): FeatureData!
 }
 
 type Mutation {
-	UpdateFeature (input: FeatureDataInput): UpdatedNotificationPayload!
+	UpdateFeature (input: FeatureDataInput!): UpdatedNotificationPayload!
 	AddFeature (input: FeatureDataInput): AddedNotificationPayload!
 }
 

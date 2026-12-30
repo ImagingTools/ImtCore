@@ -84,7 +84,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAddressTypeDatabaseDelegateComp:
 						VALUES('%1', %2, %3, %4);
 					)")
 						.arg(
-							/*1*/ proposedObjectId,
+							/*1*/ imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)),
 							/*2*/ imtdb::SqlValue(name),
 							/*3*/ imtdb::SqlValue(sname),
 							/*4*/ imtdb::SqlValue(description),
@@ -138,11 +138,11 @@ QByteArray CAddressTypeDatabaseDelegateComp::CreateUpdateObjectQuery(
 							WHERE "Id" = '%5';
 						)")
 					.arg(
-						/*1*/ proposedObjectId,
+						/*1*/ imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)),
 						/*2*/ imtdb::SqlValue(name),
 						/*3*/ imtdb::SqlValue(shortName),
 						/*4*/ imtdb::SqlValue(description),
-						/*5*/ objectId,
+						/*5*/ imtdb::EscapeSql(QString::fromUtf8(objectId)),
 						/*6*/ *m_tableNameAttrPtr
 					).toUtf8();
 

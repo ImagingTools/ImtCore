@@ -23,7 +23,7 @@
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/CGqlResponse.h>
-#include <imtrest/Test/TSimModelComponentPtr.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization.h>
 
 

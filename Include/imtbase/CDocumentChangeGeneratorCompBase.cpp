@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QSet>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -48,14 +49,18 @@ void CDocumentChangeGeneratorCompBase::GenerateChanges(
 	QByteArrayList& addedValueList,
 	QByteArrayList& removedValueList) const
 {
+	// A list may have very many values, the users of a group for example
+	const QSet<QByteArray> oldValues(oldValueList.cbegin(), oldValueList.cend());
+	const QSet<QByteArray> newValues(newValueList.cbegin(), newValueList.cend());
+
 	for (const QByteArray& valueId : oldValueList){
-		if (!newValueList.contains(valueId)){
+		if (!newValues.contains(valueId)){
 			removedValueList << valueId;
 		}
 	}
 
 	for (const QByteArray& valueId : newValueList){
-		if (!oldValueList.contains(valueId)){
+		if (!oldValues.contains(valueId)){
 			addedValueList << valueId;
 		}
 	}
@@ -71,6 +76,19 @@ bool CDocumentChangeGeneratorCompBase::IsUuid(const QByteArray& data) const
 	}
 
 	return false;
+}
+
+
+QString CDocumentChangeGeneratorCompBase::FindObjectName(const imtbase::ICollectionInfo* collectionPtr, const QByteArray& objectId) const
+{
+	if (!IsUuid(objectId) || (collectionPtr == nullptr)){
+		return QString::fromUtf8(objectId);
+	}
+
+	const QString name = collectionPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
+
+	// The ID of a removed object tells the reader nothing
+	return name.isEmpty() ? QStringLiteral("no longer available") : name;
 }
 
 
@@ -308,6 +326,21 @@ bool CDocumentChangeGeneratorCompBase::CompareDocumentVersions(
 	}
 
 	return true;
+}
+
+
+// reimplemented (imtbase::IRevisionStateProvider)
+
+bool CDocumentChangeGeneratorCompBase::GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const
+{
+	state = IUpdateRevisionBase::RevisionState();
+
+	const auto* providerPtr = dynamic_cast<const IRevisionStateProvider*>(m_objectCollectionCompPtr.GetPtr());
+	if (providerPtr == nullptr){
+		return true;
+	}
+
+	return providerPtr->GetRevisionState(objectId, state);
 }
 
 

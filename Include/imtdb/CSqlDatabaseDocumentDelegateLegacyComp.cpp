@@ -194,37 +194,41 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 
 	// Insert new entry into the document list table:
 	retVal.query = QStringLiteral(R"(INSERT INTO "%1"("Id", "%2", "Name", "Description", "Added", "LastRevisionId") VALUES('%3', '%4', '%5', '%6', '%7', '%8');)")
-				.arg(*m_tableNameAttrPtr)
-				.arg(*m_objectTypeIdColumnAttrPtr)
-				.arg(objectId)
-				.arg(typeId)
-				.arg(SqlEncode(objectName))
-				.arg(SqlEncode(objectDescription))
-				.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-				.arg(revisionUuid)
+				.arg(
+							*m_tableNameAttrPtr,
+							*m_objectTypeIdColumnAttrPtr,
+							EscapeSql(QString::fromUtf8(objectId)),
+							EscapeSql(QString::fromUtf8(typeId)),
+							SqlEncode(objectName),
+							SqlEncode(objectDescription),
+							QDateTime::currentDateTime().toString(Qt::ISODate),
+							revisionUuid)
 				.toUtf8();
 
 	// Insert new entry into the document data revision table:
 	QString revisionColumns = QStringLiteral(R"("Id", "%1", "%2", "RevisionNumber", "Comment", "LastModified", "Checksum")")
-				.arg(s_documentIdColumn)
-				.arg(*m_documentContentColumnIdAttrPtr);
+				.arg(
+							s_documentIdColumn,
+							*m_documentContentColumnIdAttrPtr);
 	QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
-				.arg(revisionUuid)
-				.arg(objectId)
-				.arg(documentContent.toBase64())
-				.arg(1)
-				.arg(SqlEncode(QObject::tr("Initial revision")))
-				.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-				.arg(checksum);
+				.arg(
+							revisionUuid,
+							EscapeSql(QString::fromUtf8(objectId)),
+							documentContent.toBase64(),
+							QString::number(1),
+							SqlEncode(QObject::tr("Initial revision")),
+							QDateTime::currentDateTime().toString(Qt::ISODate),
+							QString::number(checksum));
 	revisionColumns += QStringLiteral(R"(, "%1")").arg(s_ownerNameColumn);
 	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 	revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
 	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionSoftwareVersion()));
 	AddRevisionChanges(operationContextPtr, revisionColumns, revisionValues);
 	retVal.query += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(revisionColumns)
-				.arg(revisionValues)
+				.arg(
+							*m_revisionsTableNameAttrPtr,
+							revisionColumns,
+							revisionValues)
 				.toUtf8();
 
 	if (m_metaInfoTableDelegateCompPtr.IsValid()){
@@ -249,9 +253,10 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 
 			// Insert new entry into the document' meta info table:
 			retVal.query += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
-						.arg(*m_metaInfoTableNameAttrPtr)
-						.arg(columnIds.join(", "))
-						.arg(tableValues.join(", "))
+						.arg(
+									*m_metaInfoTableNameAttrPtr,
+									columnIds.join(", "),
+									tableValues.join(", "))
 						.toUtf8();
 		}
 		else {
@@ -276,17 +281,12 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(objectId);
-	}
-
 	QString query = QString(
 						"DELETE FROM \"%1\" WHERE \"%2\" IN (%3);")
 						.arg(
 							QString::fromUtf8(*m_tableNameAttrPtr),
 							QString::fromUtf8(s_idColumn),
-							quotedIds.join(", ")
+							SqlValueList(objectIds)
 							);
 
 	return query.toUtf8();
@@ -309,26 +309,47 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 			const imtbase::IOperationContext* operationContextPtr,
 			bool /*useExternDelegate*/) const
 {
-	// Get number of the revisions of the document in the database:
-	QByteArray countRevisionsQuery = QStringLiteral(R"(SELECT COUNT(*) FROM "%1" WHERE "%2" = '%3';)")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(s_documentIdColumn)
-				.arg(objectId)
-				.toUtf8();
+	// A write prepared against known revisions (imtbase::IUpdateRevisionBase) is written only if the document still refers to the
+	// expected revision as its last one: the document is switched to the new revision only then, and the new revision row
+	// takes its document ID from the switched document. Otherwise the document ID is NULL, the column DocumentId of the
+	// revisions table (NOT NULL) refuses the row and the transaction is rolled back.
+	imtbase::IUpdateRevisionBase::RevisionState revisionBase;
+	const auto* revisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
+	if (revisionBasePtr != nullptr){
+		revisionBase = revisionBasePtr->GetUpdateRevisionBase();
+	}
 
-	QSqlError error;
-	QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(countRevisionsQuery, &error);
+	const bool isRevisionChecked = revisionBase.IsValid();
 
-	quint64 revisionsCount = 0;
-	if (error.type() == QSqlError::NoError){
-		if (countQuery.first()){
-			revisionsCount = countQuery.value(0).toULongLong();
-		}
+	quint64 newRevisionNumber = 0;
+	if (isRevisionChecked){
+		newRevisionNumber = static_cast<quint64>(revisionBase.lastRevision + 1);
 	}
 	else{
-		SendErrorMessage(0, "The number of revisions of the document could not be queried", "Database Manager");
+		// Get number of the revisions of the document in the database:
+		QByteArray countRevisionsQuery = QStringLiteral(R"(SELECT COUNT(*) FROM "%1" WHERE "%2" = '%3';)")
+					.arg(
+								*m_revisionsTableNameAttrPtr,
+								s_documentIdColumn,
+								EscapeSql(QString::fromUtf8(objectId)))
+					.toUtf8();
 
-		return QByteArray();
+		QSqlError error;
+		QSqlQuery countQuery = m_databaseEngineCompPtr->ExecSqlQuery(countRevisionsQuery, &error);
+
+		quint64 revisionsCount = 0;
+		if (error.type() == QSqlError::NoError){
+			if (countQuery.first()){
+				revisionsCount = countQuery.value(0).toULongLong();
+			}
+		}
+		else{
+			SendErrorMessage(0, "The number of revisions of the document could not be queried", "Database Manager");
+
+			return QByteArray();
+		}
+
+		newRevisionNumber = revisionsCount + 1;
 	}
 
 	QByteArray retVal;
@@ -340,34 +361,58 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 		quint32 checksum = istd::CCrcCalculator::GetCrcFromData((const quint8*)documentContent.constData(), imtbase::narrow_cast<int>(documentContent.size()));
 		QByteArray revisionUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 
-		retVal = QStringLiteral(R"(UPDATE "%1" SET "LastRevisionId" = '%2' WHERE "%3" = '%4';)")
-					.arg(*m_tableNameAttrPtr)
-					.arg(revisionUuid)
-					.arg(s_idColumn)
-					.arg(objectId)
+		QString lastRevisionCondition;
+		const QString escapedObjectId = EscapeSql(QString::fromUtf8(objectId));
+		QString documentIdValue = QStringLiteral("'%1'").arg(escapedObjectId);
+		if (isRevisionChecked){
+			lastRevisionCondition = QStringLiteral(R"( AND "LastRevisionId" IN (SELECT "%1" FROM "%2" WHERE "%3" = '%4' AND "RevisionNumber" = %5))")
+						.arg(
+									QString::fromUtf8(s_idColumn),
+									QString::fromUtf8(*m_revisionsTableNameAttrPtr),
+									QString::fromUtf8(s_documentIdColumn),
+									escapedObjectId,
+									QString::number(revisionBase.currentRevision));
+			documentIdValue = QStringLiteral(R"((SELECT "%1" FROM "%2" WHERE "%1" = '%3' AND "LastRevisionId" = '%4'))")
+						.arg(
+									QString::fromUtf8(s_idColumn),
+									QString::fromUtf8(*m_tableNameAttrPtr),
+									escapedObjectId,
+									QString::fromUtf8(revisionUuid));
+		}
+
+		retVal = QStringLiteral(R"(UPDATE "%1" SET "LastRevisionId" = '%2' WHERE "%3" = '%4'%5;)")
+					.arg(
+								QString::fromUtf8(*m_tableNameAttrPtr),
+								QString::fromUtf8(revisionUuid),
+								QString::fromUtf8(s_idColumn),
+								escapedObjectId,
+								lastRevisionCondition)
 					.toUtf8();
 
 		QString operationComment = operationContextPtr != nullptr ? operationContextPtr->GetOperationDescription() : QString();
 		QString revisionColumns = QStringLiteral(R"("Id", "%1", "%2", "RevisionNumber", "Comment", "LastModified", "Checksum")")
-					.arg(s_documentIdColumn)
-					.arg(*m_documentContentColumnIdAttrPtr);
-		QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
-					.arg(revisionUuid)
-					.arg(objectId)
-					.arg(documentContent.toBase64())
-					.arg(revisionsCount + 1)
-					.arg(SqlEncode(operationComment))
-					.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-					.arg(checksum);
+					.arg(
+								s_documentIdColumn,
+								*m_documentContentColumnIdAttrPtr);
+		QString revisionValues = QStringLiteral("'%1', %2, '%3', '%4', '%5', '%6', %7")
+					.arg(
+								revisionUuid,
+								documentIdValue,
+								documentContent.toBase64(),
+								QString::number(newRevisionNumber),
+								SqlEncode(operationComment),
+								QDateTime::currentDateTime().toString(Qt::ISODate),
+								QString::number(checksum));
 		revisionColumns += QStringLiteral(R"(, "%1")").arg(s_ownerNameColumn);
 		revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 		revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
 		revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionSoftwareVersion()));
 		AddRevisionChanges(operationContextPtr, revisionColumns, revisionValues);
 		retVal += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
-					.arg(*m_revisionsTableNameAttrPtr)
-					.arg(revisionColumns)
-					.arg(revisionValues)
+					.arg(
+								*m_revisionsTableNameAttrPtr,
+								revisionColumns,
+								revisionValues)
 					.toUtf8();
 
 		if (m_metaInfoTableDelegateCompPtr.IsValid()){
@@ -391,9 +436,10 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 				}
 
 				retVal += QStringLiteral(R"(INSERT INTO "%1"(%2) VALUES(%3);)")
-							.arg(*m_metaInfoTableNameAttrPtr)
-							.arg(columnIds.join(", "))
-							.arg(tableValues.join(", "))
+							.arg(
+										*m_metaInfoTableNameAttrPtr,
+										columnIds.join(", "),
+										tableValues.join(", "))
 							.toUtf8();
 			}
 		}
@@ -410,10 +456,11 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateRenameObjectQuery(
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
 	QByteArray retVal = QStringLiteral(R"(UPDATE "%1" SET "Name" = '%2' WHERE "%3" = '%4';)")
-				.arg(*m_tableNameAttrPtr)
-				.arg(SqlEncode(newObjectName))
-				.arg(s_idColumn)
-				.arg(objectId)
+				.arg(
+							*m_tableNameAttrPtr,
+							SqlEncode(newObjectName),
+							s_idColumn,
+							EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	return retVal;
@@ -429,6 +476,59 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateDescriptionObjectQuery(
 	QByteArray retVal;
 
 	return retVal;
+}
+
+
+bool CSqlDatabaseDocumentDelegateLegacyComp::GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	if (!m_databaseEngineCompPtr.IsValid() || !m_tableNameAttrPtr.IsValid() || !m_revisionsTableNameAttrPtr.IsValid()){
+		return false;
+	}
+
+	if (objectId.isEmpty()){
+		return true;
+	}
+
+	const QString encodedObjectId = EscapeSql(QString::fromUtf8(objectId));
+	const QByteArray query = QStringLiteral(
+				R"(SELECT (SELECT MAX("RevisionNumber") FROM "%1" WHERE "%2" = '%3') AS "LastRevision", )"
+				R"((SELECT MAX("revision"."RevisionNumber") FROM "%1" AS "revision" JOIN "%4" AS "document" )"
+				R"(ON "document"."LastRevisionId" = "revision"."%5" WHERE "document"."%5" = '%3') AS "CurrentRevision";)")
+				.arg(
+					/*1*/ QString::fromUtf8(*m_revisionsTableNameAttrPtr),
+					/*2*/ QString::fromUtf8(s_documentIdColumn),
+					/*3*/ encodedObjectId,
+					/*4*/ QString::fromUtf8(*m_tableNameAttrPtr),
+					/*5*/ QString::fromUtf8(s_idColumn)
+				).toUtf8();
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: %2").arg(QString::fromUtf8(objectId), sqlError.text()), "Database collection");
+
+		return false;
+	}
+
+	if (!sqlQuery.next()){
+		SendErrorMessage(0, QStringLiteral("Revisions of the document '%1' could not be read: no result").arg(QString::fromUtf8(objectId)), "Database collection");
+
+		return false;
+	}
+
+	const QSqlRecord record = sqlQuery.record();
+	const QVariant lastRevision = record.value(QStringLiteral("LastRevision"));
+	const QVariant currentRevision = record.value(QStringLiteral("CurrentRevision"));
+	if (!lastRevision.isNull()){
+		state.lastRevision = lastRevision.toLongLong();
+	}
+	if (!currentRevision.isNull()){
+		state.currentRevision = currentRevision.toLongLong();
+	}
+
+	return true;
 }
 
 
@@ -450,12 +550,13 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 	const QString changesColumn = changesColumnId.isEmpty() ? QString() : QStringLiteral(R"(, "%1")").arg(changesColumnId);
 
 	QString revisionListQuery = QStringLiteral(R"(SELECT "RevisionNumber", "LastModified", "Comment", "%1", "%2"%3 from "%4" WHERE "%5" = '%6' ORDER BY "RevisionNumber" DESC)")
-				.arg(QString::fromUtf8(s_ownerNameColumn))
-				.arg(QString::fromUtf8(s_softwareVersionColumn))
-				.arg(changesColumn)
-				.arg(QString::fromUtf8(*m_revisionsTableNameAttrPtr))
-				.arg(QString::fromUtf8(s_documentIdColumn))
-				.arg(QString::fromUtf8(objectId));
+				.arg(
+							QString::fromUtf8(s_ownerNameColumn),
+							QString::fromUtf8(s_softwareVersionColumn),
+							changesColumn,
+							QString::fromUtf8(*m_revisionsTableNameAttrPtr),
+							QString::fromUtf8(s_documentIdColumn),
+							EscapeSql(QString::fromUtf8(objectId)));
 
 	QSqlError sqlError;
 	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(revisionListQuery.toUtf8(), &sqlError);
@@ -491,6 +592,7 @@ imtbase::IRevisionController::RevisionInfoList CSqlDatabaseDocumentDelegateLegac
 		}
 
 		revisionInfo.isRevisionAvailable = true;
+		revisionInfo.isDataAvailable = true;
 
 		revisionInfoList.push_back(revisionInfo);
 	}
@@ -577,17 +679,19 @@ int CSqlDatabaseDocumentDelegateLegacyComp::BackupRevision(
 	}
 
 	QByteArray lastRevisionQuery = QStringLiteral(R"(SELECT "%1" from "%2" WHERE "%1" in (SELECT "LastRevisionId" from "%3" WHERE "%1" = '%4'))")
-				.arg(s_idColumn)
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(*m_tableNameAttrPtr)
-				.arg(objectId)
+				.arg(
+							s_idColumn,
+							*m_revisionsTableNameAttrPtr,
+							*m_tableNameAttrPtr,
+							EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	QByteArray lastRevisionNumberQuery = QStringLiteral(R"(SELECT "RevisionNumber" from "%2" WHERE "%1" in (SELECT "LastRevisionId" from "%3" WHERE "%1" = '%4'))")
-				.arg(s_idColumn)
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(*m_tableNameAttrPtr)
-				.arg(objectId)
+				.arg(
+							s_idColumn,
+							*m_revisionsTableNameAttrPtr,
+							*m_tableNameAttrPtr,
+							EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	QString escapedComment = SqlEncode(userComment);
@@ -599,10 +703,11 @@ int CSqlDatabaseDocumentDelegateLegacyComp::BackupRevision(
 		}
 	}
 	QByteArray updateCommentQuery = QStringLiteral(R"(UPDATE "%1" SET "Comment" = '%2' WHERE "%3" in (%4))")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(escapedComment)
-				.arg(s_idColumn)
-				.arg(lastRevisionQuery)
+				.arg(
+							*m_revisionsTableNameAttrPtr,
+							escapedComment,
+							s_idColumn,
+							lastRevisionQuery)
 				.toUtf8();
 
 	m_databaseEngineCompPtr->ExecSqlQuery(updateCommentQuery);
@@ -633,11 +738,12 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::RestoreRevision(
 	}
 
 	QString revisionIdQuery  = QStringLiteral(R"(SELECT "%5" from "%1" WHERE "%2" = '%3' AND "RevisionNumber" = %4)")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(s_documentIdColumn)
-				.arg(objectId)
-				.arg(revision)
-				.arg(s_idColumn);
+				.arg(
+							*m_revisionsTableNameAttrPtr,
+							s_documentIdColumn,
+							EscapeSql(QString::fromUtf8(objectId)),
+							QString::number(revision),
+							s_idColumn);
 
 	QByteArray revisionUuid;
 	QSqlQuery queryResult = m_databaseEngineCompPtr->ExecSqlQuery(revisionIdQuery.toUtf8());
@@ -653,10 +759,11 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::RestoreRevision(
 	}
 
 	QString setActiveRevisionQuery = QStringLiteral(R"(UPDATE "%1" SET "LastRevisionId" = '%2' WHERE "%3" = '%4';)")
-				.arg(*m_tableNameAttrPtr)
-				.arg(revisionUuid)
-				.arg(s_idColumn)
-				.arg(objectId)
+				.arg(
+							*m_tableNameAttrPtr,
+							revisionUuid,
+							s_idColumn,
+							EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	istd::CChangeNotifier changeNotifier(&collection);
@@ -776,15 +883,17 @@ QString CSqlDatabaseDocumentDelegateLegacyComp::GetBaseSelectionQuery() const
 		}
 
 		joinMetaInfoQuery = QStringLiteral(R"(JOIN "%1" ON "%2"."LastRevisionId" = "%1"."RevisionId")")
-				.arg(*m_metaInfoTableNameAttrPtr)
-				.arg(*m_tableNameAttrPtr);
+				.arg(
+							*m_metaInfoTableNameAttrPtr,
+							*m_tableNameAttrPtr);
 	}
 
 	return QStringLiteral(R"(SELECT "%1".*, "%2"."Document", "%2"."LastModified", "%2"."Checksum", "%2"."RevisionNumber", "%2"."Comment" %3 FROM "%1" JOIN "%2" ON "%1"."LastRevisionId" = "%2"."Id" %4)")
-		.arg(*m_tableNameAttrPtr)
-		.arg(*m_revisionsTableNameAttrPtr)
-		.arg(metaInfoValuesQuery)
-		.arg(joinMetaInfoQuery);
+		.arg(
+					*m_tableNameAttrPtr,
+					*m_revisionsTableNameAttrPtr,
+					metaInfoValuesQuery,
+					joinMetaInfoQuery);
 }
 
 
@@ -802,9 +911,10 @@ bool CSqlDatabaseDocumentDelegateLegacyComp::CreateObjectInfoFromRecord(
 	QByteArray objectId = imtdb::VariantToByteArray(record.value(s_idColumn));
 
 	QByteArray sqlMetaInfoQuery = QStringLiteral(R"(SELECT * FROM "%1" WHERE "RevisionId" = (SELECT "LastRevisionId" FROM "%3" WHERE "Id" = '%2'))")
-				.arg(*m_metaInfoTableNameAttrPtr)
-				.arg(objectId)
-				.arg(*m_tableNameAttrPtr)
+				.arg(
+							*m_metaInfoTableNameAttrPtr,
+							EscapeSql(QString::fromUtf8(objectId)),
+							*m_tableNameAttrPtr)
 				.toUtf8();
 
 	QSqlQuery metaInfoQuery = m_databaseEngineCompPtr->ExecSqlQuery(sqlMetaInfoQuery);

@@ -209,6 +209,11 @@ I_EXPORT_COMPONENT(
 			ThreadSafeEnableableParam,
 			"Switch that other threads may read while it is changed; stored like EnableableParam",
 			"Enableable Switch Parameter Settings Thread Safe Server");
+
+I_EXPORT_COMPONENT(
+			ThreadSafeSelectionParam,
+			"Selection that other threads may read while it is changed; stored like SelectionParam",
+			"Selection Options Parameter Settings Thread Safe Server");
 			
 I_EXPORT_COMPONENT(
 			SelectionParamSummaryRepresentationController,

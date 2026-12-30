@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #pragma once
 
+#include <algorithm>
+
 
 // ACF includes
 #include <iser/IObject.h>
@@ -91,6 +93,15 @@ public:
 		Typically populated from the OrganizationsPermissionsProvider, by full path (e.g. /OrganizationManagement/Members/Edit/Invite).
 	*/
 	virtual QByteArrayList GetOrganizationPermissions() const = 0;
+
+	bool HasDifferentOrganizationPermissions(QByteArrayList permissions) const
+	{
+		QByteArrayList previous = GetOrganizationPermissions();
+		std::sort(previous.begin(), previous.end());
+		std::sort(permissions.begin(), permissions.end());
+
+		return previous != permissions;
+	}
 
 	/**
 		Set additional organization-specific permissions for this membership.

@@ -36,6 +36,18 @@ public:
 	*/
 	virtual bool Store(const INotification& notification, const QByteArray& dedupKey, bool& isStored) = 0;
 
+	/**
+		Store the event of one notification in the inbox of each recipient, as Store does, with the dedup key in each
+		inbox; the user of the scope of the notification is not used. A controller can store several recipients in one
+		transaction, then a failure stores none of them and a repeated call with the same key stores each once.
+		\param storedRecipientIds	the recipients whose inbox did not have the key yet.
+	*/
+	virtual bool StoreForRecipients(
+				const INotification& notification,
+				const QByteArrayList& recipientIds,
+				const QByteArray& dedupKey,
+				QByteArrayList& storedRecipientIds);
+
 	virtual bool MarkRead(const NotificationScope& scope, const QByteArrayList& ids, QByteArrayList& changedIds) = 0;
 
 	/**
@@ -57,6 +69,7 @@ public:
 		user when none is given. Its key can be sent again: the dedup keys equal to the group key are forgotten too.
 	*/
 	virtual bool RemoveGroup(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& userIds) = 0;
+	virtual bool RemoveGroupExcept(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& retainedUserIds) = 0;
 
 	/**
 		Remove the notifications of a user in a tenant, in every product; an empty tenant removes all of them.
@@ -69,6 +82,39 @@ public:
 	*/
 	virtual bool RemoveExpired(const QDateTime& createdBefore, int maxCount, bool& isComplete) = 0;
 };
+
+
+inline bool INotificationInboxController::StoreForRecipients(
+			const INotification& notification,
+			const QByteArrayList& recipientIds,
+			const QByteArray& dedupKey,
+			QByteArrayList& storedRecipientIds)
+{
+	storedRecipientIds.clear();
+
+	istd::IChangeableUniquePtr copyPtr = notification.CloneMe();
+	INotification* recipientNotificationPtr = dynamic_cast<INotification*>(copyPtr.GetPtr());
+	if (recipientNotificationPtr == nullptr){
+		return false;
+	}
+
+	NotificationScope scope = notification.GetScope();
+	for (const QByteArray& recipientId : recipientIds){
+		scope.userId = recipientId;
+		recipientNotificationPtr->SetScope(scope);
+
+		bool isStored = false;
+		if (!Store(*recipientNotificationPtr, dedupKey, isStored)){
+			return false;
+		}
+
+		if (isStored){
+			storedRecipientIds.append(recipientId);
+		}
+	}
+
+	return true;
+}
 
 
 } // namespace imtnotify

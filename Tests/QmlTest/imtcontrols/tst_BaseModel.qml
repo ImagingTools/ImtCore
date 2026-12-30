@@ -86,6 +86,14 @@ TestCase {
 		compare(entriesPayload.toJson(), "")
 	}
 
+	// The server refuses "" as an enum; the state for Undo keeps it
+	function test_unsetEnumIsNotRequested(){
+		verify(groupFilter.createFromJson('{"fieldFilters":[],"groupFilters":[],"logicalOperation":""}'))
+
+		verify(groupFilter.toGraphQL().indexOf("logicalOperation") < 0)
+		compare(JSON.parse(groupFilter.toJson()).logicalOperation, "")
+	}
+
 	function test_emptyModel(){
 		verify(groupFilter.createFromJson('{"fieldFilters":[],"logicalOperation":"And"}'))
 

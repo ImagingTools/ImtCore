@@ -39,6 +39,8 @@ public:
 
 	virtual QByteArray GetParentTenantId() const override;
 	virtual void SetParentTenantId(const QByteArray& parentTenantId) override;
+	virtual QByteArray GetCreatorTenantId() const override;
+	virtual void SetCreatorTenantId(const QByteArray& creatorTenantId) override;
 
 	// Hierarchy fields (internal, for DB/serialization)
 	int GetDepth() const;
@@ -51,8 +53,11 @@ public:
 	virtual bool Serialize(iser::IArchive& archive) override;
 
 	// reimplemented (istd::IChangeable)
+	virtual int GetSupportedOperations() const override;
 	virtual bool CopyFrom(const IChangeable& object, CompatibilityMode mode = CM_WITHOUT_REFS) override;
 	virtual istd::IChangeableUniquePtr CloneMe(CompatibilityMode mode = CM_WITHOUT_REFS) const override;
+	/// The times of the creation and the last change, which the storage writes, are not compared
+	virtual bool IsEqual(const IChangeable& object) const override;
 	virtual bool ResetData(CompatibilityMode mode = CM_WITHOUT_REFS) override;
 
 protected:
@@ -67,6 +72,7 @@ protected:
 
 	QByteArrayList m_tenantPermissions;
 	QByteArray m_parentTenantId;
+	QByteArray m_creatorTenantId;
 	int m_depth;
 	QString m_materializedPath;
 };

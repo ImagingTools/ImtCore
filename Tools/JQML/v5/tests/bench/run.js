@@ -158,6 +158,8 @@ function createAll(JQ, keys, parent, onCreated){
         let obj = null
         try {
             obj = JQ.create(() => new Type(parent))
+            // a pass of the event loop after each document, as in the page: what it released is deleted, its delayed calls run
+            JQ.engine.sendPostedEvents()
         } catch(error) {
             obj = null
         }
@@ -193,6 +195,8 @@ if(options.suites.has('docs')){
             let after = heapUsed()
             start = now()
             JQ.batch(() => { for(let obj of created) obj.destroy() })
+            // the deletes destroy() posts (QObject::deleteLater), done as the event loop would
+            JQ.engine.sendPostedEvents()
             JQ.engine.flushFrame()
             let destroyTime = now() - start
             dispose()

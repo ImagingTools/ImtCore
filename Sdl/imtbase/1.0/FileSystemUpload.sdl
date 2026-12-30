@@ -1,0 +1,180 @@
+schema {
+	namespace: imtbase
+	version: 1.0
+	query: Query
+	mutation: Mutation
+	subscription: Subscription
+}
+
+# Writing into a file system: new folders and uploads of files. The folders and the files are addressed by the paths of
+# FileSystem.sdl, as GetFileSystemEntries gives them. An upload goes in two stages: BeginFileUpload opens it and gives its
+# descriptor, then the client sends the content in chunks straight to the upload resource of the descriptor (PUT with
+# Content-Range and the ticket in Authorization: Bearer), not through GraphQL. The headers of the upload resource are
+# imtrest::FileUploadProtocol; the contract is described in Docs/FileSystem/FileSystemUploadContract.ru.md.
+
+# The result of a request about an upload. A refusal is the status of the payload, not an error of GraphQL.
+enum FileUploadRequestStatus {
+	Ok
+	# The size, the SHA-256 or the path is not valid; a new version of a file whose first upload has not completed
+	InvalidRequest
+	# The folder, the file or the upload is not found or not visible to the user
+	NotFound
+	# The user may not create the file in the folder or write a new version of it
+	AccessDenied
+	# The name is taken in the folder
+	NameConflict
+	# The size is above the limit of the server for one file
+	FileTooLarge
+	# A quota of the server would be exceeded: the space or the number of files allowed, e.g. to the user
+	QuotaExceeded
+	# A new version has the content (SHA-256) of a kept version of the file, and allowSameContent is not set
+	SameContent
+	# No storage takes the upload now, or none can be reached by the client
+	NoStorageAvailable
+	# The upload is closed or has expired
+	UploadExpired
+	# A failure of the server; the request may be repeated later
+	InternalError
+}
+
+# The state of an upload: Reserved, Receiving, Committing, Committed. Cancelled, Expired and Failed end an upload, and the file does
+# not get its content. Committed, Cancelled, Expired and Failed are final.
+enum FileUploadState {
+	# Opened by BeginFileUpload; the upload resource has no content yet
+	Reserved
+	# The upload resource has a part of the content
+	Receiving
+	# The upload resource has the whole content; the server has not confirmed the file yet
+	Committing
+	# The server has confirmed the file: GetFileSystemEntries lists it with the content of the upload
+	Committed
+	# Cancelled with CancelFileUpload or with DELETE at the upload resource
+	Cancelled
+	# The upload stayed open or without new content for too long
+	Expired
+	# The size or the SHA-256 of the content is not the one of the upload
+	Failed
+}
+
+input CreateFileSystemFolderInput
+{
+	# The path of an existing folder as GetFileSystemEntries gives it, then '/' and the name of the new folder.
+	path: String!
+}
+
+type CreateFileSystemFolderPayload
+{
+	# The path of the new folder as GetFileSystemEntries gives it.
+	path: String!
+}
+
+input BeginFileUploadInput
+{
+	# The path of an existing folder as GetFileSystemEntries gives it, then '/' and the name of the file.
+	path: String!
+	# true: a new version of the file at the path; otherwise a new file, refused with NameConflict when the name is taken.
+	newVersion: Boolean
+	# The size of the content in bytes; Content-Range of every chunk names it.
+	size: LongLong!
+	# SHA-256 of the content, hex. When set, the upload resource refuses other content at the end of the upload.
+	sha256: String
+	mimeType: String
+	description: String
+	versionComment: String
+	# A new version only: true - it may have the content (SHA-256) of a kept version of the file. Default: false.
+	allowSameContent: Boolean
+	# A key of the client for repeating the request when its answer is lost, e.g. a UUID; up to 128 characters, the keys of
+	# different users are apart. With the key of an upload of the user that has not ended (also a committed one), the request
+	# gets that upload again, with a new ticket, if path, newVersion, size and sha256 are the same, and InvalidRequest otherwise.
+	# An upload that has ended (Cancelled, Expired, Failed) does not hold its key: the request opens a new upload.
+	idempotencyKey: ID
+}
+
+type FileUploadDescriptor
+{
+	# The upload: RenewFileUploadTicket, CancelFileUpload, GetFileUploadStatus and OnFileUploadStateChanged take it.
+	uploadId: ID!
+	# The number of the version that the upload makes; not sent when the source has no versions.
+	versionNumber: Int
+	# The ticket of the transfer: an opaque string, sent as it is in Authorization: Bearer.
+	ticket: String!
+	# The URL of the upload resource.
+	url: String!
+	# Other URLs of the same upload resource by priority. Not sent when there are none.
+	alternativeUrls: [String!]
+	# The recommended size of a chunk in bytes.
+	chunkSize: LongLong!
+	# The largest chunk in bytes that the upload resource takes.
+	maxChunkSize: LongLong!
+	# Until when the upload stays open, ISO 8601 in UTC (e.g. "2024-06-05T12:34:56Z").
+	expiresAt: String
+	# Until when the ticket is valid, ISO 8601 in UTC. A hint only: a refused ticket is renewed with RenewFileUploadTicket.
+	ticketExpiresAt: String
+}
+
+type BeginFileUploadPayload
+{
+	status: FileUploadRequestStatus!
+	# Why the request is refused.
+	message: String
+	# With the status Ok only.
+	upload: FileUploadDescriptor
+}
+
+input FileUploadIdInput
+{
+	uploadId: ID!
+}
+
+# A new ticket of an open upload; the content that the upload resource has is kept.
+type FileUploadTicketPayload
+{
+	status: FileUploadRequestStatus!
+	message: String
+	# The fields below with the status Ok only, as in FileUploadDescriptor.
+	ticket: String
+	url: String
+	alternativeUrls: [String!]
+	ticketExpiresAt: String
+}
+
+type CancelFileUploadPayload
+{
+	status: FileUploadRequestStatus!
+	message: String
+}
+
+type FileUploadStatusPayload
+{
+	status: FileUploadRequestStatus!
+	message: String
+	uploadId: ID!
+	# The fields below with the status Ok only.
+	uploadState: FileUploadState
+	expiresAt: String
+}
+
+# The state of the upload of the subscription changed. The current state is not sent when the subscription starts, and the
+# events are not kept: after subscribing, and after a reconnection, the subscriber asks GetFileUploadStatus.
+type FileUploadStateEvent
+{
+	uploadId: ID!
+	uploadState: FileUploadState!
+	# Why the upload ended, for Failed, Expired and Cancelled.
+	message: String
+}
+
+type Query {
+	GetFileUploadStatus(input: FileUploadIdInput): FileUploadStatusPayload!
+}
+
+type Mutation {
+	CreateFileSystemFolder(input: CreateFileSystemFolderInput): CreateFileSystemFolderPayload!
+	BeginFileUpload(input: BeginFileUploadInput): BeginFileUploadPayload!
+	RenewFileUploadTicket(input: FileUploadIdInput): FileUploadTicketPayload!
+	CancelFileUpload(input: FileUploadIdInput): CancelFileUploadPayload!
+}
+
+type Subscription {
+	OnFileUploadStateChanged(input: FileUploadIdInput): FileUploadStateEvent!
+}

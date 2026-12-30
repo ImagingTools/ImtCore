@@ -4,9 +4,11 @@
 
 // Qt includes
 #include<QtQml/qqml.h>
+#include <QtQml/QQmlEngine>
 
 // ImtCore includes
 #include <imtbase/CTreeItemModel.h>
+#include <imtqml/CKeyboardFocus.h>
 #include <imtqml/CQmlWebSocket.h>
 
 
@@ -35,6 +37,13 @@ void CStaticQmlBaseTypeRegistratorComp::OnComponentCreated()
 
 	qmlRegisterType<imtbase::CTreeItemModel>("com.imtcore.imtqml", 1, 0, "TreeItemModel");
 	qmlRegisterType<imtqml::CQmlWebSocket>("com.imtcore.imtqml", 1, 0, "WebSocket");
+
+	// An application may have several engines, a singleton instance would be bound to the first one
+	qmlRegisterSingletonType<imtqml::CKeyboardFocus>("com.imtcore.imtqml", 1, 0, "KeyboardFocus", [](QQmlEngine*, QJSEngine*) -> QObject*{
+		QQmlEngine::setObjectOwnership(CKeyboardFocus::Instance(), QQmlEngine::CppOwnership);
+
+		return CKeyboardFocus::Instance();
+	});
 }
 
 

@@ -102,7 +102,7 @@ bool CMqttBrokerComp::StopServer()
 }
 
 
-imtrest::IServer::ServerStatus CMqttBrokerComp::GetServerStatus() const
+imtcom::IServer::ServerStatus CMqttBrokerComp::GetServerStatus() const
 {
 	return m_brokerPtr && m_brokerPtr->IsRunning() ? SS_LISTENING : SS_NOT_STARTED;
 }

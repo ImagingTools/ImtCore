@@ -1,0 +1,10 @@
+module com.imtcore.imtqml
+
+TreeItemModel 1.0 TreeItemModel.qml
+GqlModel 1.0 GqlModel.qml
+GqlRequest 1.0 GqlRequest.qml
+RemoteFileController 1.0 RemoteFileController.qml
+FileIO 1.0 FileIO.qml
+Process 1.0 Process.qml
+ClientUserContext 1.0 ClientUserContext.qml
+singleton KeyboardFocus 1.0 KeyboardFocus.qml

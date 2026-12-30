@@ -17,6 +17,9 @@ namespace
 // The first check soon after the start, not during it
 const int s_firstCheckDelay = 60 * 1000;
 
+// The contracts read at once: every renewing contract is checked
+constexpr int s_contractPortionSize = 200;
+
 
 } // anonymous namespace
 
@@ -36,12 +39,33 @@ void CContractReminderComp::OnComponentCreated()
 	});
 
 	m_timer.start(s_firstCheckDelay);
+
+	QObject::connect(&m_timeChangesTimer, &QTimer::timeout, [this](){
+		AnnounceTimeChanges();
+
+		if (!m_frameworkTimer.isActive()){
+			m_frameworkTimer.start(0);
+		}
+	});
+
+	// Portion by portion, so everything else goes on in between
+	m_frameworkTimer.setSingleShot(true);
+	QObject::connect(&m_frameworkTimer, &QTimer::timeout, [this](){
+		if (m_contractManagerCompPtr->ChangeNextContractsUnderFrameworks()){
+			m_frameworkTimer.start(0);
+		}
+	});
+
+	m_announcedUntil = QDateTime::currentDateTimeUtc();
+	m_timeChangesTimer.start(qMax(1, *m_timeChangesIntervalAttrPtr) * 1000);
 }
 
 
 void CContractReminderComp::OnComponentDestroyed()
 {
 	m_timer.stop();
+	m_timeChangesTimer.stop();
+	m_frameworkTimer.stop();
 
 	BaseClass::OnComponentDestroyed();
 }
@@ -49,19 +73,49 @@ void CContractReminderComp::OnComponentDestroyed()
 
 // private methods
 
-void CContractReminderComp::RemindParties()
+void CContractReminderComp::AnnounceTimeChanges()
 {
-	bool isRead = false;
-	const ContractInfoList contracts = m_contractManagerCompPtr->GetOpenContracts(&isRead);
-	if (!isRead){
-		SendWarningMessage(0, QStringLiteral("The contracts could not be read completely: some parties are reminded with the next check"), "CContractReminderComp");
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	if (now <= m_announcedUntil){
+		return;
 	}
 
+	if (m_contractManagerCompPtr->AnnounceTimeChanges(m_announcedUntil, now)){
+		m_announcedUntil = now;
+	}
+}
+
+
+void CContractReminderComp::RemindParties()
+{
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const IContractInfoSharedPtr& contractPtr : contracts){
-		for (const IContractInfo::Party& party : contractPtr->GetParties()){
-			RemindParty(*contractPtr, party, now);
+	bool isComplete = true;
+	QByteArray cursor;
+	do{
+		const QByteArray previousCursor = cursor;
+		bool isRead = false;
+		const ContractInfoList contracts = m_contractManagerCompPtr->GetContractsEndingWithin(*m_maxReminderDaysAttrPtr, cursor, s_contractPortionSize, &isRead);
+		isComplete = isComplete && isRead;
+
+		for (const IContractInfoSharedPtr& contractPtr : contracts){
+			for (const IContractInfo::Party& party : contractPtr->GetParties()){
+				// The users of a group are reminded to answer, not to sign
+				if (party.kind == IContractInfo::PK_ORGANIZATION){
+					RemindParty(*contractPtr, party, now);
+				}
+			}
 		}
+
+		// A selection that does not follow the cursor would give the same portion again
+		if (!cursor.isEmpty() && cursor <= previousCursor){
+			isComplete = false;
+
+			break;
+		}
+	} while (!cursor.isEmpty());
+
+	if (!isComplete){
+		SendWarningMessage(0, QStringLiteral("The contracts could not be read completely: some parties are reminded with the next check"), "CContractReminderComp");
 	}
 }
 

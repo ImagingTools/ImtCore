@@ -10,8 +10,8 @@ Item {
 	property bool isMainView: true
 
 	// The main view hides the dialogs while the application is paused, so the message of the lost connection is not under them
-	visible: !container.isMainView || !ModalDialogManager.suspended
-	
+	property bool dialogsHidden: container.isMainView && ModalDialogManager.suspended
+
 	property ListModel dialogsModel: isMainView ? ModalDialogManager.modalDialogModels : localViewModel
 	// A local view (one per ViewBase) must never render the global list: a dialog holding a ViewBase recreated itself endlessly.
 	property bool completed: false
@@ -24,7 +24,41 @@ Item {
 		completed = true
 	}
 
+	// True if an element outside the dialogs has the keyboard focus. The items around this view do not count:
+	// they get the focus when a focused element is destroyed
+	function isPageFocused(){
+		let focusItem = Window.activeFocusItem;
+		if (!focusItem){
+			return false;
+		}
+
+		for (let item = focusItem; item; item = item.parent){
+			if (item === container){
+				return false;
+			}
+		}
+
+		for (let item = container.parent; item; item = item.parent){
+			if (item === focusItem){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	ListModel{id: localViewModel; dynamicRoles: true}
+
+	// A dialog opened over an available one, such as its popup or its error message, is available too
+	function isAvailableWhileSuspended(index, dialog){
+		if (dialog.availableWhileSuspended === true){
+			return true;
+		}
+
+		let dialogBelow = index > 0 ? modalDialogs.itemAt(index - 1) : null;
+
+		return dialogBelow !== null && dialogBelow.availableWhileSuspended;
+	}
 	
 	Repeater {
 		id: modalDialogs;
@@ -38,8 +72,50 @@ Item {
 		delegate: Item {
 			id: dialogDelegate;
 			
+			property bool availableWhileSuspended: false
+
 			anchors.fill: modalDialogs;
-	
+			visible: !container.dialogsHidden || dialogDelegate.availableWhileSuspended
+
+			property int dialogIndex: -1;
+			// The element that had the keyboard focus before the dialog
+			property Item previousFocusItem: null;
+			// A popup such as the list of a combo box leaves the focus where it is
+			property bool takesFocus: false;
+
+			Component.onCompleted: {
+				dialogDelegate.dialogIndex = model.index;
+				dialogDelegate.previousFocusItem = Window.activeFocusItem;
+				dialogLoader.sourceComponent = model.Component;
+			}
+
+			Component.onDestruction: {
+				// Not when another dialog has been opened in its place or the answer has already moved the focus
+				if (dialogDelegate.takesFocus && ModalDialogManager.count <= dialogDelegate.dialogIndex && !container.isPageFocused()){
+					ModalDialogManager.restoreFocus(dialogDelegate.previousFocusItem);
+				}
+			}
+
+			// Tab and Shift+Tab stay in the dialog: chainStart and chainEnd lie before and behind it in the focus chain
+			Keys.onTabPressed: {
+				chainStart.nextItemInFocusChain(true).forceActiveFocus();
+			}
+
+			Keys.onBacktabPressed: {
+				chainEnd.nextItemInFocusChain(false).forceActiveFocus();
+			}
+
+			Item {
+				id: chainStart;
+
+				activeFocusOnTab: dialogDelegate.takesFocus;
+				onActiveFocusChanged: {
+					if (chainStart.activeFocus){
+						chainEnd.nextItemInFocusChain(false).forceActiveFocus();
+					}
+				}
+			}
+
 			Rectangle {
 				id: background;
 
@@ -63,6 +139,8 @@ Item {
 					onClicked: {
 						mouse.accepted = true;
 					}
+					// Controls like SpinBox pass composed events on: nothing below the dialog may get them
+					onDoubleClicked: {}
 					onReleased: {}
 					onPressAndHold: {}
 					onPressed: {}
@@ -73,16 +151,14 @@ Item {
 			Loader {
 				id: dialogLoader;
 				
-				sourceComponent: model.Component;
-				
 				property real  mainWindowWidth: container.width;
 				property real  mainWindowHeight: container.height;
 				
 				property real  mainWindowWidth_prev: 0;
 				property real  mainWindowHeight_prev: 0;
 				
-				property real itemWidth: item.width;
-				property real itemHeight: item.height;
+				property real itemWidth: item ? item.width : 0;
+				property real itemHeight: item ? item.height : 0;
 
 				property bool isLast: model.index == modalDialogs.count - 1
 
@@ -128,20 +204,40 @@ Item {
 					}
 				}
 				
+				// A popup opened at a button near the right edge stays in the window
+				function keepInside(){
+					if (!dialogLoader.item || dialogLoader.item.centered){
+						return;
+					}
+					let overflow = dialogLoader.x + dialogLoader.item.x + dialogLoader.item.width - container.width;
+					if (overflow > 0){
+						dialogLoader.item.x = Math.max(-dialogLoader.x, dialogLoader.item.x - overflow);
+					}
+				}
+
 				onItemWidthChanged: {
+					if (!dialogLoader.item){
+						return;
+					}
+
 					if (dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
 					}
+					else {
+						dialogLoader.keepInside();
+					}
 				}
 				onItemHeightChanged: {
-					if (dialogLoader.item.centered){
+					if (dialogLoader.item && dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
 					}
 				}
 				
 				onLoaded: {
+					dialogDelegate.availableWhileSuspended = container.isAvailableWhileSuspended(model.index, dialogLoader.item);
+
 					ModalDialogManager.topItem = dialogLoader.item;
 					ModalDialogManager.backgroundItem = background;
 					
@@ -185,12 +281,18 @@ Item {
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
 					}
+					else {
+						dialogLoader.keepInside();
+					}
 					
 					if (dialogLoader.item.started){
 						dialogLoader.item.started();
 					}
 					
-					if (dialogLoader.item.forceFocus === undefined || dialogLoader.item.forceFocus){
+					dialogDelegate.takesFocus = dialogLoader.item.forceFocus !== false && dialogLoader.item.noMouseArea !== true;
+
+					// Not when a field of the dialog has taken the focus itself
+					if (dialogDelegate.takesFocus && Window.activeFocusItem === dialogDelegate.previousFocusItem){
 						dialogLoader.item.forceActiveFocus();
 					}
 					
@@ -202,6 +304,17 @@ Item {
 					
 					dialogLoader.mainWindowWidth_prev = container.width;
 					dialogLoader.mainWindowHeight_prev = container.height;
+				}
+			}
+
+			Item {
+				id: chainEnd;
+
+				activeFocusOnTab: dialogDelegate.takesFocus;
+				onActiveFocusChanged: {
+					if (chainEnd.activeFocus){
+						chainStart.nextItemInFocusChain(true).forceActiveFocus();
+					}
 				}
 			}
 		}

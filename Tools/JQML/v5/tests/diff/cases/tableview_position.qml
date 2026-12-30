@@ -54,7 +54,10 @@ Item {
         onTopRowChanged: root.topChanges++
     }
 
+    // a cell that is not loaded is positioned by the rebuild of the next polish: without forceLayout the result depends
+    // on whether a frame of Qt came between
     function show(label) {
+        tableView.forceLayout()
         console.log(label, "| content", Math.round(tableView.contentX * 100) / 100, Math.round(tableView.contentY * 100) / 100,
                     "| edges", tableView.leftColumn, tableView.rightColumn, tableView.topRow, tableView.bottomRow,
                     "| size", Math.round(tableView.contentWidth), Math.round(tableView.contentHeight),
@@ -72,6 +75,7 @@ Item {
         function init() {
             tableView.animate = false
             tableView.positionViewAtCell(Qt.point(0, 0), TableView.AlignLeft | TableView.AlignTop)
+            tableView.forceLayout()
             leftChanges = 0
             topChanges = 0
         }

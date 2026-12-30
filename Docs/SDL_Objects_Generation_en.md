@@ -73,7 +73,6 @@ ImtCoreCustomConfigureSdlCppQml(CXX NO_OBJECTS
 2. **One flag for the schemas of a project that import each other.** For example, if `Rs485.sdl` imports `FrameStructure.sdl`, either both or none have `NO_OBJECTS`.
 3. **Output collisions.** `FooObjects.h` is the objects header of `Foo` and the main header of a schema named `FooObjects`. CMake reports `SDL output file collision` if two schemas produce the same file. Do not name a schema `<Other>Objects`.
 4. **The suffix `Objects`** is defined in two places, keep them equal: `ISdlProcessArgumentsParser::s_objectsFileSuffix` (C++) and `IMT_SDL_OBJECTS_SUFFIX` (`ImtCoreSdlCustomConfig.cmake`).
-5. **QMake** SDL integration (`Config/QMake/SdlConfiguration.pri`) is not supported for the objects (`<Schema>Objects.h` is not moc-ed, `--cpp-mode=IMPL` is not supported).
 
 ## 4. Migration notes
 

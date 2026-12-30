@@ -25,7 +25,10 @@ private slots:
 	void UpdateReplacesWatchersTest();
 	void RemoveDeletesWatchersTest();
 	void VisibilityFilterSelectsTasksOfUserTest();
+	void PagesAndCountHoldVisibleTasksOnlyTest();
 	void UnreadableWatchersFailTheLoadTest();
+	void TicketsOfTheReporterTheAssigneesAndTheirColleaguesTest();
+	void AssigneesOfOlderTicketsAreAddedTest();
 };
 
 

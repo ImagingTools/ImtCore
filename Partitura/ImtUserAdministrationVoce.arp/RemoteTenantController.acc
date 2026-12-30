@@ -24,6 +24,8 @@
                                 <Value>RemoteContractController</Value>
                                 <Value>RemoteContractCatalogController</Value>
                                 <Value>RemoteTenantDirectoryController</Value>
+                                <Value>RemoteUserConnectionController</Value>
+                                <Value>RemoteContractProposalController</Value>
                                 <Value>TenantRemoteRepresentationController</Value>
                                 <Value>RemoteCommandsController</Value>
                                 <Value>RemoteDocumentRevisionController</Value>
@@ -46,15 +48,20 @@
         <Element Id="PublisherSubscriberBridge" PackageId="ImtServerGqlPck" ComponentId="PublisherSubscriberBridge">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AccessCommandIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>OnMembershipNotification</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
                     <AttributeInfo Id="CommandIds" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>OnTenantsCollectionChanged</Value>
                                 <Value>OnMembershipNotification</Value>
                                 <Value>OnOrganizationMembersChanged</Value>
                                 <Value>OnConnectionCodesNotification</Value>
                                 <Value>OnOrganizationConnectionsChanged</Value>
-                                                                <Value>OnCrossTenantMessageNotification</Value>
                                 <Value>OnContractNotification</Value>
                                 <Value>OnNotificationEvent</Value>
                                                                 <Value>OnUsersForInvitationCollectionChanged</Value>
@@ -230,6 +237,9 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TenantManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RemoteTenantController"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -327,6 +337,9 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ServerCredentialProvider" Type="Reference" ExportId="ServerCredentialProvider">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -372,6 +385,42 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="RemoteUserConnectionController" PackageId="ImtAuthGqlPck" ComponentId="RemoteUserConnectionController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ApiClient" Type="Reference" ExportId="ApiClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="RemoteContractProposalController" PackageId="ImtAuthGqlPck" ComponentId="RemoteContractProposalController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ApiClient" Type="Reference" ExportId="ApiClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
@@ -379,6 +428,7 @@
         <Interface InterfaceId="imtgql::IGqlSubscriberController" ComponentId="PublisherSubscriberBridge"/>
     </ExportedInterfaces>
     <ExportedComponents>
+        <Component ExportedId="PublisherSubscriberBridge" ComponentId="PublisherSubscriberBridge"/>
         <Component ExportedId="RemoteTenantController" ComponentId="RemoteTenantController"/>
         <Component ExportedId="RemoteContractController" ComponentId="RemoteContractController"/>
     </ExportedComponents>

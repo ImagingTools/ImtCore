@@ -18,6 +18,7 @@
 
 // ImtCore includes
 #include <imtauth/CUserGroupDocumentValidatorComp.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/IUserInfoProvider.h>
 #include <imtauth/imtauth.h>
@@ -92,14 +93,8 @@ bool CUserGroupCollectionControllerComp::FillObjectFromRepresentation(
 		userGroupInfoPtr->AddToSystem(imtauth::IUserGroupInfo::SystemInfo());
 	}
 
-	const QByteArrayList roleIds = CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles);
-
-	if (!roleIds.isEmpty()){
-		userGroupInfoPtr->SetRoles(productId, roleIds);
-	}
-	else{
-		userGroupInfoPtr->RemoveProduct(productId);
-	}
+	// The group editor shows all roles of the group: all are set, the direct permissions stay
+	SetRolesInTenant(*userGroupInfoPtr, productId, CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles), QByteArray(), nullptr);
 
 	for (const QByteArray& parentGroupId : CAssignmentCollector::GetDirectIds(groupDataRepresentation.parentGroups)){
 		if (imtauth::CreatesGroupCycle(userGroupInfoPtr->GetUserGroupProvider(), newObjectId, parentGroupId)){
@@ -222,24 +217,18 @@ sdl::V1_0::imtbase::CVisualStatus CUserGroupCollectionControllerComp::OnGetObjec
 	if (!errorMessage.isEmpty()){
 		return sdl::V1_0::imtbase::CVisualStatus();
 	}
-	
+
 	if (!response.text.has_value()){
 		Q_ASSERT(false);
 		return response;
 	}
-	
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
-	
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
 
-	QString translation = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), QString(QT_TR_NOOP("Groups")).toUtf8(), languageId, "CRoleCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
+	response.text = CreateVisualStatusText(
+				m_translationManagerCompPtr.GetPtr(),
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Groups"),
+				"imtauthgql::CUserGroupCollectionControllerComp",
+				*response.text);
 
 	return response;
 }
@@ -310,7 +299,7 @@ sdl::V1_0::imtbase::CGetElementMetaInfoPayload CUserGroupCollectionControllerCom
 			usersParameter.name = QStringLiteral("Users");
 
 			if (m_userInfoProviderCompPtr.IsValid()){
-				imtauth::IUserGroupInfo::UserIds userIds = userGroupInfoPtr->GetUsers();
+				imtauth::IUserGroupInfo::UserIds userIds = imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr);
 				if (userIds.isEmpty()){
 					usersParameter.data = QStringLiteral("No users");
 				}
@@ -409,7 +398,7 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isUsersCountRequested){
-		representationObject.usersCount = int(userGroupInfoPtr->GetUsers().count());
+		representationObject.usersCount = int(imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr).count());
 	}
 
 	if (requestInfo.items.isParentGroupsRequested){
@@ -444,19 +433,11 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeZone(QTimeZone::utc());
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime();
-		lastModifiedTime.setTimeZone(QTimeZone::utc());
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -681,6 +662,24 @@ bool CUserGroupCollectionControllerComp::ConvertObject(const istd::IChangeable& 
 }
 
 
+imtauth::CTenantFilterParam* CUserGroupCollectionControllerComp::CreateTenantFilterParam(const imtgql::CGqlRequest& gqlRequest) const
+{
+	/**
+		The server of a product works in no organization, but it mails and notifies the members of the groups its documents name.
+		It reads such a group by its ID; the lists and the changes stay within the organizations.
+	*/
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (		gqlContextPtr != nullptr &&
+				gqlRequest.GetCommandId() == sdl::V1_0::imtbase::CGetObjectDataGqlRequest::GetCommandId() &&
+				!imtgql::GetSenderServerProductId(*gqlContextPtr).isEmpty() &&
+				imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), QByteArrayLiteral("/Administration/Groups/View"))){
+		return nullptr;
+	}
+
+	return BaseClass::CreateTenantFilterParam(gqlRequest);
+}
+
+
 // reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 
 QJsonObject CUserGroupCollectionControllerComp::CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
@@ -749,7 +748,9 @@ bool CUserGroupCollectionControllerComp::CheckGroupGrants(
 	}
 
 	const QByteArray productId = gqlContextPtr != nullptr ? gqlContextPtr->GetProductId() : QByteArray();
-	const bool hasNewUsers = HasNewGroupMembers(previousPtr != nullptr ? previousPtr->GetUsers() : QByteArrayList(), group.GetUsers());
+	const bool hasNewUsers = HasNewGroupMembers(
+				previousPtr != nullptr ? imtauth::CUserGroupInfo::GetOwnUsers(*previousPtr) : QByteArrayList(),
+				imtauth::CUserGroupInfo::GetOwnUsers(group));
 
 	if (hasNewUsers && !CheckGroupGrantsInOtherProducts(gqlContextPtr, group, errorMessage)){
 		return false;

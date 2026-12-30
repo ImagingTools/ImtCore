@@ -140,7 +140,7 @@
     </EmbeddedRegistriesList>
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestProvider" ComponentId="StandardGraphQlHandlers"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="StandardGraphQlHandlers"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="StandardGraphQlHandlers"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="StandardGraphQlHandlers"/>
     </ExportedInterfaces>
     <ExportedComponents/>

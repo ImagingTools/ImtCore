@@ -10,7 +10,7 @@ The `imtservergql` module provides server-side GraphQL and REST API components f
 
 **Purpose**: Handles chunked file uploads, enabling efficient transfer of large files.
 
-**Location**: `Include/imtservergql/IFileUploadHandler.h`
+**Location**: `Include/imtrest/IFileUploadHandler.h`
 
 **Description**: IFileUploadHandler provides a mechanism for receiving file data in chunks through the `ReceiveFileChunk()` method. This interface supports resumable uploads by accepting file data in arbitrary byte ranges, making it suitable for large file transfers over unreliable networks.
 

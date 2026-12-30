@@ -21,7 +21,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Types of contracts")
 	createButtonText: qsTr("+ New type")
 	descriptionText: qsTr("A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.")
-	emptyText: qsTr("No types yet.")
+	emptyText: typesPage.filterText !== "" ? qsTr("No types match the filter") : qsTr("No types yet.")
 	deleteSingleTitle: qsTr("Archive type")
 	deleteMultipleTitle: qsTr("Archive types")
 
@@ -37,30 +37,36 @@ SimpleCollectionPage {
 
 	columnIds: ["name", "prefix", "term", "renewal", "origin", "state"]
 	columnNames: [qsTr("Name"), qsTr("Prefix"), qsTr("Term"), qsTr("Renewal"), qsTr("Owner"), qsTr("State")]
+	// The names of the types are long, the other columns are short
+	columnWidthPercents: [30, 14, 14, 14, 14, 14]
 
 	listModel: typesPage.__rows
 
 	property var __rows: []
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		typesPage.refresh()
+		if (typesPage.visible)
+			Qt.callLater(typesPage.refresh)
 	}
 
 	// The archived types are listed too: they are restored in the type. The roles are the names of its slots.
 	function refresh() {
-		if (!typesPage.contractsApiClient || typesPage.__tenantId === "")
+		if (!typesPage.visible || !typesPage.contractsApiClient || typesPage.__tenantId === "")
 			return
 		typesPage.contractsApiClient.fetchContractTypes(typesPage.__tenantId, true)
 		typesPage.contractsApiClient.fetchPartyRoles(typesPage.__tenantId, false)
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		typesPage.refresh()
+		if (typesPage.visible)
+			Qt.callLater(typesPage.refresh)
 	}
 
 	onVisibleChanged: {
 		if (typesPage.visible)
-			typesPage.refresh()
+			Qt.callLater(typesPage.refresh)
 	}
 
 	function __typeById(typeId) {
@@ -107,14 +113,14 @@ SimpleCollectionPage {
 		}
 		var message = ids.length === 1 && itemTitle && itemTitle !== ""
 			? qsTr("Archive \"%1\"? The contracts of this type keep it; it is not offered for new contracts.").arg(itemTitle)
-			: qsTr("Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.").arg(ids.length)
+			: qsTr("Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.").arg(removable)
 		ModalDialogManager.showConfirmationDialog(typesPage.deleteSingleTitle, message, function(result) {
 			if (result === Enums.yes) {
 				typesPage.removeItems(ids)
 				if (typesPage.selectionManager)
 					typesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {

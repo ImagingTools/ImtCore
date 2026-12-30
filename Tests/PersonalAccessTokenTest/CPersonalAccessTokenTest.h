@@ -26,6 +26,8 @@ private slots:
 	void cleanupTestCase();
 	void testTokenCreation();
 	void testTokenValidation();
+	void testTokenTenant();
+	void testTokenTenantSerializationVersion();
 	void testTokenRevocation();
 	void testTokenExpiration();
 	void testGetTokenIds();
@@ -37,6 +39,7 @@ private slots:
 	void testSqlDeleteActiveToken();
 	void testPostgresAtomicMigration();
 	void testDelegateMigratesOnInitialization();
+	void testDelegateStoresTextsWithPlaceMarkers();
 
 private:
 	QString m_imtCorePath;

@@ -145,6 +145,10 @@ istd::IChangeableUniquePtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjec
 		tokenPtr->SetClientProductId(imtdb::VariantToByteArray(record.value("ClientProductId")));
 	}
 
+	if (record.contains("TenantId")){
+		tokenPtr->SetTenantId(imtdb::VariantToByteArray(record.value("TenantId")));
+	}
+
 	if (record.contains("ProductId")){
 		const QByteArray productId = imtdb::VariantToByteArray(record.value("ProductId"));
 		tokenPtr->SetProductId(productId);
@@ -270,25 +274,30 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CPersonalAccessTokenDatabaseDeleg
 	const QString clientProductIdSql = clientProductId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(clientProductId));
 	const QString userIdSql = userId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(userId));
 	const QString revokedSql = revoked ? "TRUE" : "FALSE";
+	const QString tenantId = QString::fromUtf8(tokenPtr->GetTenantId());
+	const QString tenantIdSql = tenantId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(tenantId));
 
 	NewObjectQuery retVal;
 
+	// The organization of a token is set once, here: an update never changes it
 	retVal.query = QString(
 			"INSERT INTO \"PersonalAccessTokens\""
-			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\") "
-			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12);")
-		.arg(SqlEncode(QString::fromUtf8(tokenId)))
-		.arg(SqlEncode(name))
-		.arg(SqlEncode(description))
-		.arg(userIdSql)
-		.arg(productIdSql)
-		.arg(SqlEncode(tokenHash))
-		.arg(SqlEncode(scopesStr))
-		.arg(createdAtSql)
-		.arg(lastUsedAtSql)
-		.arg(expiresAtSql)
-		.arg(revokedSql)
-		.arg(clientProductIdSql)
+			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\", \"TenantId\") "
+			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12, %13);")
+		.arg(
+					SqlEncode(QString::fromUtf8(tokenId)),
+					SqlEncode(name),
+					SqlEncode(description),
+					userIdSql,
+					productIdSql,
+					SqlEncode(tokenHash),
+					SqlEncode(scopesStr),
+					createdAtSql,
+					lastUsedAtSql,
+					expiresAtSql,
+					revokedSql,
+					clientProductIdSql,
+					tenantIdSql)
 		.toUtf8();
 
 	return retVal;
@@ -357,17 +366,18 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateUpdateObjectQuery(
 		"\"Revoked\"=(\"Revoked\" OR %9), "
 		"\"ClientProductId\"=%10 "
 		"WHERE \"Id\"='%11';")
-		.arg(SqlEncode(name))
-		.arg(SqlEncode(description))
-		.arg(userIdSql)
-		.arg(productIdSql)
-		.arg(SqlEncode(tokenHash))
-		.arg(SqlEncode(scopesStr))
-		.arg(lastUsedAtSql)
-		.arg(expiresAtSql)
-		.arg(revokedSql)
-		.arg(clientProductIdSql)
-		.arg(SqlEncode(QString::fromUtf8(objectId)))
+		.arg(
+					SqlEncode(name),
+					SqlEncode(description),
+					userIdSql,
+					productIdSql,
+					SqlEncode(tokenHash),
+					SqlEncode(scopesStr),
+					lastUsedAtSql,
+					expiresAtSql,
+					revokedSql,
+					clientProductIdSql,
+					SqlEncode(QString::fromUtf8(objectId)))
 		.toUtf8();
 
 	return retVal;
@@ -383,16 +393,8 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0){
-			idsStr += ", ";
-		}
-		idsStr += QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectIds[i])));
-	}
-
 	const QByteArray retVal = QStringLiteral(R"(DELETE FROM "PersonalAccessTokens" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
 
 	return retVal;
@@ -414,8 +416,9 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateRenameObjectQuery(
 			"UPDATE \"PersonalAccessTokens\" SET "
 			"\"Name\"='%1' "
 			"WHERE \"Id\"='%2';")
-		.arg(SqlEncode(newObjectName))
-		.arg(SqlEncode(QString::fromUtf8(objectId)))
+		.arg(
+					SqlEncode(newObjectName),
+					SqlEncode(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 
@@ -435,31 +438,11 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDescriptionObjectQuer
 			"UPDATE \"PersonalAccessTokens\" SET "
 			"\"Description\"='%1' "
 			"WHERE \"Id\"='%2';")
-		.arg(SqlEncode(description))
-		.arg(SqlEncode(QString::fromUtf8(objectId)))
+		.arg(
+					SqlEncode(description),
+					SqlEncode(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 
-
-idoc::MetaInfoPtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CPersonalAccessTokenDatabaseDelegateComp::SetObjectMetaInfoFromRecord(
-	const QSqlRecord& record,
-	idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-
-	// No extra meta fields for PersonalAccessToken beyond BaseClass at the moment.
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-
-	return true;
-}
 
 } // namespace imtauthdb

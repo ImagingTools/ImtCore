@@ -130,6 +130,16 @@ I_EXPORT_COMPONENT(
 			"Runtime status and version of a remote service the application depends on, requested by GetApplicationInfo on each connection",
 			"Remote Service Info Status Version Build Time Dependencies");
 
+I_EXPORT_COMPONENT(
+			SimpleConnectionChecker,
+			"Simple internet connection checker",
+			"Simple Internet Connection Checker");
+
+I_EXPORT_COMPONENT(
+			AsyncConnectionChecker,
+			"Async connection checker",
+			"Async Connection Checker");
+
 
 } // namespace ImtClientGqlPck
 

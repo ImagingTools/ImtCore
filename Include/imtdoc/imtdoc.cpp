@@ -156,9 +156,9 @@ QByteArray GetLanguageIdFromParams(const iprm::IParamsSet* paramsPtr)
 }
 
 
-QByteArray GetDocumentObjectId(const IDocumentService& documentService, const QByteArray& userId, const QByteArray& documentId)
+QByteArray GetDocumentObjectId(const IDocumentService& documentService, const QByteArray& workspaceId, const QByteArray& documentId)
 {
-	const IDocumentService::DocumentList documentList = documentService.GetOpenedDocumentList(userId);
+	const IDocumentService::DocumentList documentList = documentService.GetOpenedDocumentList(workspaceId);
 	for (const IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			return SourceRefToObjectId(documentItem.documentSourceRef);
@@ -169,9 +169,9 @@ QByteArray GetDocumentObjectId(const IDocumentService& documentService, const QB
 }
 
 
-bool IsDocumentStored(const IDocumentService& documentService, const QByteArray& userId, const QByteArray& documentId)
+bool IsDocumentStored(const IDocumentService& documentService, const QByteArray& workspaceId, const QByteArray& documentId)
 {
-	const IDocumentService::DocumentList documents = documentService.GetOpenedDocumentList(userId);
+	const IDocumentService::DocumentList documents = documentService.GetOpenedDocumentList(workspaceId);
 	for (const IDocumentService::DocumentListItem& document : documents){
 		if (document.documentId == documentId){
 			return !document.documentSourceRef.isEmpty();

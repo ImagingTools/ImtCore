@@ -7,11 +7,11 @@
 #include <QtCore/QString>
 
 // ImtCore includes
-#include <imtrest/CHttpConditionalTools.h>
+#include <imthttp/CHttpConditionalTools.h>
 #include <imtrest/CHttpServletCompBase.h>
 #include <imtrest/IHttpFileResolver.h>
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/IResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/IResponse.h>
 
 
 namespace imtrest
@@ -19,7 +19,7 @@ namespace imtrest
 
 
 /**
-	Servlet that sends files. The file is sent by parts without loading it into memory (see IStreamingResponse),
+	Servlet that sends files. The file is sent by parts without loading it into memory (see imthttp::IStreamingResponse),
 	the requests are processed as RFC 9110 requires:
 	- \c GET sends the file, \c HEAD sends the same headers without the body;
 	- \c Range and \c If-Range: a part of the file is sent with 206, a range that is outside of the file gets 416
@@ -54,7 +54,7 @@ public:
 		QDateTime lastModified;
 		QByteArray eTag;
 		QByteArray dataTypeId;
-		IResponse::Headers headers;
+		imthttp::IResponse::Headers headers;
 	};
 
 	/**
@@ -62,7 +62,7 @@ public:
 	*/
 	struct RequestConditions
 	{
-		CHttpConditionalTools::Preconditions preconditions;
+		imthttp::CHttpConditionalTools::Preconditions preconditions;
 		QByteArray ifRange;
 		QByteArray range;
 	};
@@ -80,8 +80,8 @@ public:
 		when the body is sent. The method does not check that the file exists.
 		\param	isHeadRequest	The method is \c HEAD (otherwise \c GET): the same headers without the body, \c Range is ignored.
 	*/
-	static ConstResponsePtr CreateFileResponse(
-				const IProtocolEngine& engine,
+	static imthttp::ConstResponsePtr CreateFileResponse(
+				const imthttp::IProtocolEngine& engine,
 				bool isHeadRequest,
 				const RequestConditions& conditions,
 				const FileRepresentation& file);
@@ -91,23 +91,23 @@ public:
 		create the response, see CreateFileResponse(). The refusal of the resolver, a file that does not exist
 		(or is a directory) and a file that cannot be read are answered without a body.
 	*/
-	static ConstResponsePtr ProcessFileRequest(const IHttpFileResolver& resolver, const imtrest::CHttpRequest& request, bool isHeadRequest);
+	static imthttp::ConstResponsePtr ProcessFileRequest(const IHttpFileResolver& resolver, const imthttp::CHttpRequest& request, bool isHeadRequest);
 
 protected:
 	// reimplemented (CHttpServletCompBase)
-	virtual ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
-	virtual ConstResponsePtr OnHead(
+				const imthttp::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnHead(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 private:
-	ConstResponsePtr ProcessRequestWithResolver(const imtrest::CHttpRequest& request, bool isHeadRequest) const;
+	imthttp::ConstResponsePtr ProcessRequestWithResolver(const imthttp::CHttpRequest& request, bool isHeadRequest) const;
 
 private:
 	I_REF(IHttpFileResolver, m_fileResolverCompPtr);

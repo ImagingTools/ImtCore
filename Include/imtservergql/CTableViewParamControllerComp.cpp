@@ -103,8 +103,12 @@ QJsonObject CTableViewParamControllerComp::CreateInternalResponse(
 	QJsonObject dataObj;
 
 	if (gqlRequest.GetRequestType() == imtgql::IGqlRequest::RT_QUERY){
+		// Nothing stored for the table yet is no error: the table keeps its own layout
 		if (!paramSetPtr.IsValid()){
-			return QJsonObject();
+			dataObj.insert(QStringLiteral("items"), QJsonArray());
+			rootObj.insert(QStringLiteral("data"), dataObj);
+
+			return rootObj;
 		}
 
 		imtbase::ITableViewParam* tableViewParamPtr = dynamic_cast<imtbase::ITableViewParam*>(paramSetPtr->GetEditableParameter("TableViewParam"));

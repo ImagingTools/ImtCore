@@ -434,18 +434,22 @@ DecoratorBase {
 				}
 			}
 
-			MouseArea {
+			ClickArea {
 				id: overflowArea
 
 				anchors.fill: parent
-
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				radius: overflowButton.radius
 
 				onClicked: filterPanelDecorator.openOverflow()
 
-				onPositionChanged: overflowTooltip.show(overflowArea.mouseX, overflowArea.mouseY)
-				onExited: overflowTooltip.hide()
+				onContainsMouseChanged: {
+					if (overflowArea.containsMouse){
+						overflowTooltip.show(overflowArea.width / 2, overflowArea.height)
+					}
+					else{
+						overflowTooltip.hide()
+					}
+				}
 			}
 
 			CustomTooltip {
@@ -736,11 +740,6 @@ DecoratorBase {
 		objectName: "ClearAllFilters"
 		anchors.right: parent.right
 		anchors.verticalCenter: parent.verticalCenter
-		// The same funnel as the show/hide button beside it, with a cross added.
-		// FilterRemove is a different drawing from a different set, so the two
-		// buttons never looked like a pair.
-
-
 		icon.source: enabled ? "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.On, Icon.Mode.Normal)
 								 : "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.Off, Icon.Mode.Disabled)
 		width: visible ? Style.buttonWidthL : 0
@@ -756,10 +755,6 @@ DecoratorBase {
 		}
 		decorator: Component {
 			ToolButtonDecorator {
-				// Bigger inside a bigger button: the cross on this icon is a
-				// fraction of the drawing, and at twenty pixels that fraction
-				// came to about three.
-				icon.width: Style.iconSizeM + Style.spacingXS
 				radius: height / 2
 			}
 		}

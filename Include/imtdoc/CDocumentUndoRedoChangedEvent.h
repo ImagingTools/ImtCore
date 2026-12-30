@@ -31,7 +31,7 @@ class CDocumentUndoRedoChangedEvent : public CEventBase
 public:
 	CDocumentUndoRedoChangedEvent() = delete;
 	CDocumentUndoRedoChangedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

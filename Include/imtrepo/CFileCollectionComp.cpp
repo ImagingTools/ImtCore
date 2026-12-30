@@ -62,10 +62,8 @@ imtbase::IRevisionController::RevisionInfoList CFileCollectionComp::GetRevisionI
 		RevisionsContentsItem revisionsContentsItem = revisionsContents.value(key);
 		revisionInfoListItem = revisionsContentsItem;
 
-		revisionInfoListItem.isRevisionAvailable = false;
-		if (QFile::exists(revisionsPath + "/" + revisionsContents[key].path)){
-			revisionInfoListItem.isRevisionAvailable = true;
-		}
+		revisionInfoListItem.isRevisionAvailable = QFile::exists(revisionsPath + "/" + revisionsContents[key].path);
+		revisionInfoListItem.isDataAvailable = revisionInfoListItem.isRevisionAvailable;
 
 		revisionInfoList.append(revisionInfoListItem);
 	}

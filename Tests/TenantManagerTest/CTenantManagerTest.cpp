@@ -3,11 +3,75 @@
 
 
 // ACF includes
+#include <icomp/TSimComponentWrap.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CTenantDocumentValidatorComp.h>
+#include <imtauth/CTenantInfo.h>
+#include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
+#include <imtbase/CObjectCollectionBase.h>
+#include <imtbase/COperationContext.h>
+#include <imtdoc/imtdoc.h>
+
+
+namespace
+{
+
+
+class CAdminUserInfo: public imtauth::CUserInfo
+{
+public:
+	virtual bool IsAdmin() const override
+	{
+		return true;
+	}
+};
+
+
+// Two stored organizations, a superuser and no other organization with the name of the document.
+class CValidationCollectionComp:
+			public icomp::CComponentBase,
+			public imtbase::CObjectCollectionBase
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CValidationCollectionComp);
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+	I_END_COMPONENT;
+
+	imtauth::CTenantInfo partner;
+	imtauth::CTenantInfo creator;
+
+	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* /*dataConfigurationPtr*/) const override
+	{
+		if (objectId == partner.GetTenantId()){
+			dataPtr.FromUnique(partner.CloneMe());
+		}
+		else if (objectId == creator.GetTenantId()){
+			dataPtr.FromUnique(creator.CloneMe());
+		}
+		else if (objectId == QByteArrayLiteral("su")){
+			dataPtr.FromUnique(istd::IChangeableUniquePtr(new CAdminUserInfo));
+		}
+		else{
+			return false;
+		}
+
+		return dataPtr.IsValid();
+	}
+
+protected:
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	{
+		return nullptr;
+	}
+};
+
+
+} // namespace
 
 
 void CTenantManagerTest::init()
@@ -318,9 +382,9 @@ void CTenantManagerTest::testOwnerCannotRestoreCreatorRevokedPermissions()
 	const QByteArrayList staleDocumentPermissions = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
 
 	// A root organization has no parent to bound its scope: its owner does not choose it
-	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", persistedPermissions, staleDocumentPermissions, "owner", false));
-	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", persistedPermissions, staleDocumentPermissions, "member", false));
-	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", persistedPermissions, staleDocumentPermissions, "", false));
+	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", "", persistedPermissions, staleDocumentPermissions, "owner", false));
+	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", "", persistedPermissions, staleDocumentPermissions, "member", false));
+	QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", "", persistedPermissions, staleDocumentPermissions, "", false));
 }
 
 
@@ -329,9 +393,9 @@ void CTenantManagerTest::testCreatorCanChangePermissions()
 	const QByteArrayList persistedPermissions = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
 	const QByteArrayList narrowedPermissions = {QByteArrayLiteral("/Orders/View")};
 
-	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", persistedPermissions, narrowedPermissions, "creator", false));
-	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", persistedPermissions, persistedPermissions, "member", false));
-	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", persistedPermissions, narrowedPermissions, "su", true));
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", "", persistedPermissions, narrowedPermissions, "creator", false));
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", "", persistedPermissions, persistedPermissions, "member", false));
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "", "", persistedPermissions, narrowedPermissions, "su", true));
 }
 
 
@@ -340,9 +404,112 @@ void CTenantManagerTest::testSubOrganizationOwnerCanChangePermissions()
 	const QByteArrayList persistedPermissions = {QByteArrayLiteral("/Orders/View")};
 	const QByteArrayList widenedPermissions = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
 
-	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", persistedPermissions, widenedPermissions, "owner", false));
-	QVERIFY(imtauth::IsTenantPermissionScopeEditor("creator", "owner", "parent", "owner", false));
-	QVERIFY(!imtauth::IsTenantPermissionScopeEditor("creator", "owner", "", "owner", false));
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed("creator", "owner", "parent", "", persistedPermissions, widenedPermissions, "owner", false));
+	QVERIFY(imtauth::IsTenantPermissionScopeEditor("creator", "owner", "parent", "", "owner", false));
+	QVERIFY(!imtauth::IsTenantPermissionScopeEditor("creator", "owner", "", "", "owner", false));
+}
+
+
+void CTenantManagerTest::testPartnerOrganizationScopeBelongsToCreatorOrganization()
+{
+	const QByteArrayList persistedPermissions = {QByteArrayLiteral("/Orders/View")};
+	const QByteArrayList widenedPermissions = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
+
+	// Neither the owner nor the user who created the organization changes the scope, a dismissed employee of the utility included
+	const QByteArrayList userIds = {QByteArrayLiteral("creator"), QByteArrayLiteral("owner"), QByteArrayLiteral("member"), QByteArray()};
+	for (const QByteArray& userId : userIds){
+		QVERIFY(!imtauth::IsTenantPermissionScopeEditor("creator", "owner", "", "utility", userId, false));
+		QVERIFY(!imtauth::IsTenantPermissionScopeChangeAllowed(
+					"creator",
+					"owner",
+					"",
+					"utility",
+					persistedPermissions,
+					widenedPermissions,
+					userId,
+					false));
+	}
+
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed(
+				"creator",
+				"owner",
+				"",
+				"utility",
+				persistedPermissions,
+				widenedPermissions,
+				"su",
+				true));
+
+	// An unchanged scope never stands in the way of another change
+	QVERIFY(imtauth::IsTenantPermissionScopeChangeAllowed(
+				"creator",
+				"owner",
+				"",
+				"utility",
+				persistedPermissions,
+				persistedPermissions,
+				"owner",
+				false));
+}
+
+
+void CTenantManagerTest::testPartnerDocument_ValidatesRestoredPermissionsAtSave()
+{
+	const QByteArrayList narrow = {QByteArrayLiteral("/Orders/View")};
+	const QByteArrayList wide = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
+	icomp::TSimSharedComponentPtr<CValidationCollectionComp> collection;
+	collection->InitComponent();
+	collection->creator.SetTenantId("utility");
+	collection->creator.SetTenantPermissions(wide);
+	collection->partner.SetTenantId("partner");
+	collection->partner.SetTenantName(QStringLiteral("Partner"));
+	collection->partner.SetCreatorTenantId("utility");
+	collection->partner.SetTenantPermissions(narrow);
+
+	icomp::TSimComponentWrap<imtauth::CTenantDocumentValidatorComp> validator;
+	validator.SetRef("TenantCollection", collection);
+	validator.SetRef("UserCollection", collection);
+	validator.InitComponent();
+	const iprm::IParamsSetUniquePtr paramsPtr = imtdoc::CreateObjectSourceParams(collection->partner.GetTenantId());
+	imtbase::COperationContext context;
+	context.SetOperationOwnerId({QByteArrayLiteral("su")});
+
+	// A restored document can predate the creator field. Only the stored creator counts.
+	imtauth::CTenantInfo document;
+	QVERIFY(document.CopyFrom(collection->partner));
+	document.SetCreatorTenantId(QByteArray());
+	document.SetTenantPermissions(wide);
+	QString error;
+	QVERIFY2(validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context), qPrintable(error));
+	collection->creator.SetTenantPermissions(narrow);
+	QVERIFY(!validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context));
+	QVERIFY(error.contains(QStringLiteral("/Orders/Edit")));
+
+	collection->creator.SetTenantId(QByteArray());
+	error.clear();
+	QVERIFY(!validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context));
+	QVERIFY(!error.isEmpty());
+
+	// The creator is needed only for a scope change. Reordering the same set changes nothing.
+	collection->partner.SetTenantPermissions(wide);
+	document.SetTenantPermissions({QByteArrayLiteral("/Orders/Edit"), QByteArrayLiteral("/Orders/View")});
+	document.SetTenantDescription(QStringLiteral("New description"));
+	error.clear();
+	QVERIFY2(validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context), qPrintable(error));
+}
+
+
+void CTenantManagerTest::testCreatorOrganizationIsKept()
+{
+	imtauth::CTenantInfo tenant;
+	tenant.SetCreatorTenantId("utility");
+
+	imtauth::CTenantInfo copy;
+	QVERIFY(copy.CopyFrom(tenant));
+	QCOMPARE(copy.GetCreatorTenantId(), QByteArrayLiteral("utility"));
+
+	QVERIFY(copy.ResetData());
+	QVERIFY(copy.GetCreatorTenantId().isEmpty());
 }
 
 

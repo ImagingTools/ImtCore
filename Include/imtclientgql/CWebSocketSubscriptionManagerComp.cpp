@@ -107,6 +107,16 @@ bool CWebSocketSubscriptionManagerComp::UnregisterSubscription(
 }
 
 
+IGqlSubscriptionClient::SubscriptionStatus CWebSocketSubscriptionManagerComp::GetSubscriptionStatus(const QByteArray& subscriptionId) const
+{
+	QMutexLocker locker(&m_registeredClientsMutex);
+
+	const auto foundIt = m_registeredClients.constFind(subscriptionId);
+
+	return foundIt != m_registeredClients.constEnd() ? foundIt->m_status : IGqlSubscriptionClient::SS_UNKNOWN;
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CWebSocketSubscriptionManagerComp::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)
@@ -144,9 +154,9 @@ void CWebSocketSubscriptionManagerComp::OnUpdate(const istd::IChangeable::Change
 }
 
 
-// reimplemented (imtrest::ISubscriptionMessageHandler)
+// reimplemented (imthttp::ISubscriptionMessageHandler)
 
-imtrest::ConstResponsePtr CWebSocketSubscriptionManagerComp::ProcessMessage(
+imthttp::ConstResponsePtr CWebSocketSubscriptionManagerComp::ProcessMessage(
 			const QByteArray& subscriptionId,
 			const QByteArray& methodType,
 			const QByteArray& message) const
@@ -161,7 +171,7 @@ imtrest::ConstResponsePtr CWebSocketSubscriptionManagerComp::ProcessMessage(
 		locker.unlock();
 		SendErrorMessage(0, QString(errorMessage));
 
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
 	QJsonObject rootObject = jsonDocument.object();
@@ -214,10 +224,10 @@ imtrest::ConstResponsePtr CWebSocketSubscriptionManagerComp::ProcessMessage(
 		locker.unlock();
 		SendErrorMessage(0, QString(errorMessage));
 
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
-	return imtrest::ConstResponsePtr();
+	return imthttp::ConstResponsePtr();
 }
 
 
@@ -288,7 +298,7 @@ bool CWebSocketSubscriptionManagerComp::SubscriptionRegister(const imtgql::CGqlR
 
 	QByteArray queryData = QJsonDocument(registerSubscription).toJson(QJsonDocument::Compact);
 
-	imtrest::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(m_requestServletStub, 0, queryData, "").PopInterfacePtr());
+	imthttp::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(m_requestServletStub, 0, queryData, "").PopInterfacePtr());
 
 	return SendRequestInternal(subscriptionRequest, requestPtr);
 }
@@ -322,13 +332,13 @@ bool CWebSocketSubscriptionManagerComp::SubscriptionUnregister(const imtgql::CGq
 
 	QByteArray queryData = QJsonDocument(unregisterSubscription).toJson(QJsonDocument::Compact);
 
-	imtrest::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(m_requestServletStub, 0, queryData, "").PopInterfacePtr());
+	imthttp::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(m_requestServletStub, 0, queryData, "").PopInterfacePtr());
 
 	return SendRequestInternal(subscriptionRequest, requestPtr);
 }
 
 
-bool CWebSocketSubscriptionManagerComp::SendRequestInternal(const imtgql::IGqlRequest& request, imtrest::ConstRequestPtr& requestPtr) const
+bool CWebSocketSubscriptionManagerComp::SendRequestInternal(const imtgql::IGqlRequest& request, imthttp::ConstRequestPtr& requestPtr) const
 {
 	bool retVal = false;
 	QByteArray clientId;
@@ -431,7 +441,7 @@ void CWebSocketSubscriptionManagerComp::AccessTokenObserver::OnUpdate(const istd
 
 // public methods of the embedded class RequestServletStub
 
-// reimplemented (imtrest::IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
 bool CWebSocketSubscriptionManagerComp::RequestServletStub::IsCommandSupported(const QByteArray& /*commandId*/) const
 {
@@ -439,9 +449,9 @@ bool CWebSocketSubscriptionManagerComp::RequestServletStub::IsCommandSupported(c
 }
 
 
-imtrest::ConstResponsePtr CWebSocketSubscriptionManagerComp::RequestServletStub::ProcessRequest(const imtrest::IRequest& /*request*/, const QByteArray& /*subCommandId*/) const
+imthttp::ConstResponsePtr CWebSocketSubscriptionManagerComp::RequestServletStub::ProcessRequest(const imthttp::IRequest& /*request*/, const QByteArray& /*subCommandId*/) const
 {
-	return imtrest::ConstResponsePtr();
+	return imthttp::ConstResponsePtr();
 }
 
 

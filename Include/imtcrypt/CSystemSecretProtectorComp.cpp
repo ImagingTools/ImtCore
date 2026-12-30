@@ -37,9 +37,11 @@ bool CSystemSecretProtectorComp::Protect(const QByteArray& secret, QByteArray& p
 
 	return true;
 #else
-	protectedSecret = secret;
+	// No protection service of the operating system: refuse instead of storing the secret in clear text
+	Q_UNUSED(secret);
+	protectedSecret.clear();
 
-	return true;
+	return false;
 #endif
 }
 
@@ -62,9 +64,10 @@ bool CSystemSecretProtectorComp::Unprotect(const QByteArray& protectedSecret, QB
 
 	return true;
 #else
-	secret = protectedSecret;
+	Q_UNUSED(protectedSecret);
+	secret.clear();
 
-	return true;
+	return false;
 #endif
 }
 

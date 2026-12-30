@@ -9,6 +9,7 @@
     </AcfHeader>
     <PositionMap>
         <Element ComponentName="JsonSerializer" X="150" Y="750" Note=""/>
+        <Element ComponentName="MemberProvider" X="850" Y="150" Note=""/>
         <Element ComponentName="ObjectCollection" X="125" Y="525" Note=""/>
         <Element ComponentName="Repository" X="475" Y="150" Note=""/>
         <Element ComponentName="TenantMembershipDatabaseDelegate" X="850" Y="300" Note=""/>

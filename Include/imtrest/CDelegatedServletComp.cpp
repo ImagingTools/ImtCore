@@ -9,8 +9,8 @@
 #include <istd/CIdManipBase.h>
 
 // ImtCore includes
-#include <imtrest/IRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IRequest.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -48,7 +48,7 @@ bool CDelegatedServletComp::IsCommandSupported(const QByteArray& commandId) cons
 	}
 
 	for (int i = 0; i < m_slaveRequestHandlersCompPtr.GetCount(); ++i){
-		IRequestServlet* handlerPtr = m_slaveRequestHandlersCompPtr[i];
+		imthttp::IRequestServlet* handlerPtr = m_slaveRequestHandlersCompPtr[i];
 		if (handlerPtr != nullptr){
 			bool isSupported = handlerPtr->IsCommandSupported(slaveCommandId);
 			if (isSupported){
@@ -61,7 +61,7 @@ bool CDelegatedServletComp::IsCommandSupported(const QByteArray& commandId) cons
 }
 
 
-ConstResponsePtr CDelegatedServletComp::ProcessRequest(const IRequest& request, const QByteArray& subCommandId) const
+imthttp::ConstResponsePtr CDelegatedServletComp::ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId) const
 {
 	QByteArray commandId = subCommandId.isEmpty() ? request.GetCommandId() : subCommandId;
 
@@ -79,7 +79,7 @@ ConstResponsePtr CDelegatedServletComp::ProcessRequest(const IRequest& request, 
 	QByteArray command;
 	QByteArray slaveCommandId = commandId;
 
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 
 	QByteArray myCommandId = *m_commandIdAttrPtr;
 
@@ -91,7 +91,7 @@ ConstResponsePtr CDelegatedServletComp::ProcessRequest(const IRequest& request, 
 			QByteArray body = QStringLiteral("<html><head><title>Error</title></head><body><p>The requested command could not be executed. No servlet was found for the given command: '%1'</p></body></html>").arg(commandIdSafe).toUtf8();
 			QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-			ConstResponsePtr responsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
+			imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 
 			SendErrorMessage(0, QStringLiteral("No request handler found for: '%1'").arg(commandId));
 
@@ -106,13 +106,13 @@ ConstResponsePtr CDelegatedServletComp::ProcessRequest(const IRequest& request, 
 		QByteArray body = QStringLiteral("<html><head><title>API-Info</title></head><body><p>Supported paths are: %1</p></body></html>").arg(slavehandlers.join("\n")).toUtf8();
 		QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-		ConstResponsePtr responsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
+		imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 
 		return responsePtr;
 	}
 
 	for (int i = 0; i < m_slaveRequestHandlersCompPtr.GetCount(); ++i){
-		IRequestServlet* handlerPtr = m_slaveRequestHandlersCompPtr[i];
+		imthttp::IRequestServlet* handlerPtr = m_slaveRequestHandlersCompPtr[i];
 		Q_ASSERT(handlerPtr != nullptr);
 
 		if (handlerPtr->IsCommandSupported(slaveCommandId)){
@@ -122,7 +122,7 @@ ConstResponsePtr CDelegatedServletComp::ProcessRequest(const IRequest& request, 
 
 	Q_ASSERT(false);
 
-	return ConstResponsePtr();
+	return imthttp::ConstResponsePtr();
 }
 
 

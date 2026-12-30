@@ -74,6 +74,13 @@ class Binding extends QtObject {
         }
     }
 
+    // Qt gives the old value back when the Binding itself is destroyed; destroyed with the object it belongs to
+    // (a page closed with its bindings to a singleton), it leaves the last value in the target
+    $destroyNow(){
+        if(this.$saved && this.$parent && this.$parent.$f & engine.DELETING) this.$saved = null
+        super.$destroyNow()
+    }
+
     $disposeNative(){
         if(this.$delayedTimer){
             clearTimeout(this.$delayedTimer)

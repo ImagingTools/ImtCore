@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtgql/CGqlRequest.h>
-#include <imtrest/IRequest.h>
+#include <imthttp/IRequest.h>
 
 
 namespace imtgql
@@ -41,12 +41,18 @@ public:
 	virtual bool IsOpenFor(SubscriberKind subscriberKind, const CGqlRequest& gqlRequest) const = 0;
 
 	/**
+		Tell whether the controller itself confirms an accepted start to the subscriber, because it gets the events only later,
+		e.g. once the server behind it knows the subscription. Otherwise a start is confirmed as soon as it is registered.
+	*/
+	virtual bool IsStartConfirmedLater(const CGqlRequest& gqlRequest) const = 0;
+
+	/**
 		Register subscriprion for a GraphQL-based request.
 	*/
 	virtual bool RegisterSubscription(
 				const QByteArray& subscriptionId,
 				const CGqlRequest& gqlRequest,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				QString& errorMessage) = 0;
 	/**
 		Unregister the subscription of a connection. A subscription is identified by the pair of connection-ID and subscription-ID.

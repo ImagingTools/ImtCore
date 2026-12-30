@@ -12,6 +12,9 @@ QtObject {
 	// Load the representation of a newly created document from the server instead of using representationModel defaults.
 	property bool requestRepresentationOnCreate: false
 
+	// Opt in when this controller reports every asynchronous write's result via documentUpdated/updateDocumentFailed.
+	property bool waitForUpdatesBeforeSave: false
+
 	// changeIds of the document parts this representation shows (defined by the document type); empty: every change matters
 	property var observedChangeIds: []
 

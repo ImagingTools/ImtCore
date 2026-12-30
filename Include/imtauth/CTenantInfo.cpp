@@ -185,6 +185,22 @@ void CTenantInfo::SetParentTenantId(const QByteArray& parentTenantId)
 }
 
 
+QByteArray CTenantInfo::GetCreatorTenantId() const
+{
+	return m_creatorTenantId;
+}
+
+
+void CTenantInfo::SetCreatorTenantId(const QByteArray& creatorTenantId)
+{
+	if (m_creatorTenantId != creatorTenantId){
+		istd::CChangeNotifier notifier(this);
+
+		m_creatorTenantId = creatorTenantId;
+	}
+}
+
+
 int CTenantInfo::GetDepth() const
 {
 	return m_depth;
@@ -289,11 +305,22 @@ bool CTenantInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_materializedPath);
 	retVal = retVal && archive.EndTag(materializedPathTag);
 
+	iser::CArchiveTag creatorTenantIdTag("CreatorTenantId", "Creator Tenant ID", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(creatorTenantIdTag);
+	retVal = retVal && archive.Process(m_creatorTenantId);
+	retVal = retVal && archive.EndTag(creatorTenantIdTag);
+
 	return retVal;
 }
 
 
 // reimplemented (istd::IChangeable)
+
+int CTenantInfo::GetSupportedOperations() const
+{
+	return SO_COPY | SO_CLONE | SO_COMPARE | SO_RESET;
+}
+
 
 bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/)
 {
@@ -312,6 +339,7 @@ bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/
 
 		m_tenantPermissions = sourcePtr->m_tenantPermissions;
 		m_parentTenantId = sourcePtr->m_parentTenantId;
+		m_creatorTenantId = sourcePtr->m_creatorTenantId;
 		m_depth = sourcePtr->m_depth;
 		m_materializedPath = sourcePtr->m_materializedPath;
 
@@ -333,6 +361,24 @@ istd::IChangeableUniquePtr CTenantInfo::CloneMe(CompatibilityMode mode) const
 }
 
 
+bool CTenantInfo::IsEqual(const IChangeable& object) const
+{
+	const CTenantInfo* sourcePtr = dynamic_cast<const CTenantInfo*>(&object);
+
+	return sourcePtr != nullptr
+				&& m_tenantId == sourcePtr->m_tenantId
+				&& m_name == sourcePtr->m_name
+				&& m_description == sourcePtr->m_description
+				&& m_ownerId == sourcePtr->m_ownerId
+				&& m_creatorId == sourcePtr->m_creatorId
+				&& m_isActive == sourcePtr->m_isActive
+				&& m_tenantPermissions == sourcePtr->m_tenantPermissions
+				&& m_parentTenantId == sourcePtr->m_parentTenantId
+				&& m_depth == sourcePtr->m_depth
+				&& m_materializedPath == sourcePtr->m_materializedPath;
+}
+
+
 bool CTenantInfo::ResetData(CompatibilityMode /*mode*/)
 {
 	istd::CChangeNotifier notifier(this);
@@ -348,6 +394,7 @@ bool CTenantInfo::ResetData(CompatibilityMode /*mode*/)
 
 	m_tenantPermissions.clear();
 	m_parentTenantId.clear();
+	m_creatorTenantId.clear();
 	m_depth = 0;
 	m_materializedPath.clear();
 

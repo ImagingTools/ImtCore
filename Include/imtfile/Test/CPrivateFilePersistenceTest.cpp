@@ -200,8 +200,9 @@ public:
 
 /**
 	The template of the temporary folder of a test. The folders above it must not be replaceable by other accounts, or every save is
-	refused. On Windows the temporary folder of a build can be anywhere, for example on another drive, whose root all the users may
-	change: the local data folder of the account is in its profile, only the account and the system have access to it.
+	refused. The temporary folder of a build can be anywhere, for example under a folder that a group may write into or on another
+	drive, whose root all the users may change. On Windows the local data folder of the account is in its profile, only the account
+	and the system have access to it. On Unix /tmp belongs to root and has the sticky bit.
 */
 QString GetTestRootTemplate()
 {
@@ -210,9 +211,11 @@ QString GetTestRootTemplate()
 	if (!localDataPath.isEmpty() && QDir().mkpath(localDataPath)){
 		return localDataPath + QStringLiteral("/imtfileTest-XXXXXX");
 	}
-#endif
 
 	return QDir::tempPath() + QStringLiteral("/imtfileTest-XXXXXX");
+#else
+	return QStringLiteral("/tmp/imtfileTest-XXXXXX");
+#endif
 }
 
 

@@ -1,10 +1,11 @@
 // QML -> JS compiler. Output <name>.js = dist/core.js (the runtime) + generated code + bootstrap.
 const fs = require('fs')
 const path = require('path')
+const { sharedName, fullRuntime, compactRuntime } = require('./runtimeOutput')
 const parser = require('./parser')
 const { FileModel } = require('./model')
 const { Codegen } = require('./codegen')
-const { loadConfig, loadIconTheme, loadTranslationDirs } = require('./config')
+const { loadConfig, loadIconTheme, loadTranslationDirs, loadContextProperties } = require('./config')
 const { loadTranslations, translationsCode } = require('./translations')
 
 // the icons of a theme: index.theme lists its directories (Size, Scale); a file <dir>/<name>.png|svg of one of them
@@ -33,13 +34,13 @@ function themeIcons(theme){
     return icons
 }
 
-function readFileModel(fileName){
+function readFileModel(fileName, cache){
     let source = fs.readFileSync(fileName, 'utf8')
     parser.parse.nowParsingFile = fileName
-    let ast = parser.parse(source)
+    let ast = cache ? cache.parse(fileName, source, () => parser.parse(source)) : parser.parse(source)
     let name = path.basename(fileName, '.qml')
     let model = new FileModel(name, fileName).build(ast)
-    model.createsComponents = source.includes('createComponent')
+    model.usesScopedQt = /createComponent|createQmlObject|resolvedUrl/.test(source)
     model.createsQmlObjects = source.includes('createQmlObject')
     // `import "dir"` and `import "x.js"` in the strings of a file that builds documents with Qt.createQmlObject: the bundle
     // takes them, as Qt would read them from the disk
@@ -61,7 +62,7 @@ function readQmldir(dir){
         if(!parts[0] || parts[0] === 'module' || parts[0].startsWith('#')) continue
         let singleton = parts[0] === 'singleton'
         if(singleton) parts.shift()
-        if(parts.length >= 3 && parts[2].endsWith('.qml')) entries.push({ type: parts[0], file: path.resolve(dir, parts[2]), singleton })
+        if(parts.length >= 3 && parts[2].endsWith('.qml')) entries.push({ type: parts[0], version: parts[1], file: path.resolve(dir, parts[2]), singleton })
         else if(parts.length >= 3 && parts[2].endsWith('.js')) entries.push({ type: parts[0], file: path.resolve(dir, parts[2]), script: true })
     }
     return entries
@@ -81,8 +82,8 @@ function normalizeResource(resource){
     return parts.join('/')
 }
 
-// The .qrc files of a dir: file -> its resource path under qml/, as Qt serves it (the prefix of its qresource and
-// its alias, or its path). Resources outside /qml/ are not urls of the bundle.
+// The .qrc files of a dir: file -> its bundle key. Keep URLs under qrc:/qml/ relative to that directory and
+// use full resource URLs for files outside it.
 const qrcDirs = new Map()
 function readQrcDir(dir){
     let dirKey = pathKey(dir)
@@ -90,6 +91,8 @@ function readQrcDir(dir){
     let urls = new Map()
     // every resource the .qrc files of the dir declare: its path (without qrc:/) -> the file
     urls.$resources = new Map()
+    // every key of a file: one listed under several aliases is served at each of them
+    urls.$all = new Map()
     qrcDirs.set(dirKey, urls)
     let names = []
     try {
@@ -108,26 +111,46 @@ function readQrcDir(dir){
             let file = m[3].trim()
             let alias = (m[2].match(/\balias\s*=\s*"([^"]*)"/) || [])[1]
             let resource = normalizeResource((prefix ? prefix + '/' : '') + (alias || file))
-            if(!urls.$resources.has(resource)) urls.$resources.set(resource, path.resolve(dir, file))
-            if(!resource.startsWith('qml/')) continue
             let fileKey = pathKey(path.resolve(dir, file))
-            if(!urls.has(fileKey)) urls.set(fileKey, resource.slice(4))
+            let previous = urls.get(fileKey)
+            let underQml = resource.startsWith('qml/')
+            let url = underQml ? resource.slice(4) : 'qrc:/' + resource
+            if(!urls.$resources.has(resource)){
+                urls.$resources.set(resource, path.resolve(dir, file))
+                if(!urls.$all.has(fileKey)) urls.$all.set(fileKey, [])
+                urls.$all.get(fileKey).push(url)
+            }
+            if(!previous || (underQml && previous.startsWith('qrc:/'))) urls.set(fileKey, url)
         }
     }
     return urls
 }
 
-// The url of a file under qml/ as a .qrc of its dir or of a dir above declares it, or null
-function qrcUrl(fileName){
+// The .qrc files of the dir of a file, or of the nearest dir above, that declare it, or null
+function qrcOf(fileName){
     let key = pathKey(fileName)
     let dir = path.dirname(path.resolve(fileName))
     while(true){
-        let url = readQrcDir(dir).get(key)
-        if(url) return url
+        let urls = readQrcDir(dir)
+        if(urls.has(key)) return urls
         let parent = path.dirname(dir)
         if(parent === dir) return null
         dir = parent
     }
+}
+
+// The url of a file as a .qrc of its dir or of a dir above declares it, or null
+function qrcUrl(fileName){
+    let urls = qrcOf(fileName)
+    return urls && urls.get(pathKey(fileName))
+}
+
+// The other urls the same .qrc files declare for it
+function qrcAliases(fileName){
+    let urls = qrcOf(fileName)
+    if(!urls) return []
+    let key = pathKey(fileName)
+    return (urls.$all.get(key) || []).filter(url => url !== urls.get(key))
 }
 
 // The file of a resource url (qrc:/LayoutManager.js) as a .qrc of the dir of fileName, or of a dir above, declares it
@@ -145,12 +168,21 @@ function qrcFile(url, fileName){
 }
 
 // module: { name, root } of a module dir, or null for a plain dir (the entry's, an imported one). The files
-// are the qmldir ones, or every .qml with all or when the dir has no qmldir. A file's url is its qrc path
-// under qml/: the one a .qrc declares for it (Qt serves the file there), else relative to the root of the module
-// that holds it, or to the entry's dir.
+// are the qmldir ones, or every .qml with all or when the dir has no qmldir. A file's url is its qrc path: the
+// one a .qrc declares for it (Qt serves the file there; the /qml/ root is left out), else relative to the root of
+// the module that holds it, or to the entry's dir.
 function addDir(files, dir, module, modules, entryDir, all = false){
     let entries = readQmldir(dir)
-    let byFile = new Map(entries.map(e => [path.normalize(e.file), e]))
+    let byFile = new Map()
+    let versions = new Map()
+    for(let entry of entries){
+        let key = path.normalize(entry.file)
+        let versionKey = key + '\0' + entry.type
+        if(!versions.has(versionKey)) versions.set(versionKey, [])
+        versions.get(versionKey).push(entry.version)
+        entry.versions = versions.get(versionKey)
+        byFile.set(key, entry)
+    }
     for(let e of entries){
         if(!e.script || !fs.existsSync(e.file)) continue
         files.$scripts.set(e.type, e.file)
@@ -168,16 +200,20 @@ function addDir(files, dir, module, modules, entryDir, all = false){
         if(!fs.existsSync(fileName) || files.$paths.has(key)) continue
         files.$paths.add(key)
         let entry = byFile.get(path.normalize(fileName))
-        let model = readFileModel(fileName)
+        let model = readFileModel(fileName, files.$cache)
         if(entry){
             model.name = entry.type
+            model.qmlVersion = entry.versions.length > 1 ? entry.versions : entry.version
             if(entry.singleton) model.singleton = true
         }
         model.dir = pathKey(dir)
         model.module = module ? module.name : ''
         let relative = path.relative(holder ? holder.root : entryDir, fileName).split(path.sep).join('/')
         model.url = qrcUrl(fileName) || (holder ? holder.name + '/' + relative : relative)
+        model.urlAliases = qrcAliases(fileName)
         model.fromModule = !!module
+        // stands for a type of C++, whose methods have the names they have there (compiler/checks.js)
+        model.ofTypes = !!module && !!module.ofTypes
         files.set(model.url, model)
         if(module){
             if(!files.$modules.has(module.name)) files.$modules.set(module.name, new Map())
@@ -189,17 +225,19 @@ function addDir(files, dir, module, modules, entryDir, all = false){
 // Types visible to the entry: module dirs of the config (qmldir), every .qml next to the entry and the dirs
 // files import by path. files: url -> FileModel; $modules: module name -> (type -> FileModel);
 // $scripts: qmldir qualifier -> .js file. A dir import gets dirKey, the key of FileModel.dir.
-function collectFiles(entry, configPath){
+function collectFiles(entry, configPath, cache){
     let files = new Map()
+    files.$cache = cache
     files.$scripts = new Map()
     files.$moduleScripts = new Map()
     files.$modules = new Map()
     files.$paths = new Set()
     files.$qrcUrl = qrcUrl
     files.$qrcFile = qrcFile
-    let dirs = configPath && fs.existsSync(configPath) ? loadConfig(configPath).filter(dir => fs.existsSync(dir)) : []
+    let configured = configPath && fs.existsSync(configPath) ? loadConfig(configPath) : []
+    let dirs = configured.filter(dir => fs.existsSync(dir))
     // a module may span several dirs with their own qmldir; urls are relative to the topmost one
-    let modules = dirs.map(dir => ({ name: readQmldir(dir).module || path.basename(dir), root: path.resolve(dir) }))
+    let modules = dirs.map(dir => ({ name: readQmldir(dir).module || path.basename(dir), root: path.resolve(dir), ofTypes: !!configured.types && configured.types.has(dir) }))
     for(let module of modules){
         for(let other of modules){
             if(other.name === module.name && other.root.length < module.root.length) module.root = other.root
@@ -218,12 +256,12 @@ function collectFiles(entry, configPath){
             imp.dirKey = pathKey(dir)
             if(added.has(imp.dirKey) || !fs.existsSync(dir)) continue
             added.add(imp.dirKey)
-            addDir(files, dir, null, modules, entryDir)
+            addDir(files, dir, null, modules, entryDir, true)
         }
         let addDocumentDir = (dir) => {
             if(added.has(pathKey(dir)) || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return
             added.add(pathKey(dir))
-            addDir(files, dir, null, modules, entryDir)
+            addDir(files, dir, null, modules, entryDir, true)
         }
         for(let target of file.documentImports || []){
             if(target.endsWith('.js') || /^[a-z]+:/i.test(target)) continue
@@ -293,6 +331,7 @@ function escapeHtml(text){
 }
 
 function html(options){
+    const shared = options.sharedRuntime ? '<script src="' + sharedName(fullRuntime()) + '"></script>\n' : ''
     let icon = options.icon ? `<link rel="icon" href="${options.icon}">` : ''
     return `<!DOCTYPE html>
 <html lang="en">
@@ -304,7 +343,7 @@ ${icon}
 <style>
 ${fontFaces()}
 </style>
-<script src="${options.name}.js"></script>
+${shared}<script src="${options.name}.js"></script>
 </head>
 <body></body>
 </html>
@@ -317,24 +356,54 @@ function escapeNonLatin1(code){
 }
 
 function compile(options){
+    if(options.sharedRuntime && options.compact) throw new Error('Choose either --shared-runtime or --compact')
     if(options.output) fs.mkdirSync(path.resolve(options.output), { recursive: true })
     if(options.mode === 'html'){
         fs.writeFileSync(path.resolve(options.output, options.name + '.html'), html(options))
         return
     }
 
+    qrcDirs.clear()
     let entry = path.resolve(options.entry)
-    let files = collectFiles(entry, options.config)
+    let cache = options.cache && new (require('./buildCache').BuildCache)(options.cache, entry)
+    let files = collectFiles(entry, options.config, cache)
+    if(cache) cache.save()
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
+    let contextProperties = options.config && fs.existsSync(options.config) ? loadContextProperties(options.config) : {}
+    files.$contextNames = new Set(Object.keys(contextProperties))
+    for(let [name, [module, type]] of Object.entries(contextProperties)){
+        if(!files.$modules.has(module) || !files.$modules.get(module).has(type)) throw new Error('contextProperties of ' + options.config + ': ' + name + ': ' + module + ' has no type ' + type)
+    }
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
+    code += require('./shaders').shaders(files)
+    // Ship literal sibling worker scripts with the QML bundle. Dynamic URLs
+    // and modules importing other files are resolved by the browser.
+    const workers = new Map()
+    for(let file of files.values()){
+        for(let element of file.elements){
+            if(element.type !== 'WorkerScript') continue
+            const source = element.assigns.find(a => a.name === 'source')
+            if(!source || !source.raw) continue
+            const match = /^\s*['"]([\w./-]+\.m?js)['"]\s*;?\s*$/.exec(source.raw)
+            if(!match || match[1].startsWith('/') || match[1].split('/').includes('..')) continue
+            const script = path.resolve(path.dirname(file.fileName), match[1])
+            if(!fs.existsSync(script)) continue
+            const body = fs.readFileSync(script, 'utf8')
+            if(/\bimport\s*(?:\(|['"{*]|[\w$])|\bimportScripts\s*\(/.test(body)) continue
+            const key = path.posix.join(path.posix.dirname(file.url || ''), match[1])
+            workers.set(key, body)
+        }
+    }
+    for(let [key, body] of workers){
+        code += '\nJQ.types.WorkerScript.$scripts.set(' + JSON.stringify(key) + ',' + JSON.stringify(body) + ');'
+    }
     // the translations of the translation_dir of the config and its includes, in the bundle (compiler/translations.js)
     let translations = options.config && fs.existsSync(options.config)
-        ? loadTranslations(loadTranslationDirs(options.config), (message) => codegen.warnings.push(options.config + ': warning: ' + message))
+        ? loadTranslations([...new Set([...loadTranslationDirs(options.config), ...(options.translations || []).map(dir => path.resolve(dir))])], (message) => codegen.warnings.push(options.config + ': warning: ' + message))
         : { catalogs: {} }
     for(let warning of codegen.warnings) console.log(warning)
 
-    let runtime = fs.readFileSync(path.resolve(__dirname, '../dist/core.js'), 'utf8')
     // the icons of the icon theme: name -> { scale: url relative to the page } (QIconLoader: the directories of index.theme)
     let iconTheme = null
     if(options.config && fs.existsSync(options.config)){
@@ -356,10 +425,13 @@ window.addEventListener('load', () => {
     window.addEventListener('resize', fit)
     content.$mount(document.body)
     ${iconTheme ? 'JQ.iconTheme = ' + JSON.stringify(iconTheme) : ''}
+    ${Object.entries(contextProperties).map(([name, [module, type]]) => 'JQ.setContextProperty(' + [name, module, type].map(text => JSON.stringify(text)).join(',') + ')').join('\n    ')}
     // a top-level Window made later (createObject(null)) is shown in it too
     JQ.types.Window.$pageContent = content
+    const test = JQ.publishTestApi(content)
     const root = JQ.create(() => new (${entryFile.typeRef.ref}$())(content))
     window.__root = root
+    test.markStarted()
 })`
     // Qt.createQmlObject compiles QML in the browser: the compiler joins the bundle only when an application uses it
     let usesQmlCompiler = [...files.values()].some(file => file.createsQmlObjects)
@@ -371,9 +443,17 @@ window.addEventListener('load', () => {
     if(options.minify){
         let uglify = require('uglify-js')
         let options = { compress: false, mangle: { keep_fnames: true }, output: { ascii_only: true } }
-        let result = process.env.JQML_UGLIFY_ORIGINAL ? uglify.minify(application, options) : require('./uglifyScope').minify(uglify, application, options)
-        if(result.error) throw result.error
-        application = result.code + '\n'
+        let build = () => {
+            let result = process.env.JQML_UGLIFY_ORIGINAL ? uglify.minify(application, options) : require('./uglifyScope').minify(uglify, application, options)
+            if(result.error) throw result.error
+            return result.code + '\n'
+        }
+        application = cache ? cache.minify(application, options, build) : build()
+    }
+    let runtime = options.compact && !usesQmlCompiler ? compactRuntime(files, code, cache) : fullRuntime()
+    if(options.sharedRuntime){
+        fs.writeFileSync(path.resolve(options.output, sharedName(runtime)), escapeNonLatin1(runtime))
+        runtime = ''
     }
     let output = runtime + '\n' + qmlCompiler + application
     fs.writeFileSync(path.resolve(options.output, options.name + '.js'), escapeNonLatin1(output))

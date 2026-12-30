@@ -37,8 +37,8 @@ namespace imtcom
 	- CS_CONNECTED: Connection is established and healthy
 	
 	<b>Multiple Strategies:</b>
-	- Async timer-based checks (CAsyncConnectionCheckerComp)
-	- GraphQL endpoint validation (CSimpleConnectionCheckerComp)
+	- Async timer-based checks (imtclientgql::CAsyncConnectionCheckerComp)
+	- GraphQL endpoint validation (imtclientgql::CSimpleConnectionCheckerComp)
 	- Internet connectivity detection (CInternetConnectionCheckerComp)
 	
 	\section iconnectionstatus_states Connection States
@@ -95,7 +95,7 @@ namespace imtcom
 	
 	\section iconnectionstatus_implementations Implementations
 	
-	\subsection impl_async CAsyncConnectionCheckerComp
+	\subsection impl_async imtclientgql::CAsyncConnectionCheckerComp
 	
 	<b>Strategy:</b> Timer-based asynchronous HTTP requests
 	
@@ -116,7 +116,7 @@ namespace imtcom
 	- Maximum retry count
 	- Target URL for health checks
 	
-	\subsection impl_simple CSimpleConnectionCheckerComp
+	\subsection impl_simple imtclientgql::CSimpleConnectionCheckerComp
 	
 	<b>Strategy:</b> GraphQL client request validation
 	
@@ -162,7 +162,7 @@ namespace imtcom
 	
 	\code{.cpp}
 	// Create connection checker
-	auto checker = icomp::CreateComponent<CAsyncConnectionCheckerComp>();
+	auto checker = icomp::CreateComponent<imtclientgql::CAsyncConnectionCheckerComp>();
 	
 	// Configure via component attributes (check interval, timeout, etc.)
 	// ...
@@ -314,7 +314,7 @@ namespace imtcom
 	- Provide user feedback for prolonged disconnection
 	- Consider implementing connection quality metrics (not just binary on/off)
 	
-	\sa CAsyncConnectionCheckerComp, CSimpleConnectionCheckerComp, CInternetConnectionCheckerComp
+	\sa imtclientgql::CAsyncConnectionCheckerComp, imtclientgql::CSimpleConnectionCheckerComp, CInternetConnectionCheckerComp
 	\sa istd::IChangeable, imtbase::TModelUpdateBinder
 */
 class IConnectionStatusProvider: virtual public istd::IChangeable

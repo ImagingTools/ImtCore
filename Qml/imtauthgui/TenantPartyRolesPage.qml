@@ -21,7 +21,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Roles of the parties")
 	createButtonText: qsTr("+ New role")
 	descriptionText: qsTr("The roles an organization has in a contract and towards another party. The system roles are given to every organization.")
-	emptyText: qsTr("No roles yet.")
+	emptyText: rolesPage.filterText !== "" ? qsTr("No roles match the filter") : qsTr("No roles yet.")
 	deleteSingleTitle: qsTr("Archive role")
 	deleteMultipleTitle: qsTr("Archive roles")
 
@@ -50,23 +50,27 @@ SimpleCollectionPage {
 
 	property var __rows: []
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		rolesPage.refresh()
+		if (rolesPage.visible)
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	// The archived roles are listed too: they are restored in the role
 	function refresh() {
-		if (rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
+		if (rolesPage.visible && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
 			rolesPage.contractsApiClient.fetchPartyRoles(rolesPage.__tenantId, true)
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		rolesPage.refresh()
+		if (rolesPage.visible)
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	onVisibleChanged: {
 		if (rolesPage.visible)
-			rolesPage.refresh()
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	function __roleById(roleId) {
@@ -139,7 +143,7 @@ SimpleCollectionPage {
 				if (rolesPage.selectionManager)
 					rolesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {

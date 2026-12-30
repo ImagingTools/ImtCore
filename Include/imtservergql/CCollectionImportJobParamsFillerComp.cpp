@@ -26,6 +26,7 @@ bool CCollectionImportJobParamsFillerComp::FillCollectionImportJobParams(const i
 	}
 
 	collectionImportParamPtr->SetCollectionId(sessionInfo.collectionId);
+	collectionImportParamPtr->SetTenant(sessionInfo.tenantId, sessionInfo.tenantType);
 
 	for (const ICollectionImportController::FileInfo& file : sessionInfo.files){
 		imtcol::ICollectionImportParam::FileImportInfo info;

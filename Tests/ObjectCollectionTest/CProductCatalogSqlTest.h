@@ -16,6 +16,7 @@ private slots:
 	void cleanup();
 	void ActiveProductUniqueness();
 	void DuplicateMigrationPreservesData();
+	void ScopedCatalogRead();
 	void IteratorCompleteness();
 
 private:

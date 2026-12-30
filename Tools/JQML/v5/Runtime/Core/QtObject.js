@@ -21,6 +21,7 @@ class QtBinding {
 class QtObject {
     constructor(parent = null){
         this.$v = this.constructor.$type.initial.slice()
+        for(let [id, create] of this.constructor.$type.initialFactories) this.$v[id] = create()
         this.$f = 0
         this.$subs = null
         this.$bindings = null
@@ -44,7 +45,7 @@ class QtObject {
     }
 
     // Write without touching the binding (used by bindings and the runtime).
-    $write(id, value){
+    $write(id, value, allowTail){
         // a Behavior on the property gets the write instead (QQmlPropertyValueInterceptor)
         let skip = bypassInterceptor
         bypassInterceptor = false
@@ -57,7 +58,8 @@ class QtObject {
             this.$setParent(value === undefined ? null : value)
             return
         }
-        let prop = this.constructor.$type.props[id]
+        const type = this.constructor.$type
+        let prop = type.props[id]
         // the group of another object (font: control.font): shown by this one, which is told of its changes (a group
         // keeps its $users: Font.js lays them out again) and follows it now
         if(prop.group && value instanceof prop.group && value.$owner !== this){
@@ -94,7 +96,7 @@ class QtObject {
             if(this.$effects) this.$effects.add(prop.effect)
             else prop.effect(this, value, old)
         }
-        engine.emit(this, prop.signal, old, value)
+        if(this.$subs || type.handlers[prop.signal]) return engine.emitArgs(this, prop.signal, null, old, value, allowTail)
     }
 
     $bind(id, fn, scope, self = this){
@@ -192,15 +194,20 @@ class QtObject {
         return this.$children ? this.$children.slice() : []
     }
 
-    $setParent(parent){
+    $setParent(parent, initial = false){
         let old = this.$parent
         if(old === parent) return
-        if(old && old.$children){
+        if(this.$f & engine.LEFT_PARENT) this.$f &= ~engine.LEFT_PARENT
+        else if(old && old.$children){
             // children leave from the last one when a parent destroys them, a Repeater clears or a view releases
             let children = old.$children
             let last = children.length - 1
             if(children[last] === this) children.length = last
-            else {
+            else if(children[last - 1] === this){
+                // Repeater is the last sibling after its delegates.
+                children[last - 1] = children[last]
+                children.length = last
+            } else {
                 let index = children.indexOf(this)
                 if(index >= 0) children.splice(index, 1)
             }
@@ -213,7 +220,13 @@ class QtObject {
             else if(children.length < 8) parent.$children = [...children, this]
             else children.push(this)
         }
-        this.$parentChanged(old, parent)
+        let previousInitial = this.$initialParentChange
+        this.$initialParentChange = initial
+        try {
+            this.$parentChanged(old, parent)
+        } finally {
+            this.$initialParentChange = previousInitial
+        }
         // an object that is not an item (an Action in a Menu): a parent that takes such children
         if(parent && !this.$isItem && parent.$childObjectAdded) parent.$childObjectAdded(this)
         engine.emit(this, QtObject.SIGNAL_parentChanged, old, parent)
@@ -306,15 +319,37 @@ class QtObject {
 // QQmlVMEMetaObject guards the object a var (or object typed) property holds: its destruction sets the property to
 // null and notifies, so the bindings on it see the change. target.$guards: holder, slot pairs, one per property that
 // holds it ($write guards only a changed value); a guard goes when the property takes another value or the holder is destroyed.
+// An object many others hold (the owner of the rows of a list) keeps them in a Map: holder -> its slot, or an array of them.
+const MANY_GUARDS = 128
+
 function guard(target, holder, slot){
     let guards = target.$guards
-    if(guards) guards.push(holder, slot)
-    else target.$guards = [holder, slot]
+    if(!guards) target.$guards = [holder, slot]
+    else if(Array.isArray(guards)){
+        guards.push(holder, slot)
+        if(guards.length < MANY_GUARDS) return
+        let map = target.$guards = new Map()
+        for(let i = 0; i < guards.length; i += 2) addGuard(map, guards[i], guards[i + 1])
+    } else addGuard(guards, holder, slot)
+}
+
+function addGuard(map, holder, slot){
+    let slots = map.get(holder)
+    map.set(holder, slots === undefined ? slot : Array.isArray(slots) ? [...slots, slot] : [slots, slot])
 }
 
 function unguard(target, holder, slot){
     let guards = target.$guards
     if(!guards) return
+    if(!Array.isArray(guards)){
+        let slots = guards.get(holder)
+        if(slots === slot) guards.delete(holder)
+        else if(Array.isArray(slots)){
+            let rest = slots.filter(other => other !== slot)
+            guards.set(holder, rest.length === 1 ? rest[0] : rest)
+        }
+        return
+    }
     for(let i = guards.length - 2; i >= 0; i -= 2){
         if(guards[i] !== holder || guards[i + 1] !== slot) continue
         let last = guards.length - 2
@@ -426,6 +461,7 @@ function releaseGuards(target){
     let guards = target.$guards
     if(!guards) return
     target.$guards = null
+    if(!Array.isArray(guards)) guards = [...guards].flatMap(([holder, slots]) => [slots].flat().flatMap(slot => [holder, slot]))
     for(let i = 0; i < guards.length; i += 2){
         let holder = guards[i], slot = guards[i + 1]
         // QQmlVMEVariantQObjectPtr::objectDestroyedImpl: a holder that is being deleted is not told

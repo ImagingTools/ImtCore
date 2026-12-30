@@ -25,7 +25,7 @@ public:
 
 protected:
 	// reimplemented (imtdoc::CDocumentServiceBase)
-	virtual OperationStatus CloseDocumentInternal(const QByteArray& userId, const QByteArray& documentId) override;
+	virtual OperationStatus CloseDocumentInternal(const QByteArray& workspaceId, const QByteArray& documentId) override;
 
 private:
 	void RemoveUndoManagerDocumentDirectory(const QByteArray& documentId) const;

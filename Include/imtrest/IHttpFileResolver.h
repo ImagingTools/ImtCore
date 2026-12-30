@@ -10,15 +10,18 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/IResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/IResponse.h>
+
+
+namespace imthttp
+{
+	class CHttpRequest;
+}
 
 
 namespace imtrest
 {
-
-
-class CHttpRequest;
 
 
 /**
@@ -48,7 +51,7 @@ public:
 		QByteArray dataTypeId;
 
 		/**
-			Value of \c ETag with the quotes (see CHttpConditionalTools::CreateEntityTag()). An empty value means that
+			Value of \c ETag with the quotes (see imthttp::CHttpConditionalTools::CreateEntityTag()). An empty value means that
 			the tag is made of the size of the file and the time of its last change.
 		*/
 		QByteArray eTag;
@@ -58,18 +61,18 @@ public:
 			contain \c ETag, \c Last-Modified, \c Content-Range and \c Accept-Ranges: these headers are made by the servlet.
 			The headers are also sent if the request is refused (for example, \c WWW-Authenticate).
 		*/
-		IResponse::Headers headers;
+		imthttp::IResponse::Headers headers;
 	};
 
 	/**
 		Find the file of a request.
 		\param	request	The request, used to determine the file path and other request-specific information.
-		\param	file	The file that is sent. It is used only if the result is \c IProtocolEngine::SC_OK, but
+		\param	file	The file that is sent. It is used only if the result is \c imthttp::IProtocolEngine::SC_OK, but
 						the headers are used in any case.
-		\return	\c IProtocolEngine::SC_OK to send the file or the status of the refusal, for example
+		\return	\c imthttp::IProtocolEngine::SC_OK to send the file or the status of the refusal, for example
 				\c SC_NOT_FOUND, \c SC_FORBIDDEN or \c SC_UNAUTHORIZED: the client gets it without a body.
 	*/
-	virtual IProtocolEngine::StatusCode ResolveFile(const CHttpRequest& request, FileDescription& file) const = 0;
+	virtual imthttp::IProtocolEngine::StatusCode ResolveFile(const imthttp::CHttpRequest& request, FileDescription& file) const = 0;
 };
 
 

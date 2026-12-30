@@ -16,7 +16,7 @@ import imtbaseImtBaseTypesSdl 1.0
 	before passing to the base provider.
 
 	Passes currently selected IDs as \c excludeIds so the server excludes them
-	from the result set via \c CDocumentIdFilter with \c CT_NOT_IN.
+	from the result set via \c CObjectIdFilter with \c CT_NOT_IN.
 
 	Preselected items are resolved via \c knownItems passed on popup open.
 
@@ -36,6 +36,11 @@ FilterableSelectDataProvider {
 	property var extraExcludeIds: []
 	// False keeps the selected items in the list, ticked there: for a selection known by its ids only
 	property bool excludeSelected: true
+
+	/**
+	 * Field the items are sorted by, ascending; empty keeps the order of the server.
+	 */
+	property string sortByField: ""
 
 	/**
 	 * Host-supplied GroupFilter objects sent in viewParams.filterModel with every
@@ -126,6 +131,8 @@ FilterableSelectDataProvider {
 	property GqlSdlRequestSender getSelectableItemsRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtbaseFilterableSelectSdlCommandIds.s_getSelectableItems
+		// The answers are taken for the pending request, so an earlier one must not come through
+		dropOutdatedResponses: true
 		sdlObjectComp: Component {
 			GetSelectableItemsPayload {
 				onFinished: {
@@ -185,7 +192,11 @@ FilterableSelectDataProvider {
 		__filter.setTextFilter(filter || "")
 
 		var groupCount = root.__applyGroupFilters()
-		viewParams.m_filterModel = ((filter && filter !== "") || groupCount > 0) ? __filter : null
+		if (root.sortByField !== ""){
+			__filter.setSortingInfo(root.sortByField, "ASC")
+		}
+
+		viewParams.m_filterModel = ((filter && filter !== "") || groupCount > 0 || root.sortByField !== "") ? __filter : null
 
 		getSelectableItemsRequest.send(getSelectableItemsInput)
 	}

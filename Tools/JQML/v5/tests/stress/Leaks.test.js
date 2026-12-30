@@ -2,17 +2,19 @@
 // to a plateau, and the subscriptions of the objects that live on do not grow.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { cores, run, collected, heap, linkCount } = require('./stress')
+const { cores, run, collected, heap, linkCount, pass } = require('./stress')
 
 const CYCLES = 1000
 
-// cycles of cycle(i), refs of what each cycle made; the heap of the second half stays within the first's
+// cycles of cycle(i), each in a pass of the event loop, which deletes what it released (QObject::deleteLater); refs of
+// what each cycle made; the heap of the second half stays within the first's
 async function plateau(context, cycle, { cycles = CYCLES, slack = 512 * 1024 } = {}){
     let refs = []
     let half = cycles / 2
     let first = 0
     for(let i = 0; i < cycles; i++){
         let made = cycle(i)
+        await pass(context.JQ)
         if(made && i % 50 === 0) refs.push(...[].concat(made).map(obj => new WeakRef(obj)))
         if(i === half) first = heap()
     }
@@ -35,6 +37,35 @@ const DELEGATES = {
 }
 
 for(let [name, core] of cores()){
+    test(name + ': a long-lived receiver releases deleted senders and replaced shortcuts', async () => {
+        const context = run(`import QtQuick
+import QtQuick.Controls
+Item {
+    id: root
+    property alias action: action
+    Action { id: action }
+    Component { id: factory; QtObject { signal ping() } }
+    function make() { return factory.createObject(root) }
+    function receive() {}
+}`, core)
+        const { root, JQ } = context
+        root.action.shortcut = 'Ctrl+A'
+        const before = JQ.engine.inspect(root)
+        await plateau(context, i => {
+            const sender = root.make()
+            sender.ping.connect(root, root.receive)
+            const old = root.action.$shortcut
+            root.action.shortcut = i % 2 ? 'Ctrl+A' : 'Ctrl+B'
+            sender.destroy()
+            return [sender, old]
+        })
+        const after = JQ.engine.inspect(root)
+        assert.equal(after.tree.inbound, before.tree.inbound)
+        assert.equal(after.tree.deadInbound, 0)
+        assert.equal(after.stats.links, before.stats.links)
+        assert.deepEqual(context.errors, [])
+    })
+
     for(let [kind, delegate] of Object.entries(DELEGATES)){
         test(name + ': Repeater delegates (' + kind + ') created and destroyed ' + CYCLES + ' times', { timeout: 120000 }, async () => {
             let context = run(`import QtQuick 2.15

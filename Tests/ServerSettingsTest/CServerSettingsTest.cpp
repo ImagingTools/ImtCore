@@ -34,7 +34,7 @@
 #include <imtcrypt/CSecretParamComp.h>
 #include <imtcrypt/ISecretStore.h>
 #include <imtgql/CGqlContext.h>
-#include <imtrest/Test/TSimModelComponentPtr.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>

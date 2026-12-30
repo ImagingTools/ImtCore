@@ -29,7 +29,6 @@ public:
 	enum GeneratorType
 	{
 		GT_CMAKE,
-		GT_QMAKE,
 		GT_CMAKE_PIPE,
 		GT_DEP_FILE
 	};

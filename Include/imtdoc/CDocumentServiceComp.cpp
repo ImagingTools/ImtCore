@@ -16,10 +16,10 @@ namespace imtdoc
 // protected methods
 
 IDocumentService::OperationStatus CDocumentServiceComp::CloseDocumentInternal(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
-	OperationStatus status = BaseClass::CloseDocumentInternal(userId, documentId);
+	OperationStatus status = BaseClass::CloseDocumentInternal(workspaceId, documentId);
 
 	if (status != OS_OK){
 		return status;
@@ -28,7 +28,7 @@ IDocumentService::OperationStatus CDocumentServiceComp::CloseDocumentInternal(
 	{
 		QMutexLocker locker(&m_mutex);
 
-		// The document is still held by other users
+		// The document is still held by other workspaces
 		if (m_documents.contains(documentId)){
 			return status;
 		}

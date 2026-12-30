@@ -27,7 +27,7 @@ class CDocumentDataLoadedEvent : public CEventBase
 public:
 	CDocumentDataLoadedEvent() = delete;
 	CDocumentDataLoadedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

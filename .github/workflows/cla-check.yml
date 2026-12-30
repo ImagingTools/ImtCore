@@ -1,0 +1,89 @@
+# Checks whether a signed contributor agreement is on file for the author of a
+# pull request and sets the commit status "CLA". The status is configured as a
+# required check in the "main" ruleset.
+#
+# - Organization members (OWNER/MEMBER) and bot accounts pass automatically.
+# - All other accounts (outside collaborators, contributors from forks) must be
+#   listed in .github/cla/signed.txt.
+# - The list is always read from the main branch, never from the pull request.
+# - When the list changes on main, all open pull requests are re-evaluated.
+# - The workflow never checks out code from the pull request.
+name: CLA check
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  merge_group:
+  push:
+    branches: [main]
+    paths:
+      - ".github/cla/**"
+      - ".github/workflows/cla-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    name: CLA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check contributor agreement
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MG_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          CONTEXT="CLA"
+          INFO_URL="https://github.com/$REPO/blob/main/CONTRIBUTING.md#contributor-license-agreement"
+
+          post() {
+            gh api -X POST "repos/$REPO/statuses/$1" \
+              -f state="$2" -f context="$CONTEXT" \
+              -f description="$3" -f target_url="$INFO_URL" > /dev/null
+          }
+
+          # Every pull request in the merge queue has already been checked.
+          if [ "$EVENT" = "merge_group" ]; then
+            post "$MG_SHA" success "Checked on the pull request"
+            exit 0
+          fi
+
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$REPO/contents/.github/cla/signed.txt?ref=main" > signed.txt || : > signed.txt
+          sed -e 's/#.*//' signed.txt | awk 'NF {print tolower($1)}' > signed_logins.txt
+
+          is_signed() {
+            grep -qxF "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" signed_logins.txt
+          }
+
+          if [ -n "${PR_NUMBER:-}" ]; then
+            numbers="$PR_NUMBER"
+          else
+            numbers=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].number')
+          fi
+
+          for n in $numbers; do
+            IFS=$'\t' read -r sha login assoc type < <(
+              gh api "repos/$REPO/pulls/$n" --jq '[.head.sha, .user.login, .author_association, .user.type] | @tsv')
+            if [ "$type" = "Bot" ]; then
+              post "$sha" success "Bot account"
+            elif [ "$assoc" = "OWNER" ] || [ "$assoc" = "MEMBER" ]; then
+              post "$sha" success "Organization member"
+            elif is_signed "$login"; then
+              post "$sha" success "Contributor agreement on file"
+            else
+              post "$sha" failure "No contributor agreement for @$login - merge blocked"
+            fi
+            echo "PR #$n ($login, $assoc, $type) checked"
+          done

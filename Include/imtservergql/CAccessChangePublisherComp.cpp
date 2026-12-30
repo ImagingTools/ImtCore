@@ -16,7 +16,7 @@ bool CAccessChangePublisherComp::IsOpenFor(SubscriberKind subscriberKind, const 
 }
 
 
-bool CAccessChangePublisherComp::NotifyAccessChanged(const QByteArray& subscriptionId, const imtrest::IRequest& networkRequest) const
+bool CAccessChangePublisherComp::NotifyAccessChanged(const QByteArray& subscriptionId, const imthttp::IRequest& networkRequest) const
 {
 	return PushDataToSubscriber(subscriptionId, networkRequest.GetCommandId(), QByteArrayLiteral(R"({"changed": true})"), networkRequest);
 }

@@ -47,7 +47,7 @@ function compileQml(documents, options = {}){
             fs.writeFileSync(file, text)
         }
         let output = path.join(root, 'out')
-        let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index', minify: !!options.minify })
+        let result = compile({ mode: 'js', entry: path.join(root, 'app', 'Main.qml'), output, name: 'index', minify: !!options.minify, config: options.config ? path.join(root, 'app', options.config) : undefined })
         if(result.warnings.length && !options.allowWarnings) throw new Error(result.warnings.join('\n'))
         return applicationPart(fs.readFileSync(path.join(output, 'index.js'), 'utf8'))
     } finally {
@@ -78,7 +78,9 @@ function load(application, options = {}){
     let [contextSetTimeout, contextClearTimeout] = timer(setTimeout, clearTimeout)
     let [contextSetInterval, contextClearInterval] = timer(setInterval, clearInterval)
     let context = { console: options.console || quietConsole(), setTimeout: contextSetTimeout, clearTimeout: contextClearTimeout,
-        setInterval: contextSetInterval, clearInterval: contextClearInterval, queueMicrotask, performance }
+        setInterval: contextSetInterval, clearInterval: contextClearInterval, queueMicrotask, performance,
+        // a task of its own, as the page has it (the runtime posts the calls of Qt.callLater with it)
+        MessageChannel }
     context.window = context
     // manual frames: requestAnimationFrame queues, frame() runs the queue with the clock 16 ms later
     let frames = [], time = 0
@@ -113,7 +115,7 @@ function load(application, options = {}){
         vm.runInContext(fs.readFileSync(core, 'utf8'), context, { filename: path.basename(core) })
     }
     context.addEventListener = (type, fn) => { if(type === 'load') loads.push(fn) }
-    context.location = { pathname: '/', origin: '', href: '/' }
+    context.location = { pathname: '/', origin: 'http://localhost', href: 'http://localhost/', toString(){ return this.href } }
     context.innerWidth = 1600
     context.innerHeight = 1000
     // the bootstrap without mounting into a document

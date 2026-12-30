@@ -35,6 +35,7 @@ MovingItem 1.0 ./Actions/MovingItem.qml
 ResizeItem 1.0 ./Actions/ResizeItem.qml
 ControlArea 1.0 ./Actions/ControlArea.qml
 TableSelectionManager 1.0 ./Actions/TableSelectionManager.qml
+TableCellSelectionManager 1.0 ./Actions/TableCellSelectionManager.qml
 LocalizationEvent 1.0 ./Actions/LocalizationEvent.qml
 IdSelectionManager 1.0 ./Actions/IdSelectionManager.qml
 IndexSelectionManager 1.0 ./Actions/IndexSelectionManager.qml
@@ -43,6 +44,10 @@ DialogFocusManager 1.0 ./Actions/DialogFocusManager.qml
 
 Button 1.0 ./Buttons/Button.qml
 TextButton 1.0 ./Buttons/TextButton.qml
+LinkButton 1.0 ./Buttons/LinkButton.qml
+ClickArea 1.0 ./Buttons/ClickArea.qml
+FocusRing 1.0 ./Base/FocusRing.qml
+PageLoader 1.0 ./Base/PageLoader.qml
 ButtonDecorator 1.0 ./Buttons/ButtonDecorator.qml
 ExternalSegmentDecorator 1.0 ./Buttons/ExternalSegmentDecorator.qml
 RadioButton 1.0 ./Buttons/RadioButton.qml
@@ -111,6 +116,7 @@ SearchTextInput 1.0 ./Inputs/SearchTextInput.qml
 
 singleton UuidGenerator 1.0 Models/UuidGenerator.qml
 singleton NavigationController 1.0 Models/NavigationController.qml
+singleton EntityContext 1.0 Models/EntityContext.qml
 singleton TreeModelBuilder 1.0 ./Models/TreeModelBuilder.qml
 ModelIndex 1.0 Models/ModelIndex.qml
 SortController 1.0 Models/SortController.qml
@@ -147,6 +153,7 @@ TableRowDelegate 1.0 ./Views/TableRowDelegate.qml
 SimpleTableDelegate 1.0 ./Views/SimpleTableDelegate.qml
 TableRowViewer 1.0 ./Views/TableRowViewer.qml
 TableCellText 1.0 ./Views/TableCellText.qml
+TableCellSelectionFrame 1.0 ./Views/TableCellSelectionFrame.qml
 Arrowhead 1.0 ./Views/Arrowhead.qml
 TextLinkCellDelegate 1.0 ./Views/TextLinkCellDelegate.qml
 StackViewHeader 1.0 ./Views/StackViewHeader.qml
@@ -237,7 +244,22 @@ GraphicsShapeFactoryBase 1.0 ./GraphicsView/GraphicsShapeFactoryBase.qml
 
 PolygonShape 1.0 ./GraphicsView/PolygonShape.qml
 RectangleShape 1.0 ./GraphicsView/RectangleShape.qml
+RectControlledShapeBase 1.0 ./GraphicsView/RectControlledShapeBase.qml
+PinShape 1.0 ./GraphicsView/PinShape.qml
+AnnulusShape 1.0 ./GraphicsView/AnnulusShape.qml
+StarShape 1.0 ./GraphicsView/StarShape.qml
+SplineShape 1.0 ./GraphicsView/SplineShape.qml
+ParallelogramShape 1.0 ./GraphicsView/ParallelogramShape.qml
+AffineTransformationShape 1.0 ./GraphicsView/AffineTransformationShape.qml
+TubePolylineShape 1.0 ./GraphicsView/TubePolylineShape.qml
+DistanceToolShape 1.0 ./GraphicsView/DistanceToolShape.qml
 CircleShape 1.0 ./GraphicsView/CircleShape.qml
+PointShape 1.0 ./GraphicsView/PointShape.qml
+TiledImageShape2d 1.0 ./GraphicsView/TiledImageShape2d.qml
+GraphicsCalibration2d 1.0 ./GraphicsView/GraphicsCalibration2d.qml
+CalibrationGridShape 1.0 ./GraphicsView/CalibrationGridShape.qml
+GraphicsViewRuler 1.0 ./GraphicsView/GraphicsViewRuler.qml
+GraphicsViewNavigator 1.0 ./GraphicsView/GraphicsViewNavigator.qml
 PolyLineShape 1.0 ./GraphicsView/PolyLineShape.qml
 GradientPolyLineShape 1.0 ./GraphicsView/GradientPolyLineShape.qml
 ArcShape 1.0 ./GraphicsView/ArcShape.qml

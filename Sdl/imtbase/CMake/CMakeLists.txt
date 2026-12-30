@@ -21,10 +21,10 @@ add_custom_target(${PROJECT_NAME}-SDL-related-files SOURCES
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/ProgressManager.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/CollectionDocumentService.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/UndoManager.sdl
-			${CMAKE_CURRENT_LIST_DIR}/../1.0/DocumentIdFilter.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/ObjectIdFilter.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/FilterableSelect.sdl
 			${CMAKE_CURRENT_LIST_DIR}/../1.0/FileSystem.sdl
+			${CMAKE_CURRENT_LIST_DIR}/../1.0/FileSystemUpload.sdl
 		)
 
 ImtCoreCustomConfigureSdlCppQml(CXX QML
@@ -88,10 +88,6 @@ ImtCoreCustomConfigureSdlCppQml(CXX QML
 	VERSION		"1.0")
 
 ImtCoreCustomConfigureSdlCppQml(CXX QML
-	SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/DocumentIdFilter.sdl"
-	VERSION		"1.0")
-
-ImtCoreCustomConfigureSdlCppQml(CXX QML
 	SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/ObjectIdFilter.sdl"
 	VERSION		"1.0")
 
@@ -101,5 +97,9 @@ ImtCoreCustomConfigureSdlCppQml(CXX QML
 
 ImtCoreCustomConfigureSdlCppQml(CXX QML
 	SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/FileSystem.sdl"
+	VERSION		"1.0")
+
+ImtCoreCustomConfigureSdlCppQml(CXX QML
+	SCHEMA_PATH	"${CMAKE_CURRENT_LIST_DIR}/../1.0/FileSystemUpload.sdl"
 	VERSION		"1.0")
 

@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <functional>
+
 // Qt includes
 #include <QtCore/QList>
 #include <QtCore/QMutex>
@@ -23,6 +26,9 @@ namespace imtcache
 	are published when an update that began after the change has finished successfully, and so saw it.
 	A failed update publishes nothing, the messages wait for the next one.
 
+	Every way to publish ends in PublishDataFiltered(), also PublishData() of the base class, so it is the one place
+	that holds the messages back. A message keeps the predicate it was published with.
+
 	Only the collections attached to this component publish, so a table the cache fills from elsewhere,
 	as telemetry may be, never causes a message.
 */
@@ -39,7 +45,10 @@ public:
 
 protected:
 	// reimplemented (imtservergql::CGqlPublisherCompBase)
-	virtual bool PublishData(const QByteArray& commandId, const QByteArray& data) const override;
+	virtual bool PublishDataFiltered(
+				const QByteArray& commandId,
+				const QByteArray& data,
+				std::function<bool(const imtgql::CGqlRequest&)> predicate) const override;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -53,6 +62,7 @@ private:
 	{
 		QByteArray commandId;
 		QByteArray data;
+		std::function<bool(const imtgql::CGqlRequest&)> predicate;
 		qint64 changedAtMs = 0;
 	};
 

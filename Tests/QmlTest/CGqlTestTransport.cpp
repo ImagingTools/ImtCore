@@ -23,7 +23,7 @@ namespace
 
 
 const QByteArray s_defaultResponseBody = QByteArrayLiteral("{\"data\":{}}");
-const int s_defaultResponseStatus = 200;
+constexpr int s_defaultResponseStatus = 200;
 
 
 class CGqlTestReply: public QNetworkReply
@@ -325,6 +325,7 @@ void CGqlTestTransport::reset()
 	m_queuedDelays.clear();
 	m_requestedCommands.clear();
 	m_requests.clear();
+	m_openedUrls.clear();
 	Q_EMIT requestReceived();
 
 	SetResponseBody(QString::fromUtf8(s_defaultResponseBody));
@@ -385,6 +386,20 @@ QVariantMap CGqlTestTransport::parseRequest(const QString& requestBody) const
 QVariantMap CGqlTestTransport::parseLastRequest() const
 {
 	return parseRequest(GetLastRequestBody());
+}
+
+
+QStringList CGqlTestTransport::openedUrls() const
+{
+	return m_openedUrls;
+}
+
+
+// public slots
+
+void CGqlTestTransport::OpenUrl(const QUrl& url)
+{
+	m_openedUrls.append(url.toString());
 }
 
 

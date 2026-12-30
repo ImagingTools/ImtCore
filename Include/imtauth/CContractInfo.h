@@ -51,6 +51,10 @@ public:
 	virtual void SetRenewalNoticeDays(int value) override;
 	virtual int GetTerminationNoticeDays() const override;
 	virtual void SetTerminationNoticeDays(int value) override;
+	virtual bool IsPersonalAcceptanceRequired() const override;
+	virtual void SetPersonalAcceptanceRequired(bool value) override;
+	virtual int GetTransitionPeriodDays() const override;
+	virtual void SetTransitionPeriodDays(int value) override;
 	virtual Parties GetParties() const override;
 	virtual void SetParties(const Parties& value) override;
 	virtual Links GetLinks() const override;
@@ -81,6 +85,8 @@ public:
 	virtual void SetSupersededBy(const QByteArray& value) override;
 	virtual QDateTime GetSupersededAt() const override;
 	virtual void SetSupersededAt(const QDateTime& value) override;
+	virtual QByteArrayList GetPendingEndTenantIds() const override;
+	virtual void SetPendingEndTenantIds(const QByteArrayList& value) override;
 	virtual QDateTime GetCreatedAt() const override;
 	virtual void SetCreatedAt(const QDateTime& value) override;
 	virtual QDateTime GetUpdatedAt() const override;
@@ -113,6 +119,8 @@ protected:
 	int m_renewalPeriodDays;
 	int m_renewalNoticeDays;
 	int m_terminationNoticeDays;
+	bool m_isPersonalAcceptanceRequired;
+	int m_transitionPeriodDays;
 	Parties m_parties;
 	Links m_links;
 	Allocations m_allocations;
@@ -128,6 +136,7 @@ protected:
 	QString m_terminationReason;
 	QByteArray m_supersededBy;
 	QDateTime m_supersededAt;
+	QByteArrayList m_pendingEndTenantIds;
 	QDateTime m_createdAt;
 	QDateTime m_updatedAt;
 };

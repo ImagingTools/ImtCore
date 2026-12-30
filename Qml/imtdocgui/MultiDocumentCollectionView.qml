@@ -59,7 +59,9 @@ Item {
 					let documentTypeId = matchedPath
 					let documentId = restPath[0]
 					if (params && params.readOnly !== undefined){
-						workspaceView.documentManager.setObjectReadOnly(documentId, params.readOnly === true)
+						// The sender may not know a system document, the mark of the list stays then
+						let isSystem = params.isSystem === true || workspaceView.documentManager.isObjectSystem(documentId)
+						workspaceView.documentManager.setObjectReadOnly(documentId, params.readOnly === true, isSystem)
 					}
 
 					workspaceView.documentManager.openDocument(documentTypeId, documentId)
@@ -80,6 +82,7 @@ Item {
 		}
 
 		tabView.setTabName(documentId, documentName)
+		EntityContext.rememberName(documentManager.getDocumentObjectId(documentId), documentName)
 		tabView.setTabDirty(documentId, documentManager.documentIsDirty(documentId))
 	}
 
@@ -197,9 +200,10 @@ Item {
 			}
 		}
 
+		let name = workspaceView.documentManager.getDocumentName(documentId)
 		ModalDialogManager.showConfirmationDialog(
 					qsTr("Save document"),
-					qsTr("Save all changes ?"),
+					name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes ?"),
 					dialogCallback)
 	}
 
@@ -272,6 +276,10 @@ Item {
 					continue
 				}
 
+				if (workspaceView.documentManager.documentIsClosingOnServer(String(documentId))){
+					continue
+				}
+
 				workspaceView.documentManager.setAutoNamedTypeId(objectTypeId, hasNameProvider)
 
 				if (objectId === ""){
@@ -325,7 +333,7 @@ Item {
 
 		function onUpdateRepresentationFailed(documentId, message){
 			tabView.setTabLoading(documentId, false)
-			if(message !==""){
+			if (message !== "" && !workspaceView.documentManager.isLoadErrorShown(documentId)){
 				PopupManager.addErrorMessage(message, true)
 			}
 			if (!workspaceView.documentManager.documentIsLoading(documentId)){

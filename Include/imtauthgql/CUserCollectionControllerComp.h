@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
 #include <imtauthgql/CUserCollectionPasswordHashingCompBase.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -42,6 +43,7 @@ public:
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy checked for the password of a new user", false, "PasswordPolicy");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Roles, read at their source for the user handed out with its permissions", false, "RoleCollection");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for the user handed out with its permissions", false, "UserGroupCollection");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: a user created in an organization is written as a new member", false, "AuditLog");
 	I_END_COMPONENT;
 
 protected:
@@ -50,12 +52,14 @@ protected:
 		\param isAccountStateChangeAllowed
 			If false, the 'enabled' field of \a representation is ignored and \a object keeps its
 			account state. Only the superuser may enable or disable an account.
+		\param tenantId	Organization of the request: only its roles of the user are set, the others stay.
 	*/
 	virtual bool FillObjectFromRepresentation(
 				const sdl::V1_0::imtauth::CUserData& representation,
 				istd::IChangeable& object,
 				QByteArray& newObjectId,
 				bool isAccountStateChangeAllowed,
+				const QByteArray& tenantId,
 				QString& errorMessage) const;
 
 	// reimplemented (sdl::V1_0::imtbase::CImtCollectionGqlHandlerCompBase)
@@ -125,6 +129,12 @@ protected:
 	virtual void OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const override;
 
 private:
+	/// Each product of a group needs its own view of the caller when a new user receives it outside the organization.
+	bool CheckExternalUserGroups(
+				const imtgql::IGqlContext* contextPtr,
+				const QByteArrayList& groups,
+				QString& errorMessage) const;
+
 	/**
 		Check the changes of a user a request is allowed to make: the account, the groups, the other products and the granted permissions.
 		\param previousPtr The stored user; null for a new one.
@@ -151,6 +161,7 @@ protected:
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 
 

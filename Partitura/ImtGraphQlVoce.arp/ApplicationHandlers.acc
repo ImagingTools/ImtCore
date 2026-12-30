@@ -103,6 +103,9 @@
                     <AttributeInfo Id="UserSettingsCollection" Type="Reference" ExportId="UserSettingsCollection">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="WorkspacePageName" Type="Text" ExportId="WorkspacePageName">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="WorkspacePageQmlPath" Type="Text" ExportId="WorkspacePageQmlPath">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -171,7 +174,7 @@
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestProvider" ComponentId="ServerFramework"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="ServerFramework"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="ServerFramework"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="ServerFramework"/>
     </ExportedInterfaces>
     <ExportedComponents/>

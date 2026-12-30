@@ -28,7 +28,7 @@ public:
 	// reimplemented (imtgql::IGqlSubscriberController)
 	virtual bool IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const override;
 
-	bool NotifyAccessChanged(const QByteArray& subscriptionId, const imtrest::IRequest& networkRequest) const;
+	bool NotifyAccessChanged(const QByteArray& subscriptionId, const imthttp::IRequest& networkRequest) const;
 };
 
 

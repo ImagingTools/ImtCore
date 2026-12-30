@@ -21,6 +21,7 @@ WebSocket {
 		Events.subscribeEvent("RegisterSubscription", container.registerSubscriptionEvent);
 		Events.subscribeEvent("UnregisterSubscription", container.unRegisterSubscription);
 		Events.subscribeEvent("AccessTokenRefreshed", container.onAccessTokenRefreshed);
+		Events.subscribeEvent("ServerConnectionRestored", container.onServerConnectionRestored);
 
 		// Notify any SubscriptionClient instances that were created before this
 		// manager.  Their initial RegisterSubscription events were lost because
@@ -33,6 +34,7 @@ WebSocket {
 		Events.unSubscribeEvent("RegisterSubscription", container.registerSubscriptionEvent);
 		Events.unSubscribeEvent("UnregisterSubscription", container.unRegisterSubscription);
 		Events.unSubscribeEvent("AccessTokenRefreshed", container.onAccessTokenRefreshed);
+		Events.unSubscribeEvent("ServerConnectionRestored", container.onServerConnectionRestored);
 	}
 	
 	onUrlChanged: {
@@ -58,6 +60,7 @@ WebSocket {
 			for (let index = 0; index < subscriptionModel.length; index++){
 				container.markInterrupted(index)
 				container.__setSubscriptionStatus(index, "unregistered")
+				subscriptionModel[index]["subscriptionId"] = ""
 			}
 		}
 	}
@@ -176,17 +179,16 @@ WebSocket {
 		}
 	}
 
-	// The machine code of an error frame of the server; empty for a server that sends none
-	function getErrorCode(rawMessage){
+	// The details of an error frame of the server: "code", the machine code of the refusal (not sent by an older server),
+	// and "ended" for the end of an accepted subscription, which answers no start
+	function getErrorExtensions(rawMessage){
 		let frame = JSON.parse(rawMessage)
 		let errors = frame["payload"]
 		if (!errors || errors.length === 0 || !errors[0]["extensions"]){
-			return ""
+			return {}
 		}
 
-		let code = errors[0]["extensions"]["code"]
-
-		return code ? code : ""
+		return errors[0]["extensions"]
 	}
 
 	function handleSubscriptionError(subscriptionId, rawMessage) {
@@ -194,14 +196,32 @@ WebSocket {
 
 		// The code decides: an authorization unavailable for now is asked again later, changed permissions at once.
 		// Not "unregistered" for a refusal: that one is re-sent with every new registration; a refused
-		// subscription is re-submitted only by AccessTokenRefreshed or a reconnect. Unauthorized asks for a new token.
-		let code = container.getErrorCode(rawMessage)
+		// subscription is re-submitted only by AccessTokenRefreshed or a reconnect. Unauthorized asks for a new token,
+		// SessionForbidden for a session that is still open.
+		let extensions = container.getErrorExtensions(rawMessage)
+		let code = extensions["code"] ? extensions["code"] : ""
+		let isSessionRefused = code === "Unauthorized" || code === "SessionForbidden"
 		let isRegistrationNeeded = false
+		let isTokenRefused = false
 		for (let index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["subscriptionId"] == subscriptionId){
+				if (extensions["ended"] === true){
+					// The server has already removed this registration.
+					subscriptionModel[index]["subscriptionId"] = ""
+				}
+
 				container.markInterrupted(index)
 				let subscription = subscriptionModel[index]["subscription"]
-				if (code === "AuthorizationUnavailable"){
+				if (isSessionRefused && subscriptionModel[index]["startToken"] !== container.__tokenHelper.GetGlobalAccessToken()){
+					// Refused for a token replaced meanwhile: started again with the current one
+					container.__setSubscriptionStatus(index, "unregistered")
+					isRegistrationNeeded = true
+				}
+				else if (isSessionRefused){
+					container.__setSubscriptionStatus(index, "rejected")
+					isTokenRefused = true
+				}
+				else if (code === "AuthorizationUnavailable"){
 					container.__setSubscriptionStatus(index, "retrying")
 					container.authorizationRetryTimer.start()
 				}
@@ -223,9 +243,30 @@ WebSocket {
 			container.registerSubscriptionToServer()
 		}
 
-		// The token expired or its session ended: only a new token helps, and no request may come to ask for it
-		if (code === "Unauthorized"){
-			Events.sendEvent("AccessTokenUnauthorized", {})
+		// The token expired, its session ended or is refused: only another token helps, and no request may come to ask for it
+		if (isTokenRefused){
+			Events.sendEvent(code === "Unauthorized" ? "AccessTokenUnauthorized" : "AccessTokenForbidden", {})
+		}
+	}
+
+	// The session an access token was issued for, empty when it is no JWT
+	function __getTokenSession(token){
+		let parts = String(token).split(".")
+		if (parts.length < 2){
+			return ""
+		}
+
+		let payload = parts[1].replace(/-/g, "+").replace(/_/g, "/")
+		while (payload.length % 4 !== 0){
+			payload += "="
+		}
+
+		try {
+			let claims = JSON.parse(Qt.atob(payload))
+			return claims.sessionId ? claims.sessionId : ""
+		}
+		catch (e){
+			return ""
 		}
 	}
 
@@ -245,19 +286,38 @@ WebSocket {
 
 	function onAccessTokenRefreshed(parameters) {
 		for (let index = 0; index < container.subscriptionModel.length; index++){
-			// The "stop" is sent first, because server side controllers append a new
-			// registration for a repeated "start" instead of replacing the old one.
-			// The socket keeps the message order, so the server drops the previous
-			// registration before the new one arrives.
-			container.unregisterSubscriptionOnServer(index)
 			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		registerSubscriptionToServer()
 	}
 
+	// What was refused or could not be confirmed while the server behind this one was missing is started again at once:
+	// the acknowledgement tells the clients to read what they have missed
+	function onServerConnectionRestored(){
+		container.authorizationRetryTimer.stop()
+		container.authorizationRetryDelay = container.authorizationRetryInterval
+
+		for (let index = 0; index < container.subscriptionModel.length; index++){
+			let status = container.subscriptionModel[index]["status"]
+			if (status === "rejected" || status === "retrying"){
+				container.__setSubscriptionStatus(index, "unregistered")
+			}
+		}
+
+		container.registerSubscriptionToServer()
+	}
+
+	// On logout only active or unconfirmed subscriptions need a stop on a direct connection.
+	function __stopSubscription(index){
+		let status = container.subscriptionModel[index]["status"]
+		if (status === "registered" || status === "waiting"){
+			container.unregisterSubscriptionOnServer(index)
+		}
+	}
+
 	function unregisterSubscriptionOnServer(index){
-		if (container.status != WebSocket.Open){
+		if (container.status != WebSocket.Open || container.subscriptionModel[index]["subscriptionId"] === ""){
 			return;
 		}
 
@@ -282,10 +342,7 @@ WebSocket {
 	function clear(){
 		// The connection outlives the user: its subscriptions end at the server now, not at its next check
 		for (let index = 0; index < container.subscriptionModel.length; index++){
-			let status = container.subscriptionModel[index]["status"]
-			if (status === "registered" || status === "waiting"){
-				container.unregisterSubscriptionOnServer(index)
-			}
+			container.__stopSubscription(index)
 			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
@@ -300,8 +357,17 @@ WebSocket {
 			return;
 		}
 
+		// A bridge can keep even a refused registration. Release all previous ids before restarting any of them.
 		for (let index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["status"] === "unregistered"){
+				container.unregisterSubscriptionOnServer(index)
+			}
+		}
+
+		for (let index = 0; index < subscriptionModel.length; index++){
+			if (subscriptionModel[index]["status"] === "unregistered"){
+				// Each start has its own id on the wire. A cancelled start can end without ever getting a start_ack.
+				subscriptionModel[index]["subscriptionId"] = UuidGenerator.generateUUID()
 				let request = {}
 				request["id"] = subscriptionModel[index]["subscriptionId"]
 
@@ -315,7 +381,8 @@ WebSocket {
 				// - If empty: remove header so pre-login / public subs (e.g. PumaWsConnection)
 				//   can still register with an anonymous server context.
 				// Do NOT block registration when token is empty.
-				let accessToken = container.__tokenHelper.GetGlobalAccessToken()
+				let subscription = subscriptionModel[index]["subscription"]
+				let accessToken = subscription && subscription.isAnonymous === true ? "" : container.__tokenHelper.GetGlobalAccessToken()
 				if (accessToken && accessToken !== ""){
 					headers[container.authenticationTokenHeaderId] = accessToken
 				}
@@ -338,6 +405,10 @@ WebSocket {
 				request["payload"] = payload
 
 				container.__setSubscriptionStatus(index, "waiting")
+				subscriptionModel[index]["startToken"] = accessToken
+
+				// The session tells which token a refused start came with
+				console.log("SubscriptionManager: start", request["id"], "session", container.__getTokenSession(accessToken))
 
 				container.sendTextMessage(JSON.stringify(request))
 			}
@@ -365,7 +436,7 @@ WebSocket {
 		subscriptionModel.push(
 					{
 						"commandId": commandId,
-						"subscriptionId": subscriptionClient.subscriptionId,
+						"subscriptionId": "",
 						"query": query,
 						"status": "unregistered",
 						"subscription": subscriptionClient,
@@ -380,16 +451,8 @@ WebSocket {
 		let index
 		for (index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["subscription"] === subscriptionClient){
-				let request = {}
-				request["id"] = subscriptionModel[index]["subscriptionId"]
-				request["headers"] = subscriptionModel[index]["headers"]
-				request["type"] = "stop"
-				let payload = {}
-				request["payload"] = payload
-
 				container.__setSubscriptionStatus(index, "waiting")
-				container.sendTextMessage(JSON.stringify(request))
-
+				container.unregisterSubscriptionOnServer(index)
 				subscriptionModel.splice(index, 1)
 
 				return;

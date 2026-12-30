@@ -79,7 +79,8 @@ order of the controllers in a composition cannot give a password as plain text.
 The request threads read some settings while the main thread changes them (SMTP when a mail is sent, the session
 lifetimes on each sign-in). The text parameters of these sections are `ThreadSafeTextParam` (`ImtCorePck`, stored like
 `TextParam`), the numbers `TextStoredNumericParam`, which locks its value, the switches `ThreadSafeEnableableParam`
-(`ImtCorePck`, stored like `EnableableParam`). The schedule of the backup is read by the timer of the main thread.
+(`ImtCorePck`, stored like `EnableableParam`), the selections `ThreadSafeSelectionParam` (`ImtCorePck`, stored like
+`SelectionParam`). The schedule of the backup is read by the timer of the main thread.
 
 ## Audit
 

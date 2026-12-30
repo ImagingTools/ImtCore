@@ -36,6 +36,14 @@ QtObject {
 	signal loggedOut();
 	signal tenantSelected(string tenantId);
 	signal tenantSelectionFailed(string error);
+	// Allows document views that do not register a global service to veto an implicit switch.
+	signal checkImplicitTenantSwitch(var request);
+
+	function canSwitchTenantImplicitly(hasUnsavedDocuments){
+		var request = {"blocked": hasUnsavedDocuments === true}
+		root.checkImplicitTenantSwitch(request)
+		return !request.blocked
+	}
 	signal changePasswordSuccessfully();
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();
@@ -50,9 +58,13 @@ QtObject {
 	signal systemUseNotificationLoaded();
 	signal externalAccountLinked(string providerId);
 	signal externalLoginFailed(string message);
+	// The external account is known; the sign-in waits for the code of the second factor (completeExternalLoginWithCode)
+	signal externalLoginMfaRequired(string message);
+	// The organization of the user signs in with this provider only
+	signal externalProviderRequired(string providerId, string providerName);
 
 	// --- Tenant membership lifecycle events ---
-	// Emitted by membership-aware views (e.g. TenantCollectionView) so other
+	// Emitted by membership-aware views (e.g. the user panel) so other
 	// components anywhere in the app (e.g. an open TenantEditor) can react and
 	// reload without being directly coupled to the originating view.
 	signal tenantInvitationReceived(string tenantId, string tenantName, string role);
@@ -64,12 +76,16 @@ QtObject {
 	signal tenantInvitationRevoked(string tenantId, string invitationId);
 	// The members or invitations of the organization of the session changed, whoever changed them
 	signal tenantMembersChanged(string tenantId);
+	// The organization of the session has a new name, whoever changed it
+	signal tenantRenamed(string tenantId, string tenantName);
 	// Membership notifications were lost while the connection was down; membership views re-read their data.
 	signal membershipNotificationsResumed();
 	// The organizations the user may switch to changed: what shows them reads them again
 	signal organizationsChanged();
 	// The permissions of the session changed (granted or taken) and are read again: what shows them is rebuilt
 	signal accessChanged();
+	// The rights of the user to manage the organization changed: they belong to the membership, not to the session
+	signal organizationAccessChanged();
 
 	// Properties to store remember me state and credentials
 	property bool rememberMe: false
@@ -86,13 +102,27 @@ QtObject {
 	property string currentTenantId: ""
 	property string currentTenantName: ""
 	property var __permissionsRefreshCallbacks: []
+	// The organization of the session was closed: its token is refused until the session goes on without it
 	property bool __tenantRemovalSwitchInProgress: false
+	// The refresh asked to leave the closed organization is under way: answered still in it, the server cannot continue without it
+	property bool __removalRefreshSent: false
+	// The refresh asks whether the refused organization is closed: a refusal came, no notification told it
+	property bool __organizationRefused: false
+	// A kept session is being restored: the application opens when its permissions are known
+	property bool __restorePending: false
+	// The organization the user leaves, removes or deactivates now (setOrganizationClosedByUser)
+	property string organizationClosedByUser: ""
+	property string __closedByUserMessage: ""
 	property bool __tenantSwitchInProgress: false
 	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
 	property bool __hasPendingTenantSwitch: false
 	// An inactive organization cannot be selected; it is activated outside of any organization first.
 	property string __activationTenantId: ""
+	// Asks after an interactive sign-in which organization to enter: chooseOrganization(userId), answered by enterOrganization
+	property var organizationChooser: null
+	// The organization chosen at sign-in is being entered: the application is shown once it is
+	property bool __loginOrganizationPending: false
 
 	property bool __refreshInProgress: false
 	property int __sessionGeneration: 0
@@ -100,6 +130,15 @@ QtObject {
 	property bool __permissionsInFlight: false
 	property bool __permissionsRetried: false
 	property bool __browserSessionStored: false
+	// The tabs of a browser share one stored session: a tab follows the session another tab of the same user stored
+	property bool followsBrowserSession: Qt.platform.os === "web"
+	// How often a refused refresh looks for the token another tab may be storing, before it ends the session
+	property int __refusedRefreshChecks: 0
+	// Another tab replaced the session while this one has unsaved work: it is followed once the work is closed
+	property bool __followDeferred: false
+	readonly property string __followDeferredMessageId: "SessionReplacedInAnotherTab"
+	readonly property string __organizationClosedMessageId: "OrganizationClosed"
+	readonly property string __sessionEndedMessageId: "SessionEnded"
 	property var __pendingRetryQueue: []
 	// Part of the lifetime of an access token after which it is refreshed ahead
 	property real refreshAheadRatio: 0.8
@@ -136,6 +175,26 @@ QtObject {
 	// no tenant or organization request is sent at all.
 	readonly property bool tenantsEnabled: ApplicationInfoProvider.tenantsEnabled
 
+	// Whether the organizations of the installation have connection codes: without them the pages do not offer to connect by a code
+	property bool connectionCodesEnabled: true
+
+	property GqlSdlRequestSender __connectionCodeSettingsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnectionCodeSettings
+
+		sdlObjectComp: Component {
+			GetConnectionCodeSettingsPayload {
+				onFinished: {
+					root.connectionCodesEnabled = m_enabled
+				}
+			}
+		}
+
+		function onError(message, type) {
+			// Older servers do not know the setting, and their organizations have the codes
+		}
+	}
+
 	// --- Pending invitations tracking ---
 	property int pendingInvitationsCount: 0
 	property var pendingInvitations: []
@@ -152,15 +211,14 @@ QtObject {
 		if (!root.tenantsEnabled)
 			return
 		root.refreshPendingInvitations()
+		root.__sendBound(root.__connectionCodeSettingsRequest)
 		__membershipSubscription.registerSubscription()
 		__organizationMembersSubscription.registerSubscription()
-		tenantCollectionListener.registerSubscription()
 	}
 
 	function __stopTenantTracking() {
 		__membershipSubscription.unRegisterSubscription()
 		__organizationMembersSubscription.unRegisterSubscription()
-		tenantCollectionListener.unRegisterSubscription()
 	}
 
 	function __updatePendingInvitations(invitationsList) {
@@ -235,6 +293,7 @@ QtObject {
 	}
 
 	onLoggedIn: {
+		PopupManager.closeMessage(root.__sessionEndedMessageId)
 		root.__clearPreparedLogins()
 		root.__startTenantTracking()
 		root.__accessSubscription.registerSubscription()
@@ -250,6 +309,23 @@ QtObject {
 		repeat: false
 		onTriggered: {
 			root.__refreshAhead()
+		}
+	}
+
+	// Another tab switched the organization, rotated the tokens or signed out: applied here without waiting for a request
+	property Timer __browserSessionTimer: Timer {
+		interval: 2000
+		repeat: true
+		running: root.followsBrowserSession
+		onTriggered: {
+			root.__checkBrowserSession()
+		}
+	}
+
+	property Timer __refusedRefreshTimer: Timer {
+		interval: 1000
+		onTriggered: {
+			root.completeTokenRefresh(false)
 		}
 	}
 
@@ -306,10 +382,14 @@ QtObject {
 				root.tenantInvitationRejected(tenantId, membershipId)
 			} else if (notificationType === "OwnershipTransferred" || notificationType === 3) {
 				root.tenantOwnershipTransferred(tenantId)
+				if (tenantId !== "" && tenantId === root.currentTenantId){
+					root.__onAccessChanged(true)
+				}
 			} else if (notificationType === "MembershipRoleChanged" || notificationType === 4) {
 				root.tenantMembershipRoleChanged(tenantId, userId, role)
 			} else if (notificationType === "MembershipRemoved" || notificationType === 5) {
 				root.tenantMembershipRemoved(tenantId, userId)
+				root.__leaveRemovedTenant(tenantId, userId)
 			} else if (notificationType === "InvitationRevoked" || notificationType === 6) {
 				root.tenantInvitationRevoked(tenantId, membershipId)
 			}
@@ -359,8 +439,17 @@ QtObject {
 		function getHeaders() { return {} }
 
 		onMessageReceived: {
-			if (data && data.containsKey("tenantId"))
-				root.tenantMembersChanged(data.getData("tenantId"))
+			if (!data || !data.containsKey("tenantId"))
+				return
+			let tenantId = data.getData("tenantId")
+			let newName = data.containsKey("tenantName") ? data.getData("tenantName") : ""
+			if (!newName){
+				root.tenantMembersChanged(tenantId)
+				return
+			}
+			if (tenantId === root.currentTenantId)
+				root.updateCurrentTenantName(newName)
+			root.tenantRenamed(tenantId, newName)
 		}
 
 		onRefreshRequired: {
@@ -463,8 +552,13 @@ QtObject {
 					(gqlRequestRef.detachedLogout || !gqlRequestRef.isCurrent())) {
 				return
 			}
-			// Access denied by permissions/role — session itself is not stale, so a
-			// token refresh cannot fix it. Log out immediately, no retry.
+			let owner = gqlRequestRef ? gqlRequestRef.sessionOwner : null
+			// Another tab replaced the session: refused is the one before
+			if (root.__followBrowserSession())
+				return
+			let isRefreshRefused = owner && (owner === root.refreshTokenGqlSender || owner === root.refreshTokenForLoginGqlSender)
+			if (!isRefreshRefused && root.__leaveRefusedOrganization())
+				return
 			console.warn("Auth: HTTP 403 Forbidden — logout")
 			root.logoutForce(qsTr("Access denied. Please sign in again."))
 		}
@@ -498,6 +592,11 @@ QtObject {
 	}
 
 	function onAccessTokenForbiddenEvent(parameters) {
+		// The subscriptions register again with the session another tab stored, or that goes on without the closed organization
+		if (root.__followBrowserSession())
+			return
+		if (root.__leaveRefusedOrganization())
+			return
 		console.warn("Auth: WebSocket auth failure (403) — logout")
 		root.logoutForce(qsTr("Access denied. Please sign in again."))
 	}
@@ -614,7 +713,10 @@ QtObject {
 			function getHeaders() { return request.sessionOwner.getHeaders() }
 			function onResult(data) {
 				if (request.canDispatch()) {
-					if (request.sessionOwner === root.logoutRefreshGqlSender) {
+					if (request.sessionOwner === root.logoutGqlSender && data && data.logoutUrl) {
+						root.__openProviderLogout(data.logoutUrl)
+					}
+					else if (request.sessionOwner === root.logoutRefreshGqlSender) {
 						if (data && data.ok && data.userSession && data.userSession.accessToken)
 							root.__sendLogout(data.userSession.accessToken, "")
 					}
@@ -733,10 +835,134 @@ QtObject {
 			root.storage.sync()
 	}
 
+	// The session the tabs of the browser share, null when it is none of this user. Read from the claims of its token:
+	// another tab writes the values one after the other.
+	function __storedBrowserSession() {
+		if (!root.followsBrowserSession || !root.__browserSessionStored || !root.rememberMe || !root.userTokenProvider.userId)
+			return null
+		let accessToken = String(root.storage.value("accessToken", ""))
+		let claims = root.__readTokenClaims(accessToken)
+		let ownClaims = root.__readTokenClaims(root.getAccessToken())
+		if (!claims || !ownClaims || !claims.sessionId || claims.userId !== root.userTokenProvider.userId ||
+				(claims.productId || "") !== (ownClaims.productId || ""))
+			return null
+		return {
+			"accessToken": accessToken,
+			"refreshToken": String(root.storage.value("refreshToken", "")),
+			"tenantId": claims.tenantId || "",
+			"expiresAt": claims.exp || 0,
+			"isOwn": root.__sessionKey(accessToken) === root.__sessionKey(root.getAccessToken())
+		}
+	}
+
+	// Another tab opened a new session of the same user (it switched the organization, which closes the session before):
+	// this tab goes on in it. Unsaved work of the session before is never moved into another one: then the switch waits,
+	// unless isForced. Returns false when there is none to follow: only then the session of this tab may end.
+	function __followBrowserSession(isForced) {
+		let stored = root.__storedBrowserSession()
+		if (!stored || stored.isOwn || !stored.refreshToken)
+			return false
+
+		if (!isForced && !root.canSwitchTenantImplicitly(false)) {
+			root.__deferFollowing()
+			return true
+		}
+
+		console.log("Auth: another tab replaced the session — followed")
+		let isTenantChanged = stored.tenantId !== root.currentTenantId
+		let isTold = root.__tenantRemovalSwitchInProgress && !root.__organizationRefused
+		let tenantName = root.storage.value("tenantId", "") === stored.tenantId ? String(root.storage.value("tenantName", "")) : ""
+		root.__refreshInProgress = false
+		root.__refusedRefreshTimer.stop()
+		root.__refreshRetryTimer.stop()
+		root.__tenantSwitchInProgress = true
+		root.__adoptTenantSession({"m_accessToken": stored.accessToken, "m_refreshToken": stored.refreshToken,
+				"m_tenantId": stored.tenantId, "m_tenantName": tenantName}, true)
+		if (isTenantChanged && !isTold) {
+			PopupManager.addInfoMessage(stored.tenantId === "" ? qsTr("You switched to the personal space in another tab.")
+					: tenantName !== "" ? qsTr("You switched to \"%1\" in another tab.").arg(tenantName)
+					: qsTr("You switched the organization in another tab."), true)
+		}
+		return true
+	}
+
+	// The session of this tab is closed at the server: nothing is asked with it any more, and nothing waits for an answer.
+	// __browserSessionTimer follows the other tab as soon as the unsaved work is closed.
+	function __deferFollowing() {
+		root.__refreshInProgress = false
+		root.__refusedRefreshTimer.stop()
+		root.__refreshRetryTimer.stop()
+		root.__refreshAheadTimer.stop()
+		root.__tenantSwitchInProgress = false
+		root.__switchAwaitingPermissions = false
+		root.__authFailedDuringSwitch = false
+		root.__permissionsInFlight = false
+		root.__dropPendingRequests()
+		if (!root.__followDeferred) {
+			root.__followDeferred = true
+			PopupManager.addWarningMessage(qsTr("Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page."), false, root.__followDeferredMessageId)
+		}
+	}
+
+	function __endDeferral() {
+		root.__followDeferred = false
+		PopupManager.closeMessage(root.__followDeferredMessageId)
+	}
+
+	// Another tab refreshed the session: its tokens are taken over, a second refresh is not needed
+	function __adoptRotatedBrowserTokens() {
+		let stored = root.__storedBrowserSession()
+		let ownClaims = root.__readTokenClaims(root.getAccessToken())
+		if (!stored || !stored.isOwn || !stored.refreshToken || stored.accessToken === root.getAccessToken() ||
+				stored.expiresAt <= (ownClaims.exp || 0))
+			return false
+
+		root.__takeStoredTokens(stored.accessToken, stored.refreshToken)
+		root.__permissionsInFlight = false
+		root.refreshPermissions()
+		return true
+	}
+
+	// Tokens read from the storage of the browser are not written back: another tab may be storing newer ones
+	function __takeStoredTokens(accessToken, refreshToken) {
+		root.userTokenProvider.accessToken = accessToken
+		root.userTokenProvider.refreshToken = refreshToken
+		root.setAccessToken(accessToken)
+		root.setRefreshToken(refreshToken)
+		root.__rememberStoredRefreshToken(refreshToken)
+		if (Qt.platform.os === "web"){
+			XMLHttpRequest.QMLAuthToken = accessToken
+			XMLHttpRequest.QMLAuthRefreshToken = refreshToken
+		}
+	}
+
+	function __rememberStoredRefreshToken(refreshToken) {
+		root.__loginSettingsLoading = true
+		root.storedRefreshToken = refreshToken
+		root.__loginSettingsLoading = false
+	}
+
+	function __checkBrowserSession() {
+		if (!root.isLoggedIn() || !root.__browserSessionStored || root.__refreshInProgress || root.__tenantSwitchInProgress)
+			return
+
+		if (!root.__checkSharedSession())
+			return
+
+		if (root.__adoptRotatedBrowserTokens())
+			Events.sendEvent("AccessTokenRefreshed", {})
+	}
+
 	// null denotes a different or unidentifiable writer. A login name alone
 	// cannot distinguish two sessions of the same account.
 	function __sharedRefreshToken() {
 		let local = root.userTokenProvider.refreshToken
+		if (Qt.platform.os === "web" && !root.rememberMe)
+			return local
+		// The same session, whatever another tab has not written yet
+		let stored = root.__storedBrowserSession()
+		if (stored && stored.isOwn)
+			return stored.refreshToken || local
 		let localAccess = root.getAccessToken()
 		let browserToken = String(root.storage.value("refreshToken", ""))
 		let browserAccess = String(root.storage.value("accessToken", ""))
@@ -773,6 +999,9 @@ QtObject {
 	function __checkSharedSession() {
 		if (!root.isLoggedIn() || root.__sharedRefreshToken() !== null)
 			return true
+		// The answer belongs to the session before: it is dropped, the session goes on
+		if (root.__followBrowserSession())
+			return false
 		root.__endLocalSession(qsTr("The signed-in session has changed. Please sign in again."), false)
 		return false
 	}
@@ -780,7 +1009,7 @@ QtObject {
 	function __readRefreshToken() {
 		root.__syncLoginSettings()
 		let token = root.__sharedRefreshToken()
-		if (token === null)
+		if (token === null && !root.__followBrowserSession())
 			root.__endLocalSession(qsTr("The signed-in session has changed. Please sign in again."), false)
 		return token
 	}
@@ -805,6 +1034,12 @@ QtObject {
 	// The access token is refreshed before it expires: requests and subscriptions are not refused for it first
 	function __refreshAhead() {
 		if (root.__refreshInProgress || root.__tenantSwitchInProgress || !root.userTokenProvider.refreshToken || root.userTokenProvider.refreshToken === "") {
+			return
+		}
+
+		// Another tab was first
+		if (root.__adoptRotatedBrowserTokens()) {
+			Events.sendEvent("AccessTokenRefreshed", {})
 			return
 		}
 
@@ -843,7 +1078,11 @@ QtObject {
 		}
 
 		let dueMs = (claims.exp - lifetime * (1 - root.refreshAheadRatio)) * 1000 - Date.now()
-		root.__refreshAheadTimer.interval = Math.max(1000, Math.min(lifetime * 1000 * root.refreshAheadRatio, dueMs))
+		let interval = Math.min(lifetime * 1000 * root.refreshAheadRatio, dueMs)
+		// Tabs with the same token do not refresh at the same moment: the first one stores the tokens for all
+		if (root.followsBrowserSession)
+			interval -= Math.random() * Math.min(lifetime * 100, 15000)
+		root.__refreshAheadTimer.interval = Math.max(1000, interval)
 		root.__refreshAheadTimer.restart()
 	}
 
@@ -852,6 +1091,12 @@ QtObject {
 			return
 
 		if (!ok) {
+			root.__refusedRefreshTimer.stop()
+			// Another tab refreshed the session at the same moment and stored its tokens
+			if (root.__adoptRotatedBrowserTokens()) {
+				root.completeTokenRefresh(true)
+				return
+			}
 			let token = root.__readRefreshToken()
 			if (token === null)
 				return
@@ -862,6 +1107,13 @@ QtObject {
 				return
 			}
 
+			// The other tab may not have its answer yet: looked for again before the session ends
+			if (root.__storedBrowserSession() && root.__refusedRefreshChecks < 3) {
+				root.__refusedRefreshChecks++
+				root.__refusedRefreshTimer.restart()
+				return
+			}
+
 			// Session/refresh rejected by server → logout.
 			console.warn("Auth: refresh failed — logout")
 			root.__endLocalSession(qsTr("Your session has expired. Please sign in again."), true)
@@ -869,11 +1121,17 @@ QtObject {
 		}
 
 		root.__refreshInProgress = false
+		root.__refusedRefreshChecks = 0
 		console.log("Auth: refresh succeeded")
 		// Re-register WS subscriptions that failed with the old access token.
 		Events.sendEvent("AccessTokenRefreshed", {})
 
 		root.__retryPendingRequests()
+		// The organization was closed meanwhile, and these tokens are still of it, whoever refreshed them: asked again to leave it
+		if (root.__tenantRemovalSwitchInProgress && !root.__refreshInProgress) {
+			root.__sendRemovalRefresh()
+			return
+		}
 		if (!root.__tenantSwitchInProgress)
 			root.__startPendingTenantSwitch()
 	}
@@ -894,7 +1152,10 @@ QtObject {
 				if (item.gqlRequestRef && item.gqlData !== undefined && item.gqlData !== null) {
 					if (item.gqlRequestRef.sessionOwner)
 						item.gqlRequestRef.accessToken = root.getAccessToken()
-					item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
+					if (item.gqlRequestRef.responseContext !== undefined)
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders, item.gqlRequestRef.responseContext)
+					else
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
 				}
 			} catch (e) {
 				// One stale/destroyed sender (e.g. the view that issued it was closed while
@@ -938,18 +1199,24 @@ QtObject {
 			// would risk clobbering an active session.
 			if (status === "EXISTS" && !root.isLoggedIn()){
 				if (Qt.platform.os === "web"){
-					// Check storage for existing session tokens
-					let token = root.storage.value("accessToken", "");
+					// An opted-out login must not be restored from persisted session data.
+					let token = root.rememberMe ? root.storage.value("accessToken", "") : "";
 					if (token && token !== ""){
 						root.readDataFromStorage()
 						root.setAccessToken(root.getAccessToken())
 						root.setRefreshToken(root.userTokenProvider.refreshToken)
-						root.refreshPermissions(function(){ root.loggedIn() })
+						root.__restorePending = true
+						root.refreshPermissions(function(){
+							root.__restorePending = false
+							root.loggedIn()
+						})
 
 						return;
 					}
 
-					root.removeDataFromStorage();
+					// A tab signed out on its own leaves the session the other tabs still use
+					if (root.storage.value("Login_rememberMe", "") !== "true")
+						root.removeDataFromStorage();
 				}
 
 				// For both platforms, settings are loaded automatically via PlatformSettings
@@ -975,8 +1242,11 @@ QtObject {
 			let claims = root.__readTokenClaims(accessToken)
 			root.currentTenantId = claims && claims.tenantId ? claims.tenantId : ""
 			root.currentTenantName = ""
-			if (!root.rememberMe)
+			if (!root.rememberMe) {
 				root.clearRefreshToken()
+				if (Qt.platform.os === "web")
+					root.removeDataFromStorage()
+			}
 			root.saveRefreshTokenIfRememberMe();
 
 			if (isTokenGlobal){
@@ -985,7 +1255,7 @@ QtObject {
 			}
 
 			root.refreshPermissions(function(){
-				root.loggedIn();
+				root.__startSession();
 			});
 
 			if (passwordExpiresInDays > 0){
@@ -1008,6 +1278,10 @@ QtObject {
 
 		onMfaSetupRequired: {
 			root.mfaSetupRequired();
+		}
+
+		onExternalProviderRequired: {
+			root.externalProviderRequired(providerId, providerName);
 		}
 	}
 	
@@ -1038,11 +1312,13 @@ QtObject {
 		}
 
 		root.currentTenantName = tenantName;
-		if (Qt.platform.os === "web" && root.__checkSharedSession())
+		if (Qt.platform.os === "web" && root.__browserSessionStored && root.__checkSharedSession())
 			storage.setValue("tenantName", tenantName);
 	}
 
 	function saveDataToStorage(){
+		if (!root.rememberMe)
+			return
 		root.__browserSessionStored = true
 		storage.setValue("accessToken", userTokenProvider.accessToken);
 		storage.setValue("refreshToken", userTokenProvider.refreshToken);
@@ -1077,7 +1353,7 @@ QtObject {
 			root.__loginSettingsLoading = false
 			root.saveLoginSettings()
 		}
-		if (Qt.platform.os === "web")
+		if (root.followsBrowserSession)
 			root.saveDataToStorage()
 	}
 
@@ -1137,6 +1413,8 @@ QtObject {
 	}
 	
 	function logout(){
+		// Signing out ends the session of the browser, also when another tab has replaced it a moment ago
+		root.__followBrowserSession(true)
 		// The session ends at the server too, or its refresh token and its subscriptions keep working there.
 		// Sent before the local token is cleared: every runtime takes the token while the request is made
 		if (root.userTokenProvider.accessToken !== ""){
@@ -1157,6 +1435,13 @@ QtObject {
 		root.__logoutToken = ""
 	}
 
+	// The session came from an external provider: the provider ends its own session too (single logout)
+	function __openProviderLogout(logoutUrl) {
+		let url = String(logoutUrl)
+		if (url.indexOf("https://") === 0 || url.indexOf("http://") === 0)
+			Qt.openUrlExternally(url)
+	}
+
 	function __endSessionWork() {
 		root.__sessionGeneration++
 		root.__browserSessionStored = false
@@ -1165,15 +1450,77 @@ QtObject {
 		root.__permissionsRetried = false
 		root.__refreshInProgress = false
 		root.__refreshRetryTimer.stop()
+		root.__refusedRefreshTimer.stop()
+		root.__refusedRefreshChecks = 0
+		root.__endDeferral()
 		root.__tenantRemovalSwitchInProgress = false
+		root.__removalRefreshSent = false
+		root.__organizationRefused = false
+		root.__restorePending = false
+		root.organizationClosedByUser = ""
 		root.__tenantSwitchInProgress = false
 		root.__switchAwaitingPermissions = false
 		root.__authFailedDuringSwitch = false
 		root.__hasPendingTenantSwitch = false
 		root.__pendingTenantId = ""
 		root.__activationTenantId = ""
+		root.__loginOrganizationPending = false
 		root.__recentRetries = []
 		root.__dropPendingRequests()
+	}
+
+	// After an interactive sign-in the user chooses the organization to work in; a restored session keeps its own
+	function __startSession() {
+		if (root.tenantsEnabled && root.currentTenantId === "" && root.organizationChooser) {
+			root.organizationChooser.chooseOrganization(root.userTokenProvider.userId)
+			return
+		}
+
+		root.loggedIn()
+	}
+
+	// tenantId: the organization chosen at sign-in, empty for the personal space
+	function enterOrganization(tenantId) {
+		// Signed out while the choice was open
+		if (root.userTokenProvider.accessToken === "")
+			return
+
+		if (!tenantId || tenantId === root.currentTenantId) {
+			root.loggedIn()
+			return
+		}
+
+		root.__loginOrganizationPending = true
+		root.selectTenant(tenantId)
+	}
+
+	function __loginOrganizationKey() {
+		return "Login_organization_" + root.userTokenProvider.userId
+	}
+
+	// The remembered choice of this user on this device: an organization id, "personal" or empty
+	function rememberedLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return ""
+
+		let value = root.storage.value(root.__loginOrganizationKey(), "")
+		return value ? String(value) : ""
+	}
+
+	function rememberLoginOrganization(tenantId) {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), tenantId ? tenantId : "personal")
+		root.organizationsChanged()
+	}
+
+	function forgetLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), "")
+		root.organizationsChanged()
 	}
 	
 	// reasonMessage: optional user-facing explanation for forced logout (session expiry, etc.).
@@ -1184,10 +1531,15 @@ QtObject {
 	}
 
 	function __endLocalSession(reasonMessage, ownsSession) {
+		let ownsBrowserStorage = ownsSession && root.__browserSessionStored
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
+		PopupManager.closeMessage(root.__organizationClosedMessageId)
+		// Stays until the next sign-in: the session may end while nobody looks at the screen
 		if (reasonMessage && reasonMessage !== ""){
-			PopupManager.addWarningMessage(reasonMessage, true)
+			let message = root.canSwitchTenantImplicitly(false) ? reasonMessage
+					: reasonMessage + " " + qsTr("Changes that were not saved may be lost.")
+			PopupManager.addWarningMessage(message, false, root.__sessionEndedMessageId)
 		}
 
 		userTokenProvider.login = ""
@@ -1206,7 +1558,7 @@ QtObject {
 		setAccessToken("");
 		setRefreshToken("");
 		
-		if (ownsSession && Qt.platform.os === "web"){
+		if (ownsBrowserStorage && Qt.platform.os === "web"){
 			removeDataFromStorage();
 		}
 		
@@ -1261,32 +1613,144 @@ QtObject {
 		return currentTenantId
 	}
 
-	function _isCurrentTenantRemoved(changeInfo) {
-		if (!changeInfo || changeInfo.operation !== "removed")
-			return false
-
-		if (!root.currentTenantId || root.currentTenantId === "")
-			return false
-
-		var removedIds = changeInfo.itemIds || []
-		for (var i = 0; i < removedIds.length; i++) {
-			if (removedIds[i] === root.currentTenantId)
-				return true
-		}
-
-		return false
-	}
-
-	function _handleRemovedTenant(changeInfo) {
-		if (!_isCurrentTenantRemoved(changeInfo))
+	// The user is no longer a member of the organization of the session: the session goes on without an organization
+	function __leaveRemovedTenant(tenantId, userId) {
+		if (userId !== root.userTokenProvider.userId)
 			return
 
-		if (root.__tenantRemovalSwitchInProgress)
+		// Left or removed by the user: where they did it says so
+		let message = tenantId === root.organizationClosedByUser ? ""
+				: qsTr("You are no longer a member of \"%1\". You work in your personal space now.").arg(root.currentTenantName)
+		root.leaveClosedOrganization(tenantId, message)
+	}
+
+	// The user leaves, removes or deactivates the organization (empty: no longer): its notification is not told again.
+	// message: told once the session goes on without it, whatever told of its end first; empty when it is told where the user did it.
+	function setOrganizationClosedByUser(tenantId, message) {
+		root.organizationClosedByUser = tenantId || ""
+		root.__closedByUserMessage = message || ""
+	}
+
+	// The organization of the session was removed or left: the session goes on without an organization.
+	// Its token is refused from now on, also to switch: the refresh opens the session without it, as the server
+	// continues a session whose organization is closed to its user. message: told to the user, empty for none.
+	function leaveClosedOrganization(tenantId, message) {
+		if (!tenantId || tenantId !== root.currentTenantId || root.__tenantRemovalSwitchInProgress)
 			return
 
 		root.__tenantRemovalSwitchInProgress = true
-		PopupManager.addInfoMessage(qsTr("The current organization has been deleted. Switching to no organization."), true)
-		root.selectTenant("")
+		root.__removalRefreshSent = false
+		// The notification of the ended membership says the same as the session: it does not pop up as well
+		Events.sendEvent("NotificationTold", {"typeId": "imtauth.MembershipEnded", "subjectId": tenantId})
+		root.__tellClosedOrganization(message)
+		// A refresh under way is answered first: still in the organization, the refresh is asked again
+		if (!root.__refreshInProgress)
+			root.__sendRemovalRefresh()
+	}
+
+	// Refused as Forbidden inside an organization: it may be closed to the user meanwhile, and its notification does not
+	// reach a session refused with it. The refresh tells: the session goes on without the organization, or it ends.
+	// Returns false when there is nothing to ask: the session ends at once.
+	function __leaveRefusedOrganization() {
+		if (root.__tenantRemovalSwitchInProgress)
+			return true
+		if (root.currentTenantId === "" || !root.userTokenProvider.refreshToken)
+			return false
+
+		console.warn("Auth: refused inside the organization — asking for a session without it")
+		root.__organizationRefused = root.currentTenantId !== root.organizationClosedByUser
+		root.leaveClosedOrganization(root.currentTenantId, "")
+		return true
+	}
+
+	// A selection made with the token of the closed organization is refused: the refresh opens the session without it
+	function __onTenantSelectionRefused(message) {
+		if (!root.__tenantRemovalSwitchInProgress)
+			root.__reportTenantSelectionFailure(message)
+		root.__completeTenantSwitch()
+	}
+
+	function __sendRemovalRefresh() {
+		root.__removalRefreshSent = true
+		root.__startRefresh()
+	}
+
+	// What the user is told when the session goes on without its organization, empty when it is told already
+	function __getClosedOrganizationMessage() {
+		if (root.currentTenantId === root.organizationClosedByUser)
+			return root.__closedByUserMessage
+		if (root.__tenantRemovalSwitchInProgress && !root.__organizationRefused)
+			return ""
+		return qsTr("The organization \"%1\" is no longer open to you. You work in your personal space now.").arg(root.currentTenantName)
+	}
+
+	// The documents of the organization close with it: unsaved work is lost, and this is told until the user has read it
+	function __tellClosedOrganization(message) {
+		if (!message)
+			return
+		if (root.canSwitchTenantImplicitly(false))
+			PopupManager.addInfoMessage(message, true, root.__organizationClosedMessageId, {"plainText": true})
+		else
+			PopupManager.addWarningMessage(message + " " + qsTr("The changes you had not saved there are lost."), false,
+					root.__organizationClosedMessageId, {"plainText": true})
+	}
+
+	// The server continued the session without its organization: removed, deactivated or left meanwhile
+	function __continueWithoutOrganization(userSession) {
+		root.__tellClosedOrganization(root.__getClosedOrganizationMessage())
+		root.__refreshInProgress = false
+		root.__tenantSwitchInProgress = true
+		root.__adoptTenantSession(userSession)
+	}
+
+	// The session of another organization (or of none) replaces the current one; the work of the previous one is dropped
+	// isStored: another tab stored the session, it is not written again
+	function __adoptTenantSession(userSession, isStored) {
+		root.__refusedRefreshChecks = 0
+		root.__endDeferral()
+		root.__sessionGeneration++
+		root.__permissionsRefreshCallbacks = []
+		root.__permissionsInFlight = false
+		root.__permissionsRetried = false
+		root.__switchAwaitingPermissions = true
+		root.__dropPendingRequests()
+		root.userTokenProvider.permissions = []
+		root.__tenantRemovalSwitchInProgress = false
+		root.__removalRefreshSent = false
+		root.__organizationRefused = false
+		root.organizationClosedByUser = ""
+		// The callback that opens the application was dropped above: it opens when the switch is complete
+		if (root.__restorePending) {
+			root.__restorePending = false
+			root.__loginOrganizationPending = true
+		}
+		root.userTokenProvider.accessToken = userSession.m_accessToken;
+		root.userTokenProvider.refreshToken = userSession.m_refreshToken;
+		root.currentTenantId = userSession.m_tenantId || "";
+		root.currentTenantName = userSession.m_tenantName || "";
+
+		root.setAccessToken(userSession.m_accessToken);
+		root.setRefreshToken(userSession.m_refreshToken);
+		if (isStored)
+			root.__rememberStoredRefreshToken(userSession.m_refreshToken)
+		else
+			root.saveRefreshTokenIfRememberMe();
+
+		if (Qt.platform.os === "web"){
+			XMLHttpRequest.QMLAuthToken = userSession.m_accessToken
+			XMLHttpRequest.QMLAuthRefreshToken = userSession.m_refreshToken
+		}
+		// The refusals so far were for the closed token
+		root.__authFailedDuringSwitch = false
+		// The subscriptions still hold the closed session and the previous organization
+		Events.sendEvent("AccessTokenRefreshed", {})
+
+		root.refreshPermissions(function(){
+			if (!root.__loginOrganizationPending)
+				root.tenantSelected(root.currentTenantId);
+			root.__completeTenantSwitch()
+			root.__continueTenantActivation()
+		});
 	}
 
 	function selectTenant(tenantId){
@@ -1340,6 +1804,12 @@ QtObject {
 			root.handleAuthFailure("", null)
 		}
 
+		// The organization chosen at sign-in is entered, or could not be: the application opens in the session there is
+		if (root.__loginOrganizationPending) {
+			root.__loginOrganizationPending = false
+			root.loggedIn()
+		}
+
 		root.__startPendingTenantSwitch()
 	}
 
@@ -1352,21 +1822,6 @@ QtObject {
 		__hasPendingTenantSwitch = false
 		if (tenantId !== root.currentTenantId)
 			root.selectTenant(tenantId)
-	}
-
-	property RemoteCollectionChangeListener tenantCollectionListener: RemoteCollectionChangeListener {
-		collectionId: "Tenants"
-		currentUserId: root.userTokenProvider.userId
-		autoSubscribe: false
-
-		onRemoved: {
-			console.log("RemoteCollectionChangeListener onRemoved", changeInfo)
-			root._handleRemovedTenant(changeInfo)
-		}
-
-		function getHeaders() {
-			return {}
-		}
 	}
 
 	function isStrongUserManagement(){
@@ -1489,6 +1944,7 @@ QtObject {
 		id: logoutSender
 		permissionPath: root.permissionPath
 		requestType: 1;
+		reportMissingAnswer: false
 		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_logout;
 		// Without a refresh fallback, no reply can change the session.
 		readonly property var sessionOwner: logoutSender
@@ -1506,11 +1962,22 @@ QtObject {
 			return headers
 		}
 
+		sdlObjectComp: Component {
+			LogoutPayload {
+				onFinished: {
+					if (m_logoutUrl !== ""){
+						root.__openProviderLogout(m_logoutUrl)
+					}
+				}
+			}
+		}
+
 	}
 
 	property GqlSdlRequestSender logoutRefreshGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		requestType: 1;
+		reportMissingAnswer: false
 		gqlCommandId: ImtauthSessionsSdlCommandIds.s_refreshToken;
 
 		property string refreshToken: ""
@@ -1549,6 +2016,15 @@ QtObject {
 
 		function onError(message, type) {
 			console.warn("Auth: getPermissions request error:", message, type)
+			// A session kept from before may be of an organization closed meanwhile: the refresh continues it without the
+			// organization, or the permissions are asked once more
+			if (root.__restorePending && root.currentTenantId !== "" && !root.__permissionsRetried && root.userTokenProvider.refreshToken) {
+				root.__permissionsRetried = true
+				root.__permissionsInFlight = false
+				if (!root.__refreshInProgress)
+					root.__startRefresh()
+				return
+			}
 			root.userTokenProvider.permissions = []
 			root.__completePermissionsRefresh()
 		}
@@ -1576,6 +2052,19 @@ QtObject {
 						root.__syncLoginSettings()
 						if (!root.__checkSharedSession())
 							return
+						let refreshedTenantId = m_userSession.m_tenantId || ""
+						// The organization is closed to the user: the server continued the session without it
+						if (refreshedTenantId === "" && root.currentTenantId !== "" && m_userSession.m_userId === root.userTokenProvider.userId) {
+							root.__continueWithoutOrganization(m_userSession)
+							return
+						}
+						let isRemovalRefreshDue = root.__tenantRemovalSwitchInProgress && refreshedTenantId === root.currentTenantId
+						if (isRemovalRefreshDue && root.__removalRefreshSent) {
+							// The server did not continue the session without the organization
+							root.logoutForce(root.__organizationRefused ? qsTr("Access denied. Please sign in again.")
+									: qsTr("The current organization was removed. Please sign in again."))
+							return
+						}
 						let key = root.__sessionKey(root.getAccessToken())
 						if (m_userSession.m_userId !== root.userTokenProvider.userId ||
 								(m_userSession.m_tenantId || "") !== root.currentTenantId ||
@@ -1717,57 +2206,17 @@ QtObject {
 							root.logoutForce(qsTr("The signed-in session has changed. Please sign in again."))
 							return
 						}
-						root.__sessionGeneration++
-						root.__permissionsRefreshCallbacks = []
-						root.__permissionsInFlight = false
-						root.__permissionsRetried = false
-						root.__switchAwaitingPermissions = true
-						root.__dropPendingRequests()
-						root.userTokenProvider.permissions = []
-						root.__tenantRemovalSwitchInProgress = false
-						root.userTokenProvider.accessToken = m_userSession.m_accessToken;
-						root.userTokenProvider.refreshToken = m_userSession.m_refreshToken;
-						root.currentTenantId = m_userSession.m_tenantId || "";
-						root.currentTenantName = m_userSession.m_tenantName || "";
-
-						root.setAccessToken(m_userSession.m_accessToken);
-						root.setRefreshToken(m_userSession.m_refreshToken);
-						root.saveRefreshTokenIfRememberMe();
-
-						if (Qt.platform.os === "web"){
-							XMLHttpRequest.QMLAuthToken = m_userSession.m_accessToken
-							XMLHttpRequest.QMLAuthRefreshToken = m_userSession.m_refreshToken
-						}
-						// The refusals so far were for the closed token
-						root.__authFailedDuringSwitch = false
-						// The subscriptions still hold the closed session and the previous organization
-						Events.sendEvent("AccessTokenRefreshed", {})
-
-						root.refreshPermissions(function(){
-							root.tenantSelected(root.currentTenantId);
-							root.__completeTenantSwitch()
-							root.__continueTenantActivation()
-						});
+						root.__adoptTenantSession(m_userSession)
 					}
 					else{
-						if (root.__tenantRemovalSwitchInProgress && root.selectTenantInput.m_tenantId === "") {
-							// The server did not issue an unscoped session.
-							root.logoutForce(qsTr("The current organization was removed. Please sign in again."))
-							return
-						}
-
-						root.__tenantRemovalSwitchInProgress = false
-						root.__reportTenantSelectionFailure(m_errorMessage || "")
-						root.__completeTenantSwitch()
+						root.__onTenantSelectionRefused(m_errorMessage || "")
 					}
 				}
 			}
 		}
 
 		function onError(message, type) {
-			root.__tenantRemovalSwitchInProgress = false
-			root.__reportTenantSelectionFailure(message || "")
-			root.__completeTenantSwitch()
+			root.__onTenantSelectionRefused(message || "")
 		}
 
 		function onAuthorizationLost() {
@@ -2015,6 +2464,18 @@ QtObject {
 			return
 		}
 
+		// Every poll without the code would count as a failed attempt: the login waits for the code of the user
+		if (status === "MfaRequired"){
+			externalLoginPollTimer.stop()
+			root.externalLoginMfaRequired(message ? message : "")
+			return
+		}
+
+		if (status === "MfaSetupRequired"){
+			root.__failExternalLogin(message ? message : qsTr("Set up two-factor authentication with the password sign-in first"))
+			return
+		}
+
 		let providerId = root.externalLoginProviderId
 
 		if (status === "SignedIn" && authorization){
@@ -2038,6 +2499,18 @@ QtObject {
 		}
 
 		root.__failExternalLogin(message)
+	}
+
+	// Finish an external login that waits for the second factor (externalLoginMfaRequired)
+	function completeExternalLoginWithCode(code){
+		if (root.__externalLoginId === "" || completeExternalLoginGqlSender.state === "Loading"){
+			return
+		}
+
+		completeExternalLoginInput.m_loginId = root.__externalLoginId
+		completeExternalLoginInput.m_mfaCode = code
+		root.__sendWithoutAccessToken(completeExternalLoginGqlSender, completeExternalLoginInput)
+		completeExternalLoginInput.m_mfaCode = ""
 	}
 
 	property Timer externalLoginPollTimer: Timer {

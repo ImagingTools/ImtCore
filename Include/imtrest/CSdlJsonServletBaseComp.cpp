@@ -10,8 +10,8 @@ CSdlJsonServletBaseComp::ResponsePtr CSdlJsonServletBaseComp::CreateDefaultError
 			int errorCode,
 			const QString& errorString,
 			const QString& additionalInfo,
-			IProtocolEngine::StatusCode protocolStatusCode,
-			const imtrest::CHttpRequest& request) const
+			imthttp::IProtocolEngine::StatusCode protocolStatusCode,
+			const imthttp::CHttpRequest& request) const
 {
 	ResponsePtr retVal;
 

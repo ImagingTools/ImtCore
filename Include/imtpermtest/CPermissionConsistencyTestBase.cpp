@@ -237,6 +237,7 @@ void CPermissionConsistencyTestBase::testSourcePermissionsExist()
 
 	const QDir rootDir(m_configuration.rootDir);
 	QStringList offenders;
+	QSet<QByteArray> namedPermissions;
 	for (const QString& filePath : std::as_const(sourcePaths)){
 		// Tests use trees of their own, and the tree itself is the reference.
 		if (IsExcludedSource(filePath)){
@@ -252,7 +253,8 @@ void CPermissionConsistencyTestBase::testSourcePermissionsExist()
 		while (matchIterator.hasNext()){
 			const QRegularExpressionMatch match = matchIterator.next();
 			const QString permissionId = match.captured(1).isEmpty() ? match.captured(2) : match.captured(1);
-			if (m_features.contains(permissionId.toUtf8())){
+			namedPermissions.insert(permissionId.toUtf8());
+			if (m_features.contains(permissionId.toUtf8()) || m_configuration.libraryPermissions.contains(permissionId.toUtf8())){
 				continue;
 			}
 
@@ -264,6 +266,16 @@ void CPermissionConsistencyTestBase::testSourcePermissionsExist()
 						));
 		}
 	}
+
+	QStringList staleExceptions;
+	for (auto it = m_configuration.libraryPermissions.constBegin(); it != m_configuration.libraryPermissions.constEnd(); ++it){
+		if (!namedPermissions.contains(it.key())){
+			staleExceptions.append(QStringLiteral("%1 is allowlisted without need").arg(QString(it.key())));
+		}
+	}
+
+	staleExceptions.sort();
+	offenders += staleExceptions;
 
 	QVERIFY2(offenders.isEmpty(), qPrintable(offenders.join('\n')));
 }

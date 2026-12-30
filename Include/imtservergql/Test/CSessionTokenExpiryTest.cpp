@@ -13,6 +13,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
+#include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QUuid>
 #include <imod/TModelWrap.h>
 #include <icomp/TSimComponentWrap.h>
@@ -36,8 +37,8 @@
 #include <imtgql/CGqlResponse.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtauthgql/CRemoteAuthorizationControllerComp.h>
-#include <imtrest/CWebSocketProtocolEngineComp.h>
-#include <imtrest/CWebSocketRequest.h>
+#include <imthttp/CWebSocketProtocolEngineComp.h>
+#include <imthttp/CWebSocketRequest.h>
 #include <imtservergql/CAuthenticationManagerComp.h>
 #include <imtservergql/CWebSocketServletComp.h>
 #include <imtservergql/imtservergql.h>
@@ -293,7 +294,8 @@ public:
 
 	bool IsRequestSupported(const imtgql::CGqlRequest&) const override { return true; }
 	bool IsOpenFor(SubscriberKind, const imtgql::CGqlRequest&) const override { return true; }
-	bool RegisterSubscription(const QByteArray&, const imtgql::CGqlRequest&, const imtrest::IRequest&, QString&) override
+	bool IsStartConfirmedLater(const imtgql::CGqlRequest&) const override { return false; }
+	bool RegisterSubscription(const QByteArray&, const imtgql::CGqlRequest&, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;
 		return true;
@@ -339,16 +341,16 @@ public:
 
 
 // Where a subscription the server ends is told so
-class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imtrest::IResponseDispatcher
+class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imthttp::IResponseDispatcher
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CResponseDispatcherComp)
-		I_REGISTER_INTERFACE(imtrest::IResponseDispatcher);
+		I_REGISTER_INTERFACE(imthttp::IResponseDispatcher);
 	I_END_COMPONENT
 
-	bool SendResponse(const QByteArray&, imtrest::ConstResponsePtr&) const override { return true; }
-	bool SendRequest(const QByteArray&, imtrest::ConstRequestPtr&) const override { return false; }
+	bool SendResponse(const QByteArray&, imthttp::ConstResponsePtr&) const override { return true; }
+	bool SendRequest(const QByteArray&, imthttp::ConstRequestPtr&) const override { return false; }
 };
 
 
@@ -372,17 +374,17 @@ public:
 	}
 
 protected:
-	imtrest::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imtrest::IRequest&) const override
+	imthttp::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imthttp::IRequest&) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_responses << data;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
-	imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imtrest::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imthttp::IRequest&, bool, const QByteArray& reasonCode, bool) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_errorCodes << reasonCode;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
 private:
@@ -435,9 +437,9 @@ struct CExpiryFixture
 	icomp::TSimSharedComponentPtr<CSubscriptionControllerComp> controller;
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	icomp::TSimSharedComponentPtr<CTestServlet> servlet;
-	imtrest::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketProtocolEngineComp engine;
 	// The frames of one connection; destroyed before the servlet, as a closed connection
-	std::list<std::unique_ptr<imtrest::CWebSocketRequest>> frames;
+	std::list<std::unique_ptr<imthttp::CWebSocketRequest>> frames;
 
 	explicit CExpiryFixture(int jwtLifetime = 3600, int sessionLifetime = 3600, int maxCheckInterval = 300, int reuseLeeway = 30)
 	{
@@ -518,10 +520,10 @@ struct CExpiryFixture
 		return error.status;
 	}
 
-	imtrest::CWebSocketRequest& Frame(const QString& type, const QString& subscriptionId, const QByteArray& token)
+	imthttp::CWebSocketRequest& Frame(const QString& type, const QString& subscriptionId, const QByteArray& token)
 	{
-		frames.push_back(std::make_unique<imtrest::CWebSocketRequest>(engine));
-		imtrest::CWebSocketRequest& frame = *frames.back();
+		frames.push_back(std::make_unique<imthttp::CWebSocketRequest>(engine));
+		imthttp::CWebSocketRequest& frame = *frames.back();
 		frame.SetConnectionId("connection");
 		QJsonObject headers;
 		headers.insert(QString::fromUtf8(imtbase::s_authenticationTokenHeaderId), QString::fromUtf8(token));
@@ -695,6 +697,23 @@ void CSessionTokenExpiryTest::ExpiredTokenIsRefusedAsUnauthorized()
 }
 
 
+void CSessionTokenExpiryTest::IssuedAccessTokenUsesHs256()
+{
+	CExpiryFixture fixture;
+	UserSession session;
+	QVERIFY(fixture.Login(session));
+
+	const QByteArrayList parts = session.accessToken.split('.');
+	QCOMPARE(parts.size(), 3);
+	const QJsonObject header = QJsonDocument::fromJson(QByteArray::fromBase64(parts[0], QByteArray::Base64UrlEncoding)).object();
+	QCOMPARE(header.value(QStringLiteral("alg")).toString(), QStringLiteral("HS256"));
+	const QByteArray expectedSignature = QMessageAuthenticationCode::hash(parts[0] + '.' + parts[1],
+				fixture.secret->GetName().toUtf8(), QCryptographicHash::Sha256);
+	QCOMPARE(parts[2], expectedSignature.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	QCOMPARE(fixture.Request(session.accessToken), Creator::CCS_OK);
+}
+
+
 void CSessionTokenExpiryTest::RefreshKeepsTheSession()
 {
 	CExpiryFixture fixture;
@@ -735,13 +754,14 @@ void CSessionTokenExpiryTest::RotatedRefreshTokenIsRefused()
 	UserSession refreshed;
 	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
 
-	// The answer was lost, or another client refreshed at the same time: the replaced token gives the current session again
+	// A consumed token does not issue credentials, even when its successor is still current.
 	UserSession replayed;
-	QVERIFY(fixture.Refresh(session.refreshToken, replayed));
-	QCOMPARE(replayed.refreshToken, refreshed.refreshToken);
-	QCOMPARE(fixture.Request(replayed.accessToken), Creator::CCS_OK);
+	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
+	QVERIFY(replayed.refreshToken.isEmpty());
+	QVERIFY(replayed.accessToken.isEmpty());
+	QCOMPARE(fixture.Request(refreshed.accessToken), Creator::CCS_OK);
 
-	// Nothing was rotated by it: the successor works once its holder uses it, then the replaced token no more
+	// Refusing a duplicate does not rotate or revoke the successor.
 	UserSession next;
 	QVERIFY(fixture.Refresh(refreshed.refreshToken, next));
 	QVERIFY(next.refreshToken != refreshed.refreshToken);
@@ -878,8 +898,9 @@ void CSessionTokenExpiryTest::ConcurrentRefreshRotatesOnce()
 		thread.join();
 	}
 
-	// Rotated once: every request gets the same new refresh token, none is refused
-	QCOMPARE(successes.load(), threadCount);
+	// Only the winning request can receive credentials from a single-use token.
+	QCOMPARE(successes.load(), 1);
+	QCOMPARE(accessTokens.size(), 1);
 	QCOMPARE(refreshTokens.size(), 1);
 	QVERIFY(!refreshTokens.contains(session.refreshToken));
 	QCOMPARE(fixture.store->Count(), 1);
@@ -989,7 +1010,7 @@ void CSessionTokenExpiryTest::RemoteSourceAsksForANewToken()
 	UserSession disabledSession;
 	QVERIFY(disabledFixture.Login(disabledSession));
 	QVERIFY(!disabledFixture.Start("subscription", disabledSession.accessToken));
-	QCOMPARE(disabledFixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode});
+	QCOMPARE(disabledFixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionSessionForbiddenCode});
 }
 
 

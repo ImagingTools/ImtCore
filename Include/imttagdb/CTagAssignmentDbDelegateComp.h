@@ -5,18 +5,22 @@
 // ImtCore includes
 #include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 #include <imttag/ITagAssignment.h>
+#include <imttag/ITagUsageCounter.h>
 
 
 namespace imttagdb
 {
 
 
-class CTagAssignmentDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CTagAssignmentDbDelegateComp:
+			public imtdb::CSqlDatabaseObjectDelegateCompBase,
+			virtual public imttag::ITagUsageCounter
 {
 public:
 	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTagAssignmentDbDelegateComp)
+		I_REGISTER_INTERFACE(imttag::ITagUsageCounter);
 		I_ASSIGN(m_assignmentFactCompPtr, "AssignmentFactory", "Factory of tag assignments", true, "AssignmentFactory");
 	I_END_COMPONENT
 
@@ -31,24 +35,13 @@ public:
 				const QString& objectDescription,
 				const istd::IChangeable* valuePtr,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateUpdateObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const istd::IChangeable& object,
-				const imtbase::IOperationContext* operationContextPtr,
-				bool useExternDelegate = true) const override;
 	virtual QByteArray CreateDeleteObjectSetQuery(
 				const imtbase::IObjectCollection& collection,
 				const iprm::IParamsSet* paramsPtr = nullptr,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
-	virtual bool SetCollectionItemMetaInfoFromRecord(
-				const QSqlRecord& record,
-				idoc::IDocumentMetaInfo& metaInfo) const override;
 
-protected:
-	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
+	// reimplemented (imttag::ITagUsageCounter)
+	virtual bool CountTagUsages(const QByteArrayList& tagIds, const QByteArray& tenantId, QMap<QByteArray, int>& counts) const override;
 
 private:
 	I_FACT(imttag::ITagAssignment, m_assignmentFactCompPtr);

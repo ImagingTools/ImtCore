@@ -21,4 +21,9 @@ QtObject {
 	function canLeave(scope) {
 		return scope === "Member"
 	}
+
+	// The server removes an organization for its owner
+	function canRemove(scope) {
+		return scope === "Owner"
+	}
 }

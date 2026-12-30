@@ -1,0 +1,64 @@
+schema {
+	namespace: imt2d
+	version: 1.0
+}
+
+import {
+	"Geometry.sdl"
+	"PaintPrimitives.sdl"
+}
+
+## Calibrations of AcfSln icalib (i2d::ICalibration2d). As in ACF, a calibration maps logical coordinates
+## (e.g. mm) to positions of the view (pixels of the image): GetPositionAt; the inverse is GetInvPositionAt.
+## Converted by imt2d::CCalibrationConverters, computed on the client by the QML Calibration2d.
+
+## imath::IUnitInfo
+type UnitInfo {
+	unitName: String!                   ## imath::IUnitInfo::GetUnitName, e.g. "mm"
+	displayMultiplicationFactor: Double ## imath::IUnitInfo::GetDisplayMultiplicationFactor, 1 if missing
+}
+
+## icalib::CAffineCalibration2d: position = transform(p); Transform2d as QTransform
+## (x' = m11 x + m21 y + m31, y' = m12 x + m22 y + m32)
+type AffineCalibration2d {
+	transform: Transform2d!
+}
+
+## icalib::CPerspectiveCalibration2d: position = affinePart(p) / (perspectiveAxis . p + 1)
+type PerspectiveCalibration2d {
+	affinePart: Transform2d!
+	perspectiveAxis: Point2d!
+}
+
+## icalib::CSimpleLensCorrection: position = opticalCenter + p (1 + distortionFactor |p|) scaleFactor
+type SimpleLensCorrection {
+	opticalCenter: Point2d!
+	distortionFactor: Double!
+	scaleFactor: Double!
+}
+
+## icalib::CLUTCalibration2d: the original is a PF_XY32 image with the logical position of every pixel.
+## The client gets a grid of every step-th pixel: node (column, row) is the pixel (column step, row step),
+## values holds x, y of the nodes row by row; null: not defined.
+## Positions between the nodes are interpolated bilinearly (pixel -> logical); exact values come from the server.
+type LutCalibrationGrid {
+	imageSize: Point2d!                 ## size of the LUT in pixels
+	step: Int!                          ## distance of the nodes in pixels
+	columns: Int!
+	rows: Int!
+	values: [Double]!
+}
+
+union CalibrationModel = AffineCalibration2d | PerspectiveCalibration2d | SimpleLensCorrection | LutCalibrationGrid
+
+## A calibration: one model or a combination (i2d::ICalibration2d::CreateCombinedCalibration).
+## chain is in the order of application: GetPositionAt applies chain[0] first; an empty chain is the identity
+## (icalib::CNoneCalibration2d).
+type Calibration2d {
+	id: ID!
+	chain: [CalibrationModel]!
+	argumentArea: Rectangle2d           ## i2d::ICalibration2d::GetArgumentArea (logical coordinates)
+	resultArea: Rectangle2d             ## i2d::ICalibration2d::GetResultArea (view coordinates)
+	argumentUnit: UnitInfo
+	resultUnit: UnitInfo
+}

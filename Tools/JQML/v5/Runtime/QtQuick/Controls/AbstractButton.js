@@ -18,6 +18,16 @@ const QtEnums = require('../../Qt/enums')
 
 const LeftButton = 1
 const PRESS_AND_HOLD = 800      // QStyleHints::mousePressAndHoldInterval
+const AUTO_REPEAT_DELAY = 300   // QQuickAbstractButtonPrivate::repeatDelay
+const AUTO_REPEAT_INTERVAL = 100
+const MAX_TIMER_DELAY = 60000   // a longer repeat is no repeat; a timer never waits for a value it cannot hold
+
+// The delay of a repeat timer: the property, or the default of Qt when it is no number of milliseconds in range
+function timerDelay(value, fallback){
+    const delay = Number(value)
+    if(delay >= 0 && delay <= MAX_TIMER_DELAY) return delay
+    return fallback
+}
 const DRAG_THRESHOLD = 10       // QStyleHints::startDragDistance
 const Unchecked = 0, PartiallyChecked = 1, Checked = 2
 
@@ -192,7 +202,7 @@ class AbstractButton extends Control {
     }
     $startRepeatDelay(){
         this.$stopPressRepeat()
-        this.$repeatTimer = setTimeout(() => this.$startPressRepeat(), this.$v[AbstractButton.AUTOREPEATDELAY])
+        this.$repeatTimer = setTimeout(() => this.$startPressRepeat(), timerDelay(this.$v[AbstractButton.AUTOREPEATDELAY], AUTO_REPEAT_DELAY))
     }
     $startPressRepeat(){
         this.$stopPressRepeat()
@@ -203,7 +213,7 @@ class AbstractButton extends Control {
                 this.$trigger()
                 engine.emit(this, AbstractButton.SIGNAL_pressed)
             })
-        }, this.$v[AbstractButton.AUTOREPEATINTERVAL])
+        }, timerDelay(this.$v[AbstractButton.AUTOREPEATINTERVAL], AUTO_REPEAT_INTERVAL))
         this.$repeatInterval = true
     }
     $stopPressRepeat(){

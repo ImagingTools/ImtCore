@@ -6,8 +6,8 @@
 #include <icomp/CComponentBase.h>
 
 // ImtCore includes
-#include <imtrest/IBinaryDataProvider.h>
-#include <imtrest/IBinaryDataController.h>
+#include <imtbase/IBinaryDataProvider.h>
+#include <imtbase/IBinaryDataController.h>
 #include <imtchat/IAttachmentStorage.h>
 
 
@@ -25,26 +25,26 @@ namespace imtchat
 */
 class CAttachmentBinaryDataProviderComp:
 		public icomp::CComponentBase,
-		virtual public imtrest::IBinaryDataProvider,
-		virtual public imtrest::IBinaryDataController
+		virtual public imtbase::IBinaryDataProvider,
+		virtual public imtbase::IBinaryDataController
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CAttachmentBinaryDataProviderComp)
-		I_REGISTER_INTERFACE(imtrest::IBinaryDataProvider)
-		I_REGISTER_INTERFACE(imtrest::IBinaryDataController)
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataProvider)
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataController)
 		I_ASSIGN(m_attachmentStorageCompPtr, "AttachmentStorage", "Storage service for binary attachments", false, "AttachmentStorage");
 	I_END_COMPONENT
 
-	// reimplemented (imtrest::IBinaryDataProvider)
+	// reimplemented (imtbase::IBinaryDataProvider)
 	virtual bool GetData(
 				QByteArray& data,
 				const QByteArray& dataId,
 				qint64 readFromPosition = 0,
 				qint64 readMaxLength = -1) const override;
 
-	// reimplemented (imtrest::IBinaryDataController)
+	// reimplemented (imtbase::IBinaryDataController)
 	virtual bool SetData(const QByteArray& data, QByteArray& dataId) const override;
 	virtual bool RemoveData(const QByteArray& dataId) const override;
 	virtual bool EnsureDataExists(const QByteArray& dataId) const override;

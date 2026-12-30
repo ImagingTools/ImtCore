@@ -123,7 +123,7 @@ The client reads `iat` and `exp` of its access token (the lifetime, independent 
 5. Before a refresh the client can take a rotated token from shared settings only if those settings identify the same session. Retrying the immediate predecessor while its successor is still current returns that successor. Reuse of an older predecessor after `RefreshTokenReuseLeeway` triggers an attempt to remove the session for all tabs.
 6. A request refused with 401 ends once: `finished(1)` after it was sent again, or `onAuthorizationLost()` → `finished(-1)` when it is dropped
 7. A logout refused for an expired token refreshes the session with its refresh token and closes it with the new one
-8. `OnAccessChanged` (granted or taken permissions) → `GetPermissions` → `accessChanged()`: the pages and commands are read again
+8. `OnAccessChanged` (granted or taken permissions) → `GetPermissions` → `accessChanged()`: the pages and commands are read again when the permissions differ from those the pages were built with; otherwise the open pages and editors stay
 
 ## Remote collection changes
 

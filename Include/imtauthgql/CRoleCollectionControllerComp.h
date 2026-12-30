@@ -10,6 +10,7 @@
 #include <imtauth/CRole.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantEntityBindingManager.h>
+#include <imtauth/IUserGroupInfoProvider.h>
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
 #include <imtgql/IGqlRequestProvider.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Roles_fwd.h>
@@ -29,6 +30,7 @@ public:
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product ID", false, "");
 		I_ASSIGN(m_roleInfoFactCompPtr, "RoleFactory", "Factory used for creation of the new role instance", true, "RoleFactory");
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
+		I_ASSIGN(m_userGroupProviderCompPtr, "UserGroupInfoProvider", "Group roles of the authenticated organization member", false, "UserGroupInfoProvider");
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager, scopes the roles a user holds to the current tenant", false, "TenantEntityBindingManager");
 	I_END_COMPONENT;
 
@@ -74,7 +76,6 @@ protected:
 				const imtgql::CGqlRequest& gqlRequest,
 				const imtgql::CGqlParamObject& viewParamsGql,
 				iprm::CParamsSet* filterParamsPtr) const override;
-	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual istd::IChangeableUniquePtr CreateObjectFromRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& newObjectId, QString& errorMessage) const override;
 	virtual bool CheckObjectData(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable& object, QString& errorMessage) const override;
 	virtual bool CheckObjectAccess(
@@ -95,6 +96,7 @@ protected:
 	I_FACT(imtauth::IRole, m_roleInfoFactCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
+	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupProviderCompPtr);
 
 private:
 	bool ValidateRoleForTenant(const imtgql::CGqlRequest& gqlRequest, const imtauth::IRole& role, const QByteArray& objectId, QString& errorMessage) const;

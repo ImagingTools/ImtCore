@@ -48,3 +48,12 @@ defineType(PropertyChanges, {
 })
 
 module.exports = { PropertyChanges }
+
+// These state operations use the same binding snapshot and restoration rules.
+// ParentChange.parent denotes the target's new parent, not the operation's owner.
+class AnchorChanges extends PropertyChanges {}
+class ParentChange extends PropertyChanges {}
+defineType(AnchorChanges)
+defineType(ParentChange)
+module.exports.AnchorChanges = AnchorChanges
+module.exports.ParentChange = ParentChange

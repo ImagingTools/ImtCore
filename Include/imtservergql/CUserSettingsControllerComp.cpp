@@ -156,6 +156,11 @@ bool CUserSettingsControllerComp::UpdateModelFromRepresentation(
 
 	if (!userSettingsPtr.IsValid()){
 		userSettingsPtr.FromUnique(m_userSettingsInfoFactCompPtr.CreateInstance());
+		if (!userSettingsPtr.IsValid()){
+			SendErrorMessage(0, QStringLiteral("The settings of the user '%1' could not be created").arg(QString::fromUtf8(userId)), "CUserSettingsControllerComp");
+
+			return false;
+		}
 
 		userSettingsPtr->SetUserId(userId);
 	}
@@ -168,18 +173,19 @@ bool CUserSettingsControllerComp::UpdateModelFromRepresentation(
 		return false;
 	}
 
-	bool retVal = m_userSettingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(representation, *paramSetPtr);
-	if (retVal){
-		imtbase::IObjectCollection::DataPtr existingDataPtr;
-		if (m_userSettingsCollectionCompPtr->GetObjectData(userId, existingDataPtr)){
-			m_userSettingsCollectionCompPtr->SetObjectData(userId, *userSettingsPtr);
-		}
-		else{
-			m_userSettingsCollectionCompPtr->InsertNewObject("", "", "", userSettingsPtr.GetPtr(), userId);
-		}
+	if (!m_userSettingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(representation, *paramSetPtr)){
+		return false;
 	}
 
-	return retVal;
+	imtbase::IObjectCollection::DataPtr existingDataPtr;
+	const bool isStored = m_userSettingsCollectionCompPtr->GetObjectData(userId, existingDataPtr)
+				? m_userSettingsCollectionCompPtr->SetObjectData(userId, *userSettingsPtr)
+				: !m_userSettingsCollectionCompPtr->InsertNewObject("UserSettings", "", "", userSettingsPtr.GetPtr(), userId).isEmpty();
+	if (!isStored){
+		SendErrorMessage(0, QStringLiteral("The settings of the user '%1' could not be stored").arg(QString::fromUtf8(userId)), "CUserSettingsControllerComp");
+	}
+
+	return isStored;
 }
 
 

@@ -4,6 +4,9 @@
 #include <memory>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include <iprm/CParamsSet.h>
 
@@ -24,16 +27,16 @@
 #include <imtserverapp/CParamSetRepresentationController.h>
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
-#include <imtserverapp/CDocumentIdFilterRepresentationController.h>
 #include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IUserActionManager.h>
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
+#include <imtauth/IDocumentTenantTransfer.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection_fwd.h>
 
 
@@ -59,8 +62,11 @@ public:
 		I_ASSIGN(m_collectionNameAttrPtr, "CollectionName", "Collection Name", true, "");
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares; if set, documents of the collection can be shared with related organizations", false, "DocumentShareManager");
 		I_ASSIGN(m_contractDocumentJournalCompPtr, "ContractDocumentJournal", "Journal of the contracts told what is done to the shared documents", false, "ContractDocumentJournal");
+		I_ASSIGN(m_documentTenantTransferCompPtr, "DocumentTenantTransfer", "Moves the documents of the collection to another space; if set, documents can be transferred", false, "DocumentTenantTransfer");
+		I_ASSIGN(m_spaceAccessProviderCompPtr, "SpaceAccessProvider", "Access of the user to the spaces the documents are transferred between", false, "SpaceAccessProvider");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
+		I_ASSIGN_MULTI_0(m_searchHeaderValuesAttrPtr, "SearchHeaderValues", "Values of the headers of HeaderFilterHeaderIds for the search over all collections, which has no page to send them", false);
 	I_END_COMPONENT
 
 protected:
@@ -68,8 +74,11 @@ protected:
 	I_ATTR(QString, m_collectionNameAttrPtr);
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
 	I_REF(imtauth::IContractDocumentJournal, m_contractDocumentJournalCompPtr);
+	I_REF(imtauth::IDocumentTenantTransfer, m_documentTenantTransferCompPtr);
+	I_REF(imtauthgql::ISpaceAccessProvider, m_spaceAccessProviderCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
+	I_MULTIATTR(QByteArray, m_searchHeaderValuesAttrPtr);
 };
 
 
@@ -220,12 +229,20 @@ public:
 				const sdl::V1_0::imtbase::CRevokeDocumentSharesGqlRequest& revokeDocumentSharesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CTransferDocumentsPayload OnTransferDocuments(
+				const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 	virtual QJsonObject CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 
 	// reimplemented (IObjectChangeChecker)
+	virtual bool CheckObjectRead(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				QString& errorMessage) const override;
 	virtual bool CheckObjectChange(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
@@ -236,6 +253,11 @@ public:
 	virtual istd::IChangeableUniquePtr ExtractObject(const imtgql::CGqlRequest& gqlRequest, QByteArray& newObjectId, QString& errorMessage) const override;
 
 protected:
+	/**
+		What of the settings of the access to the documents contradicts each other, empty when nothing does.
+		The settings are read, not the components they refer to.
+	*/
+	QStringList GetAccessSettingErrors() const;
 	void ReplaceComplexFilterFields(imtbase::IComplexCollectionFilter& filter) const;
 
 	/**
@@ -243,6 +265,7 @@ protected:
 		HeaderFilterHeaderIds headers sent with it, and to the fixed filters of the collection (AddFixedFilters).
 		The restriction is AND-ed with the client's own filter.
 	*/
+	void SetSearchHeaders(imtgql::CGqlRequest& gqlRequest) const;
 	void ApplyHeaderFilters(const imtgql::CGqlRequest& gqlRequest, iprm::CParamsSet& filterParams) const;
 
 	/**
@@ -259,6 +282,7 @@ protected:
 	virtual QJsonObject GetObjectFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject InsertObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject UpdateObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+
 	virtual QJsonObject RenameObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject SetObjectDescription(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject GetObjectListFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
@@ -278,6 +302,33 @@ protected:
 		The default implementation accepts the object unchanged.
 	*/
 	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
+
+	struct PreparedObjectImport
+	{
+		QByteArray objectId;
+		QByteArray typeId;
+		QString name;
+		QString description;
+		istd::IChangeableUniquePtr objectPtr;
+	};
+
+	enum class ImportIdCheck
+	{
+		RequireUnused,
+		DeferToCaller // For a read-only plan with a caller-specific scope check.
+	};
+
+	bool PrepareObjectImport(
+				const sdl::V1_0::imtbase::CImportObjectInput& input,
+				const QByteArray& data,
+				const imtgql::CGqlRequest& gqlRequest,
+				ImportIdCheck idCheck,
+				PreparedObjectImport& prepared,
+				QString& errorMessage) const;
+	bool InsertPreparedObjectImport(
+				const PreparedObjectImport& prepared,
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;
@@ -384,6 +435,17 @@ protected:
 				const QByteArray& objectId,
 				const istd::IChangeable& object,
 				QString& errorMessage) const;
+	/**
+		Adapt an object received as raw data by \c SetObjectData to the stored object it overwrites, after \ref CheckObjectData
+		and before it is stored. A controller whose \ref CreateAdaptedObjectData hands out a part of the object keeps the rest of
+		the stored object here. The default implementation changes nothing.
+		\param objectId ID of the object to overwrite.
+	*/
+	virtual bool AdaptObjectToStore(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				istd::IChangeable& object,
+				QString& errorMessage) const;
 	virtual bool CheckObjectAccess(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
@@ -392,13 +454,95 @@ protected:
 
 	/**
 		Get the objects of the given list which belong to the requesting organization itself.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
 	*/
-	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const;
+	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, bool* isReadPtr = nullptr) const;
+
+	/**
+		Check a document of the collection before it is transferred to another space.
+		\param reason Why the document stays, shown to the user.
+	*/
+	virtual bool CheckDocumentTransfer(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				QString& reason) const;
+
+	/**
+		Check that the user may move documents from the space of the session to the target space, an organization or a
+		personal space, and the permissions it needs there.
+		\param mayBypassPermissions Set if the user moves the documents of any space: the superuser without a permission boundary.
+		\return False if the transfer is refused; the reason is in \a errorMessage, and in \a response if it is no failure to read.
+	*/
+	bool CheckTransferSpaces(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& sourceTenantId,
+				imtbase::TenantType sourceTenantType,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				bool& mayBypassPermissions,
+				sdl::V1_0::imtbase::CTransferDocumentsPayload& response,
+				QString& errorMessage) const;
+
+	/**
+		Translate a message of the document transfer to the language of the request.
+	*/
+	QString TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const;
+
+	/**
+		Tell whether the access to a space holds one of the declared permissions; nothing declared needs nothing.
+	*/
+	bool HoldsSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
+				const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
+				const QByteArrayList& declaredPermissions,
+				bool isOrganization) const;
+
+	/**
+		Add to the access the permissions its permissions imply in the product of the request, within the bound of the space.
+	*/
+	void AddImpliedSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
+				imtbase::TenantType tenantType,
+				imtauthgql::ISpaceAccessProvider::SpaceAccess& access) const;
+	void TransferReadyDocuments(
+				const imtgql::CGqlRequest& gqlRequest,
+				const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,
+				const QHash<QByteArray, imtauth::DocumentShares>& sharesByObject,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				QList<sdl::V1_0::imtbase::CDocumentTransferItem>& items) const;
+	bool RevokeTransferredShares(const imtgql::CGqlRequest& gqlRequest, const imtauth::DocumentShares& shares) const;
 
 	/**
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
 	*/
 	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
+
+	/**
+		Mark the system documents of a list page: every item gets the field \c isSystem, and a system document also gets the
+		access level the request has to it and the space of the system documents as its owner.
+		If the spaces of the documents cannot be read, no item is marked and all of them are given for reading only.
+		\param objectIds The objects of the items, in the same order.
+	*/
+	void SetupSystemDocumentInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, QJsonArray& items) const;
+
+	/**
+		The system documents (bound to imtbase::TT_SYSTEM) among the objects; none if the collection cannot transfer documents.
+		\return False if the spaces of the objects could not be read: which of them are system documents is not known then.
+	*/
+	bool GetSystemObjectIds(const QByteArrayList& objectIds, QSet<QByteArray>& systemObjectIds) const;
+
+	/**
+		Name of the space of the system documents in the language of the request.
+	*/
+	QString GetSystemSpaceName(const imtgql::CGqlRequest& gqlRequest) const;
+
+	/**
+		Highest access level of the request to the system documents: the superuser changes them, everyone else reads them.
+	*/
+	static imtauth::IDocumentShareInfo::AccessLevel GetSystemDocumentsAccessLevel(const imtgql::CGqlRequest& gqlRequest);
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 
@@ -454,6 +598,11 @@ protected:
 	virtual bool IsDescriptionStoredInDocument() const;
 
 	/**
+		The attributes in the changes of the operation: the revision of the operation tells of them already.
+	*/
+	QSet<QByteArray> GetRecordedChangeKeys(imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
 		Create an optionally adapted copy of the collection object before it is serialized
 		as payload of the \c GetObjectData request.
 		The default implementation returns an invalid pointer, meaning the original
@@ -494,6 +643,16 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
+	/**
+		The objects of the scope the request may access at the level, by one query.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
+	*/
+	QSet<QByteArray> SelectObjectsInScope(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::SharingScope sharingScope,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				bool* isReadPtr = nullptr) const;
 	bool CheckObjectAccessInScope(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
@@ -515,13 +674,11 @@ protected:
 private:
 	iprm::CParamsSet m_selectionParams;
 	imtcol::CDocumentCollectionFilter m_documentCollectionFilter;
-	imtcol::CDocumentIdFilter m_documentIdFilter;
 	imtcol::CObjectIdFilter m_objectIdFilter;
 	imtbase::CComplexCollectionFilter m_complexCollectionFilter;
 	imtserverapp::CParamSetRepresentationController m_paramSetRepresentationController;
 	imtserverapp::CDocumentFilterRepresentationController m_documentFilterRepresentationController;
 	imtserverapp::CComplexCollectionFilterRepresentationController m_complexCollectionFilterRepresentationController;
-	imtserverapp::CDocumentIdFilterRepresentationController m_documentIdFilterRepresentationController;
 	imtserverapp::CObjectIdFilterRepresentationController m_objectIdFilterRepresentationController;
 
 protected:

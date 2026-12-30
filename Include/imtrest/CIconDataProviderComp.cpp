@@ -14,7 +14,7 @@ namespace imtrest
 
 // public methods
 
-// reimplemented (IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CIconDataProviderComp::GetData(
 			QByteArray& data,

@@ -51,6 +51,29 @@ ControlBase {
 		}
 	}
 
+	// The Tab stop is an element of its own: the delegate, a focus scope, would hand the focus on to its close button
+	Item {
+		id: tabFocus;
+
+		anchors.fill: parent;
+		z: 2;
+
+		activeFocusOnTab: true;
+
+		Keys.onPressed: {
+			if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space){
+				event.accepted = true;
+				if (tabDelegate.tabPanel){
+					tabDelegate.tabPanel.selectedIndex = model.index;
+				}
+			}
+		}
+
+		FocusRing {
+			active: tabFocus.activeFocus;
+		}
+	}
+
 	Connections {
 		target: tabDelegate.tabPanel;
 

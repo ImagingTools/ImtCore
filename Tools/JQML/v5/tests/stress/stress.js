@@ -55,6 +55,15 @@ async function collected(refs){
     return refs.filter(ref => ref.deref() !== undefined).length === 0
 }
 
+// a pass of the event loop: the deletes posted so far (QObject::deleteLater) are done; a call posted after them comes last
+async function pass(JQ){
+    let done = false
+    JQ.Qt.callLater(() => { done = true })
+    let start = Date.now()
+    while(!done && Date.now() - start < 5000) await new Promise((resolve) => setTimeout(resolve, 0))
+    if(!done) throw new Error('the event loop did not run the posted events')
+}
+
 function heap(){
     gc()
     gc()
@@ -68,4 +77,4 @@ function linkCount(obj){
     return n
 }
 
-module.exports = { cores, run, random, gc, collected, heap, linkCount }
+module.exports = { cores, run, random, gc, collected, heap, linkCount, pass }

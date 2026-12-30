@@ -143,7 +143,7 @@ Rectangle {
 					: rootElement.flatWide ? Math.max(controlHolder.height, Style.controlHeightM,
 							mainPart.inlineDescription ? inlineDescriptionText.y + inlineDescriptionText.height : textName.y + textName.height)
 					: mainPart.stacked ? mainPart.stackedControlY + controlHolder.height
-					: Math.max(Style.controlHeightM, textName.height)
+					: Math.max(Style.controlHeightM, textName.height, controlHolder.height)
 			visible: textName.text !== "" || controlLoader.item
 
 			// Squeezed far enough that the name would have no room left beside its
@@ -165,8 +165,10 @@ Rectangle {
 			// down the row and kept it there.
 			Text {
 				id: textName
-				// In a wide form row the name sits level with the control's first line.
-				y: rootElement.flatWide ? Math.round((Style.controlHeightM - height) / 2)
+				textFormat: Text.PlainText
+				// In a wide form row, and beside a control taller than one line (a multi-line field), the name sits level
+				// with the control's first line.
+				y: rootElement.flatWide || (!mainPart.stacked && controlHolder.height > Style.controlHeightM) ? Math.round((Style.controlHeightM - height) / 2)
 					: mainPart.stacked ? 0 : Math.round((mainPart.height - height) / 2)
 				anchors.left: parent.left
 				anchors.right: mainPart.stacked ? parent.right : controlHolder.left
@@ -193,8 +195,9 @@ Rectangle {
 			Text {
 				id: inlineDescriptionText
 				y: textName.y + textName.height + Style.spacingXXS
-				width: rootElement.flatWide ? rootElement.labelColumnWidth : parent.width
+				width: rootElement.flatWide ? Math.max(rootElement.labelColumnWidth, controlHolder.x - Style.marginL) : parent.width
 				visible: mainPart.inlineDescription
+				textFormat: Text.PlainText
 				text: textDescription.text
 				color: textDescription.color
 				font.family: Style.fontFamily
@@ -210,7 +213,8 @@ Rectangle {
 			Item {
 				id: controlHolder
 
-				y: rootElement.flatWide ? 0
+				// In a wide form row on the line of the name, also when the control is lower than that line
+				y: rootElement.flatWide ? Math.max(0, Math.round((Style.controlHeightM - height) / 2))
 					: mainPart.stacked ? mainPart.stackedControlY
 					: Math.round((mainPart.height - height) / 2)
 				x: mainPart.width - width
@@ -232,9 +236,10 @@ Rectangle {
 			
 			Text {
 				id: textDescription
+				textFormat: Text.PlainText
 				anchors.verticalCenter: parent.verticalCenter
 				width: parent.width
-				color: Style.inactiveTextColor
+				color: Style.subtitleColor
 				font.family: Style.fontFamily
 				font.pixelSize: Style.fontSizeM
 				wrapMode: Text.WordWrap

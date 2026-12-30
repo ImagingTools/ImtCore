@@ -11,8 +11,6 @@
         <Element ComponentName="CollectionHeadersProvider" X="200" Y="450" Note=""/>
         <Element ComponentName="Demultiplexer" X="575" Y="100" Note=""/>
         <Element ComponentName="DocumentCommandsController" X="975" Y="275" Note=""/>
-        <Element ComponentName="SlaveSubscriberController" X="575" Y="575" Note=""/>
-        <Element ComponentName="TenantCollectionChangeNotifier" X="575" Y="725" Note=""/>
         <Element ComponentName="TenantsCommandsController" X="600" Y="275" Note=""/>
         <Element ComponentName="TenantsListController" X="200" Y="275" Note=""/>
     </PositionMap>

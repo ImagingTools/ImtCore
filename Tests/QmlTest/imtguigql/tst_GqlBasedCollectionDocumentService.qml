@@ -144,6 +144,60 @@ TestCase {
 		return model
 	}
 
+	function test_saveWaitsForEveryPendingRepresentationUpdate(){
+		let service = openDocument(true)
+		let controller = controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+
+		controller.updateDocumentFromRepresentation()
+		service.closeDocument("doc", false)
+		compare(controller.updateCount, 2, "Save on close also commits the current form")
+		compare(service.calls, [])
+		controller.documentUpdated("another-document")
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [], "The first answer must not release the second write")
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]])
+	}
+
+	function test_closeDuringFirstEdit(){
+		let service = testCase.openDocument(true)
+		service.setDocumentIsDirty("doc", false)
+		let controller = testCase.controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+		controller.updateDocumentFromRepresentation()
+		verify(!service.documentIsDirty("doc"))
+
+		service.closeDocument("doc", false)
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [])
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]])
+		service.documentSaved("doc")
+		compare(service.calls, [["save", "doc"], ["close", "doc"]])
+	}
+
+	function test_failedRepresentationDoesNotSaveOrCloseDocument(){
+		let service = openDocument(true)
+		let controller = controllerOf(service)
+		controller.waitForUpdatesBeforeSave = true
+		let failure = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "saveDocumentFailed"})
+
+		service.closeDocument("doc", false)
+		controller.updateDocumentFailed("doc", "Validation failed")
+		compare(failure.count, 1)
+		compare(service.calls, [])
+		verify(service.documentIsOpened("doc"))
+		controller.documentUpdated("doc")
+		compare(service.calls, [], "A late answer cannot reschedule a cancelled save")
+
+		service.closeDocument("doc", false)
+		controller.documentUpdated("doc")
+		compare(service.calls, [["save", "doc"]], "A new valid update can be saved")
+	}
+
 	function test_documentChangedCarriesRequestAndChangeIds(){
 		let service = createTemporaryObject(serviceComp, testCase)
 		let changedSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": "documentManagerChanged"})
@@ -245,6 +299,30 @@ TestCase {
 		service.handleSaveDocumentResult("doc", "Success", "", "")
 
 		compare(service.calls, [["save", "doc"]])
+	}
+
+	// Refused in a closed session and not sent again: the page must not wait for the answer
+	function test_requestOfALostSessionFails_data(){
+		return [
+			{tag: "open", request: "openDocumentRequest", signalName: "openDocumentFailed"},
+			{tag: "create", request: "createDocumentRequest", signalName: "createDocumentFailed"},
+			{tag: "save", request: "saveDocumentRequest", signalName: "saveDocumentFailed"},
+			{tag: "undo", request: "doUndoRequest", signalName: "undoFailed"},
+			{tag: "redo", request: "doRedoRequest", signalName: "redoFailed"}
+		]
+	}
+
+	function test_requestOfALostSessionFails(data){
+		let service = openDocument(true)
+		let failedSpy = createTemporaryObject(spyComp, testCase, {"target": service, "signalName": data.signalName})
+		let finishedSpy = createTemporaryObject(spyComp, testCase, {"target": service[data.request], "signalName": "finished"})
+
+		service[data.request].onAuthorizationLost()
+
+		compare(failedSpy.count, 1)
+		verify(failedSpy.signalArguments[0][1] !== "", "The user is told")
+		compare(finishedSpy.count, 1)
+		compare(finishedSpy.signalArguments[0][0], -1)
 	}
 
 	function test_closeWithoutSaving(){

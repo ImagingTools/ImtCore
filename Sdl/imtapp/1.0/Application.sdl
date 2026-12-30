@@ -23,6 +23,7 @@ enum SuperuserExistsStatus {
 type SuperuserCheckResult {
 	status: SuperuserExistsStatus
 	message: String
+	setupTokenRequired: Bool
 }
 
 enum ServiceStatus {

@@ -46,6 +46,9 @@
                     <AttributeInfo Id="AutoCreateTables" Type="Integer" ExportId="AutoCreateTables">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ConnectionConfigurator" Type="Reference" ExportId="ConnectionConfigurator">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DatabaseAccessSettings" Type="Reference" ExportId="DatabaseAccessSettings">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

@@ -45,6 +45,14 @@ QtObject {
 	signal documentOpened(string documentId)
 	signal documentOpeningFailed(string documentId, string message)
 	
+	// A document that could not be saved stays open, also after its next save
+	onDocumentSavingFailed: {
+		let index = internal.m_closingDocuments.indexOf(documentId)
+		if (index !== -1){
+			internal.m_closingDocuments.splice(index, 1)
+		}
+	}
+
 	// callback(undefined) - cancel, callback(false) - close, callback(true) - save and close
 	signal tryCloseDirtyDocument(string documentId, var callback)
 
@@ -52,6 +60,8 @@ QtObject {
 
 	// ObjectId -> true for documents another organization shared for viewing only
 	property var readOnlyObjectIds: ({})
+	property var systemObjectIds: ({})
+	property var ownViewStates: ({}) // DocumentId -> state of the view before its document became read-only
 
 	property Component readOnlyAlertComp: Component {
 		Rectangle {
@@ -70,10 +80,31 @@ QtObject {
 		}
 	}
 
-	function setObjectReadOnly(objectId, readOnly){
+	property Component systemAlertComp: Component {
+		Rectangle {
+			color: Style.popupWarningBackgroundColor
+
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
+
+				text: qsTr("This is a system document. Only the superuser can change it.")
+				elide: Text.ElideRight
+			}
+		}
+	}
+
+	// A system document opened read-only gets its own alert: it was not shared, only the superuser changes it
+	function setObjectReadOnly(objectId, readOnly, isSystem){
 		if (!objectId){
 			return
 		}
+
+		let wasReadOnly = isObjectReadOnly(objectId)
+		let wasSystem = isObjectSystem(objectId)
 
 		if (readOnly){
 			documentManager.readOnlyObjectIds[objectId] = true
@@ -81,6 +112,31 @@ QtObject {
 		else{
 			delete documentManager.readOnlyObjectIds[objectId]
 		}
+
+		if (readOnly && isSystem === true){
+			documentManager.systemObjectIds[objectId] = true
+		}
+		else{
+			delete documentManager.systemObjectIds[objectId]
+		}
+
+		if (wasReadOnly !== isObjectReadOnly(objectId) || wasSystem !== isObjectSystem(objectId)){
+			applyObjectAccess(objectId)
+		}
+	}
+
+	function applyObjectAccess(documentId){
+		let documentData = getDocumentDataById(documentId)
+		if (!documentData || !documentData.view){
+			return
+		}
+
+		MainDocumentService.applyReadOnly(documentData.view, documentManager.ownViewStates, documentId, documentManager.isObjectReadOnly(documentId),
+										  documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp)
+	}
+
+	function isObjectSystem(objectId){
+		return objectId !== "" && documentManager.systemObjectIds[objectId] === true
 	}
 
 	function isObjectReadOnly(objectId){
@@ -233,7 +289,8 @@ QtObject {
 			return false;
 		}
 
-		addDocumentToModel(documentId, name, documentTypeId, documentData);
+		// The commands of a list create a document without a name
+		addDocumentToModel(documentId, name ? name : "", documentTypeId, documentData);
 
 		if (documentData.documentDataController){
 			documentData.documentDataController.createDocumentModel();
@@ -339,7 +396,7 @@ QtObject {
 	{
 		documentsModel.append({
 								"id": documentId,
-								"name": name,
+								"name": name !== undefined ? name : "",
 								"typeId": documentTypeId,
 								"documentData": documentData,
 								"isNew": documentData.isNew
@@ -609,6 +666,29 @@ QtObject {
 		return result;
 	}
 
+	// The objects stored in the collection, without the new documents
+	function getOpenedObjectIds(){
+		return getOpenedDocumentIds().filter(function(documentId){
+			return !documentIsNew(documentId)
+		})
+	}
+
+	function objectHasUnsavedChanges(objectId){
+		return documentIsDirty(objectId)
+	}
+
+	// Returns the name of the closed document, an empty string if none was open
+	function closeLostObject(objectId){
+		if (getDocumentIndexByDocumentId(objectId) < 0){
+			return ""
+		}
+
+		let documentName = getDocumentName(objectId)
+		closeDocument(objectId, true)
+
+		return documentName ? documentName : defaultDocumentName
+	}
+
 	function setupDocumentView(documentId, view){
 		let documentData = getDocumentDataById(documentId)
 		if (documentData){
@@ -626,15 +706,8 @@ QtObject {
 
 			documentData.view = view;
 
-			if (documentManager.isObjectReadOnly(documentId)){
-				view.readOnly = true;
-				if (view.commandsPanelVisible !== undefined){
-					view.commandsPanelVisible = false;
-				}
-				if (typeof view.setAlertPanel === "function"){
-					view.setAlertPanel(documentManager.readOnlyAlertComp);
-				}
-			}
+			delete documentManager.ownViewStates[documentId]
+			applyObjectAccess(documentId)
 
 			if (view.viewRegistered !== undefined){
 				view.viewRegistered();
@@ -703,7 +776,9 @@ QtObject {
 
 			property Component viewComp;
 			property ViewBase view;
+			// Changes of an invalid document are unsaved ones too: it only cannot be saved yet
 			property bool isDirty: false;
+			property bool isValid: true;
 			property bool modelReceived: false;
 			property bool modelInitialized: false;
 			property bool viewRegistered: false;
@@ -796,7 +871,7 @@ QtObject {
 				}
 
 				let commandsController = singleDocumentData.view.commandsController
-				commandsController.setCommandIsEnabled("Save", singleDocumentData.isDirty)
+				commandsController.setCommandIsEnabled("Save", singleDocumentData.isDirty && singleDocumentData.isValid)
 				commandsController.setCommandIsEnabled("Undo", singleDocumentData.undoManager.getAvailableUndoSteps() > 0)
 				commandsController.setCommandIsEnabled("Redo", singleDocumentData.undoManager.getAvailableRedoSteps() > 0)
 			}
@@ -852,7 +927,11 @@ QtObject {
 					if (singleDocumentData.undoManager && singleDocumentData.undoManager.isTransaction()){
 						return;
 					}
-					singleDocumentData.isDirty = documentManager.documentIsValid(singleDocumentData);
+					// A document stays unsaved until it is saved or its changes are undone: its content is compared once
+					singleDocumentData.isValid = documentManager.documentIsValid(singleDocumentData)
+					if (!singleDocumentData.isDirty){
+						singleDocumentData.checkDocumentModel()
+					}
 				}
 			}
 
@@ -873,12 +952,18 @@ QtObject {
 				}
 			}
 
-			onIsDirtyChanged: {
-				if (view){
-					if (view.commandsController){
-						view.commandsController.setCommandIsEnabled("Save", isDirty);
-					}
+			function updateSaveCommand(){
+				if (view && view.commandsController){
+					view.commandsController.setCommandIsEnabled("Save", isDirty && isValid);
 				}
+			}
+
+			onIsValidChanged: {
+				updateSaveCommand()
+			}
+
+			onIsDirtyChanged: {
+				updateSaveCommand()
 
 				documentManager.documentIsDirtyChanged(documentId, isDirty);
 			}
@@ -919,8 +1004,8 @@ QtObject {
 					return
 				}
 
+				isValid = documentManager.documentIsValid(singleDocumentData)
 				isDirty = undoManager.isModifiedFrom(documentModel)
-						&& documentManager.documentIsValid(singleDocumentData);
 			}
 		}
 	}

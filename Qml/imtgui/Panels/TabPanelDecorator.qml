@@ -23,7 +23,7 @@ DecoratorBase {
 	property bool showClose: tabPanelDecorator.canClose && (tabPanelDecorator.isSelected || tabPanelDecorator.isHovered);
 	// VS Code: a modified tab always shows a dot where the close button sits; pointing at the dot turns it into the close button.
 	property bool isDirty: tabPanelDecorator.baseElement && tabPanelDecorator.baseElement.dirty !== undefined ? tabPanelDecorator.baseElement.dirty : false;
-	property bool showDirtyDot: tabPanelDecorator.canClose && tabPanelDecorator.isDirty && !closeButton.hovered;
+	property bool showDirtyDot: tabPanelDecorator.canClose && tabPanelDecorator.isDirty && !closeButton.hovered && !closeButton.activeFocus;
 	property int closeSlotSize: Style.iconSizeM;
 
 	property bool showBackground: tabPanelDecorator.isSelected || tabPanelDecorator.isHovered;
@@ -193,6 +193,7 @@ DecoratorBase {
 				visible: false;
 
 				text: tabPanelDecorator.baseElement ? tabPanelDecorator.baseElement.text : "";
+				textFormat: Text.PlainText;
 				font.family: Style.fontFamily;
 				font.pixelSize: Style.fontSizeM;
 			}
@@ -211,6 +212,8 @@ DecoratorBase {
 				font.family: Style.fontFamily;
 				font.pixelSize: Style.fontSizeM;
 				text: tabPanelDecorator.baseElement ? tabPanelDecorator.baseElement.text : "";
+				// The title is the name of a document, typed by a user.
+				textFormat: Text.PlainText;
 
 				elide: Text.ElideRight;
 			}
@@ -264,7 +267,7 @@ DecoratorBase {
 				width: tabPanelDecorator.closeSlotSize;
 				height: tabPanelDecorator.closeSlotSize;
 				visible: tabPanelDecorator.canClose;
-				opacity: tabPanelDecorator.showDirtyDot ? 0 : tabPanelDecorator.showClose || closeButton.hovered ? 1 : 0;
+				opacity: tabPanelDecorator.showDirtyDot ? 0 : tabPanelDecorator.showClose || closeButton.hovered || closeButton.activeFocus ? 1 : 0;
 				enabled: tabPanelDecorator.showClose || tabPanelDecorator.isDirty;
 				iconSource: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal);
 				decorator: Component {

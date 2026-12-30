@@ -625,6 +625,12 @@ class Layouter {
                 descent = Math.max(descent, m.descent + shift)
                 any = true
             }
+            // A script changes the glyph size, but retains the surrounding font's line strut.
+            if(raw.items.some(item => item.font && (item.font.valign === F.ALIGN_SUBSCRIPT || item.font.valign === F.ALIGN_SUPERSCRIPT))){
+                let m = this.metrics(this.font({}))
+                ascent = Math.max(ascent, m.ascent)
+                descent = Math.max(descent, m.descent)
+            }
             if(!any){
                 ascent = blockMetrics.ascent
                 descent = blockMetrics.descent
@@ -632,7 +638,8 @@ class Layouter {
             let height = ascent + descent
             let rawHeight = Math.ceil(height)
             let lineHeight = rawHeight, lineBottom = height, adjustment = 0
-            let type = format.lineHeightType || 0, value = format.lineHeight || 0
+            let type = o.lineHeightOverride ? o.lineHeightOverride.type : format.lineHeightType || 0
+            let value = o.lineHeightOverride ? o.lineHeightOverride.value : format.lineHeight || 0
             if(type === 1){ lineHeight = rawHeight * value / 100; lineBottom = height * value / 100 }
             else if(type === 2){ lineHeight = value; lineBottom = value; adjustment = ascent - lineHeight * 4 / 5 }
             else if(type === 3){ lineHeight = Math.max(rawHeight, value); lineBottom = Math.max(height, value); adjustment = height - lineHeight }
@@ -681,6 +688,12 @@ class Layouter {
                 let size = Math.floor(fontHeight / 3)
                 block.marker = { shape: style === F.LIST_DISC ? 'disc' : style === F.LIST_CIRCLE ? 'circle' : 'square',
                     x: first.x - spaceWidth - size, y: markerTop + fontHeight / 2 - size / 2, width: size, height: size, font: charFont, format: doc.blockCharFormat(index) }
+                if(o.textMarkers){
+                    // QQuickTextNodeEngine renders list markers as glyphs rather than QPainter ellipses.
+                    let text = style === F.LIST_DISC ? '\u2022' : style === F.LIST_CIRCLE ? '\u25e6' : '\u25aa'
+                    let w = this.width(text, charFont)
+                    block.marker = { text, x: first.x - spaceWidth - w, y: markerTop, width: w, height: fontHeight, font: charFont, format: doc.blockCharFormat(index) }
+                }
             } else {
                 let text = itemText(Object.assign({}, list, { format: Object.assign({}, list.format, { style }) }), number)
                 if(text){

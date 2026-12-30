@@ -12,6 +12,7 @@
 
 
 // ImtCore includes
+#include <imtauthgql/TenantAccess.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequestContextManager.h>
@@ -89,14 +90,16 @@ imtauth::ITenantInfoUniquePtr CRemoteTenantControllerComp::GetTenant(const QByte
 		return nullptr;
 	}
 
-	tenantsdl::CGetTenantGqlRequest getTenantRequest(gqlRequest, false);
+	QString forwardedError;
+	const auto result = SendModelRequest<tenantsdl::CGetTenantPayload>(gqlRequest, &forwardedError);
+	const tenantsdl::CGetTenantPayload& payload = result.model;
 
-	QString errorMessage;
-	tenantsdl::CGetTenantPayload payload = OnGetTenant(getTenantRequest, gqlRequest, errorMessage);
-
-	// The server answered when it sent the organization or why there is none; no answer and an error of the request say nothing
+	// The server answered when it sent the organization or why there is none, and when it refused the request (403): the
+	// organization is not open to the user of the request, or the server credentials are refused, a refusal as for the session
+	// authorization (CRemoteJwtSessionControllerComp). No answer, a closed session (401) and an error of the request say nothing.
 	if (isReadPtr != nullptr){
-		*isReadPtr = errorMessage.isEmpty() && (payload.tenant.has_value() || payload.errorMessage.has_value());
+		*isReadPtr = (result.errorMessage.isEmpty() && (payload.tenant.has_value() || payload.errorMessage.has_value()))
+					|| (result.errorCategory == imtclientgql::IGqlClient::EC_ACCESS_DENIED && result.httpStatus == 403);
 	}
 
 	if (!payload.tenant.has_value()){
@@ -139,6 +142,9 @@ imtauth::ITenantInfoUniquePtr CRemoteTenantControllerComp::GetTenant(const QByte
 	}
 	if (tenantData.parentTenantId){
 		tenantInfoPtr->SetParentTenantId(*tenantData.parentTenantId);
+	}
+	if (tenantData.creatorTenantId){
+		tenantInfoPtr->SetCreatorTenantId(*tenantData.creatorTenantId);
 	}
 
 	return tenantInfoPtr;
@@ -253,6 +259,21 @@ QByteArray CRemoteTenantControllerComp::CreateTenant(
 	}
 
 	return *payload.tenantId;
+}
+
+
+QByteArray CRemoteTenantControllerComp::CreatePartnerTenant(
+			const QByteArray& /*tenantId*/,
+			const QString& /*tenantName*/,
+			const QString& /*description*/,
+			const QByteArray& /*ownerId*/,
+			const QByteArray& /*creatorTenantId*/,
+			const QByteArrayList& /*permissions*/)
+{
+	// The authorization server sets up the organization together with its contract
+	SendErrorMessage(0, QStringLiteral("A partner organization is set up by the request CreatePartnerTenant"), QStringLiteral("CRemoteTenantControllerComp"));
+
+	return QByteArray();
 }
 
 
@@ -371,13 +392,6 @@ bool CRemoteTenantControllerComp::SetTenantActive(const QByteArray& tenantId, bo
 }
 
 
-bool CRemoteTenantControllerComp::SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/)
-{
-	// Hierarchy operations are not supported via remote controller
-	return false;
-}
-
-
 QByteArray CRemoteTenantControllerComp::GetSystemTenantId() const
 {
 	return QByteArrayLiteral("system-tenant");
@@ -442,29 +456,49 @@ sdl::V1_0::imtauth::CCreateTenantPayload CRemoteTenantControllerComp::OnCreateTe
 
 
 sdl::V1_0::imtauth::CRemoveTenantPayload CRemoteTenantControllerComp::OnRemoveTenant(
-			const sdl::V1_0::imtauth::CRemoveTenantGqlRequest& /*removeTenantRequest*/,
+			const sdl::V1_0::imtauth::CRemoveTenantGqlRequest& removeTenantRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CRemoveTenantPayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CRemoveTenantPayload payload = SendModelRequest<sdl::V1_0::imtauth::CRemoveTenantPayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		const sdl::V1_0::imtauth::RemoveTenantRequestArguments arguments = removeTenantRequest.GetRequestedArguments();
+		NotifyOrganizationChanged(arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray());
+	}
+
+	return payload;
 }
 
 
 sdl::V1_0::imtauth::CUpdateTenantPayload CRemoteTenantControllerComp::OnUpdateTenant(
-			const sdl::V1_0::imtauth::CUpdateTenantGqlRequest& /*updateTenantRequest*/,
+			const sdl::V1_0::imtauth::CUpdateTenantGqlRequest& updateTenantRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CUpdateTenantPayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CUpdateTenantPayload payload = SendModelRequest<sdl::V1_0::imtauth::CUpdateTenantPayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		// Changed permissions narrow the ones of the sub-organizations
+		const sdl::V1_0::imtauth::UpdateTenantRequestArguments arguments = updateTenantRequest.GetRequestedArguments();
+		const bool isOnlyThisChanged = arguments.input && !arguments.input->tenantPermissions;
+		NotifyOrganizationChanged(isOnlyThisChanged ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray());
+	}
+
+	return payload;
 }
 
 
 sdl::V1_0::imtauth::CSetTenantActivePayload CRemoteTenantControllerComp::OnSetTenantActive(
-			const sdl::V1_0::imtauth::CSetTenantActiveGqlRequest& /*setTenantActiveRequest*/,
+			const sdl::V1_0::imtauth::CSetTenantActiveGqlRequest& setTenantActiveRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CSetTenantActivePayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CSetTenantActivePayload payload = SendModelRequest<sdl::V1_0::imtauth::CSetTenantActivePayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		const sdl::V1_0::imtauth::SetTenantActiveRequestArguments arguments = setTenantActiveRequest.GetRequestedArguments();
+		NotifyOrganizationChanged(arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray());
+	}
+
+	return payload;
 }
 
 
@@ -477,7 +511,45 @@ sdl::V1_0::imtauth::CEnsureSystemTenantPayload CRemoteTenantControllerComp::OnEn
 }
 
 
+// --- Organizations of partners ---
+
+sdl::V1_0::imtauth::CGetPartnerTenantPayload CRemoteTenantControllerComp::OnGetPartnerTenant(
+			const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& /*getPartnerTenantRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetPartnerTenantPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CCreatePartnerTenantPayload CRemoteTenantControllerComp::OnCreatePartnerTenant(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& /*createPartnerTenantRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CCreatePartnerTenantPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CRemoteTenantControllerComp::OnSetPartnerTenantPermissions(
+			const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& /*setPartnerTenantPermissionsRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload>(gqlRequest, errorMessage);
+}
+
+
 // --- Connection Code ---
+
+sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload CRemoteTenantControllerComp::OnGetConnectionCodeSettings(
+			const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload>(gqlRequest, errorMessage);
+}
+
 
 sdl::V1_0::imtauth::CGetConnectionCodePayload CRemoteTenantControllerComp::OnGetConnectionCode(
 			const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& /*request*/,
@@ -507,15 +579,6 @@ sdl::V1_0::imtauth::CSetAllowConnectionsByCodePayload CRemoteTenantControllerCom
 
 
 // --- Connection Requests ---
-
-sdl::V1_0::imtauth::CGetConnectionRequestsPayload CRemoteTenantControllerComp::OnGetConnectionRequests(
-			const sdl::V1_0::imtauth::CGetConnectionRequestsGqlRequest& /*request*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CGetConnectionRequestsPayload>(gqlRequest, errorMessage);
-}
-
 
 sdl::V1_0::imtauth::CCreateConnectionRequestPayload CRemoteTenantControllerComp::OnCreateConnectionRequest(
 			const sdl::V1_0::imtauth::CCreateConnectionRequestGqlRequest& /*request*/,
@@ -555,12 +618,12 @@ sdl::V1_0::imtauth::CCancelConnectionRequestPayload CRemoteTenantControllerComp:
 
 // --- Connections ---
 
-sdl::V1_0::imtauth::CGetConnectionsPayload CRemoteTenantControllerComp::OnGetConnections(
-			const sdl::V1_0::imtauth::CGetConnectionsGqlRequest& /*request*/,
+sdl::V1_0::imtauth::CGetAddressBookPayload CRemoteTenantControllerComp::OnGetAddressBook(
+			const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& /*request*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CGetConnectionsPayload>(gqlRequest, errorMessage);
+	return SendModelRequest<sdl::V1_0::imtauth::CGetAddressBookPayload>(gqlRequest, errorMessage);
 }
 
 
@@ -573,88 +636,21 @@ sdl::V1_0::imtauth::CRemoveConnectionPayload CRemoteTenantControllerComp::OnRemo
 }
 
 
-
-
-sdl::V1_0::imtauth::CGetCrossTenantMessagePayload CRemoteTenantControllerComp::OnGetCrossTenantMessage(
-			const sdl::V1_0::imtauth::CGetCrossTenantMessageGqlRequest& /*getCrossTenantMessageRequest*/,
+sdl::V1_0::imtauth::CGetAuditMessagesPayload CRemoteTenantControllerComp::OnGetAuditMessages(
+			const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& /*getAuditMessagesRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CGetCrossTenantMessagePayload>(gqlRequest, errorMessage);
+	return SendModelRequest<sdl::V1_0::imtauth::CGetAuditMessagesPayload>(gqlRequest, errorMessage);
 }
 
 
-sdl::V1_0::imtauth::CGetCrossTenantMessagesPayload CRemoteTenantControllerComp::OnGetCrossTenantMessages(
-			const sdl::V1_0::imtauth::CGetCrossTenantMessagesGqlRequest& /*getCrossTenantMessagesRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
+// private methods
+
+void CRemoteTenantControllerComp::NotifyOrganizationChanged(const QByteArray& tenantId) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CGetCrossTenantMessagesPayload>(gqlRequest, errorMessage);
+	NotifyTenantChanged(*const_cast<CRemoteTenantControllerComp*>(this), tenantId);
 }
-
-
-sdl::V1_0::imtauth::CSendCrossTenantMessagePayload CRemoteTenantControllerComp::OnSendCrossTenantMessage(
-			const sdl::V1_0::imtauth::CSendCrossTenantMessageGqlRequest& /*sendCrossTenantMessageRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CSendCrossTenantMessagePayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusPayload CRemoteTenantControllerComp::OnUpdateCrossTenantMessageStatus(
-			const sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusGqlRequest& /*updateCrossTenantMessageStatusRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CGetOrderRequestPayload CRemoteTenantControllerComp::OnGetOrderRequest(
-			const sdl::V1_0::imtauth::CGetOrderRequestGqlRequest& /*getOrderRequestRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CGetOrderRequestPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CGetOrderRequestsPayload CRemoteTenantControllerComp::OnGetOrderRequests(
-			const sdl::V1_0::imtauth::CGetOrderRequestsGqlRequest& /*getOrderRequestsRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CGetOrderRequestsPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CConfirmOrderRequestPayload CRemoteTenantControllerComp::OnConfirmOrderRequest(
-			const sdl::V1_0::imtauth::CConfirmOrderRequestGqlRequest& /*confirmOrderRequestRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CConfirmOrderRequestPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CRejectOrderRequestPayload CRemoteTenantControllerComp::OnRejectOrderRequest(
-			const sdl::V1_0::imtauth::CRejectOrderRequestGqlRequest& /*rejectOrderRequestRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CRejectOrderRequestPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload CRemoteTenantControllerComp::OnUpdateOrderRequestStatus(
-			const sdl::V1_0::imtauth::CUpdateOrderRequestStatusGqlRequest& /*updateOrderRequestStatusRequest*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload>(gqlRequest, errorMessage);
-}
-
 
 
 } // namespace imtauthgql

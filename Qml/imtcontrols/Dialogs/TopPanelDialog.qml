@@ -61,6 +61,7 @@ Rectangle {
 		font.pixelSize: topPanelDialogContainer.titleFontSize;
 		font.bold: true;
 
+		textFormat: Text.PlainText;
 		text: topPanelDialogContainer.title;
 
 		elide: Text.ElideRight;

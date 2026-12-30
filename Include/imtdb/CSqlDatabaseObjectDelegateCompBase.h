@@ -89,6 +89,10 @@ public:
 	virtual QByteArray CreateUpdateMetaInfoQuery(const QSqlRecord& record) const override;
 	virtual QByteArray GetTableName() const override;
 	virtual QByteArray GetTableScheme() const override;
+	/**
+		A table of this kind has no revisions: the state is not valid.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const override;
 	virtual QByteArray CreateRestoreObjectsQuery(
 				const imtbase::IObjectCollection& collection,
 				const imtbase::ICollectionInfo::Ids& objectIds,
@@ -137,6 +141,10 @@ public:
 protected:
 	virtual bool IsSqliteDriver() const;
 	virtual bool IsDuckDbDriver() const;
+	/**
+		The schema of the table followed by a dot, or an empty string if no schema is set: to be put in front of the quoted table name.
+	*/
+	QString GetSchemaPrefix() const;
 	virtual QString GetBaseSelectionQuery() const;
 	/**
 		The select that GetSelectionQuery filters, sorts and pages: GetBaseSelectionQuery() by default. A delegate whose
@@ -153,8 +161,19 @@ protected:
 	*/
 	QString CreateDistinctSelectionQuery(const QString& selectQuery, const iprm::IParamsSet& selectionParams) const;
 	virtual idoc::IDocumentMetaInfo* CreateCollectionItemMetaInfo(const QByteArray& typeId) const;
+	/**
+		Reads the meta-information of a collection item from the columns of its record: "Name", "Description", the creation
+		time from "Added" or else "CreatedAt", the modification time from "LastModified" or else "TimeStamp",
+		"RevisionNumber" and "Checksum".
+	*/
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
+	/**
+		The meta-information of an object: a standard document meta-information by default.
+	*/
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const;
+	/**
+		Reads the meta-information of an object from its record: by default as that of a collection item.
+	*/
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
 	/**

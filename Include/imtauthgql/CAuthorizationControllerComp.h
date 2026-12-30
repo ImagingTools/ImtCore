@@ -17,6 +17,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
 #include <imtauthgql/CAuthorizationControllerCompBase.h>
 
 
@@ -24,12 +25,15 @@ namespace imtauthgql
 {
 
 
-class CAuthorizationControllerComp: public CAuthorizationControllerCompBase
+class CAuthorizationControllerComp:
+			public CAuthorizationControllerCompBase,
+			virtual public ISpaceAccessProvider
 {
 public:
 	typedef CAuthorizationControllerCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CAuthorizationControllerComp);
+		I_REGISTER_INTERFACE(ISpaceAccessProvider);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection", true, "UserCollection");
 		I_ASSIGN(m_userConnectionCollectionCompPtr, "UserConnectionCollection", "User connection collection", false, "UserConnectionCollection");
 		I_ASSIGN_MULTI_0(m_credentialControllersCompPtr, "CredentialControllers", "Credential Controllers", true);
@@ -40,6 +44,13 @@ public:
 		I_ASSIGN(m_personalAccessTokenManagerCompPtr, "PersonalAccessTokenManager", "Personal access token manager", false, "PersonalAccessTokenManager");
 		I_ASSIGN(m_patPrefixAttrPtr, "PatPrefix", "Personal access token prefix", false, "imt_pat_");
 	I_END_COMPONENT;
+
+	// reimplemented (imtauthgql::ISpaceAccessProvider)
+	virtual bool GetSpaceAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				imtbase::TenantType tenantType,
+				SpaceAccess& access) const override;
 
 protected:
 	/**
@@ -55,10 +66,25 @@ protected:
 		True if a sign-in needs the acceptance of the system use notification: there is a text and its acceptance is enabled.
 	*/
 	bool IsSystemUseNotificationAcknowledgmentRequired() const;
-	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
+	/**
+		Permissions of the product the user holds in the personal space: those of the roles bound to no organization, as the server checks a request there.
+	*/
 	QByteArrayList CalculateGlobalPermissions(const imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId) const;
+	/**
+		Permissions of the product the user holds in the organization: its roles there within the permission scope of the organization,
+		the whole scope for an owner who holds it.
+		\param delegatedAccessPtr	Permissions given by the contracts of the organizations; none without it.
+	*/
+	QByteArrayList CalculateTenantPermissions(
+				const QByteArray& userId,
+				const imtauth::IUserInfo& userInfo,
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArrayList& tenantPermissions,
+				bool holdsWholeScope,
+				const imtauth::IDelegatedAccess* delegatedAccessPtr) const;
 	/**
 		Response for invalid credentials, in the language \a languageId.
 		With a positive \a remainingAttempts the message warns how many attempts are left before the lock of \a lockoutDurationSecs.
@@ -146,6 +172,18 @@ protected:
 				QString& errorMessage) const;
 
 	/**
+		Second factor of an external sign-in. The result is given back to the external login controller while a code is
+		awaited, so the client can send it with the same login ID.
+		\return True if the sign-in may go on; otherwise \a response is the answer to the client.
+	*/
+	bool CheckExternalSecondFactor(
+				const QByteArray& loginId,
+				imtauth::IExternalLoginController::LoginResult result,
+				const imtauth::CUserInfo& userInfo,
+				const QByteArray& mfaCode,
+				sdl::V1_0::imtauth::CExternalLoginPayload& response) const;
+
+	/**
 		Sign-in with a password, the same for Authorization and UserToken.
 	*/
 	sdl::V1_0::imtauth::CAuthorizationPayload AuthorizeWithPassword(
@@ -186,6 +224,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFindExternalLoginProviderPayload OnFindExternalLoginProvider(
+				const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(
 				const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& getSystemUseNotificationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -212,6 +254,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CMfaStatusPayload OnGetMfaStatus(
 				const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& getMfaStatusRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSpaceAccessPayload OnGetSpaceAccess(
+				const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& getSpaceAccessRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CMfaEnrollmentPayload OnBeginMfaEnrollment(

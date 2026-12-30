@@ -27,6 +27,152 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="DirectoryLoginController" PackageId="ImtAuthPck" ComponentId="ExternalLoginController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CallbackUrl" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="https://app.example.com/ExternalLogin/Callback"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="GroupCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="IdentityManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalIdentityManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderList" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="OrganizationProviders"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RecordCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="LoginRecordCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="UserCollection"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ExternalLoginRecord" PackageId="ImtAuthPck" ComponentId="ExternalLoginRecord">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="GroupCollection" PackageId="ImtCorePck" ComponentId="ObjectCollection">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ObjectFactories" Type="Factory[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>UserGroupInfo</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Group</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeNames" Type="Text[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Group</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="LoginRecordCollection" PackageId="ImtCorePck" ComponentId="ObjectCollection">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ObjectFactories" Type="Factory[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>ExternalLoginRecord</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>ExternalLoginRecord</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeNames" Type="Text[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>External Login Record</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="NoIssuerProvider" PackageId="ImtAuthPck" ComponentId="GenericOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AuthorizationEndpoint" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/authorize"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="noissuer-client"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DiscoveryEnabled" Type="Boolean" ExportId="">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="JwksUri" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/jwks"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="noissuer"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TokenEndpoint" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/token"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="OrganizationProviders" PackageId="ImtAuthPck" ComponentId="JsonOidcProviderList">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Configuration" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="[{&quot;id&quot;:&quot;corp&quot;,&quot;name&quot;:&quot;Corp SSO&quot;,&quot;issuer&quot;:&quot;http://127.0.0.1:18931&quot;,&quot;clientId&quot;:&quot;test-client&quot;,&quot;clientSecret&quot;:&quot;test-secret&quot;,&quot;emailDomains&quot;:&quot;corp.example&quot;,&quot;passwordSignInDisabled&quot;:true,&quot;groupsClaim&quot;:&quot;groups&quot;,&quot;groupMappings&quot;:{&quot;corp-admins&quot;:&quot;admins&quot;,&quot;corp-ghost&quot;:&quot;ghost&quot;}},{&quot;id&quot;:&quot;corp2&quot;,&quot;name&quot;:&quot;Corp Second App&quot;,&quot;issuer&quot;:&quot;http://127.0.0.1:18931&quot;,&quot;clientId&quot;:&quot;second-client&quot;,&quot;clientSecret&quot;:&quot;test-secret&quot;},{&quot;id&quot;:&quot;corp3&quot;,&quot;name&quot;:&quot;Corp Offline Discovery&quot;,&quot;issuer&quot;:&quot;http://127.0.0.1:18931/down&quot;,&quot;clientId&quot;:&quot;third-client&quot;,&quot;clientSecret&quot;:&quot;test-secret&quot;,&quot;authorizationEndpoint&quot;:&quot;http://127.0.0.1:18931/oauth2/authorize&quot;,&quot;tokenEndpoint&quot;:&quot;http://127.0.0.1:18931/oauth2/token&quot;,&quot;jwksUri&quot;:&quot;http://127.0.0.1:18931/jwks&quot;},{&quot;id&quot;:&quot;broken&quot;,&quot;name&quot;:&quot;Broken&quot;,&quot;clientId&quot;:&quot;broken-client&quot;}]"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SecondInstanceLoginController" PackageId="ImtAuthPck" ComponentId="ExternalLoginController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CallbackUrl" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="https://app.example.com/ExternalLogin/Callback"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="GroupCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="IdentityManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalIdentityManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderList" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="OrganizationProviders"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RecordCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="LoginRecordCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="UserCollection"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ExternalLoginController" PackageId="ImtAuthPck" ComponentId="ExternalLoginController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -41,8 +187,12 @@
                             <Values>
                                 <Value>TestProvider</Value>
                                 <Value>UnconfiguredGoogleProvider</Value>
+                                <Value>NoIssuerProvider</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PostLogoutRedirectUrl" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="https://app.example.com/signed-out"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
                         <Data IsEnabled="true" Value="5000"/>
@@ -142,12 +292,37 @@
                     <AttributeInfo Id="ClientSecret" Type="String" ExportId="">
                         <Data IsEnabled="true" Value="test-secret"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EndSessionEndpoint" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/logout"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ExternalGroups" Type="String[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>idp-admins</Value>
+                                <Value>idp-staff</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupsClaim" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="groups"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InternalGroupIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>admins</Value>
+                                <Value>staff</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
                     <AttributeInfo Id="Issuers" Type="String[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>http://127.0.0.1:18931</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="JwksUri" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/jwks"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="testidp"/>
@@ -287,9 +462,138 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="UserGroupInfo" PackageId="ImtAuthPck" ComponentId="UserGroupInfo">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="UserInfo" PackageId="ImtAuthPck" ComponentId="UserInfo">
             <Data IsEnabled="true" Flags="2">
                 <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="EntraCertificateParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="EntraDirectory" PackageId="ImtAuthPck" ComponentId="MicrosoftGraphDirectory">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="GraphEndpoint" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/graph"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraLoginController" PackageId="ImtAuthPck" ComponentId="ExternalLoginController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CallbackUrl" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="https://app.example.com/ExternalLogin/Callback"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Directories" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>EntraDirectory</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="GroupCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="IdentityManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalIdentityManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Providers" Type="Reference[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>EntraProvider</Value>
+                                <Value>EntraNoTenantsProvider</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestTimeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="5000"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="UserCollection"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraNoTenantsProvider" PackageId="ImtAuthPck" ComponentId="MicrosoftOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Authority" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-any-client"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-any"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantId" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="organizations"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EntraPrivateKeyParam" PackageId="BasePck" ComponentId="TextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="EntraProvider" PackageId="ImtAuthPck" ComponentId="MicrosoftOidcProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AllowedTenantIds" Type="String[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>0b5e4c1a-7d2f-4e8b-9a61-3c2d1e0f4a5b</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Authority" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="http://127.0.0.1:18931/"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientCertificateParam" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EntraCertificateParam"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra-client"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ClientPrivateKeyParam" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EntraPrivateKeyParam"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ExternalGroups" Type="String[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GroupsClaim" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="groups"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InternalGroupIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>admins</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ProviderId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="entra"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantId" Type="String" ExportId="">
+                        <Data IsEnabled="true" Value="organizations"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
             </Data>
         </Element>
     </ElementsList>
@@ -299,8 +603,16 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ExternalIdentityManager" ComponentId="ExternalIdentityManager"/>
+        <Component ExportedId="DirectoryLoginController" ComponentId="DirectoryLoginController"/>
+        <Component ExportedId="EntraCertificateParam" ComponentId="EntraCertificateParam"/>
+        <Component ExportedId="EntraDirectory" ComponentId="EntraDirectory"/>
+        <Component ExportedId="EntraLoginController" ComponentId="EntraLoginController"/>
+        <Component ExportedId="EntraPrivateKeyParam" ComponentId="EntraPrivateKeyParam"/>
+        <Component ExportedId="EntraProvider" ComponentId="EntraProvider"/>
         <Component ExportedId="ExternalLoginController" ComponentId="ExternalLoginController"/>
+        <Component ExportedId="GroupCollection" ComponentId="GroupCollection"/>
         <Component ExportedId="RegisteringLoginController" ComponentId="RegisteringLoginController"/>
+        <Component ExportedId="SecondInstanceLoginController" ComponentId="SecondInstanceLoginController"/>
         <Component ExportedId="SettingsProvider" ComponentId="SettingsProvider"/>
         <Component ExportedId="UserCollection" ComponentId="UserCollection"/>
     </ExportedComponents>

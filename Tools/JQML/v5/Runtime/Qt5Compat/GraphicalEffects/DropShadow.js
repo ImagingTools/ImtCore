@@ -26,13 +26,13 @@ class DropShadow extends Item {
         }
         // Qt's blur deviation is (radius + 1) / 3.3333; CSS blur is twice the deviation
         let blur = 2 * (v[DropShadow.RADIUS] + 1) / 3.3333
-        source.$dom.style.filter = 'drop-shadow(' + v[DropShadow.HORIZONTALOFFSET] + 'px ' + v[DropShadow.VERTICALOFFSET] + 'px ' +
-            blur.toFixed(2) + 'px ' + toCss(v[DropShadow.COLOR]) + ')'
+        Item.$setFilter(source.$dom, 'drop-shadow(' + v[DropShadow.HORIZONTALOFFSET] + 'px ' + v[DropShadow.VERTICALOFFSET] + 'px ' +
+            blur.toFixed(2) + 'px ' + toCss(v[DropShadow.COLOR]) + ')')
         this.$styled = source
     }
 
     $clear(){
-        if(this.$styled && this.$styled.$dom) this.$styled.$dom.style.filter = ''
+        if(this.$styled && this.$styled.$dom) Item.$setFilter(this.$styled.$dom, '')
         this.$styled = null
     }
 

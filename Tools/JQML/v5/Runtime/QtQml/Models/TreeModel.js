@@ -10,18 +10,19 @@ const ROWS = 'rows'
 
 // QQmlTreeRow: its fields (a QVariantMap: sorted keys) and its children
 class TreeRow {
-    constructor(data, parent = null){
+    constructor(data, parent = null, converted = false){
         this.parent = parent
         this.dataMap = {}
         this.children = []
-        if(data !== undefined) this.unpack(data)
+        if(data !== undefined) this.unpack(converted ? data : toVariant(data))
     }
     // QQmlTreeRow::unpackVariantMap: "rows" holding an array makes children, any other key is a field
     unpack(map){
         let pending = [[this, map]]
         while(pending.length){
             let [row, value] = pending.pop()
-            let source = toVariant(value) || {}
+            // The root was converted once. Recopying each subtree here is quadratic on a chain.
+            let source = value || {}
             for(let key of Object.keys(source)){
                 let v = source[key]
                 if(key === ROWS && Array.isArray(v)){
@@ -32,14 +33,11 @@ class TreeRow {
                     }
                 } else row.dataMap[key] = v
             }
-            let sorted = {}
-            for(let key of Object.keys(row.dataMap).sort()) sorted[key] = row.dataMap[key]
-            row.dataMap = sorted
         }
     }
     setData(map){
         this.dataMap = {}
-        this.unpack(map)
+        this.unpack(toVariant(map))
     }
     // QQmlTreeRow::setField: a field the row has
     setField(key, value){ if(Object.prototype.hasOwnProperty.call(this.dataMap, key)) this.dataMap[key] = value }
@@ -100,7 +98,10 @@ class TreeModel extends AbstractColumnModel {
         if(!parentRow) return INVALID
         let grandparent = parentRow.parent
         let siblings = grandparent ? grandparent.children : this.$treeRows
-        let at = siblings.indexOf(parentRow)
+        // Repeated lookups from a wide subtree normally share the same parent.
+        // Inserts and removals invalidate the hint; verify it against the current array.
+        let at = parentRow.rowHint
+        if(at === undefined || siblings[at] !== parentRow) at = parentRow.rowHint = siblings.indexOf(parentRow)
         return at < 0 ? INVALID : this.createIndex(at, 0, parentRow)
     }
 
@@ -123,13 +124,14 @@ class TreeModel extends AbstractColumnModel {
         }
         let first = !this.$columnMetadata.length
         if(!first){
-            for(let row of list) if(!this.$validateTreeRow('TreeModel::setRows', row, 'setRows')) return
+            const roles = this.$validationRoles()
+            for(let row of list) if(!this.$validateTreeRow('TreeModel::setRows', row, 'setRows', roles)) return
         }
         this.beginResetModel()
         let wasEmpty = !this.$treeRows.length
         this.$treeRows = []
         for(let row of list){
-            if(row && typeof row === 'object' && !Array.isArray(row)) this.$treeRows.push(new TreeRow(row))
+            if(row && typeof row === 'object' && !Array.isArray(row)) this.$treeRows.push(new TreeRow(row, null, true))
             else this.$warn('Cannot create tree row as the row does not contain key-value pairs')
         }
         if(first && (this.$treeRows.length || this.$initialRows.length)) this.$fetchColumnMetadata()
@@ -144,7 +146,10 @@ class TreeModel extends AbstractColumnModel {
         }
         return this.$treeRows[0].data()
     }
-    $setInitialRows(){ this.$setRowsPrivate(this.$initialRows) }
+    $setInitialRows(){
+        this.$setRowsPrivate(this.$initialRows)
+        this.$initialRows = []
+    }
 
     $dataPrivate(index, roleName){
         let property = this.$columnMetadata[index.column].get(roleName).name
@@ -153,12 +158,12 @@ class TreeModel extends AbstractColumnModel {
     $setDataPrivate(index, property, value){ index.internalPointer.setField(property, toVariant(value)) }
 
     // QQmlTreeModel::validateNewRow: the row and every row under it
-    $validateTreeRow(functionName, row, operation = 'other'){
+    $validateTreeRow(functionName, row, operation = 'other', roles = this.$validationRoles()){
         let pending = [[row, operation]]
         while(pending.length){
             let [r, op] = pending.pop()
             if(r && typeof r === 'object' && Array.isArray(r[ROWS])) for(let child of r[ROWS]) pending.push([child, 'other'])
-            if(!this.$validateNewRow(functionName, r, op)) return false
+            if(!this.$validateNewRow(functionName, r, op, roles)) return false
         }
         return true
     }
@@ -263,7 +268,7 @@ class TreeModel extends AbstractColumnModel {
 }
 defineType(TreeModel, {
     props: {
-        rows: { kind: 'var', effect: (model, value) => model.$setRows(value), get(){
+        rows: { kind: 'var', get(){
             engine.track(this, TreeModel.SIGNAL_rowsChanged)
             return this.$treeRows.map(row => row.toVariant())
         } },

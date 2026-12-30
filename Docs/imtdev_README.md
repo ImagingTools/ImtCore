@@ -103,7 +103,6 @@ For a quick introduction to the library architecture, start with:
 
 ## Additional Resources
 
-- **Library Organization**: See `LibraryOrganization-SUMMARY.md`
 - **Architecture Diagrams**: See `LibraryArchitectureDiagrams.md`
 - **Quick Reference**: See `LibraryQuickReference.md`
 

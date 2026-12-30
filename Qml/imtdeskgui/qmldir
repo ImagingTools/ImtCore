@@ -2,6 +2,11 @@ module imtdeskgui
 
 CollapsibleSectionHeader 1.0 CollapsibleSectionHeader.qml
 DeskPage 1.0 DeskPage.qml
+SupportAssistant 1.0 SupportAssistant.qml
+SupportAssistantBubble 1.0 SupportAssistantBubble.qml
+SupportAssistantButton 1.0 SupportAssistantButton.qml
+SupportAssistantContextChip 1.0 SupportAssistantContextChip.qml
+SupportAssistantGlyph 1.0 SupportAssistantGlyph.qml
 TicketBadge 1.0 TicketBadge.qml
 TicketCollectionView 1.0 TicketCollectionView.qml
 TicketCreateDialog 1.0 TicketCreateDialog.qml

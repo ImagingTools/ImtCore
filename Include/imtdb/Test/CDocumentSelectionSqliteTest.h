@@ -38,12 +38,12 @@ private slots:
 	void ActiveDocumentsAreSelectedByDefaultTest();
 	void DocumentFilterSelectsTheGivenStatesTest();
 	void TextFilterSelectsMatchingActiveDocumentsTest();
+	void LastSevenDaysIncludeTodayTest();
 	void FailingConditionFailsTheSelectionTest();
 	void ParameterOfAnotherTypeFailsTheSelectionTest();
 	void ObjectIdFilterInSelectsTheListedDocumentsTest();
 	void ObjectIdFilterNotInExcludesTheListedDocumentsTest();
 	void ObjectIdFilterWithoutIdsTest();
-	void ObjectIdAndDocumentIdFiltersApplyTogetherTest();
 	void RemovalOfASetTakesTheListedDocumentsOnlyTest();
 	void RemovalOfASetWithoutConditionsIsRefusedTest();
 	void RestoreOfASetTakesTheSelectedDocumentsOnlyTest();

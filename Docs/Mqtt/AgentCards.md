@@ -72,7 +72,7 @@ echoes the bytes of each socket and records the thread of each connection.
 Tests:
 - start on port 0 (free port), connect 20 clients, each gets its echo; the connections spread over 4 threads (max − min ≤ 1);
 - `maxConnections` 5: the 6th client is closed at once; after one closes, a new one is accepted; `GetConnectionCount`;
-- TLS with the test certificate of `imtrest/Test/SslTestCertificates.h` (copy the needed data): handshake and echo;
+- TLS with the test certificate of `imthttp/Test/SslTestCertificates.h` (copy the needed data): handshake and echo;
   a plain client on a TLS listener is closed after the handshake time;
 - `Stop()` closes all clients and ends the threads; `Start()` again works; start on a busy port → false.
 

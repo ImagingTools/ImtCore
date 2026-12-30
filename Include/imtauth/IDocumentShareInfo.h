@@ -47,7 +47,12 @@ public:
 	{
 		DSS_PENDING = 0,
 		DSS_ACTIVE,
-		DSS_DECLINED
+		DSS_DECLINED,
+		/**
+			A document a user gave from the personal space while the user is not bound by the contract with people
+			it was given under: it comes back to active once the user is bound again.
+		*/
+		DSS_SUSPENDED
 	};
 
 	/**

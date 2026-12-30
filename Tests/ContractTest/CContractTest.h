@@ -21,12 +21,21 @@ private slots:
 	void testState();
 	void testState_PeriodEndOfARenewingContract();
 	void testState_ExpiringAndTerminatingFlags();
+	void testStateSchedule_TheStateOfLaterTimes();
 
 	// What is in force
 	void testLink_InForceWithinItsPeriodAndBoundParties();
 	void testAllocation_InForceOnItsLinkWhileTheGrantorIsBound();
 	void testPartyBound_UntilItLeaves();
 	void testLinkedPartyRoles_TheLinkRoleThenThePartyRole();
+
+	// Internal contracts with the groups of an organization
+	void testMemberPermissions_data();
+	void testMemberPermissions();
+	void testMemberPermissions_OnlyReadRequiredAnswers();
+	void testGroupPermissionTimeWindows();
+	void testGroupOfferRetirement();
+	void testInternalContract_PartiesOfTheOrganizationOnly();
 
 	// Content hash
 	void testContentHash_IgnoresOrderAndProgress();
@@ -37,6 +46,7 @@ private slots:
 	void testContractTypeInfo_SerializeRoundTrip();
 	void testContractEventInfo_SerializeRoundTrip();
 	void testStoredJson_WithoutTheNewFieldsIsRead();
+	void testStoredJson_PartyWithoutKindIsAnOrganization();
 };
 
 

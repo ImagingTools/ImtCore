@@ -9,6 +9,7 @@
 #include <imtauth/CContractInfo.h>
 #include <imtauth/TenantEvents.h>
 #include <imtauthgql/ContractNotificationPlan.h>
+#include <imtauthgql/GroupContractOfferDelivery.h>
 #include <imtauthgql/TenantNotifications.h>
 
 
@@ -59,6 +60,27 @@ QVariantMap Event(const QString& type, const QByteArray& actorTenantId, const QS
 	}
 
 	return retVal;
+}
+
+
+/**
+	A contract with people of the organization A: its list of users is a party, the users are no parties.
+*/
+void FillPeopleContract(imtauth::IContractInfo& contract)
+{
+	imtauth::IContractInfo::Party organization;
+	organization.tenantId = "A";
+	organization.tenantName = "A";
+	organization.state = imtauth::IContractInfo::PS_SIGNED;
+
+	imtauth::IContractInfo::Party audience;
+	audience.tenantId = "audience";
+	audience.kind = imtauth::IContractInfo::PK_AUDIENCE;
+
+	contract.SetContractId("contract");
+	contract.SetName("Data");
+	contract.SetInitiatorTenantId("A");
+	contract.SetParties({organization, audience});
 }
 
 
@@ -280,6 +302,85 @@ void CContractNotificationPlanTest::testInformation_NeitherGroupedNorWithdrawing
 }
 
 
+// The documents shared by a contract
+
+void CContractNotificationPlanTest::testDocumentShares_BetweenOrganizationsNameNoUser_data()
+{
+	QTest::addColumn<QString>("eventType");
+	QTest::addColumn<QByteArray>("typeId");
+
+	QTest::newRow("received") << te::s_contractDocumentsReceived << tn::s_contractDocumentsReceived;
+	QTest::newRow("changed") << te::s_contractDocumentSharesChanged << tn::s_contractDocumentSharesChanged;
+	QTest::newRow("revoked") << te::s_contractDocumentSharesRevoked << tn::s_contractDocumentSharesRevoked;
+	QTest::newRow("declined") << te::s_contractDocumentSharesDeclined << tn::s_contractDocumentSharesDeclined;
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_BetweenOrganizationsNameNoUser()
+{
+	QFETCH(QString, eventType);
+	QFETCH(QByteArray, typeId);
+
+	const plan::Plan result = CreatePlan(Event(eventType, "B", {"A"}));
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("A", typeId, QByteArray(), "B")}));
+	QVERIFY(!result.deliveries[0].isUserRecipient);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OfAUserOfTheListGoToTheOrganization_data()
+{
+	testDocumentShares_BetweenOrganizationsNameNoUser_data();
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OfAUserOfTheListGoToTheOrganization()
+{
+	QFETCH(QString, eventType);
+	QFETCH(QByteArray, typeId);
+
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(eventType, "user", {"A"}), contract);
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("A", typeId, QByteArray(), "user")}));
+	QVERIFY(!result.deliveries[0].isUserRecipient);
+	QVERIFY(result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_RefusedGoToTheUserOfTheList()
+{
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(te::s_contractDocumentSharesDeclined, "A", {"user"}), contract);
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("user", tn::s_contractDocumentSharesDeclined, QByteArray(), "A")}));
+	QVERIFY(result.deliveries[0].isUserRecipient);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OnlyTheseAreDocumentEvents()
+{
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentsReceived));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesChanged));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesRevoked));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesDeclined));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractSigned));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractNoticeGiven));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractChanged));
+
+	// Another event of a contract with people names no user: it is not told by the plan for the documents
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(te::s_contractWithdrawn, "user", {"A"}), contract);
+	QCOMPARE(result.deliveries.size(), 1);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
+}
+
+
 // Reminders
 
 void CContractNotificationPlanTest::testReminder_NamesItsDate_data()
@@ -360,6 +461,90 @@ void CContractNotificationPlanTest::testEmptyRecipientsAreSkipped()
 
 
 // Recipients of a party
+
+void CContractNotificationPlanTest::testGroupOfferRetryAfterRosterFailure()
+{
+	QStringList pending{"current", "former", "current"};
+	QByteArrayList delivered;
+	bool isRead = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = {"current", "new-member"};
+		return isRead;
+	};
+	auto send = [&](const QByteArray& userId){
+		delivered.append(userId);
+		return true;
+	};
+
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	QCOMPARE(pending.size(), 3);
+	QVERIFY(delivered.isEmpty());
+
+	isRead = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	QVERIFY(pending.isEmpty());
+	QCOMPARE(delivered, QByteArrayList{"current"});
+}
+
+
+void CContractNotificationPlanTest::testGroupOfferRetryOnlyKeepsFailedCurrentRecipients()
+{
+	QStringList pending{"sent", "retry", "removed"};
+	QSet<QByteArray> current{"sent", "retry", "removed"};
+	QByteArrayList delivered;
+	bool isAvailable = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = current;
+		return true;
+	};
+	auto send = [&](const QByteArray& userId){
+		if (!isAvailable && userId != "sent"){
+			return false;
+		}
+		delivered.append(userId);
+		return true;
+	};
+
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	const QStringList failed{"retry", "removed"};
+	QCOMPARE(pending, failed);
+	current.remove("removed");
+	isAvailable = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipients(pending, readAudience, send));
+	const QByteArrayList expected{"sent", "retry"};
+	QCOMPARE(delivered, expected);
+}
+
+
+void CContractNotificationPlanTest::testGroupOfferPortionsKeepAFailedPortionWhole()
+{
+	QStringList pending{"a", "b", "removed", "c", "a", "d", "e"};
+	QList<QByteArrayList> portions;
+	bool isAvailable = false;
+	auto readAudience = [&](QSet<QByteArray>& members){
+		members = {"a", "b", "c", "d", "e"};
+		return true;
+	};
+	auto send = [&](const QByteArrayList& portion){
+		portions.append(portion);
+		return isAvailable || !portion.contains("c");
+	};
+
+	// The users of the roster once each, two in a portion; the portion that failed is tried again whole
+	QVERIFY(!imtauthgql::RetryGroupContractOfferRecipientPortions(pending, 2, readAudience, send));
+	const QList<QByteArrayList> expectedPortions{{"a", "b"}, {"c", "d"}, {"e"}};
+	QCOMPARE(portions, expectedPortions);
+	const QStringList failed{"c", "d"};
+	QCOMPARE(pending, failed);
+
+	portions.clear();
+	isAvailable = true;
+	QVERIFY(imtauthgql::RetryGroupContractOfferRecipientPortions(pending, 2, readAudience, send));
+	QVERIFY(pending.isEmpty());
+	const QList<QByteArrayList> retriedPortions{{"c", "d"}};
+	QCOMPARE(portions, retriedPortions);
+}
+
 
 void CContractNotificationPlanTest::testSelectRecipients_data()
 {

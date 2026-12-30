@@ -10,13 +10,14 @@ function toDouble(input, buff){
     return Number.isFinite(value) ? value : null
 }
 
-// QDoubleValidator (C locale): validateWithLocale, fixupWithLocale
+// QDoubleValidator: validateWithLocale, fixupWithLocale
 class DoubleValidator extends Validator {
     $mode(){
         return this.$v[DoubleValidator.NOTATION] === DoubleValidator.StandardNotation ? DOUBLE_STANDARD : DOUBLE_SCIENTIFIC
     }
 
     $validate(input){
+        input = this.$numberText(input)
         let v = this.$v
         let b = v[DoubleValidator.BOTTOM], t = v[DoubleValidator.TOP], dec = v[DoubleValidator.DECIMALS]
         let mode = this.$mode()
@@ -39,13 +40,15 @@ class DoubleValidator extends Validator {
 
     // the number written again in the notation, no more decimals than allowed
     $fixup(input){
+        let original = input
+        input = this.$numberText(input)
         let mode = this.$mode()
         let result = validateChars(input, mode, -1)
-        if(result.state === INVALID) return input
+        if(result.state === INVALID) return original
         let entered = Number(result.buff)
-        if(!NUMBER.test(result.buff) || !Number.isFinite(entered)) return input
+        if(!NUMBER.test(result.buff) || !Number.isFinite(entered)) return original
         let dec = this.$v[DoubleValidator.DECIMALS]
-        let format = mode === DOUBLE_STANDARD ? 'f' : String(input).indexOf('E') >= 0 ? 'E' : 'e'
+        let format = mode === DOUBLE_STANDARD ? 'f' : String(original).indexOf('E') >= 0 ? 'E' : 'e'
         let precision = -1
         if(dec >= 0){
             let buff = result.buff
@@ -59,7 +62,7 @@ class DoubleValidator extends Validator {
             }
             precision = Math.min(precision, dec)
         }
-        return formatDouble(entered, format, precision)
+        return this.$localizedNumber(formatDouble(entered, format, precision))
     }
 }
 defineType(DoubleValidator, {

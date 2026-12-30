@@ -26,7 +26,7 @@ namespace
 {
 
 
-const int s_cleanupRetryInterval = 60 * 1000;
+constexpr int s_cleanupRetryInterval = 60 * 1000;
 
 
 } // namespace
@@ -114,7 +114,13 @@ void CTenantNotificationPublisherComp::OnModelChanged(int /*modelId*/, const ist
 	QSet<QByteArray> changedTenantIds;
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
 		const QByteArray tenantId = event.value(imtauth::TenantEvent::s_tenantId).toByteArray();
-		if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_membershipRemoved){
+		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
+		if (type == imtauth::TenantEvent::s_tenantRenamed){
+			PublishMembersChanged(tenantId, event.value(imtauth::TenantEvent::s_tenantName).toString());
+			continue;
+		}
+
+		if (type == imtauth::TenantEvent::s_membershipRemoved){
 			RemoveMemberNotifications(tenantId, event.value(imtauth::TenantEvent::s_userId).toByteArray());
 		}
 
@@ -178,11 +184,12 @@ QList<CTenantNotificationPublisherComp::Notification> CTenantNotificationPublish
 
 	if (type == imtauth::TenantEvent::s_membershipRemoved){
 		const QByteArray membershipId = event.value(imtauth::TenantEvent::s_membershipId).toByteArray();
-		notifications.append({userId, NotificationType::MembershipRemoved, membershipId, userId, tenantId});
+		const QString tenantName = event.value(imtauth::TenantEvent::s_tenantName).toString();
+		notifications.append({userId, NotificationType::MembershipRemoved, membershipId, userId, tenantId, QByteArray(), tenantName});
 
 		const QByteArray ownerId = FindTenantOwnerId(tenantId);
 		if (!ownerId.isEmpty() && ownerId != userId){
-			notifications.append({ownerId, NotificationType::MembershipRemoved, membershipId, userId, tenantId});
+			notifications.append({ownerId, NotificationType::MembershipRemoved, membershipId, userId, tenantId, QByteArray(), tenantName});
 		}
 	}
 	else if (type == imtauth::TenantEvent::s_membershipPermissionsChanged){
@@ -211,6 +218,8 @@ QList<CTenantNotificationPublisherComp::Notification> CTenantNotificationPublish
 						? NotificationType::InvitationAccepted
 						: NotificationType::InvitationRejected;
 			notifications.append({senderId, notificationType, invitationId, userId, tenantId});
+			// The other sessions of the invited user no longer show the invitation
+			notifications.append({userId, notificationType, invitationId, userId, tenantId});
 		}
 	}
 	else if (type == imtauth::TenantEvent::s_ownershipTransferred){
@@ -237,7 +246,7 @@ void CTenantNotificationPublisherComp::SendToNotificationCenter(const Notificati
 		return;
 	}
 
-	const QString tenantName = FindTenantName(notification.tenantId);
+	const QString tenantName = notification.tenantName.isEmpty() ? FindTenantName(notification.tenantId) : notification.tenantName;
 	const imtnotify::ObjectLinkInfo tenantLink = tn::TenantLink(notification.tenantId, tenantName);
 	const bool isAboutTarget = notification.userId == notification.targetUserId;
 
@@ -257,6 +266,11 @@ void CTenantNotificationPublisherComp::SendToNotificationCenter(const Notificati
 
 	case NotificationType::InvitationAccepted:
 	case NotificationType::InvitationRejected:
+		// The own answer is no news
+		if (isAboutTarget){
+			break;
+		}
+
 		tn::Withdraw(senderPtr, QByteArray(), invitationGroupKey);
 		// The invited user answered: the actor
 		tn::Send(senderPtr, notification.targetUserId, notification.tenantId,
@@ -327,7 +341,7 @@ void CTenantNotificationPublisherComp::PublishNotification(const Notification& n
 	sdlNotification.membershipId = notification.membershipId;
 	sdlNotification.userId = notification.userId;
 	sdlNotification.tenantId = notification.tenantId;
-	sdlNotification.tenantName = FindTenantName(notification.tenantId);
+	sdlNotification.tenantName = notification.tenantName.isEmpty() ? FindTenantName(notification.tenantId) : notification.tenantName;
 	sdlNotification.role = QByteArray();
 
 	QJsonObject jsonObject;
@@ -350,7 +364,7 @@ void CTenantNotificationPublisherComp::PublishNotification(const Notification& n
 }
 
 
-void CTenantNotificationPublisherComp::PublishMembersChanged(const QByteArray& tenantId) const
+void CTenantNotificationPublisherComp::PublishMembersChanged(const QByteArray& tenantId, const QString& newTenantName) const
 {
 	if (tenantId.isEmpty()){
 		return;
@@ -358,6 +372,9 @@ void CTenantNotificationPublisherComp::PublishMembersChanged(const QByteArray& t
 
 	sdl::V1_0::imtauth::COrganizationMembersNotification sdlNotification;
 	sdlNotification.tenantId = tenantId;
+	if (!newTenantName.isEmpty()){
+		sdlNotification.tenantName = newTenantName;
+	}
 
 	QJsonObject jsonObject;
 	if (!sdlNotification.WriteToJsonObject(jsonObject)){

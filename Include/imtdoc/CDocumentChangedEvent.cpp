@@ -9,7 +9,7 @@ namespace imtdoc
 // public methods
 
 CDocumentChangedEvent::CDocumentChangedEvent(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QByteArray& documentTypeId,
 			const QString& documentName,
@@ -20,7 +20,7 @@ CDocumentChangedEvent::CDocumentChangedEvent(
 	:m_document(document),
 	m_changeSet(changeSet)
 {
-	m_userId = userId;
+	m_workspaceId = workspaceId;
 	m_documentId = documentId;
 	m_documentTypeId = documentTypeId;
 	m_documentName = documentName;

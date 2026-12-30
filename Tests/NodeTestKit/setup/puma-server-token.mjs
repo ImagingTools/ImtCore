@@ -49,7 +49,7 @@ function Log(message)
 */
 async function Request(operation, query, token)
 {
-	const headers = { 'Content-Type': 'application/json', 'productid': productId };
+	const headers = { 'Content-Type': 'application/json', 'productid': 'Puma' };
 	if (token !== undefined){
 		headers['x-authentication-token'] = token;
 	}

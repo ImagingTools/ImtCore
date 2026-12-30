@@ -9,8 +9,6 @@
 
 // ImtCore includes
 #include <imtcom/CInternetConnectionCheckerComp.h>
-#include <imtcom/CSimpleConnectionCheckerComp.h>
-#include <imtcom/CAsyncConnectionCheckerComp.h>
 #include <imtcom/CSslConfigurationManagerComp.h>
 #include <imtcom/CVaultTransitKeyWrapperComp.h>
 #include <imtcom/CSslEncodingFormatOptionList.h>
@@ -31,8 +29,6 @@ namespace ImtComPck
 
 
 typedef icomp::TModelCompWrap<imtcom::CInternetConnectionCheckerComp> InternetConnectionChecker;
-typedef imtcom::CSimpleConnectionCheckerComp SimpleConnectionChecker;
-typedef icomp::TModelCompWrap<imtcom::CAsyncConnectionCheckerComp> AsyncConnectionChecker;
 typedef imtcom::CSslConfigurationManagerComp SslConfigurationManager;
 typedef imtcom::CVaultTransitKeyWrapperComp VaultTransitKeyWrapper;
 typedef icomp::TModelCompWrap<

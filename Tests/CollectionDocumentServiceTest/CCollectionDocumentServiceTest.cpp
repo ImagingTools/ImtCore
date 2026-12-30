@@ -5,6 +5,8 @@
 // Qt includes
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QUuid>
 
 // ImtCore includes
@@ -42,13 +44,33 @@ void CCollectionDocumentServiceTest::cleanup()
 
 // Helper methods
 
+imtdoc::IDocumentService::TaskResult CCollectionDocumentServiceTest::SaveDocument(const QByteArray& userId, const QByteArray& documentId)
+{
+	imtdoc::IDocumentService::TaskParams params;
+	params.workspaceId = userId;
+	params.documentId = documentId;
+
+	return m_managerPtr->WaitForTaskFinished(m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params));
+}
+
+
+QByteArray CCollectionDocumentServiceTest::GetDocumentContent(const QByteArray& userId, const QByteArray& documentId)
+{
+	istd::IChangeableSharedPtr dataPtr;
+	m_managerPtr->GetDocumentData(userId, documentId, dataPtr);
+	const auto* objectPtr = dynamic_cast<const CMockDocumentObject*>(dataPtr.GetPtr());
+
+	return objectPtr != nullptr ? objectPtr->GetData() : QByteArray();
+}
+
+
 QByteArray CCollectionDocumentServiceTest::CreateDocumentAndWaitForLoad(
 	CTestableDocumentService& manager,
 	const QByteArray& userId,
 	const QByteArray& typeId)
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = userId;
+	params.workspaceId = userId;
 	params.documentTypeId = typeId;
 
 	QByteArray taskId = manager.BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -67,7 +89,7 @@ QByteArray CCollectionDocumentServiceTest::OpenDocumentAndWaitForLoad(
 	const QByteArray& objectId)
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = userId;
+	params.workspaceId = userId;
 	params.documentSourceRef = imtdoc::ObjectIdToSourceRef(objectId);
 
 	QByteArray taskId = manager.BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -175,7 +197,7 @@ void CCollectionDocumentServiceTest::GetOpenedDocumentListMultipleUsersTest()
 void CCollectionDocumentServiceTest::CreateNewDocumentSuccessTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -197,7 +219,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentUndoManagerFailTest()
 	m_managerPtr->SetCreateUndoManagerShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -213,7 +235,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentObjectCreationFailAsyncTes
 	m_managerPtr->SetCreateObjectShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -232,7 +254,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentEventFiredTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -256,7 +278,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentEventFiredTest()
 void CCollectionDocumentServiceTest::CreateNewDocumentIsLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -271,11 +293,11 @@ void CCollectionDocumentServiceTest::CreateNewDocumentIsLoadingTest()
 void CCollectionDocumentServiceTest::CreateNewDocumentMultipleDocumentsTest()
 {
 	imtdoc::IDocumentService::TaskParams params1;
-	params1.userId = TEST_USER_ID;
+	params1.workspaceId = TEST_USER_ID;
 	params1.documentTypeId = TEST_TYPE_ID;
 
 	imtdoc::IDocumentService::TaskParams params2;
-	params2.userId = TEST_USER_ID;
+	params2.workspaceId = TEST_USER_ID;
 	params2.documentTypeId = TEST_TYPE_ID_2;
 
 	QByteArray taskId1 = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params1);
@@ -301,7 +323,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentProposedSourceDocumentIdUs
 	const QByteArray proposedId = "proposed-object-id";
 
 	imtdoc::IDocumentService::TaskParams createParams;
-	createParams.userId = TEST_USER_ID;
+	createParams.workspaceId = TEST_USER_ID;
 	createParams.documentTypeId = TEST_TYPE_ID;
 	createParams.proposedSourceDocumentId = proposedId;
 
@@ -314,7 +336,7 @@ void CCollectionDocumentServiceTest::CreateNewDocumentProposedSourceDocumentIdUs
 
 	// Save the document – this should insert it into the collection using the proposed ID
 	imtdoc::IDocumentService::TaskParams saveParams;
-	saveParams.userId = TEST_USER_ID;
+	saveParams.workspaceId = TEST_USER_ID;
 	saveParams.documentId = docId;
 	saveParams.documentName = TEST_DOC_NAME;
 
@@ -324,6 +346,41 @@ void CCollectionDocumentServiceTest::CreateNewDocumentProposedSourceDocumentIdUs
 
 	// Verify the proposed ID was used as the collection element ID
 	QCOMPARE(m_managerPtr->GetMockCollection().GetLastInsertedId(), proposedId);
+}
+
+
+void CCollectionDocumentServiceTest::CreateNewDocumentsTogetherKeepTheirProposedIdsTest()
+{
+	// Several new documents of one workspace still loading at once: each is saved with the ID asked for it
+	constexpr int s_documentCount = 8;
+
+	QByteArrayList taskIds;
+	for (int i = 0; i < s_documentCount; ++i){
+		imtdoc::IDocumentService::TaskParams createParams;
+		createParams.workspaceId = TEST_USER_ID;
+		createParams.documentTypeId = TEST_TYPE_ID;
+		createParams.proposedSourceDocumentId = "proposed-" + QByteArray::number(i);
+		taskIds.append(m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, createParams));
+	}
+
+	QByteArrayList documentIds;
+	for (const QByteArray& taskId : taskIds){
+		auto createResult = m_managerPtr->WaitForTaskFinished(taskId);
+		QCOMPARE(createResult.status, imtdoc::IDocumentService::OS_OK);
+		documentIds.append(createResult.documentId);
+	}
+
+	// Saved in the other order than made
+	for (int i = s_documentCount - 1; i >= 0; --i){
+		imtdoc::IDocumentService::TaskParams saveParams;
+		saveParams.workspaceId = TEST_USER_ID;
+		saveParams.documentId = documentIds[i];
+		saveParams.documentName = TEST_DOC_NAME;
+
+		auto saveResult = m_managerPtr->WaitForTaskFinished(m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams));
+		QCOMPARE(saveResult.status, imtdoc::IDocumentService::OS_OK);
+		QCOMPARE(m_managerPtr->GetMockCollection().GetLastInsertedId(), "proposed-" + QByteArray::number(i));
+	}
 }
 
 
@@ -339,7 +396,7 @@ void CCollectionDocumentServiceTest::OpenDocumentSuccessTest()
 		istd::IChangeableSharedPtr(mockObj));
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -360,7 +417,7 @@ void CCollectionDocumentServiceTest::OpenDocumentSuccessTest()
 void CCollectionDocumentServiceTest::OpenDocumentEmptySourceRefTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
 	QCOMPARE(m_managerPtr->WaitForTaskFinished(taskId).status, imtdoc::IDocumentService::OS_FAILED);
@@ -370,7 +427,7 @@ void CCollectionDocumentServiceTest::OpenDocumentEmptySourceRefTest()
 void CCollectionDocumentServiceTest::OpenDocumentInvalidRevisionTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = QByteArrayLiteral("objectId/abc");
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -381,7 +438,7 @@ void CCollectionDocumentServiceTest::OpenDocumentInvalidRevisionTest()
 void CCollectionDocumentServiceTest::OpenDocumentNonExistentObjectTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = QByteArrayLiteral("nonexistentObject");
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -397,7 +454,7 @@ void CCollectionDocumentServiceTest::OpenDocumentUndoManagerFailTest()
 	m_managerPtr->SetCreateUndoManagerShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -413,7 +470,7 @@ void CCollectionDocumentServiceTest::OpenDocumentEventFiredTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -438,7 +495,7 @@ void CCollectionDocumentServiceTest::OpenDocumentIsLoadingTest()
 		istd::IChangeableSharedPtr(new CMockDocumentObject()));
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -458,7 +515,7 @@ void CCollectionDocumentServiceTest::OpenDocumentCompletesBeforeDataLoadedTest()
 	m_managerPtr->GetMockCollection().SetBlockGetObjectData(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -493,7 +550,7 @@ void CCollectionDocumentServiceTest::OpenDocumentDataLoadFailClosesDocumentTest(
 	m_managerPtr->GetMockCollection().SetGetObjectDataShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -510,7 +567,7 @@ void CCollectionDocumentServiceTest::OpenDocumentDataLoadFailClosesDocumentTest(
 void CCollectionDocumentServiceTest::OpenDocumentNegativeRevisionTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = QByteArrayLiteral("objectId/-1");
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -521,7 +578,7 @@ void CCollectionDocumentServiceTest::OpenDocumentNegativeRevisionTest()
 void CCollectionDocumentServiceTest::OpenDocumentTooManySegmentsTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentSourceRef = QByteArrayLiteral("objectId/1/2");
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -536,7 +593,7 @@ void CCollectionDocumentServiceTest::OpenDocumentWithoutSingleInstanceModeFailsW
 		istd::IChangeableSharedPtr(new CMockDocumentObject("testData")));
 
 	imtdoc::IDocumentService::TaskParams singleInstanceOpenParams;
-	singleInstanceOpenParams.userId = TEST_USER_ID;
+	singleInstanceOpenParams.workspaceId = TEST_USER_ID;
 	singleInstanceOpenParams.documentSourceRef = TEST_OBJECT_ID;
 	singleInstanceOpenParams.singleDocumentInstance = true;
 
@@ -547,7 +604,7 @@ void CCollectionDocumentServiceTest::OpenDocumentWithoutSingleInstanceModeFailsW
 	QVERIFY2(!firstOpenResult.documentId.isEmpty(), "First single-instance open should succeed");
 
 	imtdoc::IDocumentService::TaskParams regularOpenParams;
-	regularOpenParams.userId = TEST_USER_ID;
+	regularOpenParams.workspaceId = TEST_USER_ID;
 	regularOpenParams.documentSourceRef = TEST_OBJECT_ID;
 	regularOpenParams.singleDocumentInstance = false;
 
@@ -584,7 +641,7 @@ void CCollectionDocumentServiceTest::GetDocumentNameInvalidUserTest()
 	QString name;
 	auto status = m_managerPtr->GetDocumentName("invalidUser", docId, name);
 
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -632,7 +689,7 @@ void CCollectionDocumentServiceTest::SetDocumentNameInvalidUserTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	auto status = m_managerPtr->SetDocumentName("invalidUser", docId, "NewName");
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -730,7 +787,7 @@ void CCollectionDocumentServiceTest::GetDocumentPtrInvalidDocumentTest()
 void CCollectionDocumentServiceTest::GetDocumentPtrWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -769,7 +826,7 @@ void CCollectionDocumentServiceTest::GetDocumentDataInvalidUserTest()
 	istd::IChangeableSharedPtr dataPtr;
 	auto status = m_managerPtr->GetDocumentData("invalidUser", docId, dataPtr);
 
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -787,7 +844,7 @@ void CCollectionDocumentServiceTest::GetDocumentDataInvalidDocumentTest()
 void CCollectionDocumentServiceTest::GetDocumentDataWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -833,7 +890,7 @@ void CCollectionDocumentServiceTest::SetDocumentDataInvalidUserTest()
 	CMockDocumentObject newData;
 	auto status = m_managerPtr->SetDocumentData("invalidUser", docId, newData);
 
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -851,7 +908,7 @@ void CCollectionDocumentServiceTest::SetDocumentDataInvalidDocumentTest()
 void CCollectionDocumentServiceTest::SetDocumentDataWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, params);
@@ -876,7 +933,7 @@ void CCollectionDocumentServiceTest::SaveDocumentNewDocumentTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID, TEST_TYPE_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -904,12 +961,172 @@ void CCollectionDocumentServiceTest::SaveDocumentExistingDocumentTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID, TEST_TYPE_ID, TEST_OBJECT_ID, TEST_DOC_NAME);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params);
 	auto result = m_managerPtr->WaitForTaskFinished(taskId);
 	QCOMPARE(result.status, imtdoc::IDocumentService::OS_OK);
+}
+
+
+void CCollectionDocumentServiceTest::TheLastSaveCountsTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	collection.SetObjectRevision(TEST_OBJECT_ID, 1);
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	const QByteArray docId2 = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID_2, TEST_OBJECT_ID);
+	QVERIFY(!docId.isEmpty() && !docId2.isEmpty());
+
+	QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("first")), imtdoc::IDocumentService::OS_OK);
+	QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID_2, docId2, CMockDocumentObject("second")), imtdoc::IDocumentService::OS_OK);
+
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+
+	QCOMPARE(SaveDocument(TEST_USER_ID_2, docId2).status, imtdoc::IDocumentService::OS_OK);
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(collection.GetObjectData(TEST_OBJECT_ID, dataPtr));
+	QCOMPARE(dynamic_cast<const CMockDocumentObject*>(dataPtr.GetPtr())->GetData(), QByteArray("second"));
+}
+
+
+void CCollectionDocumentServiceTest::SaveDocumentTwiceTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	collection.SetObjectRevision(TEST_OBJECT_ID, 1);
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+}
+
+
+void CCollectionDocumentServiceTest::ChangedObjectUpdatesUnchangedDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	collection.SetObjectRevision(TEST_OBJECT_ID, 1);
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("changed")));
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+
+	QTRY_COMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("changed"));
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+}
+
+
+void CCollectionDocumentServiceTest::ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("changed")));
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+
+	QTRY_COMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("changed"));
+
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("changed again")));
+	m_managerPtr->m_documents[docId].isDirty = true;
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	QCoreApplication::processEvents();
+
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("changed"));
+}
+
+
+void CCollectionDocumentServiceTest::ChangeDuringInitialLoadTest()
+{
+	m_managerPtr->SetSingleCopyMode(true);
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("before")));
+
+	// Queue the change after the worker took its snapshot but before it can post its completion.
+	collection.SetAfterReadCallback([this, &collection, firstRead = true]() mutable {
+		if (!firstRead){
+			return;
+		}
+		firstRead = false;
+		collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("after"));
+		m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	});
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY(!docId.isEmpty());
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("after"));
+}
+
+
+void CCollectionDocumentServiceTest::SaveDuringRefreshKeepsSavedDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY(!docId.isEmpty());
+
+	// The collection has taken its snapshot, but the service has not applied it yet.
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("older")));
+	bool saved = false;
+	collection.SetAfterReadCallback([&](){
+		QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("newer")), imtdoc::IDocumentService::OS_OK);
+		QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+		saved = true;
+	});
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	QCoreApplication::processEvents();
+	collection.SetAfterReadCallback({});
+	QVERIFY(saved);
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("newer"));
+}
+
+
+void CCollectionDocumentServiceTest::ChangedObjectKeepsUnsavedChangesTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	collection.SetObjectRevision(TEST_OBJECT_ID, 1);
+
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("unsaved")), imtdoc::IDocumentService::OS_OK);
+	m_managerPtr->m_documents[docId].isDirty = true;
+
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("changed")));
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	QCoreApplication::processEvents();
+
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("unsaved"));
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+}
+
+
+void CCollectionDocumentServiceTest::OwnSaveDoesNotChangeTheDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+
+	// The write completes the object, for example with the modification time
+	collection.SetObjectChangedCallback([this, &collection](const QByteArray& objectId){
+		collection.AddObject(objectId, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("completed by the write")));
+		m_managerPtr->OnCollectionObjectChanged(objectId);
+	});
+
+	QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("own")), imtdoc::IDocumentService::OS_OK);
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+	QCoreApplication::processEvents();
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("own"));
+
+	// A change of somebody else after the save is taken over again
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("foreign")));
+	QTRY_COMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("completed by the write"));
 }
 
 
@@ -923,7 +1140,7 @@ void CCollectionDocumentServiceTest::SaveDocumentSaveAsTest()
 
 	QString newName = "Saved As Copy";
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = newName;
 
@@ -944,7 +1161,7 @@ void CCollectionDocumentServiceTest::SaveDocumentNewDocumentUpdatesSourceRefTest
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID, TEST_TYPE_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -981,7 +1198,7 @@ void CCollectionDocumentServiceTest::SaveDocumentSaveAsUpdatesSourceRefTest()
 
 	// Saving under another name stores a copy as a new object
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = "Saved As Copy";
 
@@ -1010,17 +1227,17 @@ void CCollectionDocumentServiceTest::SaveDocumentInvalidUserTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = "invalidUser";
+	params.workspaceId = "invalidUser";
 	params.documentId = docId;
 
 	imtdoc::IDocumentService::Error error;
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params, &error);
 	if (taskId.isEmpty()) {
-		QCOMPARE(error.status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+		QCOMPARE(error.status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	}
 	else {
 		auto result = m_managerPtr->WaitForTaskFinished(taskId);
-		QCOMPARE(result.status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+		QCOMPARE(result.status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	}
 }
 
@@ -1030,7 +1247,7 @@ void CCollectionDocumentServiceTest::SaveDocumentInvalidDocumentTest()
 	SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = "invalidDocId";
 
 	imtdoc::IDocumentService::Error error;
@@ -1048,7 +1265,7 @@ void CCollectionDocumentServiceTest::SaveDocumentInvalidDocumentTest()
 void CCollectionDocumentServiceTest::SaveDocumentWhileLoadingTest()
 {
 	imtdoc::IDocumentService::TaskParams createParams;
-	createParams.userId = TEST_USER_ID;
+	createParams.workspaceId = TEST_USER_ID;
 	createParams.documentTypeId = TEST_TYPE_ID;
 
 	QByteArray createTaskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, createParams);
@@ -1058,7 +1275,7 @@ void CCollectionDocumentServiceTest::SaveDocumentWhileLoadingTest()
 	QByteArray docId = list[0].documentId;
 
 	imtdoc::IDocumentService::TaskParams saveParams;
-	saveParams.userId = TEST_USER_ID;
+	saveParams.workspaceId = TEST_USER_ID;
 	saveParams.documentId = docId;
 
 	imtdoc::IDocumentService::Error error;
@@ -1079,7 +1296,7 @@ void CCollectionDocumentServiceTest::SaveDocumentCollectionInsertFailTest()
 	m_managerPtr->GetMockCollection().SetInsertShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -1099,7 +1316,7 @@ void CCollectionDocumentServiceTest::SaveDocumentCollectionSetDataFailTest()
 	m_managerPtr->GetMockCollection().SetSetObjectDataShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params);
@@ -1114,7 +1331,7 @@ void CCollectionDocumentServiceTest::SaveDocumentValidationFailTest()
 	m_managerPtr->SetValidateShouldFail(true);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -1131,7 +1348,7 @@ void CCollectionDocumentServiceTest::SaveDocumentValidationFailWithMessageTest()
 	m_managerPtr->SetValidationErrorMessage("Custom validation error");
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -1150,7 +1367,7 @@ void CCollectionDocumentServiceTest::SaveDocumentWithNameProviderTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID, TEST_TYPE_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = TEST_DOC_NAME;
 
@@ -1174,7 +1391,7 @@ void CCollectionDocumentServiceTest::SaveDocumentEventFiredTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params);
@@ -1202,7 +1419,7 @@ void CCollectionDocumentServiceTest::SaveDocumentSaveAsEventFiredTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = "New Copy Name";
 
@@ -1230,7 +1447,7 @@ void CCollectionDocumentServiceTest::CloseDocumentSuccessTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
@@ -1244,17 +1461,17 @@ void CCollectionDocumentServiceTest::CloseDocumentInvalidUserTest()
 	QByteArray docId = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = "invalidUser";
+	params.workspaceId = "invalidUser";
 	params.documentId = docId;
 
 	imtdoc::IDocumentService::Error error;
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params, &error);
 	if (taskId.isEmpty()) {
-		QCOMPARE(error.status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+		QCOMPARE(error.status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	}
 	else {
 		auto result = m_managerPtr->WaitForTaskFinished(taskId);
-		QCOMPARE(result.status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+		QCOMPARE(result.status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	}
 }
 
@@ -1264,7 +1481,7 @@ void CCollectionDocumentServiceTest::CloseDocumentInvalidDocumentTest()
 	SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = "invalidDocId";
 
 	imtdoc::IDocumentService::Error error;
@@ -1285,7 +1502,7 @@ void CCollectionDocumentServiceTest::CloseDocumentEventFiredTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
@@ -1310,7 +1527,7 @@ void CCollectionDocumentServiceTest::CloseDocumentRemovesFromListTest()
 	QCOMPARE(m_managerPtr->GetOpenedDocumentList(TEST_USER_ID).size(), 1);
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
@@ -1327,7 +1544,7 @@ void CCollectionDocumentServiceTest::CloseDocumentLastDocForUserTest()
 	QByteArray docId2 = SetupDocumentDirectly(*m_managerPtr, TEST_USER_ID);
 
 	imtdoc::IDocumentService::TaskParams params1;
-	params1.userId = TEST_USER_ID;
+	params1.workspaceId = TEST_USER_ID;
 	params1.documentId = docId1;
 
 	QByteArray taskId1 = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params1);
@@ -1338,7 +1555,7 @@ void CCollectionDocumentServiceTest::CloseDocumentLastDocForUserTest()
 	QCOMPARE(list[0].documentId, docId2);
 
 	imtdoc::IDocumentService::TaskParams params2;
-	params2.userId = TEST_USER_ID;
+	params2.workspaceId = TEST_USER_ID;
 	params2.documentId = docId2;
 
 	QByteArray taskId2 = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params2);
@@ -1372,7 +1589,7 @@ void CCollectionDocumentServiceTest::GetDocumentUndoManagerInvalidUserTest()
 	idoc::IUndoManager* undoManagerPtr = nullptr;
 	auto status = m_managerPtr->GetDocumentUndoManager("invalidUser", docId, undoManagerPtr);
 
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 	QVERIFY2(undoManagerPtr == nullptr, "Undo manager should be null for invalid user");
 }
 
@@ -1409,7 +1626,7 @@ void CCollectionDocumentServiceTest::RegisterDocumentObserverInvalidUserTest()
 
 	CMockObserver observer;
 	auto status = m_managerPtr->RegisterDocumentObserver("invalidUser", docId, observer);
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -1458,7 +1675,7 @@ void CCollectionDocumentServiceTest::UnregisterDocumentObserverInvalidUserTest()
 
 	CMockObserver observer;
 	auto status = m_managerPtr->UnregisterDocumentObserver("invalidUser", docId, observer);
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -1519,7 +1736,7 @@ void CCollectionDocumentServiceTest::ValidateInputParamsInvalidUserTest()
 	bool result = m_managerPtr->ValidateInputParams("invalidUser", "someDoc", status);
 
 	QVERIFY2(!result, "ValidateInputParams should return false for invalid user");
-	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_USER_ID);
+	QCOMPARE(status, imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 }
 
 
@@ -1563,16 +1780,16 @@ void CCollectionDocumentServiceTest::DocumentStorageInsertRemoveTest()
 	QCOMPARE(m_managerPtr->m_documents.count(), 3);
 	QVERIFY(m_managerPtr->FindDocument(TEST_USER_ID, docId1) != nullptr);
 	QVERIFY(m_managerPtr->FindDocument(TEST_USER_ID_2, docId3) != nullptr);
-	QCOMPARE(m_managerPtr->m_userDocumentIds[TEST_USER_ID], QByteArrayList({docId1, docId2}));
-	QCOMPARE(m_managerPtr->m_userDocumentIds[TEST_USER_ID_2], QByteArrayList({docId3}));
+	QCOMPARE(m_managerPtr->m_workspaceDocumentIds[TEST_USER_ID], QByteArrayList({docId1, docId2}));
+	QCOMPARE(m_managerPtr->m_workspaceDocumentIds[TEST_USER_ID_2], QByteArrayList({docId3}));
 
 	QCOMPARE(m_managerPtr->CloseDocumentInternal(TEST_USER_ID, docId1), imtdoc::IDocumentService::OS_OK);
 	QVERIFY(!m_managerPtr->m_documents.contains(docId1));
-	QCOMPARE(m_managerPtr->m_userDocumentIds[TEST_USER_ID], QByteArrayList({docId2}));
+	QCOMPARE(m_managerPtr->m_workspaceDocumentIds[TEST_USER_ID], QByteArrayList({docId2}));
 
 	QCOMPARE(m_managerPtr->CloseDocumentInternal(TEST_USER_ID_2, docId3), imtdoc::IDocumentService::OS_OK);
 	QVERIFY(!m_managerPtr->m_documents.contains(docId3));
-	QVERIFY2(!m_managerPtr->m_userDocumentIds.contains(TEST_USER_ID_2), "User without documents must be removed from the user map");
+	QVERIFY2(!m_managerPtr->m_workspaceDocumentIds.contains(TEST_USER_ID_2), "User without documents must be removed from the user map");
 }
 
 
@@ -1655,7 +1872,7 @@ void CCollectionDocumentServiceTest::MultiUserCreateAndCloseTest()
 
 	// Close document for user 1 should not affect user 2
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId1;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
@@ -1737,7 +1954,7 @@ void CCollectionDocumentServiceTest::SingleCopySecondUserGetsDataLoadedEventTest
 
 	// Second user opens the same object (shared document already loaded)
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID_2;
+	params.workspaceId = TEST_USER_ID_2;
 	params.documentSourceRef = TEST_OBJECT_ID;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, params);
@@ -1800,7 +2017,7 @@ void CCollectionDocumentServiceTest::SingleCopyCloseOneUserTest()
 
 	// Close first user's document
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId1;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params);
@@ -1836,14 +2053,14 @@ void CCollectionDocumentServiceTest::SingleCopyCloseBothUsersTest()
 	QByteArray docId2 = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID_2, TEST_OBJECT_ID);
 
 	imtdoc::IDocumentService::TaskParams params1;
-	params1.userId = TEST_USER_ID;
+	params1.workspaceId = TEST_USER_ID;
 	params1.documentId = docId1;
 
 	QByteArray taskId1 = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params1);
 	m_managerPtr->WaitForTaskFinished(taskId1);
 
 	imtdoc::IDocumentService::TaskParams params2;
-	params2.userId = TEST_USER_ID_2;
+	params2.workspaceId = TEST_USER_ID_2;
 	params2.documentId = docId2;
 
 	QByteArray taskId2 = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, params2);
@@ -1875,7 +2092,7 @@ void CCollectionDocumentServiceTest::SingleCopySaveUpdatesAllTest()
 
 	// User 1 saves the document
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId1;
 
 	QByteArray taskId = m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, params);
@@ -1932,7 +2149,7 @@ void CCollectionDocumentServiceTest::SingleCopySaveAsUpdatesAllTest()
 	m_managerPtr->GetMockEventHandler().ClearEvents();
 
 	imtdoc::IDocumentService::TaskParams params;
-	params.userId = TEST_USER_ID;
+	params.workspaceId = TEST_USER_ID;
 	params.documentId = docId;
 	params.documentName = "Saved As Copy";
 
@@ -1979,7 +2196,74 @@ void CCollectionDocumentServiceTest::SingleCopyOneDocumentForAllUsersTest()
 
 	QMutexLocker locker(&m_managerPtr->m_mutex);
 	QCOMPARE(m_managerPtr->m_documents.size(), 1);
-	QCOMPARE(m_managerPtr->GetDocumentUserIds(docId).size(), 2);
+	QCOMPARE(m_managerPtr->GetDocumentWorkspaceIds(docId).size(), 2);
+}
+
+
+// State file tests
+
+void CCollectionDocumentServiceTest::StateFileWorkspacesRoundTripTest()
+{
+	CDocumentServiceStateFormat::DocumentInfo documentInfo;
+	documentInfo.documentId = "doc-1";
+	documentInfo.typeId = TEST_TYPE_ID;
+	documentInfo.documentSourceRef = TEST_OBJECT_ID;
+	documentInfo.name = TEST_DOC_NAME;
+
+	CDocumentServiceStateFormat::ServiceState state;
+	state.documents.insert(documentInfo.documentId, documentInfo);
+	state.workspaceDocumentIds.insert("alice", {"doc-1"});
+	state.workspaceDocumentIds.insert("alice/T", {"doc-1"});
+	state.workspaceDocumentIds.insert("alice%2FT", {"doc-1"});
+
+	CDocumentServiceStateFormat::ServiceState restored;
+	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(CDocumentServiceStateFormat::ServiceStateToJson(state), restored));
+	QCOMPARE(restored.workspaceDocumentIds, state.workspaceDocumentIds);
+	QCOMPARE(restored.documents.keys(), state.documents.keys());
+	QCOMPARE(restored.documents.value("doc-1").documentSourceRef, documentInfo.documentSourceRef);
+}
+
+
+void CCollectionDocumentServiceTest::StateFileOfOlderFormatIsNotRestoredTest()
+{
+	// Version 1 kept bare logins: the documents of the user "alice/T" would go to "alice" in the organization "T"
+	const QByteArray legacyState = R"({
+		"Documents": [{ "DocumentId": "doc-1", "TypeId": "TestType", "DocumentSourceRef": "obj-1",
+			"Name": "Doc", "IsReadOnly": false, "SingleDocumentInstance": false }],
+		"Users": [{ "UserId": "alice/T", "DocumentIds": ["doc-1"] }]
+	})";
+
+	CDocumentServiceStateFormat::ServiceState restored;
+	QVERIFY(!CDocumentServiceStateFormat::ServiceStateFromJson(QJsonDocument::fromJson(legacyState).object(), restored));
+	QVERIFY(restored.workspaceDocumentIds.isEmpty());
+
+	// A file of another version is refused even with the keys of the current one
+	CDocumentServiceStateFormat::ServiceState state;
+	state.workspaceDocumentIds.insert("alice", {});
+	QJsonObject otherVersion = CDocumentServiceStateFormat::ServiceStateToJson(state);
+	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
+	otherVersion.insert(QStringLiteral("FormatVersion"), 1);
+	QVERIFY(!CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
+}
+
+
+void CCollectionDocumentServiceTest::DocumentStateIsStoredBeforeContextTest()
+{
+	m_managerPtr->GetMockCollection().AddObject(
+		TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME,
+		istd::IChangeableSharedPtr(new CMockDocumentObject("savedData")));
+
+	// Opening and restoring after a restart initialize the document observers the same way
+	QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY2(!docId.isEmpty(), "Document should be opened");
+
+	idoc::IUndoManager* undoManagerPtr = nullptr;
+	QCOMPARE(m_managerPtr->GetDocumentUndoManager(TEST_USER_ID, docId, undoManagerPtr), imtdoc::IDocumentService::OS_OK);
+	const CMockUndoManager* mockUndoManagerPtr = dynamic_cast<const CMockUndoManager*>(undoManagerPtr);
+	QVERIFY(mockUndoManagerPtr != nullptr);
+
+	// The stored state is the document loaded from the collection: unsaved changes the context restores stay unsaved
+	QCOMPARE(mockUndoManagerPtr->GetStateCalls().join(','), QByteArray("StoreDocumentState,InitializeDocumentContext"));
 }
 
 

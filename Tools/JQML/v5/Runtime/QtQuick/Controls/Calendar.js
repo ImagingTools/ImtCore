@@ -183,6 +183,8 @@ AbstractWeekNumberColumn.$setters = withSetters(Control, [
 class CalendarModel extends ListModel {
     constructor(parent = null){
         super(parent)
+        this.$roles.set('month', 0)
+        this.$roles.set('year', 0)
         QtObject.prototype.$write.call(this, CalendarModel.FROM, new Date(1, 0, 1))
         QtObject.prototype.$write.call(this, CalendarModel.TO, new Date(275759, 9, 25))
         engine.scheduleComponentComplete(this)
@@ -198,13 +200,21 @@ class CalendarModel extends ListModel {
     // the months as rows (made on demand: a model of 3 million months stays small)
     $fill(){
         let { count } = this.$range()
-        this.$rows = new Proxy([], { get: (target, key) => {
-            if(key === 'length') return count
-            let i = Number(key)
-            if(Number.isInteger(i) && i >= 0 && i < count) return { month: this.monthAt(i), year: this.yearAt(i) }
-            return target[key]
-        } })
-        this.$write(ListModel.COUNT, count)
+        this.$rows = new Proxy([], {
+            get: (target, key) => {
+                if(key === 'length') return count
+                if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)){
+                    let i = Number(key)
+                    return i < count ? { month: this.monthAt(i), year: this.yearAt(i) } : undefined
+                }
+                return target[key]
+            },
+            has(target, key){
+                if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return Number(key) < count
+                return key in target
+            },
+        })
+        this.$notify('reset', 0, count)
     }
     monthAt(index){ let r = this.$range(); return (r.m0 + index) % 12 }
     yearAt(index){ let r = this.$range(); return r.y0 + Math.floor((r.m0 + index) / 12) }

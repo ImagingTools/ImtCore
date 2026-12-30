@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include "CFileDownloaderTest.h"
-#include "TSimModelComponentPtr.h"
 
 
 // STL includes
@@ -23,16 +22,17 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtcom/CFileDownloader.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtfile/IFileDownloadLinkProvider.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
+#include <imtrest/CFileDownloader.h>
 #include <imtrest/CHttpFileServletComp.h>
-#include <imtrest/CHttpProtocolEngineComp.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CTcpServerComp.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CTcpServerComp.h>
 #include <imtrest/IHttpFileResolver.h>
-#include <imtrest/IRequestServlet.h>
-#include <imtrest/IResponseDispatcher.h>
+#include <imthttp/IRequestServlet.h>
+#include <imthttp/IResponseDispatcher.h>
 
 
 namespace
@@ -40,7 +40,7 @@ namespace
 
 
 typedef imtfile::IFileDownloadLinkProvider::DownloadLink DownloadLink;
-typedef imtcom::CFileDownloader::Result Result;
+typedef imtrest::CFileDownloader::Result Result;
 
 
 const qint64 s_mebibyte = Q_INT64_C(1024) * 1024;
@@ -128,7 +128,7 @@ public:
 	}
 
 	// The requests of the token are answered with the status, without the file
-	void RefuseToken(const QByteArray& token, imtrest::IProtocolEngine::StatusCode status = imtrest::IProtocolEngine::SC_UNAUTHORIZED)
+	void RefuseToken(const QByteArray& token, imthttp::IProtocolEngine::StatusCode status = imthttp::IProtocolEngine::SC_UNAUTHORIZED)
 	{
 		QMutexLocker locker(&m_mutex);
 		m_refusedTokens.insert(token, status);
@@ -142,7 +142,7 @@ public:
 	}
 
 	// reimplemented (imtrest::IHttpFileResolver)
-	imtrest::IProtocolEngine::StatusCode ResolveFile(const imtrest::CHttpRequest& request, FileDescription& file) const override
+	imthttp::IProtocolEngine::StatusCode ResolveFile(const imthttp::CHttpRequest& request, FileDescription& file) const override
 	{
 		ReceivedRequest receivedRequest;
 		receivedRequest.token = request.GetCommandId().split('/').last();
@@ -153,7 +153,7 @@ public:
 		QMutexLocker locker(&m_mutex);
 		m_requests.append(receivedRequest);
 		if (m_isRefusingAll){
-			return imtrest::IProtocolEngine::SC_UNAUTHORIZED;
+			return imthttp::IProtocolEngine::SC_UNAUTHORIZED;
 		}
 		if (m_refusedTokens.contains(receivedRequest.token)){
 			return m_refusedTokens.value(receivedRequest.token);
@@ -162,7 +162,7 @@ public:
 		file.filePath = m_filePath;
 		file.eTag = m_entityTag;
 
-		return imtrest::IProtocolEngine::SC_OK;
+		return imthttp::IProtocolEngine::SC_OK;
 	}
 
 private:
@@ -170,7 +170,7 @@ private:
 	QString m_filePath;
 	QByteArray m_entityTag;
 	bool m_isRefusingAll = false;
-	QMap<QByteArray, imtrest::IProtocolEngine::StatusCode> m_refusedTokens;
+	QMap<QByteArray, imthttp::IProtocolEngine::StatusCode> m_refusedTokens;
 	mutable QList<ReceivedRequest> m_requests;
 };
 
@@ -226,26 +226,26 @@ private:
 
 
 // Answers a request with the response of the file servlet and frees it, as the worker manager of an application does
-class CRespondingServletComp: public icomp::CComponentBase, virtual public imtrest::IRequestServlet
+class CRespondingServletComp: public icomp::CComponentBase, virtual public imthttp::IRequestServlet
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CRespondingServletComp)
-		I_REGISTER_INTERFACE(imtrest::IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 	I_END_COMPONENT
 
-	const imtrest::IRequestServlet* servletPtr = nullptr;
-	imtrest::IResponseDispatcher* dispatcherPtr = nullptr;
+	const imthttp::IRequestServlet* servletPtr = nullptr;
+	imthttp::IResponseDispatcher* dispatcherPtr = nullptr;
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
 		return true;
 	}
 
-	imtrest::ConstResponsePtr ProcessRequest(const imtrest::IRequest& request, const QByteArray& subCommandId) const override
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId) const override
 	{
-		imtrest::ConstResponsePtr responsePtr = servletPtr->ProcessRequest(request, subCommandId);
+		imthttp::ConstResponsePtr responsePtr = servletPtr->ProcessRequest(request, subCommandId);
 		if (responsePtr.IsValid()){
 			dispatcherPtr->SendResponse(request.GetRequestId(), responsePtr);
 		}
@@ -267,10 +267,10 @@ struct CFileServer
 	icomp::TSimSharedComponentPtr<CTestFileResolverComp> resolver;
 	icomp::TSimSharedComponentPtr<imtrest::CHttpFileServletComp> servlet;
 	icomp::TSimSharedComponentPtr<CRespondingServletComp> handler;
-	icomp::TSimSharedComponentPtr<imtrest::CHttpProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CHttpProtocolEngineComp> engine;
 	TSimModelComponentPtr<imtcom::CServerConnectionInterfaceParamComp> connection;
 	// Destroyed first: its threads go before the components they use
-	icomp::TSimComponentWrap<imtrest::CTcpServerComp> server;
+	icomp::TSimComponentWrap<imthttp::CTcpServerComp> server;
 	int port = 0;
 
 	CFileServer()
@@ -307,7 +307,7 @@ struct CDownloadFixture
 	QTemporaryDir directory;
 	CFileServer server;
 	CTestLinkProvider links;
-	imtcom::CFileDownloader downloader{links};
+	imtrest::CFileDownloader downloader{links};
 	QByteArray content = CreateContent(s_fileSize, 1);
 	QString sourcePath;
 	QString filePath;
@@ -358,7 +358,7 @@ struct CDownloadFixture
 		const std::atomic<bool>& isCanceled = (isCanceledPtr != nullptr) ? *isCanceledPtr : isNotCanceled;
 
 		Result result = Result::Failed;
-		const imtcom::CFileDownloader::ProgressFunction progressFunction = [this](qint64 receivedBytes, qint64 totalBytes){
+		const imtrest::CFileDownloader::ProgressFunction progressFunction = [this](qint64 receivedBytes, qint64 totalBytes){
 			QMutexLocker locker(&progressMutex);
 			progress.append(qMakePair(receivedBytes, totalBytes));
 			if (cancelOnLastBytesPtr != nullptr && receivedBytes == totalBytes){
@@ -525,10 +525,10 @@ void CFileDownloaderTest::RefusedLinkIsRenewedTest_data()
 {
 	QTest::addColumn<int>("status");
 
-	QTest::newRow("401") << static_cast<int>(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
-	QTest::newRow("403") << static_cast<int>(imtrest::IProtocolEngine::SC_FORBIDDEN);
-	QTest::newRow("404") << static_cast<int>(imtrest::IProtocolEngine::SC_NOT_FOUND);
-	QTest::newRow("410") << static_cast<int>(imtrest::IProtocolEngine::SC_GONE);
+	QTest::newRow("401") << static_cast<int>(imthttp::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("403") << static_cast<int>(imthttp::IProtocolEngine::SC_FORBIDDEN);
+	QTest::newRow("404") << static_cast<int>(imthttp::IProtocolEngine::SC_NOT_FOUND);
+	QTest::newRow("410") << static_cast<int>(imthttp::IProtocolEngine::SC_GONE);
 }
 
 
@@ -538,7 +538,7 @@ void CFileDownloaderTest::RefusedLinkIsRenewedTest()
 	QFETCH(int, status);
 
 	CDownloadFixture fixture;
-	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-1"), static_cast<imtrest::IProtocolEngine::StatusCode>(status));
+	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-1"), static_cast<imthttp::IProtocolEngine::StatusCode>(status));
 
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Completed);
@@ -560,7 +560,7 @@ void CFileDownloaderTest::LinkRenewalsAreLimitedTest()
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Failed);
 	QVERIFY2(error.contains(QStringLiteral("401")), qPrintable(error));
-	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtcom::CFileDownloader::s_defaultMaxLinkRenewals);
+	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtrest::CFileDownloader::s_defaultMaxLinkRenewals);
 	QVERIFY(!QFile::exists(fixture.filePath));
 }
 
@@ -632,7 +632,7 @@ void CFileDownloaderTest::FileOfAnotherSizeRefusesTheLinkTest()
 	QString error;
 	QCOMPARE(fixture.Download(error), Result::Failed);
 	QVERIFY2(error.contains(QStringLiteral("its link says")), qPrintable(error));
-	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtcom::CFileDownloader::s_defaultMaxLinkRenewals);
+	QCOMPARE(fixture.links.GetRequestCount(), 1 + imtrest::CFileDownloader::s_defaultMaxLinkRenewals);
 	QVERIFY(!QFile::exists(fixture.filePath));
 	QCOMPARE(QFileInfo(fixture.partFilePath).size(), withPartFile ? s_partSize : Q_INT64_C(0));
 }
@@ -739,7 +739,7 @@ void CFileDownloaderTest::AlternativeUrlIsTriedTest()
 void CFileDownloaderTest::ServerErrorTriesTheNextUrlTest()
 {
 	CDownloadFixture fixture;
-	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-broken"), imtrest::IProtocolEngine::SC_INTERNAL_ERROR);
+	fixture.server.resolver->RefuseToken(QByteArrayLiteral("token-broken"), imthttp::IProtocolEngine::SC_INTERNAL_ERROR);
 	fixture.links.links[0].url = fixture.server.GetBaseUrl() + QStringLiteral("/files/token-broken");
 	fixture.links.links[0].alternativeUrls = QStringList{fixture.server.GetBaseUrl() + QStringLiteral("/files/token-mirror")};
 

@@ -86,7 +86,13 @@ public:
 		* Field value begins with the filter value.
 		* Applies to string fields; the case is ignored where the database can (as for FO_CONTAINS).
 		*/
-		FO_STARTS_WITH
+		FO_STARTS_WITH,
+
+		/**
+		* Field value is equal to the filter value, the case is ignored where the database can.
+		* Applies to string fields, e.g. to look for a number or a name that is already taken.
+		*/
+		FO_EQUAL_IGNORE_CASE
 	};
 	I_DECLARE_ENUM(FieldOperation,
 		FO_EQUAL,
@@ -104,7 +110,8 @@ public:
 		FO_ARRAY_NOT_HAS_ALL,
 		FO_ARRAY_ILIKE_ANY,
 		FO_ARRAY_NOT_ILIKE_ANY,
-		FO_STARTS_WITH
+		FO_STARTS_WITH,
+		FO_EQUAL_IGNORE_CASE
 	);
 
 	enum LogicalOperation

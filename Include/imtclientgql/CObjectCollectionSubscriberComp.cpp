@@ -42,6 +42,11 @@ void CObjectCollectionSubscriberComp::OnResponseReceived(const QByteArray& subsc
 		subscriptionObject = subscriptionObject.value(commandId).toObject();
 	}
 
+	const QJsonObject upstreamSpace = subscriptionObject.value(QStringLiteral("dataSpace")).toObject();
+	if (!upstreamSpace.isEmpty()){
+		changeSet.SetChangeInfo("CollectionDataSpace", upstreamSpace.toVariantMap());
+	}
+
 	QByteArray itemId;
 	if (subscriptionObject.contains("itemId")){
 		itemId = subscriptionObject.value("itemId").toString().toUtf8();

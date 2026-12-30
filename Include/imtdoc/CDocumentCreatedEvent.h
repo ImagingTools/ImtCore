@@ -24,7 +24,7 @@ class CDocumentCreatedEvent : public CEventBase
 public:
 	CDocumentCreatedEvent() = delete;
 	CDocumentCreatedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

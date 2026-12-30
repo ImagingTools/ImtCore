@@ -3,8 +3,8 @@
 
 
 // ImtCore includes
-#include <imtrest/CHttpRangeTools.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRangeTools.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -17,10 +17,10 @@ QByteArray CHttpFileUploadServletComp::s_octetStreamTypeId = QByteArrayLiteral("
 
 // public static methods
 
-bool CHttpFileUploadServletComp::GetChunkRange(const QByteArray& contentRange, qint64 chunkSize, imtservergql::IFileUploadHandler::ByteRange& range, qint64& fileSize)
+bool CHttpFileUploadServletComp::GetChunkRange(const QByteArray& contentRange, qint64 chunkSize, imtrest::IFileUploadHandler::ByteRange& range, qint64& fileSize)
 {
-	CHttpRangeTools::ContentRange parsedRange;
-	if (!CHttpRangeTools::ParseContentRange(contentRange, parsedRange)){
+	imthttp::CHttpRangeTools::ContentRange parsedRange;
+	if (!imthttp::CHttpRangeTools::ParseContentRange(contentRange, parsedRange)){
 		return false;
 	}
 
@@ -28,7 +28,7 @@ bool CHttpFileUploadServletComp::GetChunkRange(const QByteArray& contentRange, q
 		return false;
 	}
 
-	range = imtservergql::IFileUploadHandler::ByteRange(parsedRange.first, parsedRange.last);
+	range = imtrest::IFileUploadHandler::ByteRange(parsedRange.first, parsedRange.last);
 	fileSize = parsedRange.completeLength;
 
 	return true;
@@ -39,20 +39,20 @@ bool CHttpFileUploadServletComp::GetChunkRange(const QByteArray& contentRange, q
 
 // reimplemented (CHttpServletCompBase)
 
-ConstResponsePtr CHttpFileUploadServletComp::OnPut(
+imthttp::ConstResponsePtr CHttpFileUploadServletComp::OnPut(
 			const QByteArray& /*commandId*/,
-			const IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& headers,
-			const CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	Q_ASSERT(m_fileUploadHandlerPtr.IsValid());
 
-	ConstResponsePtr retVal;
+	imthttp::ConstResponsePtr retVal;
 
 	if (!m_fileUploadHandlerPtr.IsValid()){
 		retVal = CreateResponse(
 					request,
-					IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
+					imthttp::IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
 					{},
 					"File upload handler unavailable",
 					s_plainTextReponseTypeId);
@@ -88,9 +88,9 @@ ConstResponsePtr CHttpFileUploadServletComp::OnPut(
 		}
 	}
 
-	CHttpResponse::Headers responseHeaders = GetRequestHeaders(request);
+	imthttp::CHttpResponse::Headers responseHeaders = GetRequestHeaders(request);
 
-	imtservergql::IFileUploadHandler::ByteRange range;
+	imtrest::IFileUploadHandler::ByteRange range;
 	qint64 fileSize = -1;
 	const bool isRangeValid = GetChunkRange(contentRange, fileData.size(), range, fileSize);
 
@@ -100,36 +100,36 @@ ConstResponsePtr CHttpFileUploadServletComp::OnPut(
 				fileId.isEmpty() ||
 				fileName.isEmpty() ||
 				fileData.size() != length){
-		retVal = CreateResponse(request, IProtocolEngine::SC_BAD_REQUEST, responseHeaders, "Invalid request params", s_plainTextReponseTypeId);
+		retVal = CreateResponse(request, imthttp::IProtocolEngine::SC_BAD_REQUEST, responseHeaders, "Invalid request params", s_plainTextReponseTypeId);
 
 		return retVal;
 	}
 
-	imtservergql::IFileUploadHandler::FilelUploadStatus status = m_fileUploadHandlerPtr->ReceiveFileChunk(fileId, range, fileData);
-	if (status >= imtservergql::IFileUploadHandler::FUS_INVALID_FILE_ID){
+	imtrest::IFileUploadHandler::FilelUploadStatus status = m_fileUploadHandlerPtr->ReceiveFileChunk(fileId, range, fileData);
+	if (status >= imtrest::IFileUploadHandler::FUS_INVALID_FILE_ID){
 		QByteArray message;
 
 		switch (status){
-		case imtservergql::IFileUploadHandler::FUS_INVALID_FILE_ID:
+		case imtrest::IFileUploadHandler::FUS_INVALID_FILE_ID:
 			message = "Invalid file ID";
 			break;
-		case imtservergql::IFileUploadHandler::FUS_FAILED_TO_OPEN:
+		case imtrest::IFileUploadHandler::FUS_FAILED_TO_OPEN:
 			message = "Failed to open file";
 			break;
-		case imtservergql::IFileUploadHandler::FUS_FAILED_TO_SEEK:
+		case imtrest::IFileUploadHandler::FUS_FAILED_TO_SEEK:
 			message = "Failed to seek";
 			break;
-		case imtservergql::IFileUploadHandler::FUS_FAILED_TO_WRITE:
+		case imtrest::IFileUploadHandler::FUS_FAILED_TO_WRITE:
 			message = "Failed to write file";
 			break;
-		case imtservergql::IFileUploadHandler::FUS_CHUNK_OUT_OF_RANGE:
+		case imtrest::IFileUploadHandler::FUS_CHUNK_OUT_OF_RANGE:
 			message = "Invalid file chunk range";
 			break;
 		}
 
 		retVal = CreateResponse(
 			request,
-			IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
+			imthttp::IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
 			responseHeaders,
 			message,
 			s_plainTextReponseTypeId);
@@ -137,7 +137,7 @@ ConstResponsePtr CHttpFileUploadServletComp::OnPut(
 		return retVal;
 	}
 
-	IProtocolEngine::StatusCode statusCode = status > imtservergql::IFileUploadHandler::FUS_OK_COMPLETE ? IProtocolEngine::SC_CREATED : IProtocolEngine::SC_PARTIAL_CONTENT;
+	imthttp::IProtocolEngine::StatusCode statusCode = status > imtrest::IFileUploadHandler::FUS_OK_COMPLETE ? imthttp::IProtocolEngine::SC_CREATED : imthttp::IProtocolEngine::SC_PARTIAL_CONTENT;
 	retVal = CreateResponse(
 				request,
 				statusCode,
@@ -151,9 +151,9 @@ ConstResponsePtr CHttpFileUploadServletComp::OnPut(
 
 // private methods
 
-CHttpResponse::Headers CHttpFileUploadServletComp::GetRequestHeaders(const CHttpRequest& request) const
+imthttp::CHttpResponse::Headers CHttpFileUploadServletComp::GetRequestHeaders(const imthttp::CHttpRequest& request) const
 {
-	CHttpResponse::Headers headers;
+	imthttp::CHttpResponse::Headers headers;
 
 	for (const QByteArray& headerId : request.GetHeaders()){
 		headers[headerId] = request.GetHeaderValue(headerId);
@@ -163,25 +163,25 @@ CHttpResponse::Headers CHttpFileUploadServletComp::GetRequestHeaders(const CHttp
 }
 
 
-ConstResponsePtr CHttpFileUploadServletComp::CreateResponse(
-			const IRequest& request,
+imthttp::ConstResponsePtr CHttpFileUploadServletComp::CreateResponse(
+			const imthttp::IRequest& request,
 			int statusCode,
-			const CHttpResponse::Headers& headers,
+			const imthttp::CHttpResponse::Headers& headers,
 			const QByteArray& data,
 			const QByteArray& dataTypeId) const
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 
-	ConstResponsePtr responsePtr(engine.CreateResponse(
+	imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(
 		request,
 		statusCode,
 		data,
 		dataTypeId).PopInterfacePtr());
 
-	CHttpResponse* httpResponsePtr = const_cast<CHttpResponse*>(dynamic_cast<const CHttpResponse*>(responsePtr.GetPtr()));
+	imthttp::CHttpResponse* httpResponsePtr = const_cast<imthttp::CHttpResponse*>(dynamic_cast<const imthttp::CHttpResponse*>(responsePtr.GetPtr()));
 	Q_ASSERT(httpResponsePtr != nullptr);
 
-	CHttpResponse::Headers responseHeaders = httpResponsePtr->GetHeaders();
+	imthttp::CHttpResponse::Headers responseHeaders = httpResponsePtr->GetHeaders();
 	for (const QByteArray& headerId : headers.keys()){
 		if (!responseHeaders.contains(headerId)){
 			if (headerId.compare("content-length", Qt::CaseInsensitive)){

@@ -40,6 +40,7 @@
 #include <imtcrypt/CMasterKeyWrapperComp.h>
 #include <imtcrypt/CPlatformMasterKeySourceComp.h>
 #include <imtcrypt/CSecretParamComp.h>
+#include <imtcrypt/CSystemSecretProtectorComp.h>
 #include <imtdb/CDatabaseAccessSettingsComp.h>
 #include <imtcrypt/CPkcs11KeyWrapperComp.h>
 #include <imtcom/CVaultTransitKeyWrapperComp.h>
@@ -2305,6 +2306,32 @@ void CSecretStoreTest::testVault_HttpRequest()
 	// No server: an error after the timeout, never a hang
 	server.Close();
 	QVERIFY(!vault->WrapKey("data key", "a", wrapped));
+}
+
+
+void CSecretStoreTest::testSystemProtector_NoClearText()
+{
+	icomp::TSimSharedComponentPtr<imtcrypt::CSystemSecretProtectorComp> protector;
+	protector->InitComponent();
+
+	const QByteArray secret("sk-secret-123");
+	QByteArray protectedSecret;
+	QByteArray unprotectedSecret;
+
+#ifdef Q_OS_WIN
+	QVERIFY(protector->Protect(secret, protectedSecret));
+	QVERIFY(!protectedSecret.contains(secret));
+	QVERIFY(protector->Unprotect(protectedSecret, unprotectedSecret));
+	QCOMPARE(unprotectedSecret, secret);
+#else
+	// No protection service of the operating system: refused, never kept as clear text
+	QVERIFY(!protector->Protect(secret, protectedSecret));
+	QVERIFY(!protectedSecret.contains(secret));
+
+	// A value stored in clear text by earlier versions is refused as well
+	QVERIFY(!protector->Unprotect(secret, unprotectedSecret));
+	QVERIFY(unprotectedSecret.isEmpty());
+#endif
 }
 
 

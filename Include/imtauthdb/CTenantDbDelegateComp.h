@@ -17,7 +17,7 @@ public:
 
 	I_BEGIN_COMPONENT(CTenantDbDelegateComp)
 		I_ASSIGN(m_tenantFactCompPtr, "TenantFactory", "Factory used for creation of new tenant instances", true, "TenantFactory");
-		I_ASSIGN(m_permissionsTableNameAttrPtr, "PermissionsTableName", "Name of the TenantPermissions table", false, "TenantPermissions");
+		I_ASSIGN(m_permissionsTableNameAttrPtr, "PermissionsTableName", "Name of the TenantPermissions table", true, "TenantPermissions");
 		I_ASSIGN(m_autoCreatePermissionsTableAttrPtr, "AutoCreatePermissionsTable", "Auto-create TenantPermissions table if not exists", false, true);
 		I_ASSIGN(m_createPermissionsTableScriptPathAttrPtr, "CreatePermissionsTableScriptPath", "SQL script path for TenantPermissions table creation", false, "CreateTenantPermissionsTable.sql");
 		I_ASSIGN(m_autoCreateMembershipsTableAttrPtr, "AutoCreateMembershipsTable", "Auto-create TenantMemberships table if not exists", false, true);
@@ -79,8 +79,6 @@ public:
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString GetCreationTimeColumn() const override;
 	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual bool CreateObjectIdFilterQuery(
@@ -95,8 +93,10 @@ private:
 	QString GetTenantRelationScopeSubquery(const QByteArray& userId, const QByteArrayList& delegatingTenantIds) const;
 	QByteArray GetProductId() const;
 	bool CreatePermissionsTableIfNeeded();
+	/// Add the columns a table made by an earlier version lacks
+	bool EnsureColumns();
 	bool CreateAuxTableIfNeeded(bool autoCreate, const QString& tableName, const QByteArray& scriptPath);
-	QByteArrayList LoadTenantPermissions(const QByteArray& tenantId) const;
+	bool LoadTenantPermissions(const QByteArray& tenantId, QByteArrayList& permissions) const;
 	QByteArray CreatePermissionsInsertQuery(const QByteArray& tenantId, const QByteArrayList& permissions) const;
 	QByteArray CreatePermissionsDeleteQuery(const QByteArray& tenantId) const;
 

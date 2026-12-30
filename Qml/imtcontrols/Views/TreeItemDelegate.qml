@@ -138,6 +138,7 @@ Item {
                 font.pixelSize: Style.fontSizeM;
                 font.family: Style.fontFamily;
 
+                textFormat: Text.PlainText;
                 text: model.name;
             }
         }

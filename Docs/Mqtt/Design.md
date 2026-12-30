@@ -140,7 +140,7 @@ their subscriptions.
 ## 6. Limits and security
 - Packet size, connections, in-flight and queued messages, write buffer, client id length, connect timeout:
   `CMqttBrokerConfig`, all attributes of `CMqttBrokerComp`.
-- TLS through `imtcom::ISslConfigurationManager`, as `imtrest::CTcpServerComp`.
+- TLS through `imtcom::ISslConfigurationManager`, as `imthttp::CTcpServerComp`.
 - Passwords are never logged or stored; `CMqttStaticAuthenticatorComp` keeps SHA-256 only.
 - `CMqttTopicPatternAuthorizerComp` refuses to insert client values with `/`, `+` or `#` into patterns.
 

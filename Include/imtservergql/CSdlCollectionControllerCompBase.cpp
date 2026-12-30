@@ -42,10 +42,14 @@ QJsonObject CSdlCollectionControllerCompBase::GetObjectListFromRequest(
 
 	iprm::CParamsSet filterParams;
 
+	// The access filters are set without view parameters too: else a list without them shows the objects of all organizations
 	if (viewParamsGql != nullptr){
 		offset = viewParamsGql->GetParamArgumentValue("offset").toInt();
 		count = viewParamsGql->GetParamArgumentValue("count").toInt();
 		PrepareFilters(gqlRequest, *viewParamsGql, filterParams);
+	}
+	else{
+		PrepareFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	}
 
 	istd::TDelPtr<imtbase::IObjectCollectionIterator> objectCollectionIterator(m_objectCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), offset, count, &filterParams));

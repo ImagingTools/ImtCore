@@ -1,0 +1,126 @@
+schema {
+	query: Query
+	mutation: Mutation
+	namespace: imtauth
+	version: 1.0
+}
+
+# --- Contracts a user proposes ---
+# A user proposes a contract to an organization it is connected to or works in. The organization accepts the proposal,
+# which makes a draft of a contract with people of the organization, the user in its list of users; the organization
+# signs it as any contract and the user answers it among its contracts. The proposal is no contract: it gives nothing.
+
+enum ContractProposalStatus {
+	Pending
+	# The organization made a draft of it
+	Accepted
+	Declined
+	# The user took it back
+	Withdrawn
+}
+
+type ContractProposal {
+	id: ID!
+	tenantId: ID!
+	tenantName: String
+	userId: ID!
+	userName: String
+	name: String
+	# Only when one proposal is read: a list does not carry the terms
+	terms: String
+	message: String
+	status: ContractProposalStatus
+	# The draft the organization made of an accepted proposal
+	contractId: ID
+	# Why the organization declined it
+	reason: String
+	createdAt: String
+	respondedAt: String
+}
+
+type GetContractProposalsPayload {
+	proposals: [ContractProposal]
+	# The proposals the filter selects, of every portion
+	totalCount: Int
+	errorMessage: String
+}
+
+type GetContractProposalPayload {
+	proposal: ContractProposal
+	errorMessage: String
+}
+
+type ContractProposalPayload {
+	proposalId: ID
+	errorMessage: String
+}
+
+type ContractProposalCommandPayload {
+	success: Boolean
+	# The draft an accepted proposal made
+	contractId: ID
+	errorMessage: String
+}
+
+# --- The user: its own proposals, from wherever it works ---
+
+input GetMyContractProposalsInput {
+	# A part of the name of the proposal or of the organization
+	text: String
+	pendingOnly: Boolean
+	offset: Int
+	# 0 for the count only; at most 100
+	count: Int
+}
+
+input ProposeContractInput {
+	tenantId: ID!
+	name: String!
+	terms: String
+	message: String
+}
+
+input MyContractProposalInput {
+	proposalId: ID!
+}
+
+# --- The organization: the proposals of the users ---
+
+input GetContractProposalsInput {
+	tenantId: ID!
+	# A part of the name of the proposal or of the user
+	text: String
+	pendingOnly: Boolean
+	offset: Int
+	count: Int
+}
+
+# One proposal with its terms: of the user, or of the organization when it is given
+input GetContractProposalInput {
+	proposalId: ID!
+	tenantId: ID
+}
+
+input AcceptContractProposalInput {
+	tenantId: ID!
+	proposalId: ID!
+}
+
+input DeclineContractProposalInput {
+	tenantId: ID!
+	proposalId: ID!
+	reason: String
+}
+
+type Query {
+	GetMyContractProposals (input: GetMyContractProposalsInput): GetContractProposalsPayload!
+	GetContractProposals (input: GetContractProposalsInput): GetContractProposalsPayload!
+	GetContractProposal (input: GetContractProposalInput): GetContractProposalPayload!
+}
+
+type Mutation {
+	ProposeContract (input: ProposeContractInput): ContractProposalPayload!
+	WithdrawContractProposal (input: MyContractProposalInput): ContractProposalCommandPayload!
+	AcceptContractProposal (input: AcceptContractProposalInput): ContractProposalCommandPayload!
+	DeclineContractProposal (input: DeclineContractProposalInput): ContractProposalCommandPayload!
+}

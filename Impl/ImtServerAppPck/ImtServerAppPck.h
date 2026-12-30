@@ -27,6 +27,7 @@
 #include <imtserverapp/CIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CDoubleParamRepresentationControllerComp.h>
 #include <imtserverapp/CPasswordParamRepresentationControllerComp.h>
+#include <imtserverapp/CSecretTextParamRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CServerLogDataProviderComp.h>
@@ -46,7 +47,6 @@
 #include <imtserverapp/CGqlObjectCollectionDelegateComp.h>
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
-#include <imtserverapp/CDocumentIdFilterRepresentationController.h>
 #include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtserverapp/CTimeFilterParamRepresentationController.h>
 
@@ -79,6 +79,7 @@ typedef imtserverapp::CSchedulerParamsRepresentationControllerComp SchedulerPara
 typedef imtserverapp::CIntegerParamRepresentationControllerComp IntegerParamRepresentationController;
 typedef imtserverapp::CDoubleParamRepresentationControllerComp DoubleParamRepresentationController;
 typedef imtserverapp::CPasswordParamRepresentationControllerComp PasswordParamRepresentationController;
+typedef imtserverapp::CSecretTextParamRepresentationControllerComp SecretTextParamRepresentationController;
 typedef imtserverapp::CSecretParamRepresentationControllerComp SecretParamRepresentationController;
 typedef imtserverapp::CConstrainedIntegerParamRepresentationControllerComp ConstrainedIntegerParamRepresentationController;
 typedef imtserverapp::CServerLogDataProviderComp ServerLogDataProvider;
@@ -97,7 +98,6 @@ typedef imtserverapp::CGqlObjectCollectionDelegateComp GqlObjectCollectionDelega
 typedef icomp::TModelCompWrap<imtserverapp::CSystemStatusComp> SystemStatus;
 typedef icomp::TMakeComponentWrap<imtserverapp::CComplexCollectionFilterRepresentationController, imtserverapp::IJsonRepresentationController> ComplexCollectionFilterRepresentationController;
 typedef icomp::TMakeComponentWrap<imtserverapp::CDocumentFilterRepresentationController, imtserverapp::IJsonRepresentationController> DocumentFilterRepresentationController;
-typedef icomp::TMakeComponentWrap<imtserverapp::CDocumentIdFilterRepresentationController, imtserverapp::IJsonRepresentationController> DocumentIdFilterRepresentationController;
 using ObjectIdFilterRepresentationController = icomp::TMakeComponentWrap<imtserverapp::CObjectIdFilterRepresentationController, imtserverapp::IJsonRepresentationController>;
 typedef icomp::TMakeComponentWrap<imtserverapp::CTimeFilterParamRepresentationController, imtserverapp::IJsonRepresentationController> TimeFilterParamRepresentationController;
 

@@ -6,7 +6,7 @@
 #include <QtCore/QMutexLocker>
 
 // ImtCore includes
-#include <imtrest/CWebSocketRequest.h>
+#include <imthttp/CWebSocketRequest.h>
 
 
 namespace imtservergql
@@ -43,17 +43,30 @@ bool CSlaveSubscriberControllerComp::IsOpenFor(SubscriberKind subscriberKind, co
 }
 
 
+bool CSlaveSubscriberControllerComp::IsStartConfirmedLater(const imtgql::CGqlRequest& gqlRequest) const
+{
+	for (int index = 0; index < m_subscriberControllerListCompPtr.GetCount(); index++){
+		const imtgql::IGqlSubscriberController* publisherPtr = m_subscriberControllerListCompPtr[index];
+		if (publisherPtr != nullptr && publisherPtr->IsRequestSupported(gqlRequest)){
+			return publisherPtr->IsStartConfirmedLater(gqlRequest);
+		}
+	}
+
+	return false;
+}
+
+
 bool CSlaveSubscriberControllerComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	// Re-registering an id (the client resubscribes after refreshing its access token) has to
 	// rebind the publisher: reporting success while leaving the previous binding in place kept
 	// the subscription attached to a request that can no longer deliver anything.
 	imtgql::IGqlSubscriberController* stalePublisherPtr = nullptr;
-	const imtrest::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imtrest::CWebSocketRequest*>(&networkRequest);
+	const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&networkRequest);
 	const QByteArray connectionId = webSocketRequestPtr != nullptr ? webSocketRequestPtr->GetConnectionId() : QByteArray();
 	Q_ASSERT(!connectionId.isEmpty());
 	const PublisherKey key(connectionId, subscriptionId);
@@ -82,8 +95,10 @@ bool CSlaveSubscriberControllerComp::RegisterSubscription(
 
 		// Nested register without the map lock — publishers may block or re-enter
 		// Unregister; holding the mutex across that call risks deadlock.
+		// The refusal of the first controller of the command is final, as its answer in IsOpenFor is: a later one may not know
+		// the permission the first one asks for, e.g. that of a remote repository, and would send the subscriber everything.
 		if (!publisherPtr->RegisterSubscription(subscriptionId, gqlRequest, networkRequest, errorMessage)){
-			continue;
+			return false;
 		}
 
 		{

@@ -6,8 +6,8 @@
 #include <QtCore/QFile>
 
 // ImtCore includes
-#include <imtrest/IRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IRequest.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -24,13 +24,13 @@ bool CHttpFileBasedServletComp::IsCommandSupported(const QByteArray& commandId) 
 }
 
 
-ConstResponsePtr CHttpFileBasedServletComp::ProcessRequest(const IRequest& request, const QByteArray& /*subCommandId*/) const
+imthttp::ConstResponsePtr CHttpFileBasedServletComp::ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 	QByteArray errorBody = "<html><head><title>Error</title></head><body><p>File resource was not found</p></body></html>";
 	QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-	ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
 
 	if (!m_fileTemplatePathCompPtr.IsValid()){
 		return errorResponsePtr;
@@ -48,7 +48,7 @@ ConstResponsePtr CHttpFileBasedServletComp::ProcessRequest(const IRequest& reque
 
 	QByteArray body = templateFile.readAll();
 
-	ConstResponsePtr responsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
 
 	return responsePtr;
 }

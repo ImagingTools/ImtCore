@@ -18,7 +18,7 @@ import imtauthTenantsSdl 1.0
  *
  * The editor itself does NOT depend on any concrete transport (no GQL/SDL transport
  * imports). The concrete client (e.g. GqlBasedTenantManagementApiClient from
- * imtauthgui) is supplied by the embedding view (e.g. TenantCollectionView).
+ * imtauthgui) is supplied by the embedding view (e.g. OrganizationEditorDialog).
  *
  * SDL imports here are limited to imtauthTenantsSdl (TenantData type of the model).
  */
@@ -42,6 +42,12 @@ DocumentViewBase {
 	// Injected transport implementing the ContractsApiClient contract: the contracts, their catalogs and the directory
 	property var contractsApiClient: null
 
+	// Injected transport implementing the UserConnectionsApiClient contract: the users connected to the organization
+	property var connectionsApiClient: null
+
+	// Injected transport implementing the ContractProposalsApiClient contract: the contracts the users propose
+	property var proposalsApiClient: null
+
 	// Injected factory of the representation controller of the General page of a stored organization (TenantPropertiesRepresentationController)
 	property Component propertiesControllerComp: null
 	property string contractToOpenId: ""
@@ -49,9 +55,51 @@ DocumentViewBase {
 
 	onContractToOpenIdChanged: container.showRequestedContract()
 
-	function showRequestedContract() {
-		if (container.contractToOpenId !== "" && multiPageView && multiPageView.getIndexById("Contracts") >= 0)
+	property bool openContractsPage: false
+	signal contractsPageOpenHandled()
+
+	onOpenContractsPageChanged: container.showRequestedContractsPage()
+
+	function showRequestedContractsPage() {
+		if (container.openContractsPage && multiPageView && multiPageView.getIndexById("Contracts") >= 0) {
 			container.__openPage("Contracts")
+			container.contractsPageOpenHandled()
+		}
+	}
+
+	function showRequestedContract() {
+		if (container.contractToOpenId === "" || !multiPageView)
+			return
+		if (multiPageView.getIndexById("Contracts") >= 0)
+			container.__openPage("Contracts")
+	}
+
+	// A proposal of a user asked for by a notification, opened on the page of the proposals
+	property string proposalToOpenId: ""
+	signal proposalOpenHandled()
+
+	onProposalToOpenIdChanged: container.showRequestedProposal()
+
+	function showRequestedProposal() {
+		if (container.proposalToOpenId === "" || !multiPageView || multiPageView.getIndexById("ContractProposals") < 0)
+			return
+		container.__openPage("ContractProposals")
+	}
+
+	// The commands of the whole organization belong to its page General
+	readonly property bool isGeneralPageShown: multiPageView.currentIndex >= 0 && multiPageView.currentIndex === multiPageView.getIndexById("General")
+
+	// A page asked for by a notification, such as the connected users
+	property string pageToOpenId: ""
+	signal pageOpenHandled()
+
+	onPageToOpenIdChanged: container.showRequestedPage()
+
+	function showRequestedPage() {
+		if (container.pageToOpenId === "" || !multiPageView || multiPageView.getIndexById(container.pageToOpenId) < 0)
+			return
+		container.__openPage(container.pageToOpenId)
+		container.pageOpenHandled()
 	}
 
 	// A role asked for by a link (a parent role, a role of a member or a group), opened on the page Roles
@@ -84,7 +132,7 @@ DocumentViewBase {
 	}
 
 	/**
-	 * Exposed so that TenantCollectionView can bind commandsPanelVisible: isNewTenant.
+	 * Exposed so that the embedding view can bind commandsPanelVisible: isNewTenant.
 	 * After save, m_id is populated → isNewTenant becomes false → panel hides.
 	 */
 	readonly property bool isNewTenant: stateManager_.isNewTenant
@@ -103,9 +151,22 @@ DocumentViewBase {
 		}
 	}
 
+	Component.onCompleted: Events.subscribeEvent("NotificationsReceived", container.__onNotificationsReceived)
+
 	Component.onDestruction: {
+		Events.unSubscribeEvent("NotificationsReceived", container.__onNotificationsReceived)
 		if (container.__headerHost && container.__headerHost.subHeaderNavigator === container)
 			container.__headerHost.subHeaderNavigator = null
+	}
+
+	// A request or a proposal of a user counts the badges again
+	function __onNotificationsReceived(items) {
+		for (var i = 0; i < items.length; i++) {
+			if (items[i].subjectTypeId === "UserConnectionRequest" || items[i].subjectTypeId === "ContractProposal") {
+				Qt.callLater(container.updateRequestBadges)
+				return
+			}
+		}
 	}
 
 	// The headers past the organization: the section shown, then the editor open in it
@@ -130,6 +191,16 @@ DocumentViewBase {
 		for (var i = 0; i < multiPageView.pagesModel.count; i++){
 			var page = multiPageView.getPageByIndex(i)
 			if (page && page.editorOpen === true)
+				return true
+		}
+		return false
+	}
+
+	// An editor open in a section (a member, a role, a group) has unsaved changes
+	function hasUnsavedEditors(){
+		for (var i = 0; i < multiPageView.pagesModel.count; i++){
+			var page = multiPageView.getPageByIndex(i)
+			if (page && page.editorOpen === true && MainDocumentService.hasUnsavedDocuments(page.documentManager))
 				return true
 		}
 		return false
@@ -196,7 +267,7 @@ DocumentViewBase {
 			callback(false)
 			return
 		}
-		container.__confirmGeneralChangesLost(function(confirmed){
+		container.__confirmChangesLost(function(confirmed){
 			if (!confirmed){
 				callback(false)
 				return
@@ -210,10 +281,13 @@ DocumentViewBase {
 		})
 	}
 
-	// The form of the General page is saved by its own button: leaving it unsaved is asked about
-	function __confirmGeneralChangesLost(callback){
+	// The General and Permissions pages are saved by their own buttons: leaving them unsaved is asked about
+	function __confirmChangesLost(callback){
 		var generalPage = multiPageView.getPageById("General")
-		if (!generalPage || generalPage.hasUnsavedChanges !== true){
+		var permissionsPage = multiPageView.getPageById("Permissions")
+		var generalChanged = generalPage && generalPage.hasUnsavedChanges === true
+		var permissionsChanged = permissionsPage && permissionsPage.hasUnsavedChanges === true
+		if (!generalChanged && !permissionsChanged){
 			callback(true)
 			return
 		}
@@ -222,7 +296,7 @@ DocumentViewBase {
 			qsTr("The changes of the organization are not saved."),
 			function(result){
 				callback(result === Enums.yes)
-			})
+			}, true)
 	}
 
 	// The General page of a stored organization is a view of the document with its own representation
@@ -245,8 +319,6 @@ DocumentViewBase {
 		// The role, group and user editors of the organization offer only its permission scope
 		if (container.apiClient && container.tenantData && container.tenantData.m_id !== "")
 			container.apiClient.rolePermissionsTenantId = container.tenantData.m_id
-		stateManager_.loadMembersFromModel()
-		stateManager_.loadInvitationsFromModel()
 		// The General page of a stored organization reads its own representation
 		var generalPage = multiPageView.getPageById("General")
 		if (generalPage && stateManager_.isNewTenant)
@@ -263,9 +335,8 @@ DocumentViewBase {
 		if (generalPage && stateManager_.isNewTenant)
 			generalPage.updateModel()
 		// The permissions page writes its selection itself when it changes; rewriting it here made every commit,
-		// the one of Save included, a change of the model
-		if (container.tenantData)
-			stateManager_.syncMembersToModel()
+		// the one of Save included, a change of the model. The members change by their own commands: the saved
+		// organization carries none, so its members stay as they are
 	}
 
 	// --- Multi-page navigation ---
@@ -311,6 +382,8 @@ DocumentViewBase {
 
 		// Three groups: the organization itself, its people, its links to other organizations
 		function updatePages() {
+			// The page the user is on stays when it is still in the list
+			var shownPageId = multiPageView.currentIndex >= 0 ? multiPageView.pagesModel.get(multiPageView.currentIndex).id : ""
 			multiPageView.clear()
 
 			// The creator picks the permission scope while creating the organization
@@ -338,16 +411,22 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("PeopleGroup")
 			}
 
-			// Partners: the address book, finding a partner, how the others find this organization, the shared documents
+			// Partners: the counterparties, the address book, finding a partner, how the others find this organization, the shared documents
 			var hasContracts = !!container.contractsApiClient
+			var canSeeCounterparties = stateManager_.canViewContracts && hasContracts
 			var canSeeAddressBook = stateManager_.canConnectOrganization || stateManager_.canViewOrganizationConnections
 			var canSearch = stateManager_.canConnectOrganization && hasContracts && !!container.contractsApiClient.directoryDataProvider
 			var canSeeDiscovery = stateManager_.canViewOrganizationConnectionCode || (stateManager_.canEditDirectoryProfile && hasContracts)
 			var canSeeShares = container.__canSeeShares()
-			if (canSeeAddressBook || canSearch || canSeeDiscovery || canSeeShares) {
+			var canSeeUsers = stateManager_.canViewOrganizationConnections && !!container.connectionsApiClient
+			if (canSeeCounterparties || canSeeAddressBook || canSeeUsers || canSearch || canSeeDiscovery || canSeeShares) {
 				multiPageView.addPage("PartnersGroup", qsTr("Partners"), null, "Icons/Participant")
+				if (canSeeCounterparties)
+					multiPageView.addSubPage("PartnersGroup", "Counterparties", qsTr("Counterparties"), counterpartiesPageComp)
 				if (canSeeAddressBook)
 					multiPageView.addSubPage("PartnersGroup", "AddressBook", qsTr("Address book"), addressBookPageComp)
+				if (canSeeUsers)
+					multiPageView.addSubPage("PartnersGroup", "UserConnections", qsTr("Connected users"), userConnectionsPageComp)
 				if (canSearch)
 					multiPageView.addSubPage("PartnersGroup", "DirectorySearch", qsTr("Find an organization"), directorySearchPageComp)
 				if (canSeeDiscovery)
@@ -355,17 +434,24 @@ DocumentViewBase {
 				if (canSeeShares)
 					multiPageView.addSubPage("PartnersGroup", "DocumentShares", qsTr("Shared documents"), documentSharesPageComp)
 				multiPageView.toggleExpanded("PartnersGroup")
-				container.__fetchConnectionRequests()
+				container.updateAddressBookBadge()
 			}
 
 			// Contracts: the contracts and what a new one is made of
 			var canSeeContracts = stateManager_.canViewContracts && hasContracts
 			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			if (canSeeContracts || canSeeCatalogs) {
+			// A member with no management sections gets one navigation entry instead of an empty submenu.
+			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			var canSeeProposals = canSeeContracts && !!container.proposalsApiClient
+			if (hasContracts && !canSeeCatalogs && !canSeeReceived && !canSeeProposals) {
+				multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
+			}
+			else if (hasContracts) {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
-				if (canSeeContracts)
-					multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("Contracts"), contractsPageComp)
-				if (canSeeContracts && stateManager_.canDistributeContractPermissions)
+				multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("All contracts"), contractsPageComp)
+				if (canSeeProposals)
+					multiPageView.addSubPage("ContractsGroup", "ContractProposals", qsTr("Proposals of users"), contractProposalsPageComp)
+				if (canSeeReceived)
 					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				if (canSeeCatalogs) {
 					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
@@ -374,8 +460,21 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("ContractsGroup")
 			}
 
-			multiPageView.currentIndex = 0
+			if (stateManager_.canViewOrganizationAudit || stateManager_.canViewOrganizationSecurityAudit) {
+				multiPageView.addPage("AuditGroup", qsTr("Audit"), null, "Icons/History")
+				if (stateManager_.canViewOrganizationAudit)
+					multiPageView.addSubPage("AuditGroup", "ApplicationLog", qsTr("Application log"), applicationLogPageComp)
+				if (stateManager_.canViewOrganizationSecurityAudit)
+					multiPageView.addSubPage("AuditGroup", "SecurityLog", qsTr("Security log"), securityLogPageComp)
+				multiPageView.toggleExpanded("AuditGroup")
+			}
+
+			container.updateRequestBadges()
+			multiPageView.currentIndex = Math.max(0, multiPageView.getIndexById(shownPageId))
+			container.showRequestedContractsPage()
 			container.showRequestedContract()
+			container.showRequestedProposal()
+			container.showRequestedPage()
 			container.showRequestedRole()
 		}
 
@@ -417,24 +516,55 @@ DocumentViewBase {
 			partyRolesPage.openRoleWithNewRoles(partyRoleId, container.__knownRoleIds)
 	}
 
-	function __fetchConnectionRequests() {
-		if (container.apiClient && container.tenantData && container.tenantData.m_id)
-			container.apiClient.fetchConnectionRequests(String(container.tenantData.m_id))
+	// The requests waiting for an answer of the organization are counted on the address book; the server counts them
+	property int __addressBookBadgeRequest: 0
+
+	function updateAddressBookBadge() {
+		var tenantId = container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
+		if (!container.apiClient || tenantId === "" || multiPageView.getIndexById("AddressBook") < 0)
+			return
+		var requestNumber = ++container.__addressBookBadgeRequest
+		container.apiClient.fetchAddressBookPage(tenantId, {"text": "", "partnerIds": [], "offset": 0, "count": 0}, function(data, errorText) {
+			// The answer of an older reading is dropped
+			if (!data || requestNumber !== container.__addressBookBadgeRequest)
+				return
+			multiPageView.setPageBadge("AddressBook", data.incomingRequestCount > 0 ? String(data.incomingRequestCount) : "")
+		})
 	}
 
-	// The requests waiting for an answer of the organization are counted on the address book
-	function __updateAddressBookBadge() {
-		var count = 0
+	property int __userRequestsBadgeRequest: 0
+	property int __proposalsBadgeRequest: 0
+
+	// The requests of the users and their proposals that wait for the answer of the organization, the counts only
+	function updateRequestBadges() {
 		var tenantId = container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
-		var requests = container.apiClient ? container.apiClient.connectionRequestsModel : null
-		if (requests) {
-			for (var i = 0; i < requests.count; ++i) {
-				var request = requests.get(i)
-				if (request.status === "Pending" && request.targetTenantId === tenantId)
-					count++
-			}
+		if (tenantId === "")
+			return
+		if (container.connectionsApiClient && multiPageView.getIndexById("UserConnections") >= 0) {
+			var requestsNumber = ++container.__userRequestsBadgeRequest
+			container.connectionsApiClient.fetchUserConnectionRequests(tenantId, {"toAnswerOnly": true, "offset": 0, "count": 0}, function(data, errorText) {
+				if (!data || requestsNumber !== container.__userRequestsBadgeRequest)
+					return
+				multiPageView.setPageBadge("UserConnections", data.totalCount > 0 ? String(data.totalCount) : "")
+			})
 		}
-		multiPageView.setPageBadge("AddressBook", count > 0 ? String(count) : "")
+		if (container.proposalsApiClient && multiPageView.getIndexById("ContractProposals") >= 0) {
+			var proposalsNumber = ++container.__proposalsBadgeRequest
+			container.proposalsApiClient.fetchOrganizationProposals(tenantId, {"pendingOnly": true, "offset": 0, "count": 0}, function(data, errorText) {
+				if (!data || proposalsNumber !== container.__proposalsBadgeRequest)
+					return
+				multiPageView.setPageBadge("ContractProposals", data.totalCount > 0 ? String(data.totalCount) : "")
+			})
+		}
+	}
+
+	// Notifications come in bursts: one count serves them all
+	Timer {
+		id: addressBookBadgeTimer
+		interval: 100
+		onTriggered: {
+			container.updateAddressBookBadge()
+		}
 	}
 
 	// The shares belong to the organization of the session, so only its own editor shows them
@@ -481,17 +611,32 @@ DocumentViewBase {
 		}
 	}
 
+	// The open editors read their commands again when the rights of the user in the organization change
+	property string __accessKey: ""
+
+	Timer {
+		id: accessTimer
+		interval: 0
+		onTriggered: {
+			if (stateManager_.accessKey === container.__accessKey)
+				return
+			var isFirst = container.__accessKey === ""
+			container.__accessKey = stateManager_.accessKey
+			if (!isFirst)
+				AuthorizationController.organizationAccessChanged()
+		}
+	}
+
 	Connections {
 		target: stateManager_
 		function onIsNewTenantChanged() {
 			pagesUpdateTimer.restart()
-			if (!stateManager_.isNewTenant) {
-				stateManager_.loadMembersFromModel()
-				stateManager_.loadInvitationsFromModel()
-			}
 		}
 		function onPagesConfigKeyChanged() {
 			pagesUpdateTimer.restart()
+		}
+		function onAccessKeyChanged() {
+			accessTimer.restart()
 		}
 	}
 
@@ -514,6 +659,20 @@ DocumentViewBase {
 			representationRefreshTimer.restart()
 	}
 
+	// Several invitations sent at once are told in one message
+	Timer {
+		id: invitationMessageTimer
+
+		property int invitationCount: 0
+
+		interval: 300
+		onTriggered: {
+			let text = invitationCount > 1 ? qsTr("%1 invitations created successfully").arg(invitationCount) : qsTr("Invitation created successfully")
+			invitationCount = 0
+			PopupManager.addSuccessMessage(text, true)
+		}
+	}
+
 	Timer {
 		id: representationRefreshTimer
 		interval: 100
@@ -533,11 +692,13 @@ DocumentViewBase {
 
 	Connections {
 		target: container.apiClient
-		function onConnectionRequestsReceived() {
-			container.__updateAddressBookBadge()
-		}
+		function onConnectionRequestApproved(connectionId) { addressBookBadgeTimer.restart() }
+		function onConnectionRequestRejected() { addressBookBadgeTimer.restart() }
+		function onSubscriptionConnectionCodesChanged(notification) { addressBookBadgeTimer.restart() }
+		function onSubscriptionsResumed() { addressBookBadgeTimer.restart() }
 		function onInvitationCreated() {
-			PopupManager.addSuccessMessage(qsTr("Invitation created successfully"), true)
+			invitationMessageTimer.invitationCount++
+			invitationMessageTimer.restart()
 		}
 		function onOwnershipTransferred() {
 			PopupManager.addSuccessMessage(qsTr("Ownership transferred successfully"), true)
@@ -557,9 +718,12 @@ DocumentViewBase {
 			// If the current user left/was removed, force-close the editor
 			var currentUserId = container.tenantData.m_currentUserId || ""
 			if (currentUserId && userId === currentUserId) {
-				PopupManager.addInfoMessage(qsTr("You have left this organization. Closing editor."), true)
+				// Out of the current organization the session goes on without it: its token cannot select another one.
+				// The user left it on their own, where they did it says so
 				if (AuthorizationController.currentTenantId === container.tenantData.m_id)
-					AuthorizationController.selectTenant("")
+					AuthorizationController.leaveClosedOrganization(container.tenantData.m_id, "")
+				else
+					PopupManager.addInfoMessage(qsTr("You have left this organization. Closing editor."), true)
 				if (container.documentManager && container.documentId)
 					container.documentManager.closeDocument(container.documentId)
 			}
@@ -571,9 +735,12 @@ DocumentViewBase {
 				// If the removed member is the current user, force-close the document
 				var currentUserId = container.tenantData.m_currentUserId || ""
 				if (currentUserId && userId === currentUserId) {
-					PopupManager.addInfoMessage(qsTr("You have been removed from this organization. Closing editor."), true)
-					if (AuthorizationController.currentTenantId === container.tenantData.m_id)
-						AuthorizationController.selectTenant("")
+					// Left or removed by the user: the dialog that does it ends and says so
+					if (tenantId === AuthorizationController.organizationClosedByUser)
+						return
+					// Out of the current organization AuthorizationController continues the session without it and says so
+					if (AuthorizationController.currentTenantId !== container.tenantData.m_id)
+						PopupManager.addInfoMessage(qsTr("You have been removed from this organization. Closing editor."), true)
 					if (container.documentManager && container.documentId)
 						container.documentManager.closeDocument(container.documentId)
 					return
@@ -608,6 +775,10 @@ DocumentViewBase {
 			model: stateManager_.isNewTenant ? container.tenantData : null
 			tenantData: container.tenantData
 			stateManager: stateManager_
+
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)
+			}
 
 			// The form holds the name, so the requirement lives with the page
 			PageRequirement {
@@ -667,12 +838,42 @@ DocumentViewBase {
 		id: permissionsPageComp
 
 		TenantPermissionsPage {
+			id: tenantPermissionsPage
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+
+			onHasUnsavedChangesChanged: {
+				multiPageView.setPageUnsaved("Permissions", tenantPermissionsPage.hasUnsavedChanges)
+			}
 		}
 	}
 
+
+	// The contracts page shows only the contracts with this counterparty, as the counterparties page asked
+	property string contractsCounterpartyId: ""
+	property string contractsCounterpartyName: ""
+
+	function showContractsWith(counterpartyId, counterpartyName) {
+		container.contractsCounterpartyName = counterpartyName
+		container.contractsCounterpartyId = counterpartyId
+		container.__openPage("Contracts")
+	}
+
+	Component {
+		id: counterpartiesPageComp
+
+		TenantCounterpartiesPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+
+			onContractsRequested: {
+				container.showContractsWith(counterpartyId, counterpartyName)
+			}
+		}
+	}
 
 	Component {
 		id: addressBookPageComp
@@ -686,6 +887,20 @@ DocumentViewBase {
 			onFindInDirectoryRequested: {
 				container.__openPage("DirectorySearch")
 			}
+		}
+	}
+
+	Component {
+		id: userConnectionsPageComp
+
+		UserConnectionsPage {
+			side: "Organization"
+			title: qsTr("Connected users")
+			apiClient: container.connectionsApiClient
+			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
+			stateManager: stateManager_
+
+			onCommandSucceeded: container.updateRequestBadges()
 		}
 	}
 
@@ -739,8 +954,46 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
-			contractToOpenId: container.contractToOpenId
-			onContractOpenHandled: container.contractOpenHandled()
+			contractToOpenId: container.__acceptedContractId !== "" ? container.__acceptedContractId : container.contractToOpenId
+			counterpartyId: container.contractsCounterpartyId
+			counterpartyName: container.contractsCounterpartyName
+			onContractOpenHandled: {
+				if (container.__acceptedContractId !== "")
+					container.__acceptedContractId = ""
+				else
+					container.contractOpenHandled()
+			}
+			onCounterpartyFilterCleared: container.showContractsWith("", "")
+		}
+	}
+
+	// The draft an accepted proposal made, opened on the page Contracts
+	property string __acceptedContractId: ""
+
+	function openAcceptedContract(contractId) {
+		if (contractId === "" || multiPageView.getIndexById("Contracts") < 0)
+			return
+		container.__acceptedContractId = contractId
+		container.__openPage("Contracts")
+	}
+
+	Component {
+		id: contractProposalsPageComp
+
+		ContractProposalsPage {
+			side: "Organization"
+			title: qsTr("Proposals of users")
+			apiClient: container.proposalsApiClient
+			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
+			stateManager: stateManager_
+			proposalToOpenId: container.proposalToOpenId
+
+			onProposalOpenHandled: container.proposalOpenHandled()
+			onContractCreated: {
+				container.openAcceptedContract(contractId)
+			}
+
+			onProposalsRead: container.updateRequestBadges()
 		}
 	}
 
@@ -791,14 +1044,28 @@ DocumentViewBase {
 	}
 
 	Component {
-		id: messagesPageComp
+		id: applicationLogPageComp
 
-		TenantMessagesPage {
+		TenantAuditLogPage {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
-			headerHost: container.__headerHost ? container : null
-			editorHost: container.__headerHost ? container : null
+			logType: "Application"
+			titleText: qsTr("Application log")
+			descriptionText: qsTr("Changes of the organization, its members, invitations and connections.")
+		}
+	}
+
+	Component {
+		id: securityLogPageComp
+
+		TenantAuditLogPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			logType: "Security"
+			titleText: qsTr("Security log")
+			descriptionText: qsTr("Security events of the members of the organization, such as changed rights and ended sessions.")
 		}
 	}
 }

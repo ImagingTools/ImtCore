@@ -55,6 +55,22 @@ inline QByteArray MakeShareKey(const QByteArray& ownerTenantId, const QByteArray
 }
 
 
+/**
+	The owner of the keys of the personal documents of the users: no organization has this ID.
+*/
+inline const QByteArray s_userShareOwner = QByteArrayLiteral("@user");
+
+
+/**
+	Key of a contract with people under which its users give their personal documents: one key for all of them, however
+	many they are. It selects only the shares of documents of a personal space.
+*/
+inline QByteArray MakeUserShareKey(const QByteArray& contractId)
+{
+	return MakeShareKey(s_userShareOwner, contractId);
+}
+
+
 class ITenantFilterParam: virtual public iser::ISerializable
 {
 public:
@@ -79,6 +95,14 @@ public:
 	*/
 	virtual IDocumentShareInfo::AccessLevel GetMinimumAccessLevel() const = 0;
 	virtual void SetMinimumAccessLevel(IDocumentShareInfo::AccessLevel accessLevel) = 0;
+
+	/**
+		Highest access level the filter gives to the system documents (imtbase::TT_SYSTEM) in the scopes \c SS_ALL and
+		\c SS_ACCESSIBLE: \c DAL_VIEW for everyone, \c DAL_OWNER for the superuser. Below \c DAL_EDIT the removed system
+		documents are not selected at all.
+	*/
+	virtual IDocumentShareInfo::AccessLevel GetSystemDocumentsAccessLevel() const = 0;
+	virtual void SetSystemDocumentsAccessLevel(IDocumentShareInfo::AccessLevel accessLevel) = 0;
 
 	/**
 		Groups of the requesting user. A share restricted to target groups selects the document

@@ -15,7 +15,7 @@ namespace imtdoc
 	\brief Event fired when an existing document has been opened.
 
 	Produced by \c TCollectionDocumentServiceWrap::DoOpenDocument when the
-	document entry is added to the per-user registry.  At this point the
+	document entry is added to the per-workspace registry.  At this point the
 	document is in the loading state; \c CDocumentDataLoadedEvent follows
 	once the background loading thread has finished.
 
@@ -28,7 +28,7 @@ class CDocumentOpenedEvent : public CEventBase
 public:
 	CDocumentOpenedEvent() = delete;
 	CDocumentOpenedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

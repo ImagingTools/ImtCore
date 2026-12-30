@@ -39,6 +39,10 @@ the handlers of the receiver check a request through a server as they check any 
 - **What a connected product does for itself and its users needs no permission:** signing its users in, their sessions and
   profiles, their notifications and personal tokens, publishing its permission tree, sending notifications to its own users.
   The handlers limit these to the product of the server and to the user of the request.
+- **What a server reads of the organizations with no user at hand**, such as for a background task: the contracts of an
+  organization (`GetRelatedTenants`) and of a person it names (`GetPersonalShareTargets` with `userId`), both of its product
+  only, and a group by its ID (`GetObjectData` of `Groups`), for which its token needs `/Administration/Groups/View`.
+  The lists of groups and every change stay within the organizations. A request the server forwards gets none of this.
 - The permissions of a member inside an organization are a mechanism of their own and are not bounded by the token.
 
 User permissions include feature requirements **before** they are intersected with token scopes.
@@ -46,6 +50,24 @@ For example, a user holding `Edit` that requires `View` can use a `View`-only to
 The resulting context retains an explicit permission boundary: resolving requirements later cannot restore
 permissions outside that boundary. Combining a personal and a server token intersects both boundaries;
 an explicitly empty boundary grants no product permissions. Copying a context preserves its principal and boundary.
+
+## What the users of a waiting server see
+
+The state is told to the clients live by the connection status channel of the calling server
+(`ConnectionStatusSubscriberController`, for Puma `PumaWsConnection`):
+
+| State | Channel | Client |
+|---|---|---|
+| The receiver answers and the server is authorized | `Connected` | Works |
+| The receiver does not answer | `Disconnected` | Paused: the authorization server is unavailable |
+| The receiver answers, the server waits, was rejected or removed | `NotAuthorized` | Paused: the server is not authorized at the receiver, and who can change it |
+
+- The paused client keeps its session and its open pages, also when the page is loaded again, and goes on by itself.
+- A server that waits asks every 10 s. An authorized one asks at `PollInterval` (30 s), and at once when the receiver ends one
+  of its own subscriptions (`IServerCredentialProvider::CheckAuthorization`), so a rejection is seen within seconds.
+- A receiver that takes servers without tokens needs no authorization: the state is `Connected`.
+- The client registers the channel without its access token (`SubscriptionClient.isAnonymous`): nobody can check the session while
+  the authorization server is missing. Its other subscriptions start again when the connection is back.
 
 ## Token storage and automatic migration
 
@@ -120,7 +142,7 @@ an absent boundary is not a boundary with no allowed permissions. A change of gr
 
 `IGqlSubscriberController::SK_RECIPIENT` explicitly declares an authenticated recipient channel independent of permission sets.
 It is false by default and is checked for the specific command, separately from ordinary user/admin admission.
-Only the personal membership, connection-code and cross-tenant-message commands declare it; organization-member data,
+Only the personal membership and connection-code commands declare it; organization-member data,
 collection changes, connection status and the scope-filtered notification center do not. `IsSameRecipient` requires the same
 principal, user, organization, product and server product, but not the administrator/owner flags. A confirmed permission
 reduction therefore leaves a personal channel alive while closing incompatible data subscriptions without a delay window.
@@ -375,12 +397,18 @@ that read it:
 | `AuthorizationUnavailable` | The grace period is over, or the access could not be checked at the registration | Subscribes again after 5 s, doubled up to 60 s, as long as the answer is the same |
 | `PermissionsChanged` | Current access no longer serves the registration, or the recipient changed | Subscribes again at once and reads its state again |
 | `Unauthorized` | The token expired or its session is closed | Waits for a refreshed token or a reconnect |
-| `Forbidden` | The access is refused, or the channel is not open to the subscriber | Waits for a refreshed token or a reconnect |
+| `SessionForbidden` | The session itself is refused: its organization is closed to the user, the user is disabled | Goes on without the organization, or signs out, at once |
+| `Forbidden` | The channel is not open to the subscriber | Waits for a refreshed token or a reconnect |
+
+The frame that ends an accepted subscription also carries `extensions.ended = true`; without it the frame answers a start. Such an end
+may reach a client that has already started the subscription again with a new session: the later start decides, the ended session is not
+taken for the new one.
 
 A product server subscribing at Puma (`imtclientgql::CSubscriptionManagerComp`) also subscribes again at once after `PermissionsChanged`;
 a refusal of that start and the other codes wait for its retry after 60 s, or for a new token or new permissions of its server token.
 A product server forwarding a subscription to Puma (`CPublisherSubscriberBridgeComp`) passes the code of a refusal by Puma on to its
-client. A refusal for the read permissions of a publisher has no code yet (ImtCore#1110).
+client, `SessionForbidden` as `Forbidden`: the session refused there is the one of the product server. A refusal for the read permissions
+of a publisher has no code yet (ImtCore#1110).
 
 A product server asking Puma by `GetSessionAuthorization` learns the end of the session from `sessionExpiresAt`. An older Puma does not
 send it: the end is then unknown, not passed, and the control check comes after `MaxCheckInterval` with every check of the session
@@ -474,6 +502,15 @@ A host in red means the server asks from another host than the one it registered
 For a pending server compare the verification code with the one in the log of the server, then **Authorize** (or double-click) and pick
 the permissions. **Permissions** changes them later, **Reject** stops the server, **Remove** forgets it.
 
+A receiver that is a product server (Cobra, Geodex) serves a small web console at `<ProductName>/Views/html/index.html`, which has this
+*Servers* page only. Sign in there as a superuser (the users live at Puma, so the product must be authorized at Puma first);
+the page lists the servers that registered at that product.
+By default the console of Cobra is at `http://localhost:7795/Cobra/Views/html/index.html` and the one of Geodex at
+`http://localhost:7790/Geodex/Views/html/index.html`: the HTTP ports of their server settings.
+The console is built into the executable by JQML (`WEB_COMPILE`, on by default, needs Node.js and Python). A build with `WEB_COMPILE=OFF`
+has none, and the GraphQL commands above remain.
+A receiver gets the console like them: the module `cobraconsoleqml`, and `ConsolePages` with `ServerInstancesPage` in its `RootDataController`.
+
 ### What the users of a product see
 
 - **The server of the product is not authorized** (waiting, rejected or removed): the sign-in page of the product shows
@@ -541,12 +578,32 @@ to a repository with the same factory; Claire does so for its installed products
 ## Making a product a caller
 
 `AuthorizableServerFramework` registers the server at Puma by itself (`PumaClientEngine` holds `ImtClientVoce/ServerEnrollment`).
-The product gives it a secret store in `SecretStore`, for example an `ImtCoreVoce/SecretStore` element whose file lies in the data
-folder of the product. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
+The product gives it a secret store in `SecretStore`: an `ImtCoreVoce/ServerSecretStore` element, which keeps its file in the data
+folder of the application, so servers on one machine do not share an identity. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
 (milliseconds, shorter in test servers). A product that calls another receiver adds an `ImtClientVoce/ServerEnrollment` element
 with `ServerProductId` and `ServerPrefix` of that receiver to its client engine.
 
 There is no environment variable for the token and nothing to pass to a server at its start.
+
+A server that reads from the receiver on its own, with no caller, such as a background task that needs the users, sets
+`UseServerTokenWithoutCaller` of `AuthorizableServerFramework` (or of the remote repository). Such a request of a remote
+collection then carries the server token as its authentication and has the permissions of the token only. It is off by default.
+A request for a caller never carries it, an anonymous one included. It needs a receiver that has server tokens enabled.
+`imtauthgql::CRemoteContractControllerComp` reads the contracts the same way as soon as it has a `ServerCredentialProvider`,
+which `PumaGQLClientEngine` gives it: without a caller the request carries the server token, without a token it is not sent.
+
+The server of a product must set `ApplicationInfo` for the secret store: the file lies in the data folder of that application only
+if the product names it. Without it the folder is the shared one of the system, and two servers on one machine would share one
+identity.
+
+### Migration: `AccessTokenParam` is removed
+
+`GqlObjectCollectionDelegate`, `RemoteRepository`, `RemoteRepositories` and `PumaGQLClientEngine` no longer have the attribute
+`AccessTokenParam` (and `PumaGQLClientEngine` no longer exports it). A composition that sets or exports it must drop the entry.
+The token of a request comes from the request itself: a request for a caller carries the token of the caller, and a request with
+no caller carries the server token only where `UseServerTokenWithoutCaller` is set. Before, a request without a token got the
+server token; now it gets none. A subscription to a refused source is retried every `RefusedRetryIntervalSec` of
+`CSubscriptionManagerComp` (10 seconds by default, it was 60).
 
 ## Working without server tokens
 

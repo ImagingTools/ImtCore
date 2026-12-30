@@ -52,6 +52,15 @@ TestCase {
 		compare(testCase.machine.totalStatus, testCase.machine.status.CONNECTION_SUCCESFUL)
 	}
 
+	// The authorization server answers but has not authorized this one: a state of its own, over without the user
+	function test_missingAuthorizationIsAStateOfItsOwn(){
+		testCase.machine.authConnectionState = 3
+		compare(testCase.machine.totalStatus, testCase.machine.status.AUTH_SERVER_NOT_AUTHORIZED)
+		verify(!testCase.machine.isConnected)
+		testCase.machine.authConnectionState = 1
+		compare(testCase.machine.totalStatus, testCase.machine.status.CONNECTION_SUCCESFUL)
+	}
+
 	function test_unknownPortIsConnecting(){
 		testCase.app.useWebSocketSubscription = true
 		testCase.app.webSocketPort = -1

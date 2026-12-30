@@ -18,6 +18,9 @@ QtObject {
 	property var doRedoOverride: null
 	property var getUndoInfoOverride: null
 
+	// Closed here, not yet closed on the server: documentId -> objectId. Lists and notifications do not bring them back.
+	property var __serverClosingDocuments: ({})
+
 	signal startGetOpenedDocumentList()
 	signal openedDocumentListReceived(var documentListInfo)
 	signal openedDocumentListReceiveFailed(string message)
@@ -142,11 +145,15 @@ QtObject {
 		console.warn("openDocument() should be implemented in a subclass")
 	}
 
-	// A document another organization shared for viewing only opens read-only
-	function setObjectReadOnly(objectId, readOnly){
+	// A document another organization shared for viewing only opens read-only; a system document gets its own alert,
+	// since it was not shared: only the superuser changes it
+	function setObjectReadOnly(objectId, readOnly, isSystem){
 		if (!objectId){
 			return
 		}
+
+		let wasReadOnly = isObjectReadOnly(objectId)
+		let wasSystem = isObjectSystem(objectId)
 
 		if (readOnly){
 			__internal.readOnlyObjectIds[objectId] = true
@@ -154,6 +161,26 @@ QtObject {
 		else{
 			delete __internal.readOnlyObjectIds[objectId]
 		}
+
+		if (readOnly && isSystem === true){
+			__internal.systemObjectIds[objectId] = true
+		}
+		else{
+			delete __internal.systemObjectIds[objectId]
+		}
+
+		if (wasReadOnly !== isObjectReadOnly(objectId) || wasSystem !== isObjectSystem(objectId)){
+			for (let i = 0; i < __internal.openedDocuments.length; ++i){
+				let documentData = __internal.openedDocuments[i]
+				if (documentData.objectId === objectId || documentData.id === objectId){
+					documentData.applyObjectAccess()
+				}
+			}
+		}
+	}
+
+	function isObjectSystem(objectId){
+		return objectId !== "" && __internal.systemObjectIds[objectId] === true
 	}
 
 	function isObjectReadOnly(objectId){
@@ -172,6 +199,23 @@ QtObject {
 				anchors.rightMargin: Style.marginL
 
 				text: qsTr("This document was shared with your organization for viewing only. Changes cannot be saved.")
+				elide: Text.ElideRight
+			}
+		}
+	}
+
+	property Component systemAlertComp: Component {
+		Rectangle {
+			color: Style.popupWarningBackgroundColor
+
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
+
+				text: qsTr("This is a system document. Only the superuser can change it.")
 				elide: Text.ElideRight
 			}
 		}
@@ -294,6 +338,37 @@ QtObject {
 		}
 
 		return retVal
+	}
+
+	// The objects stored in the collection, without the new documents
+	function getOpenedObjectIds(){
+		let retVal = []
+
+		for (let i = 0; i < __internal.openedDocuments.length; ++i){
+			let documentData = __internal.openedDocuments[i]
+			if (!documentData.isNew && documentData.objectId !== ""){
+				retVal.push(documentData.objectId)
+			}
+		}
+
+		return retVal
+	}
+
+	function objectHasUnsavedChanges(objectId){
+		return documentIsDirty(getDocumentIdByObjectId(objectId))
+	}
+
+	// Returns the name of the closed document, an empty string if none was open
+	function closeLostObject(objectId){
+		let documentId = getDocumentIdByObjectId(objectId)
+		if (documentId === ""){
+			return ""
+		}
+
+		let documentName = getDocumentName(documentId)
+		closeDocument(documentId, true)
+
+		return documentName !== "" ? documentName : getDefaultDocumentName()
 	}
 
 	function registerDocumentViewData(documentTypeId, viewTypeId, viewEditorComp, representationControllerComp){
@@ -420,6 +495,10 @@ QtObject {
 		return index >= 0
 	}
 
+	function documentIsClosingOnServer(documentId){
+		return root.__serverClosingDocuments[documentId] !== undefined
+	}
+
 	function updateDocumentRepresentation(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index >= 0){
@@ -513,6 +592,12 @@ QtObject {
 		return __internal.openedDocuments[index].name
 	}
 
+	function documentHasPendingUpdates(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		return decorator ? decorator.hasPendingDocumentUpdates() : false
+	}
+
 	function documentIsDirty(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index < 0){
@@ -546,6 +631,14 @@ QtObject {
 		}
 
 		return __internal.openedDocuments[index].isClosing
+	}
+
+	// A view of the document shows the reason why it could not be read
+	function isLoadErrorShown(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+
+		return !!decorator && decorator.isLoadErrorShown()
 	}
 
 	function documentIsLoading(documentId){
@@ -776,7 +869,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 
@@ -792,7 +885,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 
@@ -877,6 +970,7 @@ QtObject {
 		property var documentManagerActiveView: null
 		property var readyEmitted: ({}) // DocumentId -> true once documentReady has been emitted
 		property var readOnlyObjectIds: ({}) // ObjectId -> true for documents shared for viewing only
+		property var systemObjectIds: ({}) // ObjectId -> true for system documents opened for viewing only
 
 		property Component documentDataFactory: Component{ 
 			QtObject{
@@ -916,12 +1010,25 @@ QtObject {
 						for (let i = 0; i < viewTypeIds.length; ++i){
 							if (documentData.views[viewTypeIds[i]] === view){
 								delete documentData.views[viewTypeIds[i]]
+								delete documentData.ownViewStates[viewTypeIds[i]]
 							}
 						}
 					}
 				}
 
+				property var ownViewStates: ({}) // ViewTypeId -> state of the view before its document became read-only
+
 				signal viewAdded(string viewTypeId, var view)
+
+				function applyObjectAccess(){
+					let readOnly = root.isObjectReadOnly(objectId) || root.isObjectReadOnly(id)
+					let isSystem = root.isObjectSystem(objectId) || root.isObjectSystem(id)
+
+					let viewTypeIds = Object.keys(views)
+					for (let i = 0; i < viewTypeIds.length; ++i){
+						MainDocumentService.applyReadOnly(views[viewTypeIds[i]], ownViewStates, viewTypeIds[i], readOnly, isSystem ? root.systemAlertComp : root.readOnlyAlertComp)
+					}
+				}
 
 				onViewAdded: {
 					let representationControllerFactory = viewTypeId in embeddedControllerComps
@@ -936,15 +1043,7 @@ QtObject {
 					representationController.documentId = id
 					representationController.view = view
 
-					if (root.isObjectReadOnly(objectId) || root.isObjectReadOnly(id)){
-						view.readOnly = true
-						if (view.commandsPanelVisible !== undefined){
-							view.commandsPanelVisible = false
-						}
-						if (typeof view.setAlertPanel === "function"){
-							view.setAlertPanel(root.readOnlyAlertComp)
-						}
-					}
+					applyObjectAccess()
 
 					let viewIndex = documentDecorator.registeredViews.length
 					let required = !isNew || representationController.requestRepresentationOnCreate

@@ -70,7 +70,12 @@ type TenantData {
 	parentTenantName: String
 	isSystemTenant: Boolean
 	canEditTenantPermissions: Boolean
+	# The user activates and deactivates the organization: its owner, its creator or a system administrator
+	canSwitchOrganizationActive: Boolean
 	parentTenantPermissions: [ID]
+	# The organization that set this one up for its partner and chooses its permissions
+	creatorTenantId: ID
+	creatorTenantName: String
 	ownerName: String
 	creatorName: String
 }
@@ -117,6 +122,65 @@ type CreateTenantPayload {
 	errorMessage: String
 }
 
+# --- Organizations of partners ---
+
+# Sets up an independent organization of a partner from the organization of the session, connects the two and concludes
+# a contract without an end between them
+input CreatePartnerTenantInput {
+	# Chosen by the caller, so a repeated request gets the organization and the contract made before
+	tenantId: ID
+	name: String!
+	description: String
+	# The administrator of the partner
+	ownerId: ID!
+	# The permission scope: nothing the organization of the session lacks
+	tenantPermissions: [ID]
+	# The name of the organization when empty
+	contractName: String
+	contractTypeId: ID
+	# The roles of the organization of the session and of the partner in the contract
+	roleId: ID!
+	partnerRoleId: ID!
+}
+
+type CreatePartnerTenantPayload {
+	# Given with an error as well, when the organization was left without the contract: a repeat with this ID completes it
+	tenantId: ID
+	contractId: ID
+	errorMessage: String
+}
+
+input GetPartnerTenantInput {
+	tenantId: ID!
+}
+
+type PartnerTenantData {
+	id: ID!
+	name: String
+	description: String
+	ownerId: ID
+	ownerName: String
+	isActive: Boolean
+	tenantPermissions: [ID]
+	# The scope of the organization of the session: the partner gets nothing beyond it
+	availablePermissions: [ID]
+}
+
+type GetPartnerTenantPayload {
+	tenant: PartnerTenantData
+	errorMessage: String
+}
+
+input SetPartnerTenantPermissionsInput {
+	tenantId: ID!
+	tenantPermissions: [ID]
+}
+
+type SetPartnerTenantPermissionsPayload {
+	success: Boolean
+	errorMessage: String
+}
+
 input RemoveTenantInput {
 	tenantId: ID!
 }
@@ -157,6 +221,12 @@ type GetTenantIdsPayload {
 
 # --- Connection Code ---
 
+# Whether the organizations of this installation have connection codes; the client shows nothing about them otherwise
+type GetConnectionCodeSettingsPayload {
+	enabled: Boolean!
+	errorMessage: String
+}
+
 type TenantConnectionCode {
 	tenantId: ID!
 	connectionCode: String!
@@ -193,26 +263,6 @@ type SetAllowConnectionsByCodePayload {
 }
 
 # --- Connection Request ---
-
-enum ConnectionRequestStatus {
-	Pending
-	Approved
-	Rejected
-	Canceled
-}
-
-type ConnectionRequest {
-	id: ID!
-	sourceTenantId: ID!
-	sourceTenantName: String
-	targetTenantId: ID!
-	targetTenantName: String
-	connectionCode: String
-	message: String
-	status: ConnectionRequestStatus!
-	createdAt: String
-	respondedAt: String
-}
 
 input CreateConnectionRequestInput {
 	sourceTenantId: ID!
@@ -257,42 +307,50 @@ type CancelConnectionRequestPayload {
 	errorMessage: String
 }
 
-input GetConnectionRequestsInput {
-	tenantId: ID!
+# --- Address book, a portion at a time ---
+
+enum AddressBookEntryKind {
+	IncomingRequest
+	OutgoingRequest
+	Partner
 }
 
-type GetConnectionRequestsPayload {
-	requests: [ConnectionRequest]
-	errorMessage: String
-}
-
-# --- Connection ---
-
-enum ConnectionStatus {
-	Active
-	Removed
-	Suspended
-}
-
-type TenantConnection {
+# A row of the address book: a pending request to or from another organization, or a connected partner
+type AddressBookEntry {
 	id: ID!
-	tenantAId: ID!
-	tenantAName: String
-	tenantAOwnerName: String
-	tenantBId: ID!
-	tenantBName: String
-	tenantBOwnerName: String
-	status: ConnectionStatus!
-	createdAt: String
-	updatedAt: String
+	kind: AddressBookEntryKind!
+	# Of a request
+	requestId: ID
+	# Of a partner
+	connectionId: ID
+	partnerId: ID!
+	# The name of the other organization, its ID when it is not found
+	partnerName: String
+	# A partner the organization set up: it changes the permission scope of this partner (SetPartnerTenantPermissions)
+	isSetUpByOrganization: Boolean
+	message: String
+	# When the request was sent or the partner connected
+	since: String
 }
 
-input GetConnectionsInput {
+input GetAddressBookInput {
 	tenantId: ID!
+	# A part of the name of the other organization, case ignored; empty for all
+	text: String
+	# Only the rows of these organizations, as for the organizations a search found
+	partnerIds: [ID]
+	offset: Int
+	# 0 for the count only; without it, and above 500, a portion of 500
+	count: Int
 }
 
-type GetConnectionsPayload {
-	connections: [TenantConnection]
+# The answers wanted first, then the requests sent, then the partners; each by name
+type GetAddressBookPayload {
+	entries: [AddressBookEntry]
+	# The rows the search finds, of every portion
+	totalCount: Int
+	# The pending requests to the organization, whatever the search
+	incomingRequestCount: Int
 	errorMessage: String
 }
 
@@ -318,198 +376,7 @@ type EnsureSystemTenantPayload {
 	errorMessage: String
 }
 
-# --- (Legacy connection request types removed — see Connection Request / Connection above) ---
-
-# --- Cross-Tenant Messages (phase 2) ---
-
-enum CrossTenantMessageType {
-	Custom
-	OrderRequest
-	OrderConfirmation
-	OrderRejection
-	OrderStatusUpdate
-	OrderCancellation
-	DocumentShare
-}
-
-enum CrossTenantMessageStatus {
-	Created
-	Validated
-	Delivered
-	Acknowledged
-	Processed
-	Failed
-	Expired
-}
-
-enum CrossTenantMessageDirection {
-	Incoming
-	Outgoing
-}
-
-type CrossTenantMessage {
-	id: ID!
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID!
-	linkId: ID!
-	sourceObjectId: ID
-	targetObjectId: ID
-	messageType: CrossTenantMessageType!
-	customType: String
-	payload: String
-	status: CrossTenantMessageStatus!
-	errorMessage: String
-	createdAt: String
-	updatedAt: String
-	expiresAt: String
-}
-
-input SendCrossTenantMessageInput {
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID!
-	linkId: ID!
-	messageType: CrossTenantMessageType!
-	payload: String
-	sourceObjectId: ID
-	customType: String
-	expiresAt: String
-}
-
-type SendCrossTenantMessagePayload {
-	messageId: ID
-	errorMessage: String
-}
-
-input GetCrossTenantMessageInput {
-	messageId: ID!
-}
-
-type GetCrossTenantMessagePayload {
-	message: CrossTenantMessage
-	errorMessage: String
-}
-
-input GetCrossTenantMessagesInput {
-	tenantId: ID!
-	direction: CrossTenantMessageDirection
-}
-
-type GetCrossTenantMessagesPayload {
-	messages: [CrossTenantMessage]
-	errorMessage: String
-}
-
-input UpdateCrossTenantMessageStatusInput {
-	messageId: ID!
-	status: CrossTenantMessageStatus!
-	errorMessage: String
-}
-
-type UpdateCrossTenantMessageStatusPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-# --- Order Requests (phase 3) ---
-
-enum OrderRequestStatus {
-	Received
-	Confirmed
-	Rejected
-	InProgress
-	Completed
-	Cancelled
-}
-
-type OrderRequest {
-	id: ID!
-	messageId: ID
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID
-	linkId: ID
-	sourceOrderId: ID
-	articleNumber: String
-	quantity: Int
-	note: String
-	status: OrderRequestStatus!
-	statusNote: String
-	createdAt: String
-	updatedAt: String
-}
-
-input GetOrderRequestsInput {
-	tenantId: ID!
-}
-
-type GetOrderRequestsPayload {
-	orderRequests: [OrderRequest]
-	errorMessage: String
-}
-
-input GetOrderRequestInput {
-	orderRequestId: ID!
-}
-
-type GetOrderRequestPayload {
-	orderRequest: OrderRequest
-	errorMessage: String
-}
-
-input ConfirmOrderRequestInput {
-	orderRequestId: ID!
-	note: String
-}
-
-type ConfirmOrderRequestPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-input RejectOrderRequestInput {
-	orderRequestId: ID!
-	reason: String
-}
-
-type RejectOrderRequestPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-input UpdateOrderRequestStatusInput {
-	orderRequestId: ID!
-	status: OrderRequestStatus!
-	note: String
-}
-
-type UpdateOrderRequestStatusPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-# --- Cross-tenant message notifications (phase 2) ---
-
-enum ECrossTenantMessageNotificationType {
-	MessageReceived
-	MessageStatusChanged
-}
-
-type CrossTenantMessageNotification {
-	notificationType: ECrossTenantMessageNotificationType!
-	messageId: ID!
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID
-	messageType: CrossTenantMessageType!
-	status: CrossTenantMessageStatus!
-	tenantName: String
-}
-
-input CrossTenantMessageSubscriptionInput {
-	userId: ID!
-}
+# --- (Legacy connection request types removed — see Connection Request above) ---
 
 # --- Connection notifications ---
 
@@ -527,52 +394,86 @@ type ConnectionNotification {
 	requestId: ID
 }
 
-input ConnectionNotificationSubscriptionInput {
-	userId: ID!
-}
-
 # The connections of the organization changed: the sessions working in it read them again
 type OrganizationConnectionsNotification {
 	tenantId: ID!
 }
 
+# --- Audit log ---
+
+# A page of the audit log of the organization, newest first
+input GetAuditMessagesInput {
+	tenantId: ID!
+	# The type of the log: Application or Security
+	logType: String!
+	# The messages of this category and worse: 0 all, 1 info, 2 warning, 3 error, 4 critical
+	minCategory: Int
+	# Text found in the text, the event, the actor or the subject
+	text: String
+	# Hour, Day, Week, Month or Year back from now; empty for all
+	period: String
+	offset: Int
+	# Empty for all
+	count: Int
+}
+
+type AuditMessage {
+	id: ID!
+	logType: String!
+	# 1 info, 2 warning, 3 error, 4 critical
+	category: Int!
+	eventId: String
+	text: String
+	source: String
+	actorId: String
+	# The name of the actor when it is a user known to the server
+	actorName: String
+	subjectId: String
+	# The name of the subject when it is a user known to the server
+	subjectName: String
+	productId: String
+	isFailure: Boolean
+	# ISO time in UTC
+	time: String!
+}
+
+type GetAuditMessagesPayload {
+	messages: [AuditMessage]
+	# The messages of the query
+	totalCount: Int
+	errorMessage: String
+}
+
 type Query {
 	GetTenantList (input: GetTenantListInput): GetTenantListPayload!
-	GetTenant (input: GetTenantInput): GetTenantPayload!
-	GetTenantPermissions (input: GetTenantPermissionsInput): GetTenantPermissionsPayload!
+	GetTenant (input: GetTenantInput!): GetTenantPayload!
+	GetTenantPermissions (input: GetTenantPermissionsInput!): GetTenantPermissionsPayload!
+	GetPartnerTenant (input: GetPartnerTenantInput!): GetPartnerTenantPayload!
 	GetTenantIds: GetTenantIdsPayload!
-	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
-	GetConnectionRequests (input: GetConnectionRequestsInput): GetConnectionRequestsPayload!
-	GetConnections (input: GetConnectionsInput): GetConnectionsPayload!
-	GetCrossTenantMessage (input: GetCrossTenantMessageInput): GetCrossTenantMessagePayload!
-	GetCrossTenantMessages (input: GetCrossTenantMessagesInput): GetCrossTenantMessagesPayload!
-	GetOrderRequest (input: GetOrderRequestInput): GetOrderRequestPayload!
-	GetOrderRequests (input: GetOrderRequestsInput): GetOrderRequestsPayload!
+	GetConnectionCodeSettings: GetConnectionCodeSettingsPayload!
+	GetConnectionCode (input: GetConnectionCodeInput!): GetConnectionCodePayload!
+	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
+	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!
 }
 
 type Mutation {
-	CreateTenant (input: CreateTenantInput): CreateTenantPayload!
-	RemoveTenant (input: RemoveTenantInput): RemoveTenantPayload!
-	UpdateTenant (input: UpdateTenantInput): UpdateTenantPayload!
-	SetTenantActive (input: SetTenantActiveInput): SetTenantActivePayload!
-	RegenerateConnectionCode (input: RegenerateConnectionCodeInput): RegenerateConnectionCodePayload!
-	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput): SetAllowConnectionsByCodePayload!
-	CreateConnectionRequest (input: CreateConnectionRequestInput): CreateConnectionRequestPayload!
-	ApproveConnectionRequest (input: ApproveConnectionRequestInput): ApproveConnectionRequestPayload!
-	RejectConnectionRequest (input: RejectConnectionRequestInput): RejectConnectionRequestPayload!
-	CancelConnectionRequest (input: CancelConnectionRequestInput): CancelConnectionRequestPayload!
-	RemoveConnection (input: RemoveConnectionInput): RemoveConnectionPayload!
+	CreateTenant (input: CreateTenantInput!): CreateTenantPayload!
+	RemoveTenant (input: RemoveTenantInput!): RemoveTenantPayload!
+	UpdateTenant (input: UpdateTenantInput!): UpdateTenantPayload!
+	SetTenantActive (input: SetTenantActiveInput!): SetTenantActivePayload!
+	CreatePartnerTenant (input: CreatePartnerTenantInput!): CreatePartnerTenantPayload!
+	SetPartnerTenantPermissions (input: SetPartnerTenantPermissionsInput!): SetPartnerTenantPermissionsPayload!
+	RegenerateConnectionCode (input: RegenerateConnectionCodeInput!): RegenerateConnectionCodePayload!
+	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput!): SetAllowConnectionsByCodePayload!
+	CreateConnectionRequest (input: CreateConnectionRequestInput!): CreateConnectionRequestPayload!
+	ApproveConnectionRequest (input: ApproveConnectionRequestInput!): ApproveConnectionRequestPayload!
+	RejectConnectionRequest (input: RejectConnectionRequestInput!): RejectConnectionRequestPayload!
+	CancelConnectionRequest (input: CancelConnectionRequestInput!): CancelConnectionRequestPayload!
+	RemoveConnection (input: RemoveConnectionInput!): RemoveConnectionPayload!
 	EnsureSystemTenant (input: EnsureSystemTenantInput): EnsureSystemTenantPayload!
-	SendCrossTenantMessage (input: SendCrossTenantMessageInput): SendCrossTenantMessagePayload!
-	UpdateCrossTenantMessageStatus (input: UpdateCrossTenantMessageStatusInput): UpdateCrossTenantMessageStatusPayload!
-	ConfirmOrderRequest (input: ConfirmOrderRequestInput): ConfirmOrderRequestPayload!
-	RejectOrderRequest (input: RejectOrderRequestInput): RejectOrderRequestPayload!
-	UpdateOrderRequestStatus (input: UpdateOrderRequestStatusInput): UpdateOrderRequestStatusPayload!
 }
 
 type Subscription {
-	OnCrossTenantMessageNotification (input: CrossTenantMessageSubscriptionInput): CrossTenantMessageNotification!
-	OnConnectionNotification (input: ConnectionNotificationSubscriptionInput): ConnectionNotification!
 	OnOrganizationConnectionsChanged: OrganizationConnectionsNotification!
 }
 

@@ -179,13 +179,19 @@ void CAesGcmSecretProtectorComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	const QByteArray encodedKey = qgetenv((*m_keyEnvironmentVariableAttrPtr).constData());
+	const QByteArray environmentVariable = m_keyEnvironmentVariableAttrPtr.IsValid() ? *m_keyEnvironmentVariableAttrPtr : QByteArray();
+
+	QByteArray encodedKey = m_keyAttrPtr.IsValid() ? *m_keyAttrPtr : QByteArray();
+	if (encodedKey.trimmed().isEmpty() && !environmentVariable.isEmpty()){
+		encodedKey = qgetenv(environmentVariable.constData());
+	}
+
 	m_key = QByteArray::fromBase64(encodedKey.trimmed());
 	if (m_key.size() != s_keySize){
 		m_key.clear();
 
-		qCritical() << "Secret protection key is missing or invalid; set" << *m_keyEnvironmentVariableAttrPtr
-					<< "to a Base64-encoded 32-byte value";
+		qCritical() << "Secret protection key is missing or invalid; set the Key attribute or"
+					<< environmentVariable << "to a Base64-encoded 32-byte value";
 	}
 }
 

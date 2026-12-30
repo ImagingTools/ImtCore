@@ -1,7 +1,9 @@
 import QtQuick 2.12
 import QtTest 1.12
+import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtdocgui 1.0
+import imtqmltest 1.0
 
 TestCase {
 	id: testCase
@@ -16,6 +18,11 @@ TestCase {
 		id: serviceComp
 
 		DocumentServiceBase {
+			property string closedDocumentId: ""
+
+			function closeDocument(documentId, force){
+				closedDocumentId = documentId
+			}
 		}
 	}
 
@@ -25,6 +32,39 @@ TestCase {
 		ViewBase {
 			width: 10
 			height: 10
+		}
+	}
+
+	Component {
+		id: rowsComp
+
+		TreeItemModel {
+		}
+	}
+
+	Component {
+		id: accessFollowerComp
+
+		ObjectAccessFollower {
+			collectionId: "Docs"
+			collectionView: QtObject {
+				signal collectionOutdated(var changeInfo)
+			}
+		}
+	}
+
+	Component {
+		id: alertViewComp
+
+		ViewBase {
+			property var alertComp: null
+
+			width: 10
+			height: 10
+
+			function setAlertPanel(alertPanelComp){
+				alertComp = alertPanelComp
+			}
 		}
 	}
 
@@ -324,7 +364,8 @@ TestCase {
 
 		compare(failedSpy.count, 1)
 		compare(readySpy.count, 0)
-		verify(!isBlocked(view))
+		verify(isBlocked(view), "The empty view is not sent to the server")
+		verify(view.loadError !== "")
 	}
 
 	function test_hiddenViewDefersReady(){
@@ -460,9 +501,10 @@ TestCase {
 
 		controllerOf(service, "doc", 0).fail()
 
-		verify(!isBlocked(views[0]))
-		verify(isBlocked(views[1]), "Only the failed view is released")
-		verify(isBlocked(views[2]))
+		verify(views[0].loadError !== "")
+		verify(isBlocked(views[1]))
+		compare(views[1].loadError, "", "Only the failed view tells the error")
+		compare(views[2].loadError, "")
 
 		controllerOf(service, "doc", 1).respond()
 		controllerOf(service, "doc", 2).respond()
@@ -933,5 +975,224 @@ TestCase {
 
 		compare(activatedSpy.count, 1)
 		verify(service.getDocumentServiceActiveView() === testCase)
+	}
+
+	// The view of a document opened read-only, with the alert it got
+	function openReadOnlyView(service, documentId, objectId){
+		service.handleDocumentOpened(documentId, objectId, typeId, "Name", false, false)
+		let view = createTemporaryObject(alertViewComp, testCase.parent)
+		service.onViewInstanceCreated(documentId, view, viewTypeId)
+
+		return view
+	}
+
+	function test_systemDocumentGetsItsOwnAlert(){
+		let service = createService(controllerComp)
+
+		service.setObjectReadOnly("systemObj", true, true)
+		let systemView = openReadOnlyView(service, "systemDoc", "systemObj")
+		verify(systemView.readOnly)
+		verify(systemView.alertComp === service.systemAlertComp)
+
+		service.setObjectReadOnly("sharedObj", true)
+		let sharedView = openReadOnlyView(service, "sharedDoc", "sharedObj")
+		verify(sharedView.readOnly)
+		verify(sharedView.alertComp === service.readOnlyAlertComp)
+	}
+
+	// The access of a shared document changes while it is open
+	function test_openDocumentFollowsItsAccess(){
+		let service = createService(controllerComp)
+		let view = openReadOnlyView(service, "sharedDoc", "sharedObj")
+		let follower = createTemporaryObject(accessFollowerComp, testCase.parent, {"documentManager": service})
+
+		let rows = createTemporaryObject(rowsComp, testCase.parent)
+		rows.insertNewItem()
+		rows.setData("id", "sharedObj", 0)
+		rows.setData("sharingAccess", "Edit", 0)
+		follower.applyRow(rows, 0)
+		verify(!view.readOnly)
+		verify(view.commandsPanelVisible)
+
+		changeAccess(follower, "View")
+		tryVerify(function(){ return view.readOnly })
+		verify(!view.commandsPanelVisible)
+		verify(view.alertComp === service.readOnlyAlertComp)
+
+		changeAccess(follower, "Edit")
+		tryVerify(function(){ return !view.readOnly })
+		verify(view.commandsPanelVisible)
+		verify(!view.alertComp)
+
+		changeAccess(follower, "None")
+		tryCompare(service, "closedDocumentId", "sharedDoc")
+	}
+
+	function followedDocument(){
+		let service = createService(controllerComp)
+		let view = openReadOnlyView(service, "sharedDoc", "sharedObj")
+		let follower = createTemporaryObject(accessFollowerComp, testCase.parent, {"documentManager": service})
+
+		let rows = createTemporaryObject(rowsComp, testCase.parent)
+		rows.insertNewItem()
+		rows.setData("id", "sharedObj", 0)
+		rows.setData("sharingAccess", "Edit", 0)
+		follower.applyRow(rows, 0)
+
+		return {"service": service, "view": view, "follower": follower}
+	}
+
+	// The access was taken and given back, the first answer comes last
+	function test_anOutdatedAnswerDoesNotCloseTheDocument(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 900)
+		queueAccess("None")
+		document.follower.collectionView.collectionOutdated(null)
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated(null)
+		tryVerify(function(){ return document.view.readOnly })
+
+		wait(1000)
+		compare(document.service.closedDocumentId, "")
+	}
+
+	// A change of the same object is already known when the old answer arrives, before the next request starts.
+	function test_oldDenialDuringRefreshDelayDoesNotCloseDocument(){
+		let document = followedDocument()
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 150)
+		queueAccess("None")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+		compare(document.service.closedDocumentId, "", "The document remained open throughout")
+	}
+
+	// The answer of the first request knows nothing of the document that changed while it was under way
+	function test_aChangeDuringTheRequestIsAskedToo(){
+		let document = followedDocument()
+		let otherView = openReadOnlyView(document.service, "otherDoc", "otherObj")
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 100)
+		queueAccess("Edit")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		GqlTestTransport.queueResponse("GetDocumentAccess", JSON.stringify({"data": {"GetDocumentAccess": {"items": [{"objectId": "otherObj", "accessLevel": "View", "isSystem": false}]}}}))
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		tryVerify(function(){ return otherView.readOnly })
+		verify(!document.view.readOnly)
+		compare(document.follower.__pendingIds.length + document.follower.__requestedIds.length, 0)
+	}
+
+	// The document of the failed request is asked with the next change, whatever changed
+	function test_theDocumentsOfAFailedRequestWaitForTheNextOne(){
+		let document = followedDocument()
+		openReadOnlyView(document.service, "otherDoc", "otherObj")
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+		tryVerify(function(){ return document.follower.__pendingIds.length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+	}
+
+	// No change of the list follows: the failed request is repeated by itself
+	function test_aFailedRequestIsRepeated(){
+		let document = followedDocument()
+		document.follower.retryInterval = 200
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+		compare(GqlTestTransport.requestedCommands().length, 2)
+
+		wait(500)
+		compare(GqlTestTransport.requestedCommands().length, 2)
+	}
+
+	// A change of another document says nothing about the open ones
+	function test_onlyTheChangedDocumentsAreAsked(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		wait(500)
+		compare(GqlTestTransport.requestedCommands().length, 0)
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+	}
+
+	// A failure of the server is not the end of the questions
+	function test_theAccessIsAskedAgainAfterAnError(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		document.follower.collectionView.collectionOutdated(null)
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+		wait(100)
+		verify(!document.view.readOnly)
+
+		changeAccess(document.follower, "View")
+		tryVerify(function(){ return document.view.readOnly })
+	}
+
+	function queueAccess(accessLevel){
+		GqlTestTransport.queueResponse("GetDocumentAccess", JSON.stringify({"data": {"GetDocumentAccess": {"items": [{"objectId": "sharedObj", "accessLevel": accessLevel, "isSystem": false}]}}}))
+	}
+
+	function changeAccess(follower, accessLevel){
+		GqlTestTransport.reset()
+		queueAccess(accessLevel)
+		follower.collectionView.collectionOutdated(null)
+	}
+
+	// A list which does not know the access of its documents never closes them
+	function test_listWithoutAccessAsksNothing(){
+		let service = createService(controllerComp)
+		openReadOnlyView(service, "doc", "obj")
+		let follower = createTemporaryObject(accessFollowerComp, testCase.parent, {"documentManager": service})
+
+		let rows = createTemporaryObject(rowsComp, testCase.parent)
+		rows.insertNewItem()
+		rows.setData("id", "obj", 0)
+		follower.applyRow(rows, 0)
+
+		GqlTestTransport.reset()
+		follower.collectionView.collectionOutdated(null)
+		wait(500)
+		compare(GqlTestTransport.requestedCommands().length, 0)
+	}
+
+	function test_systemMarkFollowsTheReadOnlyState(){
+		let service = createService(controllerComp)
+
+		service.setObjectReadOnly("obj", true, true)
+		verify(service.isObjectSystem("obj"))
+
+		// The superuser opens the same system document for editing
+		service.setObjectReadOnly("obj", false, true)
+		verify(!service.isObjectSystem("obj"))
+		verify(!service.isObjectReadOnly("obj"))
+
+		service.setObjectReadOnly("obj", true)
+		verify(!service.isObjectSystem("obj"))
 	}
 }

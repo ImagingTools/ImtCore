@@ -11,6 +11,8 @@
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/imtcol.h>
+#include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts.h>
 
 
@@ -58,10 +60,10 @@ bool CConnectedProductCollectionControllerComp::CreateRepresentationFromObject(
 	}
 	FillServerState(productPtr->GetProductId(), listRequest, representationObject);
 	if (requestInfo.items.isAddedRequested){
-		representationObject.added = objectCollectionIterator.GetElementInfo("Added").toDateTime().toUTC().toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 	if (requestInfo.items.isLastModifiedRequested){
-		representationObject.lastModified = objectCollectionIterator.GetElementInfo("LastModified").toDateTime().toUTC().toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -326,30 +328,35 @@ void CConnectedProductCollectionControllerComp::FillServerState(
 	}
 
 	if (requestInfo.items.isTokenCreatedAtRequested && oldestTokenTime.isValid()){
-		representationObject.tokenCreatedAt = oldestTokenTime.toLocalTime().toString("dd.MM.yyyy");
+		representationObject.tokenCreatedAt = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(oldestTokenTime);
 	}
 	if (requestInfo.items.isLastUsedAtRequested && lastUsedTime.isValid()){
-		representationObject.lastUsedAt = lastUsedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		representationObject.lastUsedAt = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(lastUsedTime);
 	}
 	if (requestInfo.items.isStatusRequested){
-		QString status;
+		QByteArray status;
 		if (!GetOwnProductId().isEmpty() && productId == GetOwnProductId()){
-			status = QStringLiteral("This server");
+			status = QT_TR_NOOP("This server");
 		}
 		else if (!areTokensRead){
-			status = QStringLiteral("Unknown");
+			status = QT_TR_NOOP("Unknown");
 		}
 		else if (!hasActiveToken){
-			status = QStringLiteral("No token");
+			status = QT_TR_NOOP("No token");
 		}
 		else if (!lastUsedTime.isValid()){
-			status = QStringLiteral("Never connected");
+			status = QT_TR_NOOP("Never connected");
 		}
 		else{
-			status = lastUsedTime.secsTo(QDateTime::currentDateTimeUtc()) < s_onlineSeconds ? QStringLiteral("Online") : QStringLiteral("Offline");
+			status = lastUsedTime.secsTo(QDateTime::currentDateTimeUtc()) < s_onlineSeconds ? QT_TR_NOOP("Online") : QT_TR_NOOP("Offline");
 		}
 
-		representationObject.status = status;
+		representationObject.status = imtgql::GetTranslation(
+					m_translationManagerCompPtr.GetPtr(),
+					listRequest.GetRequestContext(),
+					status,
+					QByteArrayLiteral("imtauthgql::CConnectedProductCollectionControllerComp")
+		);
 	}
 }
 

@@ -124,7 +124,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="WebSocketProtocolEngine" PackageId="ImtRestPck" ComponentId="WebSocketProtocolEngine">
+        <Element Id="WebSocketProtocolEngine" PackageId="ImtHttpPck" ComponentId="WebSocketProtocolEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="EnableVerbose">
@@ -145,7 +145,7 @@
         <Interface InterfaceId="imtclientgql::IGqlClient" ComponentId="GqlClientSyncAdapter"/>
         <Interface InterfaceId="imtclientgql::IAsyncGqlClient" ComponentId="SubscriptionManager"/>
         <Interface InterfaceId="imtclientgql::IGqlSubscriptionManager" ComponentId="SubscriptionManager"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="SubscriptionManager"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="SubscriptionManager"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="WebSocketClient"/>
     </ExportedInterfaces>
     <ExportedComponents>

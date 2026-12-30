@@ -15,6 +15,7 @@
 #include <imtauthgql/CSessionControllerComp.h>
 #include <imtauthgql/CClientRequestRemoteSuperuserProviderComp.h>
 #include <imtauthgql/CRemoteSuperuserControllerComp.h>
+#include <imtauthgql/CRemotePasswordPolicyComp.h>
 #include <imtauthgql/CSimpleLoginWrapComp.h>
 #include <imtauthgql/CRemotePermissionCheckerComp.h>
 #include <imtauthgql/CSessionModelObserverComp.h>
@@ -53,6 +54,8 @@
 #include <imtauthgql/CConnectedProductCollectionDocumentServiceComp.h>
 #include <imtauthgql/CClientRequestPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CExternalLoginCallbackServletComp.h>
+#include <imtauthgql/CExternalBackchannelLogoutServletComp.h>
+#include <imtauthgql/CExternalFrontchannelLogoutServletComp.h>
 #include <imtauthgql/COAuthServletComp.h>
 #include <imtauthgql/CTenantCollectionControllerComp.h>
 #include <imtauthgql/CTenantMetaInfoDelegateComp.h>
@@ -66,7 +69,6 @@
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/CTenantMembershipManagerControllerComp.h>
 #include <imtauthgql/CTenantNotificationPublisherComp.h>
-#include <imtauthgql/CCrossTenantMessageNotificationPublisherComp.h>
 #include <imtauthgql/CConnectionCodesNotificationPublisherComp.h>
 #include <imtauthgql/CTenantConnectionsSelectControllerComp.h>
 #include <imtauthgql/CRemoteTenantCollectionDocumentServiceControllerComp.h>
@@ -76,11 +78,15 @@
 #include <imtauthgql/CContractControllerComp.h>
 #include <imtauthgql/CContractCatalogControllerComp.h>
 #include <imtauthgql/CTenantDirectoryControllerComp.h>
+#include <imtauthgql/CUserConnectionControllerComp.h>
+#include <imtauthgql/CContractProposalControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CRemoteContractControllerComp.h>
 #include <imtauthgql/CRemoteContractDocumentJournalComp.h>
 #include <imtauthgql/CRemoteContractCatalogControllerComp.h>
 #include <imtauthgql/CRemoteTenantDirectoryControllerComp.h>
+#include <imtauthgql/CRemoteUserConnectionControllerComp.h>
+#include <imtauthgql/CRemoteContractProposalControllerComp.h>
 
 
 /**
@@ -98,6 +104,7 @@ typedef imtauthgql::CUserGroupCollectionControllerComp UserGroupCollectionContro
 typedef imtauthgql::CSessionControllerComp SessionController;
 typedef imtauthgql::CClientRequestRemoteSuperuserProviderComp ClientRequestRemoteSuperuserProvider;
 typedef imtauthgql::CRemoteSuperuserControllerComp RemoteSuperuserController;
+typedef imtauthgql::CRemotePasswordPolicyComp RemotePasswordPolicy;
 typedef icomp::TModelCompWrap<imtauthgql::CSimpleLoginWrapComp> SimpleLoginWrap;
 typedef imtauthgql::CRemotePermissionCheckerComp RemotePermissionChecker;
 typedef imtauthgql::CSessionModelObserverComp SessionModelObserver;
@@ -136,6 +143,8 @@ typedef imtauthgql::CServerInstanceCollectionControllerComp ServerInstanceCollec
 typedef imtauthgql::CConnectedProductCollectionDocumentServiceComp ConnectedProductCollectionDocumentService;
 typedef icomp::TModelCompWrap<imtauthgql::CClientRequestPersonalAccessTokenManagerComp> ClientRequestPersonalAccessTokenManager;
 typedef imtauthgql::CExternalLoginCallbackServletComp ExternalLoginCallbackServlet;
+typedef imtauthgql::CExternalBackchannelLogoutServletComp ExternalBackchannelLogoutServlet;
+typedef imtauthgql::CExternalFrontchannelLogoutServletComp ExternalFrontchannelLogoutServlet;
 typedef imtauthgql::COAuthServletComp OAuthServlet;
 typedef imtauthgql::CTenantCollectionControllerComp TenantCollectionController;
 typedef imtauthgql::CTenantMetaInfoDelegateComp TenantMetaInfoDelegate;
@@ -144,12 +153,11 @@ typedef imtauthgql::CTenantCollectionDocumentServiceControllerComp TenantCollect
 typedef imtauthgql::CTenantExclusionParamsSetJoinerComp TenantExclusionParamsSetJoiner;
 typedef imtauthgql::CRemoteProfileControllerComp RemoteProfileController;
 typedef imtauthgql::CJwtSessionControllerProxyComp JwtSessionControllerProxy;
-typedef imtauthgql::CRemoteTenantControllerComp RemoteTenantController;
+typedef icomp::TModelCompWrap<imtauthgql::CRemoteTenantControllerComp> RemoteTenantController;
 typedef imtauthgql::CRemoteTenantMembershipManagerControllerComp RemoteTenantMembershipManagerController;
 typedef imtauthgql::CTenantManagerControllerComp TenantManagerController;
 typedef imtauthgql::CTenantMembershipManagerControllerComp TenantMembershipManagerController;
 typedef imtauthgql::CTenantNotificationPublisherComp TenantNotificationPublisher;
-typedef imtauthgql::CCrossTenantMessageNotificationPublisherComp CrossTenantMessageNotificationPublisher;
 typedef imtauthgql::CConnectionCodesNotificationPublisherComp ConnectionCodesNotificationPublisher;
 typedef imtauthgql::CTenantConnectionsSelectControllerComp TenantConnectionsSelectController;
 typedef imtauthgql::CRemoteTenantCollectionDocumentServiceControllerComp RemoteTenantCollectionDocumentService;
@@ -159,11 +167,15 @@ typedef imtauthgql::CUserCollectionDocumentServiceComp UserCollectionDocumentSer
 typedef imtauthgql::CContractControllerComp ContractController;
 typedef imtauthgql::CContractCatalogControllerComp ContractCatalogController;
 typedef imtauthgql::CTenantDirectoryControllerComp TenantDirectoryController;
+typedef imtauthgql::CUserConnectionControllerComp UserConnectionController;
+typedef imtauthgql::CContractProposalControllerComp ContractProposalController;
 typedef imtauthgql::CContractNotificationPublisherComp ContractNotificationPublisher;
 typedef imtauthgql::CRemoteContractControllerComp RemoteContractController;
 typedef imtauthgql::CRemoteContractDocumentJournalComp RemoteContractDocumentJournal;
 typedef imtauthgql::CRemoteContractCatalogControllerComp RemoteContractCatalogController;
 typedef imtauthgql::CRemoteTenantDirectoryControllerComp RemoteTenantDirectoryController;
+typedef imtauthgql::CRemoteUserConnectionControllerComp RemoteUserConnectionController;
+typedef imtauthgql::CRemoteContractProposalControllerComp RemoteContractProposalController;
 
 
 } // namespace ImtAuthGqlPck

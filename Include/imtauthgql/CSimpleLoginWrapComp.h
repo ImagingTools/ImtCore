@@ -63,7 +63,6 @@ public:
 	virtual LoginResult LoginWithSecondFactor(const QString& userName, const QString& password, const QString& secondFactorCode) override;
 
 	// Additional login methods
-	virtual bool LoginWithRefreshToken(const QString& userName, const QByteArray& refreshToken);
 	virtual QByteArray GetRefreshToken() const;
 
 	// reimplemented (iauth::IRightsProvider)
@@ -80,7 +79,6 @@ public:
 
 	// reimplemented (imtauth::ILoginInfoProvider)
 	virtual QByteArray GetLoggedUserId() const override;
-	virtual imtauth::IUserInfoUniquePtr GetLoggedUserInfo() const override;
 
 private:
 	mutable iauth::CUser m_loggedUser;

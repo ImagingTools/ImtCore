@@ -18,9 +18,10 @@
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/ICollectionInfo.h>
 #include <imtbase/CComplexCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace imtservergql
@@ -72,25 +73,29 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CFilterableSelectControllerComp::
 	if (!m_tenantFilterEnabledAttrPtr.IsValid() || *m_tenantFilterEnabledAttrPtr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = imtauthgql::CreateTenantFilterParam(gqlRequest);
 		if (tenantFilterPtr != nullptr){
+			// The own documents and the system documents, which everyone reads; the shared ones are not offered
+			tenantFilterPtr->SetSharingScope(imtauth::SS_ALL);
+			SetEffectiveShares(*tenantFilterPtr, nullptr);
+
 			filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 		}
 	}
 
-	// Exclude selected IDs: create CDocumentIdFilter with CT_NOT_IN
+	// Exclude selected IDs: create CObjectIdFilter with CT_NOT_IN
 	if (arguments.input && arguments.input->excludeIds && !arguments.input->excludeIds->empty()){
 		const auto& excludeIdsList = *arguments.input->excludeIds;
-		QByteArrayList documentIds;
+		QByteArrayList objectIds;
 		for (size_t i = 0; i < excludeIdsList.size(); ++i){
 			QByteArray docId = *excludeIdsList[i];
 			if (!docId.isEmpty()){
-				documentIds.append(docId);
+				objectIds.append(docId);
 			}
 		}
-		if (!documentIds.isEmpty()){
-			imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter();
-			documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_NOT_IN);
-			documentIdFilterPtr->SetDocumentIds(documentIds);
-			filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+		if (!objectIds.isEmpty()){
+			imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter();
+			objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+			objectIdFilterPtr->SetObjectIds(objectIds);
+			filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 		}
 	}
 

@@ -3,9 +3,10 @@ const { ACCEPTABLE, INTERMEDIATE, INVALID, Validator, INTEGER, validateChars, in
 
 const INT64_DIGITS = /^[+-]?\d+$/
 
-// QIntValidator::validate (C locale)
+// QIntValidator::validate
 class IntValidator extends Validator {
     $validate(input){
+        input = this.$numberText(input)
         let b = this.$v[IntValidator.BOTTOM], t = this.$v[IntValidator.TOP]
         let result = validateChars(input, INTEGER, -1)
         let initial = initialResultCheck(b, t, result)
@@ -29,11 +30,11 @@ class IntValidator extends Validator {
 
     // QIntValidator::fixup: the number written again, "007" is "7", "1,000" is "1000"
     $fixup(input){
-        let result = validateChars(input, INTEGER, -1)
+        let result = validateChars(this.$numberText(input), INTEGER, -1)
         if(result.state === INVALID || !INT64_DIGITS.test(result.buff)) return input
         let big = BigInt(result.buff)
         if(big > 9223372036854775807n || big < -9223372036854775808n) return input
-        return big.toString()
+        return this.$localizedNumber(big.toString())
     }
 }
 defineType(IntValidator, {

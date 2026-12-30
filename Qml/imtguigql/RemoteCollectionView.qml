@@ -30,6 +30,8 @@ CollectionView {
 
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
+	// The documents can be transferred, also to the system documents, which the list marks
+	property bool transferEnabled: false
 
 	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
 	// With no tag ticked the filter is inactive.
@@ -38,6 +40,8 @@ CollectionView {
 
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
+	// The collection has changed, also while the view is hidden and does not read it again. changeInfo is null when it is not known what
+	signal collectionOutdated(var changeInfo)
 	signal collectionInserted(var changeInfo)
 	signal collectionUpdated(var changeInfo)
 	signal collectionRemoved(var changeInfo)
@@ -66,6 +70,12 @@ CollectionView {
 			let documentName = indexes.length === 1 ? root.getElementDisplayName(indexes[0]) : ""
 			ModalDialogManager.openDialog(shareDocumentDialogComp, {"collectionId": root.collectionId, "objectIds": root.getSelectedIds(), "documentName": documentName, "permissionPaths": root.permissionPaths})
 		}
+		else if (commandId === "Transfer" && root.commandsController && root.commandsController.commandIsEnabled("Transfer")){
+			let transferIndexes = root.table.getSelectedIndexes()
+			let transferName = transferIndexes.length === 1 ? root.getElementDisplayName(transferIndexes[0]) : ""
+			let transferIds = root.getSelectedIds()
+			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "hasSystemDocuments": root.hasSystemDocuments(transferIndexes), "permissionPaths": root.permissionPaths})
+		}
 	}
 
 	Connections {
@@ -77,6 +87,10 @@ CollectionView {
 	}
 
 	function updateSharing(){
+		if (!root.transferEnabled && root.commandsController && root.commandsController.commandExists("Transfer")){
+			root.transferEnabled = true
+		}
+
 		if (root.sharingEnabled || !root.commandsController || !root.commandsController.commandExists("Share")){
 			return
 		}
@@ -88,10 +102,10 @@ CollectionView {
 
 	function updateTagsFilter(){
 		// Registering the same id twice adds a second delegate, so the previous one is removed first
-		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
-		if (tagsDelegate && tagsDelegate.isActive){
-			tagsDelegate.clearFilter(false)
-		}
+		let tagsDelegate = root.filterMenu.getFilterDelegate("Tags")
+		if (tagsDelegate && tagsDelegate.isActive){
+			tagsDelegate.clearFilter(false)
+		}
 		root.unregisterFieldFilterDelegate("Tags")
 
 		if (root.showTagsFilter){
@@ -128,20 +142,37 @@ CollectionView {
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
 	}
 
-	// targetContractIds: the contract of each organization of targetTenantIds, in its order
-	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+	function hasSystemDocuments(indexes){
+		let elements = root.table.elements
+		for (let i = 0; i < indexes.length; i++){
+			if (elements.containsKey("isSystem", indexes[i]) && elements.getData("isSystem", indexes[i]) === true){
+				return true
+			}
+		}
+
+		return false
+	}
+
+	// The names the list shows for the documents, in their order; empty for a document not on the page
+	function getObjectNames(objectIds){
+		let rowIndexes = {}
+		let itemsCount = root.table.elements.getItemsCount()
+		for (let index = 0; index < itemsCount; index++){
+			rowIndexes[String(root.table.elements.getData("id", index))] = index
+		}
+
 		let objectNames = []
 		for (let i = 0; i < objectIds.length; i++){
-			let name = ""
-			for (let index = 0; index < root.table.elements.getItemsCount(); index++){
-				if (String(root.table.elements.getData("id", index)) === String(objectIds[i])){
-					name = root.getElementDisplayName(index)
-					break
-				}
-			}
-
-			objectNames.push(name)
+			let rowIndex = rowIndexes[String(objectIds[i])]
+			objectNames.push(rowIndex === undefined ? "" : root.getElementDisplayName(rowIndex))
 		}
+
+		return objectNames
+	}
+
+	// targetContractIds: the contract of each organization of targetTenantIds, in its order
+	function shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
+		let objectNames = root.getObjectNames(objectIds)
 
 		shareDocumentsInput.m_collectionId = root.collectionId
 		shareDocumentsInput.m_objectIds = objectIds
@@ -192,6 +223,11 @@ CollectionView {
 		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
 		}
+
+		function onDocumentsMoved(movedCount){
+			PopupManager.addSuccessMessage(qsTr("Documents moved: %1").arg(movedCount), true)
+			root.doUpdateGui()
+		}
 	}
 
 	Component {
@@ -200,6 +236,16 @@ CollectionView {
 		ShareDocumentDialog {
 			onShareRequested: {
 				remoteCollectionViewSharing.share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
+			}
+		}
+	}
+
+	Component {
+		id: transferDocumentsDialogComp
+
+		TransferDocumentsDialog {
+			onDocumentsMoved: {
+				remoteCollectionViewSharing.onDocumentsMoved(movedCount)
 			}
 		}
 	}
@@ -254,7 +300,7 @@ CollectionView {
 			requestedFields: root.requestedFields
 			permissionPaths: root.permissionPaths
 
-			additionalFieldIds: root.sharingEnabled ? root.additionalFieldIds.concat(["sharingAccess"]) : root.additionalFieldIds;
+			additionalFieldIds: root.sharingEnabled || root.transferEnabled ? root.additionalFieldIds.concat(["sharingAccess", "isSystem"]) : root.additionalFieldIds;
 
 			onRemoved: {
 				root.removed()
@@ -316,11 +362,15 @@ CollectionView {
 
 	function receiveRemoteChanges(){
 		if (hasRemoteChanges){
-			hasRemoteChanges = false;
-
-			root.doUpdateGui();
-			root.setAlertPanel(undefined);
+			root.reloadList();
 		}
+	}
+
+	// The list is read again, so the notice about remote changes has nothing more to offer
+	function reloadList(){
+		root.hasRemoteChanges = false;
+		root.setAlertPanel(undefined);
+		root.doUpdateGui();
 	}
 
 	Connections {
@@ -329,12 +379,17 @@ CollectionView {
 		function onTenantSelected(tenantId){
 			subscriptionRefreshTimer.stop()
 			subscriptionRefreshTimer.refreshPending = false
-			root.doUpdateGui()
+			root.reloadList()
 		}
 
 		function onTenantSwitchInProgressChanged(){
 			if (!AuthorizationController.tenantSwitchInProgress && subscriptionRefreshTimer.refreshPending)
 				subscriptionRefreshTimer.start()
+		}
+
+		// Other permissions may open or close rows, e.g. the documents shared with the organization
+		function onAccessChanged(){
+			collectionChangeListener.markStale()
 		}
 	}
 
@@ -352,7 +407,7 @@ CollectionView {
 		Rectangle {
 			anchors.fill: parent;
 
-			color: Style.selectedColor;
+			color: Style.popupInfoBackgroundColor;
 
 			Image {
 				id: icon;
@@ -419,7 +474,7 @@ CollectionView {
 			return
 
 		subscriptionRefreshTimer.refreshPending = false
-		root.doUpdateGui()
+		root.reloadList()
 	}
 
 	RemoteCollectionChangeListener {
@@ -432,12 +487,18 @@ CollectionView {
 			return root.getHeaders()
 		}
 
+		onMessageSkipped: {
+			root.collectionOutdated(data ? collectionChangeListener._parse(data) : null)
+		}
+
 		onChanged: {
+			root.collectionOutdated(changeInfo)
 			root.collectionChanged(changeInfo)
 			root.handleSubscription(rawData, changeInfo)
 		}
 
 		onRefreshRequired: {
+			root.collectionOutdated(null)
 			root.scheduleSubscriptionRefresh()
 		}
 

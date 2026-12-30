@@ -46,6 +46,7 @@ public:
 				const istd::IChangeable& object,
 				CompatibilityMode mode = CM_WITHOUT_REFS,
 				const IOperationContext* operationContextPtr = nullptr) override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 
 	// reimplemented (istd::IChangeable)
 	virtual int GetSupportedOperations() const override;

@@ -56,6 +56,8 @@ public:
 		QByteArray tenantOwnerId;
 		QByteArray tenantCreatorId;
 		QByteArrayList tenantPermissions;
+		/// Administrative permissions granted by this organization to this user.
+		QByteArrayList organizationPermissions;
 		/// When the session ends, as it is known now; invalid when the authorization server does not tell it.
 		QDateTime sessionExpiresAt;
 	};

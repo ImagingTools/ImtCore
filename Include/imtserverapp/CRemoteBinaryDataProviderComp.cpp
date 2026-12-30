@@ -19,7 +19,7 @@ namespace imtserverapp
 
 // public methods
 
-// reimplemented (imtrest::IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CRemoteBinaryDataProviderComp::GetData(
 			QByteArray& data,

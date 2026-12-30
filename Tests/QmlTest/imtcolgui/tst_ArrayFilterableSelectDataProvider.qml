@@ -90,6 +90,27 @@ TestCase {
 		verify(!provider.isItemSelected("operator"))
 	}
 
+	function test_reviewAcrossSearches(){
+		let provider = createTemporaryObject(providerComp, testCase, {"multiSelect": true})
+		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})
+		provider.fetch("")
+		popup.handleItemClick("operator", 0)
+		provider.fetch("auditor")
+		popup.handleItemClick("auditor", 0)
+		compare(__ids(popup.displayItems), ["auditor"])
+
+		popup.selectionOnly = true
+		compare(__ids(popup.displayItems), ["operator", "auditor"])
+		compare(popup.getItemText(0), "Operator")
+		popup.handleItemClick(popup.getItemId(1), 1)
+		compare(__ids(popup.displayItems), ["operator"])
+		compare(provider.getSelectedIds(), ["operator"])
+
+		popup.selectionOnly = false
+		compare(__ids(popup.displayItems), ["auditor"])
+		verify(!provider.isItemSelected("auditor"))
+	}
+
 	function test_removeSingleSelection(){
 		let provider = createTemporaryObject(providerComp, testCase)
 		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})

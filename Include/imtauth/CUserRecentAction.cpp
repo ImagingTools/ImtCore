@@ -123,6 +123,11 @@ bool CUserRecentAction::Serialize(iser::IArchive &archive)
 	retVal = retVal && archive.Process(userInfo.name);
 	retVal = retVal && archive.EndTag(userNameTag);
 
+	iser::CArchiveTag scopeTag("Scope", "Action scope", iser::CArchiveTag::TT_LEAF, nullptr, true);
+	if (retVal && archive.BeginTag(scopeTag)){
+		retVal = archive.Process(userInfo.scope) && archive.EndTag(scopeTag);
+	}
+
 	if (retVal && !archive.IsStoring()){
 		m_userInfo = userInfo;
 	}
@@ -276,6 +281,7 @@ bool CUserRecentAction::ResetData(CompatibilityMode /*mode*/)
 
 	m_userInfo.id.clear();
 	m_userInfo.name.clear();
+	m_userInfo.scope.clear();
 	m_targetInfo.id.clear();
 	m_targetInfo.name.clear();
 	m_targetInfo.typeId.clear();

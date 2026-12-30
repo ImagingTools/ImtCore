@@ -15,8 +15,8 @@ namespace imtcrypt
 
 /**
 	Protection by the operating system. On Windows the data protection API binds a secret to the account running the process,
-	or to the machine. Elsewhere there is no such service: the secret is kept as it is and the file holding it must be readable
-	by the account of the process only.
+	or to the machine. Elsewhere (Linux, macOS) there is no such service: protection and unprotection fail, so a secret is
+	never stored in clear text. Use AesGcmSecretProtector or the secret store (SecretParam) there.
 */
 class CSystemSecretProtectorComp: public icomp::CComponentBase, virtual public ISecretProtector
 {

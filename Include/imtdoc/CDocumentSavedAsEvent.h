@@ -25,7 +25,7 @@ class CDocumentSavedAsEvent : public CEventBase
 public:
 	CDocumentSavedAsEvent() = delete;
 	CDocumentSavedAsEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

@@ -15,6 +15,30 @@ QtObject {
         root.documentManagers = {};
     }
 
+    // The view of a document that becomes read-only, and gets its own state back when the document can be changed again.
+    // ownStates keeps the state of the views by the key
+    function applyReadOnly(view, ownStates, key, readOnly, alertComp){
+        let ownState = ownStates[key];
+        if (!readOnly && !ownState){
+            return;
+        }
+
+        if (readOnly && !ownState){
+            ownStates[key] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible};
+        }
+        else if (!readOnly){
+            delete ownStates[key];
+        }
+
+        view.readOnly = readOnly ? true : ownState.readOnly;
+        if (view.commandsPanelVisible !== undefined && (readOnly || ownState.commandsPanelVisible !== undefined)){
+            view.commandsPanelVisible = readOnly ? false : ownState.commandsPanelVisible;
+        }
+        if (typeof view.setAlertPanel === "function"){
+            view.setAlertPanel(readOnly ? alertComp : undefined);
+        }
+    }
+
     function getDocumentService(typeId){
         return root.documentManagers[typeId];
     }
@@ -148,19 +172,45 @@ QtObject {
         }
     }
 
-    function dirtyDocumentsExists(){
-        let typeIds = Object.keys(root.documentManagers);
-        for (let i = 0; i < typeIds.length; i++){
-            let typeId = typeIds[i];
-            let documentManager = root.documentManagers[typeId];
-            if (documentManager && documentManager !== null){
-                if (documentManager.dirtyDocumentsExists()){
+    function hasUnsavedDocuments(documentManager){
+        if (!documentManager)
+            return false;
+        if (typeof documentManager.getOpenedDocumentIds === "function" && typeof documentManager.documentIsDirty === "function"){
+            let documentIds = documentManager.getOpenedDocumentIds();
+            for (let i = 0; i < documentIds.length; ++i){
+                let documentId = documentIds[i];
+                if (typeof documentManager.documentHasPendingUpdates === "function" && documentManager.documentHasPendingUpdates(documentId))
                     return true;
-                }
+                let untouched = typeof documentManager.documentIsUntouchedNew === "function" && documentManager.documentIsUntouchedNew(documentId);
+                if (documentManager.documentIsDirty(documentId) && !untouched)
+                    return true;
             }
+            return false;
         }
+        return typeof documentManager.dirtyDocumentsExists === "function" && documentManager.dirtyDocumentsExists();
+    }
 
-        return false;
+    // The browser asks before the page with unsaved changes is closed or loaded again
+    Component.onCompleted: {
+        if (Qt.platform.os === "web"){
+            window.addEventListener("beforeunload", function(event){
+                if (root.dirtyDocumentsExists()){
+                    event.preventDefault();
+                    event.returnValue = "";
+                }
+            });
+        }
+    }
+
+    function dirtyDocumentsExists(){
+        return root.getUnsavedTypeIds().length > 0;
+    }
+
+    // The types of the open documents with unsaved changes
+    function getUnsavedTypeIds(){
+        return Object.keys(root.documentManagers).filter(function(typeId){
+            return root.hasUnsavedDocuments(root.documentManagers[typeId]);
+        });
     }
 
     property var documents;

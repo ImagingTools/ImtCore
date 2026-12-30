@@ -17,6 +17,7 @@ class IGuiElementModel: virtual public istd::IChangeable
 {
 public:
 	virtual QByteArray GetElementId() const = 0;
+	// The name and the description are the source texts: the representation translates them into the language of the request
 	virtual QString GetElementName() const = 0;
 	virtual QString GetElementDescription() const = 0;
 	virtual QString GetElementItemPath() const = 0;

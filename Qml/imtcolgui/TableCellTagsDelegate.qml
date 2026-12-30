@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtgui 1.0
 import imtcontrols 1.0
 
 /*!
@@ -13,6 +14,8 @@ import imtcontrols 1.0
 	\c TagInfoProvider adds to every list item. A row without tags looks exactly like
 	TableCellTextDelegate. CollectionView puts it into the "tags" column, or into its first
 	text column when there is none.
+
+	A system document (the field \c isSystem of the row) gets the system icon before the text.
 */
 TableCellDelegateBase {
 	id: tagsCell
@@ -27,6 +30,10 @@ TableCellDelegateBase {
 	}
 
 	property var cellTags: []
+	//! The row is a system document: everyone reads it, only the superuser changes it.
+	property bool isSystemRow: false
+	//! The user may change the system document of the row (the superuser).
+	property bool systemRowEditable: false
 	property bool tagsRemovable: true
 
 	//! Chips are shown as full pills with names; false shows collapsed circles with "+N".
@@ -94,7 +101,8 @@ TableCellDelegateBase {
 	readonly property bool hasTags: tagsCell.cellTags.length > 0
 	readonly property int textLeftMargin: tagsCell.rowDelegate ? tagsCell.rowDelegate.textLeftMargin : 0
 	readonly property int textRightMargin: tagsCell.rowDelegate ? tagsCell.rowDelegate.textRightMargin : 0
-	readonly property real textSpace: Math.max(0, tagsCell.width - tagsCell.textLeftMargin - tagsCell.textRightMargin)
+	readonly property real systemMarkWidth: tagsCell.isSystemRow ? Style.iconSizeS + Style.spacingS : 0
+	readonly property real textSpace: Math.max(0, tagsCell.width - tagsCell.textLeftMargin - tagsCell.textRightMargin - tagsCell.systemMarkWidth)
 
 	//! The cell value is the nested tags model when the column is "tags", which is not text.
 	function cellTextValue(){
@@ -184,6 +192,17 @@ TableCellDelegateBase {
 		}
 
 		tagsCell.cellTags = tagsCell.table ? itemTagsReader.readTags(tagsCell.table.elements, tagsCell.rowIndex) : []
+		tagsCell.readSystemMark()
+	}
+
+	function readSystemMark(){
+		let elements = tagsCell.table ? tagsCell.table.elements : null
+		let isSystem = elements && elements.containsKey("isSystem", tagsCell.rowIndex) ? elements.getData("isSystem", tagsCell.rowIndex) : false
+		let accessLevel = elements && elements.containsKey("sharingAccess", tagsCell.rowIndex) ? String(elements.getData("sharingAccess", tagsCell.rowIndex)) : ""
+
+		systemTooltipLoader.active = false
+		tagsCell.isSystemRow = isSystem === true || isSystem === "true"
+		tagsCell.systemRowEditable = accessLevel === "Owner"
 	}
 
 	// The base delegate emits reused() only when "ok" changes. The native client can create the cell
@@ -203,11 +222,58 @@ TableCellDelegateBase {
 		tagsCell.readTags()
 	}
 
+	Image {
+		id: systemIcon
+
+		objectName: "SystemDocumentIcon"
+		anchors.left: parent.left
+		anchors.leftMargin: tagsCell.textLeftMargin
+		anchors.verticalCenter: parent.verticalCenter
+		visible: tagsCell.isSystemRow
+		width: Style.iconSizeS
+		height: width
+		sourceSize.width: width
+		sourceSize.height: height
+		source: tagsCell.isSystemRow ? "qrc:/" + Style.getIconPath("Icons/System", Icon.State.On, Icon.Mode.Normal) : ""
+
+		MouseArea {
+			anchors.fill: parent
+			hoverEnabled: true
+			acceptedButtons: Qt.NoButton
+
+			onEntered: {
+				systemTooltipLoader.active = true
+				systemTooltipLoader.item.show(mouseX, mouseY)
+			}
+
+			onExited: {
+				if (systemTooltipLoader.item){
+					systemTooltipLoader.item.hide()
+				}
+			}
+		}
+
+		// Created on the first hover: a tooltip per row is a large part of building a long table.
+		Loader {
+			id: systemTooltipLoader
+
+			anchors.fill: parent
+			active: false
+
+			sourceComponent: Component {
+				CustomTooltip {
+					text: tagsCell.systemRowEditable ? qsTr("System document") : qsTr("System document: only the superuser can change it")
+					componentWidth: Style.sizeHintXS
+				}
+			}
+		}
+	}
+
 	TableCellText {
 		id: tagsCellText
 
 		anchors.left: parent.left
-		anchors.leftMargin: tagsCell.textLeftMargin
+		anchors.leftMargin: tagsCell.textLeftMargin + tagsCell.systemMarkWidth
 		anchors.verticalCenter: parent.verticalCenter
 		width: tagsCell.hasTags ? Math.max(0, Math.min(tagsCellText.implicitWidth, tagsCell.textSpace - tagChipsRow.width - tagsCell.chipsGap)) : tagsCell.textSpace
 		rowDelegate: tagsCell.rowDelegate

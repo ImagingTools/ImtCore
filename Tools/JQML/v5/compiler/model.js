@@ -275,7 +275,7 @@ function inlineModel(file, component){
     model.module = ''
     model.url = file.url
     model.inlineOf = file
-    model.createsComponents = file.createsComponents
+    model.usesScopedQt = file.usesScopedQt
     model.createsQmlObjects = file.createsQmlObjects
     model.documentImports = file.documentImports
     model.root = model.element(component.node, model.newScope(null, false), null)

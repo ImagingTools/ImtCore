@@ -11,7 +11,7 @@ BoundingBox {
 	property string color: Style.textColor;
 	property string selectionColor: DesignScheme.selectionColor;
 	property var colorList: [];
-	property int lineWidth: 1;
+	property real lineWidth: 1;
 	property real shapePointSize: DesignScheme.shapePointSize;
 	property real shapeSelectedPointSize: DesignScheme.shapeSelectedPointSize;
 	property bool showLine: true

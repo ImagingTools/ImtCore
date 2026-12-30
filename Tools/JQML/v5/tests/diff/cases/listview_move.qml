@@ -26,6 +26,7 @@ Item {
         }
     }
     Timer {
+        id: steps
         interval: 50; repeat: true; running: true
         onTriggered: {
             root.step++
@@ -37,7 +38,7 @@ Item {
             else if (root.step === 6) { root.report("moved 1 out to 40"); rows_.move(50, 2, 3) }
             else if (root.step === 7) { root.report("moved 50..52 in to 2"); list.contentY = 400 }
             else if (root.step === 8) { root.report("scrolled"); rows_.move(25, 21, 2) }
-            else { root.report("moved 25,26 to 21"); Qt.quit() }
+            else { steps.stop(); root.report("moved 25,26 to 21"); Qt.quit() }
         }
     }
 }

@@ -12,7 +12,7 @@
 // ImtCore includes
 #include <imtbase/IProgressSessionsManager.h>
 #include <imtservergql/ICollectionImportController.h>
-#include <imtservergql/IFileUploadHandler.h>
+#include <imtrest/IFileUploadHandler.h>
 #include <imtservergql/ICollectionImportJobParamsFiller.h>
 #include <imthype/IJobQueueManager.h>
 #include <imtbase/TModelUpdateBinder.h>
@@ -25,7 +25,7 @@ namespace imtservergql
 class CCollectionImportControllerComp:
 	public icomp::CComponentBase,
 	virtual public ICollectionImportController,
-	virtual public IFileUploadHandler
+	virtual public imtrest::IFileUploadHandler
 {
 	Q_DECLARE_TR_FUNCTIONS(CCollectionImportControllerComp)
 public:
@@ -33,7 +33,7 @@ public:
 
 	I_BEGIN_COMPONENT(CCollectionImportControllerComp);
 	I_REGISTER_INTERFACE(ICollectionImportController)
-		I_REGISTER_INTERFACE(IFileUploadHandler)
+		I_REGISTER_INTERFACE(imtrest::IFileUploadHandler)
 		I_ASSIGN_MULTI_0(m_collectionIdAttrPtr, "CollectionId", "Collection ID associated with import job type ID", false);
 		I_ASSIGN_MULTI_0(m_jobTypeIdAttrPtr, "ImportJobTypeId", "Import job type ID associated with collection ID", false);
 		I_ASSIGN_MULTI_0(m_paramsFillerCompPtr, "CollectionImportJobParamsFiller", "Collection import job params filler associated with collection ID", false);
@@ -49,7 +49,7 @@ public:
 	virtual bool BeginCollectionImportSession(const SessionInfo& sessionInfo, QString& errorMessage) override;
 	virtual bool CancelCollectionImportSession(const QByteArray& sessionId, QString& errorMessage) override;
 
-	// reimplemented (imtservergql::IFileUploadHandler)
+	// reimplemented (imtrest::IFileUploadHandler)
 	virtual FilelUploadStatus ReceiveFileChunk(
 		const QByteArray& fileId,
 		const ByteRange& range,

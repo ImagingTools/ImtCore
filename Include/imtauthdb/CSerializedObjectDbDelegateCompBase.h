@@ -81,8 +81,6 @@ protected:
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	QString CreateDataLiteral(const istd::IChangeable& object) const;

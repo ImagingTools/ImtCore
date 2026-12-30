@@ -10,13 +10,47 @@
 // ACF includes
 #include <itest/CStandardTestExecutor.h>
 #include <icomp/TSimComponentWrap.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
 
 #include <imtauthdb/CPersonalAccessTokenSqlPersistence.h>
 #include <imtauthdb/CPersonalAccessTokenDatabaseDelegateComp.h>
+#include <imtauth/CPersonalAccessToken.h>
+#include <imtbase/CObjectCollection.h>
+#include <imtcore/Version.h>
 
 
 namespace
 {
+
+class CFixedVersionInfo: virtual public iser::IVersionInfo
+{
+public:
+	explicit CFixedVersionInfo(quint32 imtCoreVersion): m_imtCoreVersion(imtCoreVersion)
+	{
+	}
+
+	VersionIds GetVersionIds() const override
+	{
+		return {imtcore::VI_IMTCORE};
+	}
+
+	bool GetVersionNumber(int versionId, quint32& result) const override
+	{
+		if (versionId != imtcore::VI_IMTCORE){
+			return false;
+		}
+
+		result = m_imtCoreVersion;
+		return true;
+	}
+
+	QString GetVersionIdDescription(int) const override { return QStringLiteral("ImtCore"); }
+	QString GetEncodedVersionName(int, quint32 versionNumber) const override { return QString::number(versionNumber); }
+
+private:
+	quint32 m_imtCoreVersion;
+};
 
 
 class CTokenDatabaseEngine: public imtdb::IDatabaseEngine
@@ -53,9 +87,10 @@ public:
 		QSqlDatabase::removeDatabase(name);
 	}
 
-	bool BeginTransaction() const override { return m_database.transaction(); }
-	bool FinishTransaction() const override { return m_database.commit(); }
-	bool CancelTransaction() const override { return m_database.rollback(); }
+	bool BeginTransaction() const override { return m_isTransactionActive = m_database.transaction(); }
+	bool FinishTransaction() const override { m_isTransactionActive = false; return m_database.commit(); }
+	bool CancelTransaction() const override { m_isTransactionActive = false; return m_database.rollback(); }
+	bool IsTransactionActive() const override { return m_isTransactionActive; }
 	QByteArray GetDatabaseDriverId() const override { return m_database.driverName().toUtf8(); }
 
 	QSqlQuery ExecSqlQuery(const QByteArray& sql, QSqlError* error = nullptr, bool forward = false) const override
@@ -104,6 +139,7 @@ public:
 
 private:
 	mutable QSqlDatabase m_database;
+	mutable bool m_isTransactionActive = false;
 	QByteArray m_schema;
 };
 
@@ -140,6 +176,13 @@ void CPersonalAccessTokenTest::testSqlSchemaMigration()
 	QVERIFY2(persistence.EnsureSchema(), qPrintable(persistence.GetErrorMessage()));
 	QVERIFY(engine.ExecSqlQuery("INSERT INTO \"PersonalAccessTokens\" (\"Id\",\"TokenHash\",\"ClientProductId\") "
 				"VALUES ('server','server-hash','client')").isActive());
+	// The organization of a token: the migration adds its column and index
+	QVERIFY(engine.ExecSqlQuery("INSERT INTO \"PersonalAccessTokens\" (\"Id\",\"UserId\",\"TokenHash\",\"TenantId\") "
+				"VALUES ('bound','owner','bound-hash','organization')").isActive());
+	QSqlQuery tenantIndex = engine.ExecSqlQuery("SELECT count(*) FROM sqlite_master WHERE name='IX_PersonalAccessTokens_TenantId'");
+	QVERIFY(tenantIndex.next());
+	QCOMPARE(tenantIndex.value(0).toInt(), 1);
+	tenantIndex.finish();
 	QSqlQuery row = engine.ExecSqlQuery("SELECT \"UserId\",\"Scopes\",\"TokenHash\" FROM \"PersonalAccessTokens\" WHERE \"Id\"='one'");
 	QVERIFY(row.next());
 	QCOMPARE(row.value(0).toString(), QString("owner"));
@@ -305,6 +348,41 @@ void CPersonalAccessTokenTest::testDelegateMigratesOnInitialization()
 }
 
 
+void CPersonalAccessTokenTest::testDelegateStoresTextsWithPlaceMarkers()
+{
+	icomp::TSimSharedComponentPtr<CTokenDatabaseEngineComp> engine;
+	engine->InitComponent();
+	QVERIFY(engine->ExecSqlQuery(s_legacyTokenSchema).isActive());
+	icomp::TSimSharedComponentPtr<imtauthdb::CPersonalAccessTokenDatabaseDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", engine);
+	delegate->SetIdAttr("TableName", "PersonalAccessTokens");
+	delegate->SetBoolAttr("AutoCreateTable", true);
+	delegate->InitComponent();
+
+	const QString name = QStringLiteral("Name '%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13");
+	const QString description = QStringLiteral("Description '%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13");
+	imtauth::CPersonalAccessToken token;
+	token.SetName(name);
+	token.SetDescription(description);
+	token.SetUserId("owner");
+	token.SetTokenHash("hash");
+
+	const auto hasText = [](const QByteArray& query, const QString& text){
+		return query.contains("'" + QString(text).replace('\'', QStringLiteral("''")).toUtf8() + "'");
+	};
+
+	const imtbase::CObjectCollection collection;
+	const QByteArray insertQuery = delegate->CreateNewObjectQuery("PersonalAccessToken", "id", QString(), QString(), &token, nullptr).query;
+	QVERIFY(hasText(insertQuery, name));
+	QVERIFY(hasText(insertQuery, description));
+	const QByteArray updateQuery = delegate->CreateUpdateObjectQuery(collection, "id", token, nullptr);
+	QVERIFY(hasText(updateQuery, name));
+	QVERIFY(hasText(updateQuery, description));
+	QVERIFY(hasText(delegate->CreateRenameObjectQuery(collection, "id", name, nullptr), name));
+	QVERIFY(hasText(delegate->CreateDescriptionObjectQuery(collection, "id", description, nullptr), description));
+}
+
+
 void CPersonalAccessTokenTest::initTestCase()
 {
 	// Paths to test component accessor and config
@@ -388,6 +466,60 @@ void CPersonalAccessTokenTest::testTokenValidation()
 	QByteArray invalidToken = "imt_pat_invalid_token_12345";
 	bool shouldBeFalse = m_tokenManagerPtr->ValidateToken(invalidToken, validatedUserId, validatedTokenId, validatedScopes);
 	QVERIFY2(!shouldBeFalse, "Invalid token was validated as valid");
+}
+
+
+void CPersonalAccessTokenTest::testTokenTenant()
+{
+	QVERIFY2(m_tokenManagerPtr != nullptr, "Token manager not initialized");
+
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult bound =
+				m_tokenManagerPtr->CreateToken("tenant_user", "product", "Bound", "", {"read:api"}, QDateTime(), QByteArray(), "organization");
+	QVERIFY(bound.success);
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult unbound =
+				m_tokenManagerPtr->CreateToken("tenant_user", "product", "Unbound", "", {"read:api"}, QDateTime());
+	QVERIFY(unbound.success);
+
+	QByteArray userId;
+	QByteArray tokenId;
+	QByteArrayList scopes;
+	QByteArray tenantId = "stale";
+	QVERIFY(m_tokenManagerPtr->ValidateToken(bound.rawToken, userId, tokenId, scopes, nullptr, nullptr, nullptr, &tenantId));
+	QCOMPARE(tenantId, QByteArray("organization"));
+	QCOMPARE(m_tokenManagerPtr->GetToken(bound.tokenId)->GetTenantId(), QByteArray("organization"));
+
+	tenantId = "stale";
+	QVERIFY(m_tokenManagerPtr->ValidateToken(unbound.rawToken, userId, tokenId, scopes, nullptr, nullptr, nullptr, &tenantId));
+	QVERIFY(tenantId.isEmpty());
+
+	// A server works in no organization of its own
+	QVERIFY(!m_tokenManagerPtr->CreateToken(QByteArray(), "product", "Server", "", {}, QDateTime(), "client", "organization").success);
+}
+
+
+void CPersonalAccessTokenTest::testTokenTenantSerializationVersion()
+{
+	imtauth::CPersonalAccessToken source;
+	source.SetTenantId("organization");
+
+	CFixedVersionInfo legacyVersion(23950);
+	iser::CMemoryWriteArchive legacyWriteArchive(&legacyVersion);
+	QVERIFY(source.Serialize(legacyWriteArchive));
+
+	imtauth::CPersonalAccessToken legacyRestored;
+	legacyRestored.SetTenantId("stale");
+	iser::CMemoryReadArchive legacyReadArchive(legacyWriteArchive);
+	QVERIFY(legacyRestored.Serialize(legacyReadArchive));
+	QVERIFY(legacyRestored.GetTenantId().isEmpty());
+
+	CFixedVersionInfo currentVersion(23951);
+	iser::CMemoryWriteArchive currentWriteArchive(&currentVersion);
+	QVERIFY(source.Serialize(currentWriteArchive));
+
+	imtauth::CPersonalAccessToken currentRestored;
+	iser::CMemoryReadArchive currentReadArchive(currentWriteArchive);
+	QVERIFY(currentRestored.Serialize(currentReadArchive));
+	QCOMPARE(currentRestored.GetTenantId(), QByteArray("organization"));
 }
 
 

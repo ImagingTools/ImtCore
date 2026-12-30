@@ -253,7 +253,6 @@ PostgreSQL
 - **[LICENSING_ARCHITECTURE.md](LICENSING_ARCHITECTURE.md)** - Complete system architecture with design patterns and data flows
 - **[Include/imtlic/README.md](Include/imtlic/README.md)** - Core domain model with C++ usage examples
 - **[Include/imtlicgql/README.md](Include/imtlicgql/README.md)** - GraphQL API with query/mutation examples
-- **[LICENSING_DOCUMENTATION_SUMMARY.md](LICENSING_DOCUMENTATION_SUMMARY.md)** - Documentation overview and metrics
 
 ### Usage Example
 
@@ -338,7 +337,7 @@ If you already cloned the repository without submodules, initialize them:
 git submodule update --init --recursive
 ```
 
-**Note**: The `3rdParty` directory contains 17 third-party libraries managed as git submodules. For information about the migration from a monolithic directory to submodules, see [MIGRATION_3RDPARTY_TO_SUBMODULES.md](MIGRATION_3RDPARTY_TO_SUBMODULES.md).
+**Note**: The `3rdParty` directory contains 17 third-party libraries managed as git submodules.
 
 ### 2. Install Git LFS
 

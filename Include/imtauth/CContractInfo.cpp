@@ -16,6 +16,9 @@ namespace
 {
 
 
+const int s_defaultTransitionPeriodDays = 30;
+
+
 template <typename Value>
 void AssignValue(istd::IChangeable& object, Value& member, const Value& value)
 {
@@ -89,6 +92,17 @@ bool SerializeParty(iser::IArchive& archive, IContractInfo::Party& item)
 	retVal = retVal && archive.Process(item.roleName);
 	retVal = retVal && archive.EndTag(roleNameTag);
 
+	// Added with the internal contracts: a party stored before is an organization
+	iser::CArchiveTag kindTag("Kind", "Kind", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(kindTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(kindTag));
+		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeEnum<IContractInfo::PartyKind, IContractInfo::ToString, IContractInfo::FromString>(archive, item.kind);
+		retVal = retVal && archive.EndTag(kindTag);
+	}
+	else{
+		item.kind = IContractInfo::PK_ORGANIZATION;
+	}
+
 	iser::CArchiveTag channelTag("Channel", "Channel", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(channelTag);
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeEnum<IContractInfo::PartyChannel, IContractInfo::ToString, IContractInfo::FromString>(archive, item.channel);
@@ -138,6 +152,17 @@ bool SerializeParty(iser::IArchive& archive, IContractInfo::Party& item)
 	retVal = retVal && archive.BeginTag(nonRenewalNoticeAtTag);
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, item.nonRenewalNoticeAt);
 	retVal = retVal && archive.EndTag(nonRenewalNoticeAtTag);
+
+	// Added with the end that comes from a framework contract: a party stored before has none
+	iser::CArchiveTag frameworkEndAtTag("FrameworkEndAt", "Framework end at", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(frameworkEndAtTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(frameworkEndAtTag));
+		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, item.frameworkEndAt);
+		retVal = retVal && archive.EndTag(frameworkEndAtTag);
+	}
+	else{
+		item.frameworkEndAt = QDateTime();
+	}
 
 	return retVal;
 }
@@ -398,6 +423,7 @@ bool IContractInfo::Party::operator==(const Party& other) const
 {
 	return tenantId == other.tenantId
 				&& tenantName == other.tenantName
+				&& kind == other.kind
 				&& roleId == other.roleId
 				&& roleName == other.roleName
 				&& channel == other.channel
@@ -407,6 +433,7 @@ bool IContractInfo::Party::operator==(const Party& other) const
 				&& signatures == other.signatures
 				&& withdrawAt == other.withdrawAt
 				&& withdrawReason == other.withdrawReason
+				&& frameworkEndAt == other.frameworkEndAt
 				&& nonRenewalNoticeAt == other.nonRenewalNoticeAt;
 }
 
@@ -523,6 +550,8 @@ CContractInfo::CContractInfo():
 	m_renewalPeriodDays(0),
 	m_renewalNoticeDays(0),
 	m_terminationNoticeDays(0),
+	m_isPersonalAcceptanceRequired(true),
+	m_transitionPeriodDays(s_defaultTransitionPeriodDays),
 	m_revision(0)
 {
 }
@@ -734,6 +763,30 @@ void CContractInfo::SetTerminationNoticeDays(int value)
 }
 
 
+bool CContractInfo::IsPersonalAcceptanceRequired() const
+{
+	return m_isPersonalAcceptanceRequired;
+}
+
+
+void CContractInfo::SetPersonalAcceptanceRequired(bool value)
+{
+	AssignValue(*this, m_isPersonalAcceptanceRequired, value);
+}
+
+
+int CContractInfo::GetTransitionPeriodDays() const
+{
+	return m_transitionPeriodDays;
+}
+
+
+void CContractInfo::SetTransitionPeriodDays(int value)
+{
+	AssignValue(*this, m_transitionPeriodDays, value);
+}
+
+
 IContractInfo::Parties CContractInfo::GetParties() const
 {
 	return m_parties;
@@ -914,6 +967,18 @@ void CContractInfo::SetSupersededAt(const QDateTime& value)
 }
 
 
+QByteArrayList CContractInfo::GetPendingEndTenantIds() const
+{
+	return m_pendingEndTenantIds;
+}
+
+
+void CContractInfo::SetPendingEndTenantIds(const QByteArrayList& value)
+{
+	AssignValue(*this, m_pendingEndTenantIds, value);
+}
+
+
 QDateTime CContractInfo::GetCreatedAt() const
 {
 	return m_createdAt;
@@ -1030,6 +1095,27 @@ bool CContractInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.BeginTag(terminationNoticeDaysTag);
 	retVal = retVal && archive.Process(m_terminationNoticeDays);
 	retVal = retVal && archive.EndTag(terminationNoticeDaysTag);
+
+	// Added with the internal contracts: a contract stored before keeps the defaults
+	iser::CArchiveTag personalAcceptanceTag("PersonalAcceptanceRequired", "Personal acceptance required", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(personalAcceptanceTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(personalAcceptanceTag));
+		retVal = retVal && archive.Process(m_isPersonalAcceptanceRequired);
+		retVal = retVal && archive.EndTag(personalAcceptanceTag);
+	}
+	else{
+		m_isPersonalAcceptanceRequired = true;
+	}
+
+	iser::CArchiveTag transitionPeriodDaysTag("TransitionPeriodDays", "Transition period days", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(transitionPeriodDaysTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(transitionPeriodDaysTag));
+		retVal = retVal && archive.Process(m_transitionPeriodDays);
+		retVal = retVal && archive.EndTag(transitionPeriodDaysTag);
+	}
+	else{
+		m_transitionPeriodDays = s_defaultTransitionPeriodDays;
+	}
 
 	iser::CArchiveTag partiesTag("Parties", "Parties", iser::CArchiveTag::TT_MULTIPLE);
 	iser::CArchiveTag partyTag("Party", "Party", iser::CArchiveTag::TT_GROUP, &partiesTag);
@@ -1166,6 +1252,22 @@ bool CContractInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, m_supersededAt);
 	retVal = retVal && archive.EndTag(supersededAtTag);
 
+	// In a contract stored before nothing waits
+	iser::CArchiveTag pendingEndTenantIdsTag("PendingEndTenantIds", "Pending end tenant IDs", iser::CArchiveTag::TT_LEAF);
+	QByteArray pendingEndTenantIds = m_pendingEndTenantIds.join(',');
+	if (archive.IsStoring() || archive.BeginTag(pendingEndTenantIdsTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(pendingEndTenantIdsTag));
+		retVal = retVal && archive.Process(pendingEndTenantIds);
+		retVal = retVal && archive.EndTag(pendingEndTenantIdsTag);
+	}
+	else{
+		pendingEndTenantIds.clear();
+	}
+
+	if (!archive.IsStoring()){
+		m_pendingEndTenantIds = pendingEndTenantIds.isEmpty() ? QByteArrayList() : pendingEndTenantIds.split(',');
+	}
+
 	iser::CArchiveTag createdAtTag("CreatedAt", "Created at", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(createdAtTag);
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, m_createdAt);
@@ -1208,6 +1310,8 @@ bool CContractInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode
 	m_renewalPeriodDays = sourcePtr->GetRenewalPeriodDays();
 	m_renewalNoticeDays = sourcePtr->GetRenewalNoticeDays();
 	m_terminationNoticeDays = sourcePtr->GetTerminationNoticeDays();
+	m_isPersonalAcceptanceRequired = sourcePtr->IsPersonalAcceptanceRequired();
+	m_transitionPeriodDays = sourcePtr->GetTransitionPeriodDays();
 	m_parties = sourcePtr->GetParties();
 	m_links = sourcePtr->GetLinks();
 	m_allocations = sourcePtr->GetAllocations();
@@ -1223,6 +1327,7 @@ bool CContractInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode
 	m_terminationReason = sourcePtr->GetTerminationReason();
 	m_supersededBy = sourcePtr->GetSupersededBy();
 	m_supersededAt = sourcePtr->GetSupersededAt();
+	m_pendingEndTenantIds = sourcePtr->GetPendingEndTenantIds();
 	m_createdAt = sourcePtr->GetCreatedAt();
 	m_updatedAt = sourcePtr->GetUpdatedAt();
 
@@ -1254,6 +1359,8 @@ bool CContractInfo::IsEqual(const IChangeable& object) const
 				&& m_renewalPeriodDays == otherPtr->GetRenewalPeriodDays()
 				&& m_renewalNoticeDays == otherPtr->GetRenewalNoticeDays()
 				&& m_terminationNoticeDays == otherPtr->GetTerminationNoticeDays()
+				&& m_isPersonalAcceptanceRequired == otherPtr->IsPersonalAcceptanceRequired()
+				&& m_transitionPeriodDays == otherPtr->GetTransitionPeriodDays()
 				&& m_parties == otherPtr->GetParties()
 				&& m_links == otherPtr->GetLinks()
 				&& m_allocations == otherPtr->GetAllocations()
@@ -1269,6 +1376,7 @@ bool CContractInfo::IsEqual(const IChangeable& object) const
 				&& m_terminationReason == otherPtr->GetTerminationReason()
 				&& m_supersededBy == otherPtr->GetSupersededBy()
 				&& m_supersededAt == otherPtr->GetSupersededAt()
+				&& m_pendingEndTenantIds == otherPtr->GetPendingEndTenantIds()
 				&& m_createdAt == otherPtr->GetCreatedAt()
 				&& m_updatedAt == otherPtr->GetUpdatedAt();
 }
@@ -1306,6 +1414,8 @@ bool CContractInfo::ResetData(CompatibilityMode /*mode*/)
 	m_renewalPeriodDays = 0;
 	m_renewalNoticeDays = 0;
 	m_terminationNoticeDays = 0;
+	m_isPersonalAcceptanceRequired = true;
+	m_transitionPeriodDays = s_defaultTransitionPeriodDays;
 	m_parties = IContractInfo::Parties();
 	m_links = IContractInfo::Links();
 	m_allocations = IContractInfo::Allocations();
@@ -1321,6 +1431,7 @@ bool CContractInfo::ResetData(CompatibilityMode /*mode*/)
 	m_terminationReason = QString();
 	m_supersededBy = QByteArray();
 	m_supersededAt = QDateTime();
+	m_pendingEndTenantIds.clear();
 	m_createdAt = QDateTime();
 	m_updatedAt = QDateTime();
 

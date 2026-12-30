@@ -28,6 +28,8 @@ Q_ALWAYS_INLINE static void ImtCoreInitTenantQmlResources()
 	Q_INIT_RESOURCE(imtauthContractsSdl);
 	Q_INIT_RESOURCE(imtauthContractCatalogsSdl);
 	Q_INIT_RESOURCE(imtauthTenantDirectorySdl);
+	Q_INIT_RESOURCE(imtauthUserConnectionsSdl);
+	Q_INIT_RESOURCE(imtauthContractProposalsSdl);
 }
 
 

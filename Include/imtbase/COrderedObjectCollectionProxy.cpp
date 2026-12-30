@@ -239,6 +239,15 @@ const ICollectionDataController* COrderedObjectCollectionProxy::GetDataControlle
 }
 
 
+IObjectCollection::OperationStatus COrderedObjectCollectionProxy::GetLastOperationStatus() const
+{
+	if (!m_collectionPtr.IsValid()){
+		return OS_UNKNOWN;
+	}
+	return m_collectionPtr->GetLastOperationStatus();
+}
+
+
 int COrderedObjectCollectionProxy::GetOperationFlags(const QByteArray& objectId) const
 {
 	if (!m_collectionPtr.IsValid()){

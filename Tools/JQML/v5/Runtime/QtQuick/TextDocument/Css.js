@@ -32,7 +32,7 @@ const KNOWN_VALUES = new Set(['accent', 'active', 'alternate-base', 'always', 'a
     'left', 'light', 'line-through', 'link', 'link-visited', 'lower-alpha', 'lower-roman', 'lowercase', 'medium', 'mid',
     'middle', 'midlight', 'miterjoin', 'native', 'no-role', 'none', 'normal', 'nowrap', 'oblique', 'off', 'on', 'outset',
     'overline', 'placeholder-text', 'pre', 'pre-line', 'pre-wrap', 'ridge', 'right', 'roundcap', 'roundjoin', 'selected',
-    'shadow', 'small-caps', 'solid', 'square', 'squarecap', 'sub', 'super', 'svgmiterjoin', 'text', 'tooltip-base',
+    'shadow', 'small', 'small-caps', 'solid', 'square', 'squarecap', 'sub', 'super', 'svgmiterjoin', 'text', 'tooltip-base',
     'tooltip-text', 'top', 'transparent', 'underline', 'upper-alpha', 'upper-roman', 'uppercase', 'wave', 'window',
     'window-text', 'x-large', 'xx-large'])
 

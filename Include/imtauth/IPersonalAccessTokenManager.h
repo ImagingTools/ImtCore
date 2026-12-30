@@ -69,6 +69,8 @@ public:
 		\param description Description of the token's purpose
 		\param scopes List of permission scopes to grant to this token
 		\param expiresAt Optional expiration timestamp (invalid QDateTime for no expiration)
+		\param clientProductId Product whose server uses the token, empty for the token of a user
+		\param tenantId Organization the token works in, empty for a token outside of any organization
 		\return TokenCreationResult containing the token ID and raw token value
 	*/
 	virtual TokenCreationResult CreateToken(
@@ -78,7 +80,8 @@ public:
 		const QString& description,
 		const QByteArrayList& scopes,
 		const QDateTime& expiresAt,
-			const QByteArray& clientProductId = QByteArray()) = 0;
+			const QByteArray& clientProductId = QByteArray(),
+			const QByteArray& tenantId = QByteArray()) = 0;
 
 	/**
 		Validate a personal access token.
@@ -92,6 +95,8 @@ public:
 		\param[out] tokenId Token ID associated with the token (if valid)
 		\param[out] scopes Permission scopes granted to the token (if valid)
 		\param[out] isCheckFailedPtr Optional: set when the token could not be checked, so false says nothing about the token
+		\param[out] tenantIdPtr Optional: the organization the token works in, empty outside of any organization.
+					A caller that cannot run the request in that organization must refuse the token rather than ignore it.
 		\return True if token is valid, false if invalid, revoked, or expired
 	*/
 	virtual bool ValidateToken(
@@ -101,7 +106,8 @@ public:
 				QByteArrayList& scopes,
 				QByteArray* productIdPtr = nullptr,
 				QByteArray* clientProductIdPtr = nullptr,
-				bool* isCheckFailedPtr = nullptr) const = 0;
+				bool* isCheckFailedPtr = nullptr,
+				QByteArray* tenantIdPtr = nullptr) const = 0;
 
 	/**
 		Get the tokens of the servers of a product.

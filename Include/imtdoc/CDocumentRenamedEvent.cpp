@@ -9,14 +9,14 @@ namespace imtdoc
 // public methods
 
 CDocumentRenamedEvent::CDocumentRenamedEvent(
-	const QByteArray& userId,
+	const QByteArray& workspaceId,
 	const QByteArray& documentId,
 	const QByteArray& documentTypeId,
 	const QString& documentName,
 	const QByteArray& documentSourceRef,
 	bool isDirty)
 {
-	m_userId = userId;
+	m_workspaceId = workspaceId;
 	m_documentId = documentId;
 	m_documentTypeId = documentTypeId;
 	m_documentName = documentName;

@@ -348,7 +348,8 @@ StyleComponents {
 
 				anchors.left: textAreaItem.left;
 				anchors.leftMargin: !textAreaItem.baseElement ? 0 : textAreaItem.baseElement.margin;
-				anchors.verticalCenter: textAreaItem.verticalCenter;
+				// Where the text starts: at the top of a box of a fixed height, in the middle of one growing with its text
+				y: textAreaItem.baseElement && !textAreaItem.baseElement.isDinamicHeight ? textAreaItem.baseElement.margin : (textAreaItem.height - placeHolder.height) / 2;
 
 
 				font.pixelSize: Style.fontSizeM;
@@ -420,6 +421,7 @@ StyleComponents {
 
 				color: !cbMainRect.baseElement ? "transparent" :
 						cbMainRect.baseElement.currentText !== "" ? cbMainRect.baseElement.fontColorTitle : Style.placeHolderTextColor;
+				textFormat: Text.PlainText;
 				text: !cbMainRect.baseElement ? "" : cbMainRect.baseElement.currentText !== "" ? cbMainRect.baseElement.currentText : cbMainRect.baseElement.placeHolderText;
 				font.family: Style.fontFamily;
 				font.pixelSize: !cbMainRect.baseElement ? Style.fontSizeM : cbMainRect.baseElement.textSize;
@@ -439,6 +441,7 @@ StyleComponents {
 			Text {
 				id: textHelper;
 
+				textFormat: Text.PlainText;
 				text: cbTitleTxt.text;
 				font.family: cbTitleTxt.font.family;
 				font.pixelSize: cbTitleTxt.font.pixelSize;

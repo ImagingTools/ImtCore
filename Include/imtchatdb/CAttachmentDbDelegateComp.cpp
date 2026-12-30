@@ -16,18 +16,6 @@ namespace imtchatdb
 {
 
 
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CAttachmentDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -99,21 +87,9 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAttachmentDbDelegateComp::Create
 		{QStringLiteral(":MimeType"), attachPtr->GetMimeType()},
 		{QStringLiteral(":Data"), attachPtr->GetData()},
 		{QStringLiteral(":FileSize"), attachPtr->GetFileSize()},
-		{QStringLiteral(":CreatedAt"), utcNow()}};
+		{QStringLiteral(":CreatedAt"), imtdb::UtcNow()}};
 
 	return retVal;
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	// Attachments are immutable — no update support
-	return QByteArray();
 }
 
 
@@ -129,25 +105,6 @@ void CAttachmentDbDelegateComp::OnComponentCreated()
 	if (!(*m_referencingTableNameAttrPtr).isEmpty() && TableExists(tableName)){
 		CleanupOrphanedAttachments();
 	}
-}
-
-
-idoc::MetaInfoPtr CAttachmentDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CAttachmentDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
 }
 
 

@@ -12,7 +12,7 @@
 
 // ImtCore includes
 #include <imtrest/IRequestRateLimiter.h>
-#include <imtrest/IRequestServlet.h>
+#include <imthttp/IRequestServlet.h>
 
 
 namespace imtrest
@@ -34,13 +34,13 @@ namespace imtrest
 */
 class CRateLimitedServletComp:
 			public icomp::CComponentBase,
-			virtual public IRequestServlet
+			virtual public imthttp::IRequestServlet
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CRateLimitedServletComp);
-		I_REGISTER_INTERFACE(IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN(m_servletFactoryPtr, "Servlet", "Servlet behind the limit, created for this instance", true, "Servlet");
 		I_ASSIGN(m_rateLimiterCompPtr, "RateLimiter", "Limit shared by all instances", true, "RateLimiter");
 		I_ASSIGN_MULTI_0(m_sensitiveOperationsAttrPtr, "SensitiveOperations", "Names in the body that make a request sensitive, e.g. Authorization, UserToken", false);
@@ -50,9 +50,9 @@ public:
 		I_ASSIGN(m_exemptClientsParamCompPtr, "ExemptClientsParam", "Addresses of exempt clients, a setting (see ParseAddresses); takes precedence over ExemptClients", false, "ExemptClientsParam");
 	I_END_COMPONENT;
 
-	// reimplemented (IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual ConstResponsePtr ProcessRequest(const IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 	/**
 		Client key of a request: the remote address, or behind trusted proxies the address in X-Forwarded-For
@@ -82,7 +82,7 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
-	I_FACT(IRequestServlet, m_servletFactoryPtr);
+	I_FACT(imthttp::IRequestServlet, m_servletFactoryPtr);
 	I_REF(IRequestRateLimiter, m_rateLimiterCompPtr);
 	I_MULTIATTR(QByteArray, m_sensitiveOperationsAttrPtr);
 	I_MULTIATTR(QString, m_trustedProxiesAttrPtr);
@@ -97,7 +97,7 @@ private:
 				QString& cachedText,
 				QList<QHostAddress>& cachedAddresses) const;
 
-	istd::TUniqueInterfacePtr<IRequestServlet> m_servletPtr;
+	istd::TUniqueInterfacePtr<imthttp::IRequestServlet> m_servletPtr;
 	QByteArrayList m_sensitiveOperations;
 	QList<QHostAddress> m_trustedProxies;
 	QList<QHostAddress> m_exemptClients;

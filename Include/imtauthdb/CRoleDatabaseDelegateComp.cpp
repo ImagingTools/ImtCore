@@ -114,10 +114,10 @@ bool CRoleDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRe
 
 		if (!jsonDocument.isNull()){
 			QString description = jsonDocument["RoleDescription"].toString();
-			metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_DESCRIPTION, description);
+			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, description);
 
 			QString name = jsonDocument["RoleName"].toString();
-			metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_NAME, name);
+			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_TITLE, name);
 		}
 	}
 
@@ -129,7 +129,7 @@ bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParams
 {
 	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtauth::s_roleProductFilterId)
 				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_parentFilterId))
 	{
 		return false;
 	}
@@ -169,7 +169,7 @@ bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParams
 				FROM descendants d
 				WHERE d."DocumentId" = root."DocumentId"
 			)
-					)").arg(targetId);
+					)").arg(imtdb::EscapeSql(QString::fromUtf8(targetId)));
 	}
 
 	return true;

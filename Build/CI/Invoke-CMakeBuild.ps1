@@ -4,6 +4,7 @@
 .DESCRIPTION
     Runs the same commands as the TeamCity build steps. The MSVC environment must be loaded.
     When sccache is on PATH, it is used as the compiler launcher. Targets limits the build to the given targets.
+    The output is kept in build.log of the build folder, where describe_failure.py finds the errors.
 #>
 param(
     [Parameter(Mandatory)] [string] $RepoDir,
@@ -25,6 +26,7 @@ if (Test-Path $versionPath) {
 
 $buildDir = Join-Path $RepoDir 'Build\CMake\build-release'
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+$buildLog = Join-Path $buildDir 'build.log'
 
 $launcher = @()
 if (Get-Command sccache -ErrorAction SilentlyContinue) {
@@ -32,10 +34,10 @@ if (Get-Command sccache -ErrorAction SilentlyContinue) {
 }
 
 $configureArgs = @('-S', (Join-Path $RepoDir 'Build\CMake'), '-B', $buildDir, '-GNinja', '-DCMAKE_BUILD_TYPE=Release') + $launcher + $CMakeArgs
-& cmake.exe @configureArgs
+& cmake.exe @configureArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $buildLog
 if ($LASTEXITCODE -ne 0) { throw "CMake configure of $RepoDir failed" }
 
 $buildArgs = @('--build', $buildDir)
 if ($Targets) { $buildArgs += @('--target') + $Targets }
-& cmake.exe @buildArgs
+& cmake.exe @buildArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $buildLog -Append
 if ($LASTEXITCODE -ne 0) { throw "Build of $RepoDir failed" }

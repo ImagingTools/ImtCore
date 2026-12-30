@@ -85,6 +85,8 @@ public:
 	QByteArray token = "imt_srv_token";
 
 	QByteArray GetServerToken() const override { return token; }
+	AuthorizationStatus GetAuthorizationStatus() const override { return token.isEmpty() ? AS_NOT_AUTHORIZED : AS_AUTHORIZED; }
+	void CheckAuthorization() override {}
 };
 
 

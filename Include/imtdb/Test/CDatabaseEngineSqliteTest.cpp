@@ -417,12 +417,15 @@ void CDatabaseEngineSqliteTest::WriteIsNotBlockedByUnfinishedReadTest()
 	}
 
 	// The reader of this thread: the query is not finished, so the transaction holds its lock
+	QVERIFY(!enginePtr->IsTransactionActive());
 	QVERIFY(enginePtr->BeginTransaction());
+	QVERIFY(enginePtr->IsTransactionActive());
 	QSqlQuery reader = enginePtr->ExecSqlQuery("SELECT * FROM Items", &error);
 	QVERIFY2(!error.isValid(), qPrintable(error.text()));
 	QVERIFY(reader.next());
 
 	bool isWritten = false;
+	bool isWriterInTransaction = false;
 	qint64 elapsedMs = 0;
 	QString writeError;
 
@@ -432,6 +435,7 @@ void CDatabaseEngineSqliteTest::WriteIsNotBlockedByUnfinishedReadTest()
 
 		QSqlError threadError;
 		enginePtr->ExecSqlQuery("INSERT INTO Items (Value) VALUES ('from the writer')", &threadError);
+		isWriterInTransaction = enginePtr->IsTransactionActive();
 
 		isWritten = !threadError.isValid();
 		writeError = threadError.text();
@@ -439,7 +443,13 @@ void CDatabaseEngineSqliteTest::WriteIsNotBlockedByUnfinishedReadTest()
 	});
 
 	reader.finish();
-	enginePtr->FinishTransaction();
+	QVERIFY(!isWriterInTransaction);
+	QVERIFY(enginePtr->IsTransactionActive());
+	QVERIFY(enginePtr->FinishTransaction());
+	QVERIFY(!enginePtr->IsTransactionActive());
+	QVERIFY(enginePtr->BeginTransaction());
+	QVERIFY(enginePtr->CancelTransaction());
+	QVERIFY(!enginePtr->IsTransactionActive());
 
 	QCOMPARE(isWritten, isWriteDone);
 	if (isWriteDone){

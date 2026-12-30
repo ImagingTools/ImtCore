@@ -17,6 +17,7 @@ input LicensesListInput {
 type LicenseItem {
 	id: ID!
 	typeId: ID!
+	name: String
 	licenseId: ID!
 	licenseName: String!
 	description: String
@@ -55,11 +56,11 @@ input LicenseItemInput {
 
 type Query {
 	LicensesList (input:LicensesListInput): LicensesListPayload!
-	LicenseItem (input: LicenseItemInput): LicenseDefinitionData!
+	LicenseItem (input: LicenseItemInput!): LicenseDefinitionData!
 }
 
 type Mutation {
-	LicenseUpdate (input: LicenseDataInput): UpdatedNotificationPayload!
+	LicenseUpdate (input: LicenseDataInput!): UpdatedNotificationPayload!
 	LicenseAdd (input: LicenseDataInput): AddedNotificationPayload!
 }
 

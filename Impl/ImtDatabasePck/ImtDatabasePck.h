@@ -17,6 +17,7 @@
 #include <imtdb/CSqlDatabaseFileDocumentDelegateComp.h>
 #include <imtdb/CStandardSqlMetaInfoTableDelegateComp.h>
 #include <imtdb/CDatabaseAutomaticBackupComp.h>
+#include <imtdb/CLogCleanupComp.h>
 #include <imtdb/CFileDocumentGarbageCollectorComp.h>
 #include <imtdb/TMessageDatabaseDelegateComp.h>
 #include <imtdb/CMigrationControllerComp.h>
@@ -28,6 +29,7 @@
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseTransactionManagerComp.h>
+#include <imtdb/CDocumentActionJournalComp.h>
 #include <imtauth/CTenantFilterParam.h>
 
 
@@ -47,6 +49,7 @@ typedef imtdb::CSqlDatabaseDocumentDelegateComp SqlDatabaseDocumentDelegate;
 typedef imtdb::CSqlDatabaseFileDocumentDelegateComp SqlDatabaseFileDocumentDelegate;
 typedef imtdb::CStandardSqlMetaInfoTableDelegateComp StandardMetaInfoTableDelegate;
 typedef imtdb::CDatabaseAutomaticBackupComp DatabaseAutomaticBackup;
+typedef imtdb::CLogCleanupComp LogCleanup;
 typedef imtdb::CFileDocumentGarbageCollectorComp FileDocumentGarbageCollector;
 typedef imtdb::TMessageDatabaseDelegateComp<imtdb::CSqlDatabaseDocumentDelegateComp> SqliteJsonMessageDatabaseDelegate;
 typedef imtdb::CMigrationControllerComp MigrationController;
@@ -58,6 +61,7 @@ typedef imtdb::CDependentTableMetaInfoControllerComp DependentTableMetaInfoContr
 typedef imtdb::CSqlDatabaseDocumentDelegateComp SQLiteDatabaseDocumentDelegate;
 typedef imtdb::CPostgresXPathExtractorComp PostgresXPathExtractor;
 typedef imtdb::CSqliteXPathExtractorComp SqliteXPathExtractor;
+typedef imtdb::CDocumentActionJournalComp DocumentActionJournal;
 typedef imtdb::CSqlDatabaseTransactionManagerComp SqlDatabaseTransactionManager;
 
 

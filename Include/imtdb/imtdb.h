@@ -3,9 +3,12 @@
 
 
 // Qt includes
+#include <QtCore/QByteArrayList>
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
+#include <QtSql/QSqlRecord>
 
 // ImtCore includes
 #include <imtbase/ITimeFilterParam.h>
@@ -13,87 +16,12 @@
 
 
 /**
- * \namespace imtdb
- * \brief Database Abstraction Layer (ORM Framework) for ImtCore applications
- * 
- * The **imtdb** namespace provides a comprehensive database abstraction layer that enables
- * multi-database support, object-relational mapping, transaction management, and schema migrations.
- * 
- * \section imtdb_ns_overview Overview
- * 
- * This library offers:
- * - **Multi-database support**: PostgreSQL, SQLite, and file-based databases
- * - **Object-Relational Mapping (ORM)**: Automatic conversion between C++ objects and database records
- * - **SQL query generation**: Type-safe, parameterized query builders for CRUD operations
- * - **Transaction management**: ACID-compliant transactions with multi-collection coordination
- * - **Schema migrations**: Version-controlled database evolution with SQL scripts
- * - **Document management**: JSON-based serialization with rich metadata support
- * - **Revision control**: Complete audit trail and version history
- * - **Hierarchical data**: Tree structures with parent-child relationships
- * 
- * \section imtdb_ns_architecture Architecture
- * 
- * The library follows a layered architecture:
- * 
- * \verbatim
- * Application Layer (IObjectCollection)
- *          ↓
- * ORM Layer (ISqlDatabaseObjectDelegate)
- *          ↓
- * SQL Generation (Query Builders)
- *          ↓
- * Database Engine (IDatabaseEngine)
- *          ↓
- * Qt SQL Driver (QSqlDatabase)
- *          ↓
- * Database Server (PostgreSQL/SQLite)
- * \endverbatim
- * 
- * \section imtdb_ns_key_interfaces Key Interfaces
- * 
- * - imtdb::IDatabaseEngine - Low-level SQL execution and transaction management
- * - imtdb::IDatabaseConnector - Database connection lifecycle
- * - imtdb::ISqlDatabaseObjectCollection - Object collection management
- * - imtdb::ISqlDatabaseObjectDelegate - Object-to-SQL mapping strategy
- * - imtdb::IMigrationController - Schema versioning and migrations
- * - imtdb::ISqlJsonXPathExtractor - Database-agnostic JSON queries
- * 
- * \section imtdb_ns_patterns Design Patterns
- * 
- * - **Delegate Pattern**: Separates collection logic from database operations
- * - **Template Method**: Base classes define algorithms, subclasses implement specifics
- * - **Component Architecture**: ACF-based dependency injection
- * - **Observer Pattern**: Cascading metadata updates
- * - **Factory Pattern**: Polymorphic object creation from database records
- * 
- * \section imtdb_ns_usage Usage Example
- * 
- * \code{.cpp}
- * // Create and configure database engine
- * auto engine = acf::CreateComponent<imtdb::CDatabaseEngineComp>();
- * engine->SetDatabaseName("myapp.db");
- * engine->ConnectToDatabase();
- * 
- * // Create object collection
- * auto collection = acf::CreateComponent<imtdb::CSqlDatabaseObjectCollectionComp>();
- * auto delegate = acf::CreateComponent<imtdb::CSqlDatabaseDocumentDelegateComp>();
- * delegate->SetTableName("users");
- * collection->SetDelegate(delegate);
- * 
- * // Insert object
- * QString objectId;
- * collection->InsertNewObject(userObject, objectId);
- * 
- * // Query with filters
- * auto filters = acf::CreateComponent<iprm::CParamsSetComp>();
- * filters->SetValue("Name", "John%");
- * auto results = collection->CreateSubCollection(filters);
- * \endcode
- * 
- * \see \ref imtdb_architecture "Complete Architecture Documentation"
- * 
- * This package is system independent and provides platform-agnostic database abstractions.
- */
+	\namespace imtdb
+	\brief Database Abstraction Layer (ORM Framework) for ImtCore applications
+
+	The **imtdb** namespace provides a comprehensive database abstraction layer that enables
+	multi-database support, object-relational mapping, transaction management, and schema migrations.
+*/
 namespace imtdb
 {
 
@@ -198,6 +126,30 @@ QStringList SplitSqlStatements(const QString& sqlQuery);
 
 
 /**
+ * \brief The pattern of a LIKE condition for a text at any place.
+ *
+ * The characters % and _ of the text are searched as they are. The condition needs ESCAPE '!'.
+ *
+ * \param text The text searched; it is encoded here.
+ * \return The pattern without its quotes, e.g. %50!%%.
+ */
+QString CreateContainsPattern(const QString& text);
+
+
+/**
+ * \brief A condition that a text column contains a text, the case ignored.
+ *
+ * The characters % and _ of the text are searched as they are, not as wildcards. The case is ignored where the
+ * database can: LOWER() of SQLite folds only the ASCII letters. Works on SQLite and PostgreSQL alike.
+ *
+ * \param columnExpression The column as it stands in the query, e.g. "Name" with its quotes.
+ * \param text The text searched; it is encoded here.
+ * \return The condition, e.g. LOWER("Name") LIKE '%text%' ESCAPE '!'.
+ */
+QString CreateContainsIgnoringCaseCondition(const QString& columnExpression, const QString& text);
+
+
+/**
  * \brief Returns an SQL statement for a log, with the content of its longer '...' literals left out.
  *
  * Statements carry the stored documents as literals, and with them credentials (password hashes, token hashes) and
@@ -232,6 +184,12 @@ QString RedactSqlForLog(const QString& sqlQuery);
  * \endcode
  */
 QString QuoteIdentifier(const QString& identifier);
+
+
+/**
+ * \brief QuoteIdentifier() of a name given as UTF-8, e.g. a table name attribute.
+ */
+QString QuoteIdentifier(const QByteArray& identifier);
 
 
 /**
@@ -278,6 +236,44 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty = false);
 
 
 /**
+ * \brief Returns the value as an SQL string literal: escaped with EscapeSql() and wrapped in single quotes.
+ *
+ * Unlike SqlValue(), an empty value gives '' and not NULL, so it suits IDs in conditions: SqlLiteral("b'c") is "'b''c'".
+ */
+QString SqlLiteral(const QString& value);
+
+
+/**
+ * \brief SqlLiteral() of a value given as UTF-8, e.g. an ID.
+ */
+QString SqlLiteral(const QByteArray& value);
+
+
+/**
+ * \brief A time as an SQL string literal: ISO 8601 in UTC with milliseconds, as the time columns hold it.
+ */
+QString SqlTimeLiteral(const QDateTime& time);
+
+
+/**
+ * \brief Returns NULL for an empty value, else the value as SqlLiteral() makes it.
+ *
+ * For optional columns: SqlLiteralOrNull("") is "NULL", SqlLiteralOrNull("b'c") is "'b''c'". Unlike SqlValue(), the
+ * value is escaped with EscapeSql() only.
+ */
+QString SqlLiteralOrNull(const QString& value);
+
+
+/**
+ * \brief Returns the values as a comma-separated list of SQL string literals, each made with SqlLiteral().
+ *
+ * For the right side of an IN clause: SqlValueList({"a", "b'c"}) is "'a','b''c'". Use it for every list of IDs that
+ * goes into an SQL statement.
+ */
+QString SqlValueList(const QByteArrayList& values);
+
+
+/**
  * \brief Returns "NULL" or "DEFAULT" if the input integer is 0, otherwise returns the number as a string.
  *
  * This is a utility function for constructing SQL queries where a zero value should be treated as a NULL or DEFAULT value.
@@ -304,7 +300,8 @@ QString SqlValue(double value, bool useDefaultIfEmpty = false);
 /**
  * \brief The UTC times a time filter selects: from \a begin (inclusive) to \a end (exclusive).
  *
- * An invalid time leaves that side open. The units are counted from \a now: "for" goes back by the multiplier,
+ * An invalid time leaves that side open. "For" goes back by the multiplier from \a now, except that weeks
+ * select whole UTC days including today (seven per week).
  * "current" starts at the beginning of the unit, "last" is the whole previous unit. A custom range takes whole days,
  * its end day included, as the time filter of the client chooses days.
  */
@@ -330,6 +327,56 @@ bool AddColumnIfMissing(
 			const QString& columnName,
 			const QString& columnType,
 			const QString& defaultValue = QString());
+
+
+
+/**
+ * \brief A UUID column as text, to compare it with the text IDs of other tables.
+ *
+ * The IDs are UUIDs in PostgreSQL and text in SQLite: in SQLite the column is returned as it is.
+ */
+QString UuidAsText(const QString& column, bool isPostgres);
+
+
+/**
+ * \brief A text column as a UUID; in PostgreSQL a text that is no UUID gives NULL instead of failing the whole query.
+ */
+QString TextAsUuid(const QString& textColumn, bool isPostgres);
+
+
+/**
+ * \brief The key a list is sorted by a text: its lower case.
+ *
+ * PostgreSQL compares it by its code points: the linguistic collation of the database costs several times more on a
+ * list of 100 000 names, and the order differs only in letters outside the alphabetic order of their code points,
+ * e.g. the Russian "ё".
+ */
+QString TextSortKey(const QString& textExpression, bool isPostgres);
+
+
+/**
+ * \brief LIMIT and OFFSET of a portion of a list, with a leading space; a count of 0 or below reads to the end.
+ */
+QString LimitOffsetClause(int offset, int count, bool isPostgres);
+
+
+/**
+ * \brief A time column as PostgreSQL gives it, without a zone, or as SQLite keeps the text it was written as: both are UTC.
+ */
+QDateTime ReadUtcTime(const QVariant& value);
+
+
+/**
+ * \brief ReadUtcTime() as ISO 8601 text with milliseconds, or the stored text if it is no time; empty for NULL.
+ */
+QString UtcTimeText(const QVariant& value);
+
+
+/**
+ * \brief The time of a column as ISO 8601 text with milliseconds, or the stored text if it is no time; empty if the
+ * record has no such column.
+ */
+QString RecordDateTimeToString(const QSqlRecord& record, const char* field);
 
 
 } // namespace imtdb

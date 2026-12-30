@@ -28,10 +28,11 @@ public:
 	// reimplemented (imtgql::IGqlSubscriberController)
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 	virtual bool IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const override;
+	virtual bool IsStartConfirmedLater(const imtgql::CGqlRequest& gqlRequest) const override;
 	virtual bool RegisterSubscription(
 		const QByteArray& subscriptionId,
 		const imtgql::CGqlRequest& gqlRequest,
-		const imtrest::IRequest& networkRequest,
+		const imthttp::IRequest& networkRequest,
 		QString& errorMessage) override;
 	virtual bool UnregisterSubscription(const QByteArray& connectionId, const QByteArray& subscriptionId) override;
 

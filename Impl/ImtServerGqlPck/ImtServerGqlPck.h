@@ -51,6 +51,8 @@
 #include <imtservergql/CFilterableSelectControllerComp.h>
 #include <imtservergql/CFileSystemControllerComp.h>
 #include <imtservergql/CFileSystemPublisherComp.h>
+#include <imtservergql/CFileSystemUploadControllerComp.h>
+#include <imtservergql/CFileSystemUploadPublisherComp.h>
 #include <imtservergql/CUserGroupParamsSetJoinerComp.h>
 
 
@@ -97,7 +99,7 @@ typedef imtservergql::CDocumentShareControllerComp DocumentShareController;
 typedef imtservergql::CCollectionImportJobParamsFillerComp CollectionImportJobParamsFiller;
 typedef imtservergql::CCollectionDocumentServiceControllerComp CollectionDocumentServiceController;
 typedef imtservergql::CCollectionDocumentServicePublisherComp CollectionDocumentServicePublisher;
-typedef imtservergql::CPublisherSubscriberBridgeComp PublisherSubscriberBridge;
+typedef icomp::TModelCompWrap<imtservergql::CPublisherSubscriberBridgeComp> PublisherSubscriberBridge;
 typedef imtservergql::CDocumentServiceSubscriberBridgeComp DocumentServiceSubscriberBridge;
 typedef imtservergql::CAuthenticationManagerComp AuthenticationManager;
 typedef imtservergql::CSimpleGqlContextCreatorComp SimpleGqlContextCreator;
@@ -105,6 +107,8 @@ typedef imtservergql::CFilterableSelectControllerComp FilterableSelectController
 typedef imtservergql::CUserGroupParamsSetJoinerComp UserGroupParamsSetJoiner;
 typedef imtservergql::CFileSystemControllerComp FileSystemController;
 typedef imtservergql::CFileSystemPublisherComp FileSystemPublisher;
+typedef imtservergql::CFileSystemUploadControllerComp FileSystemUploadController;
+typedef imtservergql::CFileSystemUploadPublisherComp FileSystemUploadPublisher;
 
 
 } // namespace ImtServerGqlPck

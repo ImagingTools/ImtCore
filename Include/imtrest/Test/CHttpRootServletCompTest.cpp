@@ -9,25 +9,30 @@
 #include <zlib.h>
 
 // ImtCore includes
-#include <imtrest/CHttpResponse.h>
+#include <imthttp/CHttpResponse.h>
 #include <imtrest/CHttpRootServletComp.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace
 {
 
 
-typedef imtrest::IResponse::Headers Headers;
+typedef imthttp::IResponse::Headers Headers;
 
 
-class CEngineStub: virtual public imtrest::IProtocolEngine
+class CEngineStub: virtual public imthttp::IProtocolEngine
 {
 public:
-	// reimplemented (imtrest::IProtocolEngine)
+	// reimplemented (imthttp::IProtocolEngine)
 	QByteArray GetProtocolTypeId() const override
 	{
 		return QByteArrayLiteral("http");
+	}
+
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_REQUEST_RESPONSE;
 	}
 
 	const iser::IVersionInfo* GetProtocolVersion() const override
@@ -43,13 +48,13 @@ public:
 		return true;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequest(const imtrest::IRequestServlet& /*requestHandler*/) const override
+	imthttp::IRequestUniquePtr CreateRequest(const imthttp::IRequestServlet& /*requestHandler*/) const override
 	{
 		return nullptr;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequestForSend(
-				const imtrest::IRequestServlet& /*requestHandler*/,
+	imthttp::IRequestUniquePtr CreateRequestForSend(
+				const imthttp::IRequestServlet& /*requestHandler*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -57,8 +62,8 @@ public:
 		return nullptr;
 	}
 
-	imtrest::IResponseUniquePtr CreateResponse(
-				const imtrest::IRequest& /*request*/,
+	imthttp::IResponseUniquePtr CreateResponse(
+				const imthttp::IRequest& /*request*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -77,12 +82,12 @@ CEngineStub s_engine;
 class CServlet: public imtrest::CHttpRootServletComp
 {
 public:
-	QByteArray Deflate(const QByteArray& commandId, const imtrest::IResponse& response) const
+	QByteArray Deflate(const QByteArray& commandId, const imthttp::IResponse& response) const
 	{
 		return GetCompressedData(commandId, response, ET_DEFLATE);
 	}
 
-	QByteArray Gzip(const QByteArray& commandId, const imtrest::IResponse& response) const
+	QByteArray Gzip(const QByteArray& commandId, const imthttp::IResponse& response) const
 	{
 		return GetCompressedData(commandId, response, ET_GZIP);
 	}
@@ -116,7 +121,7 @@ QByteArray CreateBody(char fill)
 void CHttpRootServletCompTest::DeflateRoundTripTest()
 {
 	const QByteArray body = CreateBody('a');
-	imtrest::CHttpResponse response(200, body, "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, body, "text/javascript", s_engine);
 
 	CServlet servlet;
 	const QByteArray deflated = servlet.Deflate("Views/html/index.js", response);
@@ -129,7 +134,7 @@ void CHttpRootServletCompTest::DeflateRoundTripTest()
 void CHttpRootServletCompTest::GzipRoundTripTest()
 {
 	const QByteArray body = CreateBody('a');
-	imtrest::CHttpResponse response(200, body, "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, body, "text/javascript", s_engine);
 
 	CServlet servlet;
 	QByteArray gzipped = servlet.Gzip("Views/html/index.js", response);
@@ -158,7 +163,7 @@ void CHttpRootServletCompTest::GzipRoundTripTest()
 void CHttpRootServletCompTest::SameTagIsCompressedOnceTest()
 {
 	const QByteArray firstBody = CreateBody('a');
-	imtrest::CHttpResponse response(200, firstBody, "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, firstBody, "text/javascript", s_engine);
 	response.SetHeaders(Headers{{"etag", "\"v1\""}});
 
 	CServlet servlet;
@@ -177,7 +182,7 @@ void CHttpRootServletCompTest::SameTagIsCompressedOnceTest()
 void CHttpRootServletCompTest::TagHeaderNameIgnoresCaseTest()
 {
 	const QByteArray firstBody = CreateBody('a');
-	imtrest::CHttpResponse response(200, firstBody, "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, firstBody, "text/javascript", s_engine);
 	response.SetHeaders(Headers{{"ETag", "\"v1\""}});
 
 	CServlet servlet;
@@ -191,7 +196,7 @@ void CHttpRootServletCompTest::TagHeaderNameIgnoresCaseTest()
 
 void CHttpRootServletCompTest::NewTagIsCompressedAgainTest()
 {
-	imtrest::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
 	response.SetHeaders(Headers{{"etag", "\"v1\""}});
 
 	CServlet servlet;
@@ -208,7 +213,7 @@ void CHttpRootServletCompTest::NewTagIsCompressedAgainTest()
 void CHttpRootServletCompTest::OtherCommandIsCompressedApartTest()
 {
 	// CHttpFileServletComp makes a tag of the size and the time of a file, two files can have the same one
-	imtrest::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
 	response.SetHeaders(Headers{{"etag", "\"v1\""}});
 
 	CServlet servlet;
@@ -223,7 +228,7 @@ void CHttpRootServletCompTest::OtherCommandIsCompressedApartTest()
 
 void CHttpRootServletCompTest::EncodingsAreCachedApartTest()
 {
-	imtrest::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
+	imthttp::CHttpResponse response(200, CreateBody('a'), "text/javascript", s_engine);
 	response.SetHeaders(Headers{{"etag", "\"v1\""}});
 
 	CServlet servlet;
@@ -238,7 +243,7 @@ void CHttpRootServletCompTest::EncodingsAreCachedApartTest()
 
 void CHttpRootServletCompTest::ResponseWithoutTagIsAlwaysCompressedTest()
 {
-	imtrest::CHttpResponse response(200, CreateBody('a'), "application/json", s_engine);
+	imthttp::CHttpResponse response(200, CreateBody('a'), "application/json", s_engine);
 
 	CServlet servlet;
 	servlet.Deflate("graphql", response);

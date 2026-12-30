@@ -11,6 +11,7 @@
 #include <imtdesk/CLabelComp.h>
 #include <imtdesk/CTicketActionComp.h>
 #include <imtdesk/CTicketDocumentNameProviderComp.h>
+#include <imtdesk/CTicketDocumentValidatorComp.h>
 #include <imtdesk/CEntityTypeProviderComp.h>
 #include <imtdesk/CDelegatedEntityTypeProviderComp.h>
 
@@ -27,6 +28,7 @@ typedef icomp::TModelCompWrap<imtdesk::CTaskComp> Task;
 typedef icomp::TModelCompWrap<imtdesk::CLabelComp> Label;
 typedef icomp::TModelCompWrap<imtdesk::CTicketActionComp> TicketAction;
 typedef imtdesk::CTicketDocumentNameProviderComp TicketDocumentNameProvider;
+typedef imtdesk::CTicketDocumentValidatorComp TicketDocumentValidator;
 typedef imtdesk::CEntityTypeProviderComp EntityTypeProvider;
 typedef imtdesk::CDelegatedEntityTypeProviderComp DelegatedEntityTypeProvider;
 

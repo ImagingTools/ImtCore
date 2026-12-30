@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS "PersonalAccessTokens"
     "UserId"     TEXT,
     "ProductId"  TEXT,
     "ClientProductId" TEXT,
+    "TenantId"   TEXT,
     "TokenHash"  BLOB NOT NULL,
     -- Code stores scopes as comma-separated string, kept as text for compatibility
     "Scopes"     TEXT NOT NULL DEFAULT '',
@@ -23,3 +24,6 @@ CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_ClientProductId"
 
 CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_UserId"
     ON "PersonalAccessTokens" ("UserId");
+
+CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_TenantId"
+    ON "PersonalAccessTokens" ("TenantId");

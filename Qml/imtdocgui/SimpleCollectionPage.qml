@@ -48,6 +48,8 @@ ViewBase {
 	property string filterPlaceholder: ""
 	property string deleteSingleTitle: ""
 	property string deleteMultipleTitle: ""
+	// What a deletion means for others, shown in the question before it
+	property string deleteNote: ""
 
 	// --- backend configuration ---
 	property var documentManager: null
@@ -57,9 +59,17 @@ ViewBase {
 	// Standard table instead of `delegateComponent` (see SimpleCollectionTable)
 	property var columnIds: []
 	property var columnNames: []
+	// The share of the width of each column (see SimpleCollectionTable)
+	property var columnWidthPercents: []
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
+	property Component listOptionsComponent: null
+	property bool canOpenItems: canEdit
+	property bool useOpenItemForButton: false
+	property string openItemButtonText: qsTr("Edit")
+	property bool listLoading: dataProvider ? dataProvider.isInitialLoading : false
+	property string listError: dataProvider && dataProvider.error ? (dataProvider.error.message || qsTr("Error loading items")) : ""
 	property Component customEditorComponent: null
 	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
 	property Component editorDialogComponent: null
@@ -78,6 +88,8 @@ ViewBase {
 	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
+	// The title of the editor of a new item; empty for "Create New <entityName>"
+	property string createTitle: ""
 
 	onEditorOpenChanged: {
 		if (!root.editorOpen)
@@ -128,19 +140,28 @@ ViewBase {
 		console.warn("SimpleCollectionPage.removeItems() is not implemented; override it in the consumer.")
 	}
 
+	// Name of the only selected item as the first column shows it; empty for several items
+	function selectedItemTitle() {
+		var item = root.__selectedCount === 1 ? root.__findItemById(root.selectionManager.selectedIds[0]) : null
+		var title = item && root.columnIds.length > 0 ? item[root.columnIds[0]] : ""
+		return title ? String(title) : ""
+	}
+
 	function confirmRemoveItems(ids, itemTitle) {
 		var singleItem = ids.length === 1 && itemTitle && itemTitle !== ""
 		var title = singleItem ? root.__deleteSingleTitle : root.__deleteMultipleTitle
 		var message = singleItem
 			? qsTr("Are you sure you want to delete \"%1\"? This action cannot be undone.").arg(itemTitle)
 			: qsTr("Are you sure you want to delete %1 selected item(s)? This action cannot be undone.").arg(ids.length)
+		if (root.deleteNote !== "")
+			message += "\n\n" + root.deleteNote
 		ModalDialogManager.showConfirmationDialog(title, message, function(result) {
 			if (result === Enums.yes) {
 				root.removeItems(ids)
 				if (root.selectionManager)
 					root.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	// Row of the standard table for a list item; null takes the item's own fields of the columns
@@ -171,6 +192,7 @@ ViewBase {
 	// Reloads through `dataProvider`. A `listModel`-driven subclass reloads
 	// itself and can leave this alone.
 	function refresh() {
+		root.__refreshScheduled = false
 		if (!root.visible) {
 			root.__refreshPending = true
 			return
@@ -281,30 +303,46 @@ ViewBase {
 			console.warn("SimpleCollectionPage: both listModel and dataProvider are set - listModel wins and dataProvider results are ignored.")
 	}
 
+	// A read from the start asked and not done yet: the changes of one moment (a new provider, organization, filter)
+	// read the list once. A subclass checks it, so a reload of the kept rows does not go along with this read
+	property bool __refreshScheduled: false
+
+	function scheduleRefresh() {
+		if (root.__refreshScheduled)
+			return
+		root.__refreshScheduled = true
+		Qt.callLater(root.__runScheduledRefresh)
+	}
+
+	// Done already when refresh() was called meanwhile
+	function __runScheduledRefresh() {
+		if (root.__refreshScheduled)
+			root.refresh()
+	}
+
 	property var dataProvider: null
 	onListModelChanged: __warnIfMisconfigured()
+	// The rows of the new provider are taken at once, so none of its answers is missed; it reads after the bindings settled
 	onDataProviderChanged: {
 		__warnIfMisconfigured()
-		if (dataProvider && root.visible)
-			dataProvider.fetch(__lastFilterText)
-		else if (dataProvider)
-			root.__refreshPending = true
+		root.__listItems = root.dataProvider ? root.dataProvider.items : []
+		if (root.dataProvider)
+			root.scheduleRefresh()
 	}
+	// Deferred like the reloads of the subclasses, so a page shown and changed in one step reads its list once
 	onVisibleChanged: {
 		if (root.visible && root.__refreshPending) {
 			root.__refreshPending = false
-			root.refresh()
+			Qt.callLater(root.refresh)
 		}
 	}
 	readonly property string filterText: __lastFilterText
 
+	// The rows are taken whether the page is shown or not: they are what the provider holds, reading them costs nothing
 	Connections {
 		target: root.dataProvider
 		function onDataChanged() {
-			if (root.visible)
-				root.__listItems = root.dataProvider.items
-			else
-				root.__refreshPending = true
+			root.__listItems = root.dataProvider.items
 		}
 	}
 
@@ -359,7 +397,7 @@ ViewBase {
 		}
 		__clearExtraPages()
 		root.__isCreating = true
-		root.editorTitle = qsTr("Create New %1").arg(root.entityName)
+		root.editorTitle = root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName)
 		stackViewHeader.addHeader("create", root.editorTitle)
 		__pushEditorPage()
 	}
@@ -406,12 +444,16 @@ ViewBase {
 	}
 
 	// --- UI ---
+	// A document editor takes the whole width, so its header starts at the left above it; over the list the title lines
+	// up with the centered column (a header pads its name by marginXS)
+	readonly property bool __wideHeader: !root.__onListPage && !!root.documentManager
+
 	StackViewHeader {
 		id: stackViewHeader
 		anchors.top: parent.top
 		anchors.left: parent.left
-		anchors.leftMargin: root.contentLeftMargin
-		width: root.contentWidth
+		anchors.leftMargin: root.__wideHeader ? Style.marginM : root.contentLeftMargin - (root.__onListPage ? Style.marginXS : 0)
+		width: root.__wideHeader ? root.width - Style.marginM - Style.marginL : root.contentWidth + (root.__onListPage ? Style.marginXS : 0)
 		height: visible ? Style.controlHeightL : 0
 		visible: !root.headerHost
 		initialItemTitleVisible: true
@@ -483,52 +525,64 @@ ViewBase {
 		spacing: Style.marginL
 		visible: root.__onListPage && root.__useDefaultButtons
 
+		// The texts stand in the middle of the options beside them
+		readonly property real textHeight: Math.max(editBtn.implicitHeight, listOptionsLoader.item ? listOptionsLoader.height : 0)
+
+		Loader {
+			id: listOptionsLoader
+			sourceComponent: root.listOptionsComponent
+			visible: item !== null
+		}
+
 		Text {
 			id: removeBtn
 			visible: root.canDelete
 			text: qsTr("Remove")
 			width: Math.min(implicitWidth, root.contentWidth)
+			height: defaultCommands.textHeight
+			verticalAlignment: Text.AlignVCenter
 			elide: Text.ElideRight
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
 			color: root.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
 			opacity: root.__selectedCount > 0 ? 1.0 : 0.5
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: root.__selectedCount > 0 && root.canDelete ? Qt.PointingHandCursor : Qt.ArrowCursor
+				anchors.margins: -Style.spacingXS
 				enabled: root.__selectedCount > 0 && root.canDelete
 				onClicked: {
 					if (!root.canDelete)
 						return
 
-					root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
+					root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), root.selectedItemTitle())
 				}
 			}
 		}
 
 		Text {
 			id: editBtn
-			visible: root.canEdit
-			text: qsTr("Edit")
+			visible: root.canOpenItems
+			text: root.openItemButtonText
 			width: Math.min(implicitWidth, root.contentWidth)
+			height: defaultCommands.textHeight
+			verticalAlignment: Text.AlignVCenter
 			elide: Text.ElideRight
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
 			color: root.__selectedCount === 1 ? Style.linkColor : Style.inactiveTextColor
 			opacity: root.__selectedCount === 1 ? 1.0 : 0.5
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: root.__selectedCount === 1 && root.canEdit ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount === 1 && root.canEdit
+				anchors.margins: -Style.spacingXS
+				enabled: root.__selectedCount === 1 && root.canOpenItems
 				onClicked: {
-					if (!root.canEdit)
-						return
-
 					var selId = root.selectionManager.selectedIds[0]
+					if (root.useOpenItemForButton) {
+						root.openItem(selId)
+						return
+					}
 					var item = root.__findItemById(selId)
 					if (item)
 						root.__openEdit(selId, item.title || item.id || "", item.description || "")
@@ -541,15 +595,16 @@ ViewBase {
 			visible: root.showCreateButton && root.canCreate
 			text: root.__createBtnText
 			width: Math.min(implicitWidth, root.contentWidth)
+			height: defaultCommands.textHeight
+			verticalAlignment: Text.AlignVCenter
 			elide: Text.ElideRight
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
 			color: Style.linkColor
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				anchors.margins: -Style.spacingXS
 				onClicked: {
 					if (root.canCreate)
 						root.openCreate()
@@ -570,6 +625,7 @@ ViewBase {
 
 	BaseText {
 		id: descriptionLabel
+		objectName: "CollectionPageDescription"
 		anchors.top: commandsLine.bottom
 		anchors.topMargin: Style.marginS
 		anchors.horizontalCenter: parent.horizontalCenter
@@ -577,7 +633,8 @@ ViewBase {
 		visible: root.__onListPage && root.descriptionText.length > 0
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
-		color: Style.inactiveTextColor
+		color: Style.subtitleColor
+		wrapMode: Text.WordWrap
 	}
 
 	StackView {
@@ -603,17 +660,16 @@ ViewBase {
 			delegateComponent: root.delegateComponent
 			columnIds: root.columnIds
 			columnNames: root.columnNames
+			columnWidthPercents: root.columnWidthPercents
 			columnDelegateIds: root.columnDelegateIds
 			columnDelegateComponents: root.columnDelegateComponents
 			actionHandler: root
 			emptyText: root.__emptyText
 			filterPlaceholder: root.__filterPlaceholder
 			filterRightInset: root.__commandsInFilterRow ? root.__commandsWidth + Style.marginL : 0
-			initialLoading: root.dataProvider ? root.dataProvider.isInitialLoading : false
+			initialLoading: root.listLoading
 			loadingMore: root.dataProvider ? root.dataProvider.isPageLoading : false
-			errorMessage: root.dataProvider && root.dataProvider.error
-				? (root.dataProvider.error.message || qsTr("Error loading items"))
-				: ""
+			errorMessage: root.listError
 
 			onFilterChanged: root.__lastFilterText = text
 			onItemDoubleClicked: root.openItem(id)
@@ -628,6 +684,8 @@ ViewBase {
 			onRetryRequested: {
 				if (root.dataProvider)
 					root.dataProvider.retry()
+				else
+					root.refresh()
 			}
 
 			Component.onCompleted: {

@@ -132,6 +132,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `TableCellDelegateCheckable` | Zellen-Delegate mit CheckBox |
 | `TableCellTextDelegate` | Text-Zellen-Delegate |
 | `TableCellText` | Text in Tabellenzelle |
+| `TableCellSelectionFrame` | Rahmen um die zum Kopieren ausgewählten Zellen einer Zeile |
 | `TableCellTextWithTooltipDelegate` | Text-Zelle mit Tooltip |
 | `TableCellDateDelegate` | Datum-Zellen-Delegate |
 | `TableCellIconTextDelegate` | Icon+Text-Zelle |
@@ -227,7 +228,6 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 
 | Komponente | Beschreibung |
 |-----------|-------------|
-| `JSONListModel` | Modell aus JSON-Daten |
 | `GqlModel` | Modell für GraphQL-Daten |
 | `TreeItemModel` | Hierarchisches Baum-Modell |
 | `TreeItemModelConverter` | Konverter für Baum-Modelle |
@@ -266,6 +266,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `MovingItem` | Verschiebbares Element |
 | `ResizeItem` | Größenveränderbares Element |
 | `TableSelectionManager` | Manager für Tabellen-Auswahl |
+| `TableCellSelectionManager` | Auswahl von Zellen und Spalten zum Kopieren ([TableCellCopy.md](TableCellCopy.md)) |
 | `IdSelectionManager` | ID-basierter Auswahl-Manager |
 | `IndexSelectionManager` | Index-basierter Auswahl-Manager |
 | `LocalizationEvent` | Lokalisierungs-Event |
@@ -285,9 +286,15 @@ Canvas-basierte 2D-Zeichnung mit Transformations-Matrix.
 | `MultiGraph2d` | Mehrfach-2D-Graph |
 | `CanvasMatrix` | Canvas-Transformationsmatrix |
 | `Matrix3x3` | 3x3-Matrix |
+| `GraphicsCalibration2d` | Kalibrierung wie AcfSln `icalib` (affin, perspektivisch, Objektiv, LUT-Gitter, Kette): `getPositionAt`/`getInvPositionAt` |
 | **Formen** | |
 | `RectangleShape` | Rechteck |
 | `CircleShape` | Kreis |
+| `PointShape` | Punkt (feste Bildschirmgröße) |
+| `TiledImageShape2d` | Großes Bild als Kachelpyramide (nur sichtbare Kacheln der passenden Stufe) |
+| `CalibrationGridShape` | Gitter der Anzeige-Kalibrierung in logischen Einheiten (wie `icalibgui::CGeneralCalibrationShape`); füllt auch die Lineale |
+| `GraphicsViewRuler` | Lineal oben/links an `GraphicsView` (`isRulerVisible`), Modell wie `iview::IRuler` |
+| `GraphicsViewNavigator` | Übersicht eines `TiledImageShape2d` mit dem sichtbaren Bereich als verschiebbarem Rahmen (`GraphicsView.isNavigatorVisible`, wie `iview::CPopupNavigator`) |
 | `PolygonShape` | Polygon |
 | `PolyLineShape` | Polylinie |
 | `GradientPolyLineShape` | Polylinie mit Gradient |
@@ -477,6 +484,8 @@ GraphQL-basierte Datenanbindung und Server-Kommunikation.
 | `GqlRequest` | Basis GraphQL-Request |
 | `GqlRequestSender` | GraphQL-Request-Sender |
 | `GqlSdlRequestSender` | SDL-basierter Request-Sender |
+| `GqlImageTileLoader` | Lädt die Kacheln von `TiledImageShape2d` über die GraphQL-Abfrage `GetImageTiles` (mit Fenster und LUT); `loadLookupTables` liefert die LUTs des Servers |
+| `GqlCalibrationService` | Kalibrierungen vom Server (`GetCalibration`) und exakte Messungen (`TransformPositions`, `MeasureDistances`) |
 | `GqlRequestDocumentDataController` | Request für Document-Daten |
 | `XmlHttpRequestProxy` | XHR-Proxy für Web |
 | **Document-Controller** | |

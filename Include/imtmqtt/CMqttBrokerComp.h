@@ -14,6 +14,7 @@
 #include <iprm/IParamsSet.h>
 
 // ImtCore includes
+#include <imtcom/IServer.h>
 #include <imtcom/ISslConfigurationManager.h>
 #include <imtmqtt/IMqttAuthenticator.h>
 #include <imtmqtt/IMqttAuthorizer.h>
@@ -22,7 +23,6 @@
 #include <imtmqtt/IMqttPublisher.h>
 #include <imtmqtt/IMqttRetainedStore.h>
 #include <imtmqtt/IMqttSessionStore.h>
-#include <imtrest/IServer.h>
 
 
 namespace imtmqtt
@@ -37,7 +37,7 @@ class CMqttBroker;
 	CMqttBroker and starts it.
 	The server starts when the component is created if StartServerOnCreate is set, and stops on the shutdown of the system.
 	TLS is on when the SSL configuration has the SSL mode enabled; the configuration is made by the SSL configuration
-	manager, as for imtrest::CTcpServerComp.
+	manager, as for imthttp::CTcpServerComp.
 	The optional references: without Authenticator only the anonymous access decides (AllowAnonymous), without Authorizer
 	every client may publish and subscribe everywhere, without MessageSink the messages only go to the subscribers,
 	without RetainedStore the retain flag is ignored. Each missing reference is logged once at the start.
@@ -45,7 +45,7 @@ class CMqttBroker;
 class CMqttBrokerComp:
 			public QObject,
 			public ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>,
-			virtual public imtrest::IServer,
+			virtual public imtcom::IServer,
 			virtual public IMqttPublisher,
 			virtual public IMqttBrokerStatus
 {
@@ -54,7 +54,7 @@ public:
 	using BaseClass = ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>;
 
 	I_BEGIN_COMPONENT(CMqttBrokerComp);
-		I_REGISTER_INTERFACE(imtrest::IServer);
+		I_REGISTER_INTERFACE(imtcom::IServer);
 		I_REGISTER_INTERFACE(IMqttPublisher);
 		I_REGISTER_INTERFACE(IMqttBrokerStatus);
 		// Keep each registration function below the MSVC C2603 static-object limit.
@@ -95,7 +95,7 @@ public:
 	CMqttBrokerComp();
 	~CMqttBrokerComp() override;
 
-	// reimplemented (imtrest::IServer)
+	// reimplemented (imtcom::IServer)
 	virtual bool StartServer() override;
 	virtual bool StopServer() override;
 	virtual ServerStatus GetServerStatus() const override;

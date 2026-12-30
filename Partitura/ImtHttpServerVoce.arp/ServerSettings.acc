@@ -248,8 +248,10 @@
         <Component ExportedId="PumaWebSocketPort" ComponentId="ServerConnectionParams/PumaWebSocketPort"/>
         <Component ExportedId="ServerConnectionInterface" ComponentId="ServerConnectionParams/ServerConnectionInterface"/>
         <Component ExportedId="ServerPort" ComponentId="ServerConnectionParams/ServerPort"/>
+        <Component ExportedId="SmtpEncryptionParam" ComponentId="SmtpServerParams/SmtpEncryptionParam"/>
         <Component ExportedId="SmtpPasswordParam" ComponentId="SmtpServerParams/SmtpPasswordParam"/>
         <Component ExportedId="SmtpPortParam" ComponentId="SmtpServerParams/SmtpPortParam"/>
+        <Component ExportedId="SmtpSenderParam" ComponentId="SmtpServerParams/SmtpSenderParam"/>
         <Component ExportedId="SmtpServerAddressParam" ComponentId="SmtpServerParams/SmtpServerAddressParam"/>
         <Component ExportedId="SmtpUsernameParam" ComponentId="SmtpServerParams/SmtpUsernameParam"/>
         <Component ExportedId="WebSocketServerPort" ComponentId="ServerConnectionParams/WebSocketServerPort"/>

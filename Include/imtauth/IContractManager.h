@@ -2,10 +2,15 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QMutex>
+#include <QtCore/QUuid>
+
 // ACF includes
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
@@ -96,6 +101,16 @@ typedef QList<ContractGrantableRole> ContractGrantableRoles;
 
 
 /**
+	The one setup contract of a partner. Regular drafts have random IDs. The stable UUID also keeps two writers
+	from creating separate agreements for the same setup, even across a restart.
+*/
+inline QByteArray GetPartnerSetupContractId(const QByteArray& partnerTenantId)
+{
+	return QUuid::createUuidV5(QUuid(partnerTenantId), QByteArrayLiteral("ImtCore/CreatePartnerTenant")).toByteArray(QUuid::WithoutBraces);
+}
+
+
+/**
 	The life of the contracts: the draft of the initiator, the review and the signatures of the parties,
 	the leaving of a party and the end of a contract.
 	A change of the terms takes the expected revision; a change made meanwhile refuses it.
@@ -111,6 +126,17 @@ public:
 		\return The id of the contract, empty when refused.
 	*/
 	virtual QByteArray CreateContract(const ContractActor& actor, const IContractInfo& draft, QString& errorMessage) = 0;
+
+	/// Serializes a setup and its retries across the request handlers sharing this manager.
+	virtual QMutex& GetPartnerSetupMutex() = 0;
+
+	/// Store the two signatures and the agreement together. Only for a new organization set up by the actor's organization.
+	virtual QByteArray ConcludePartnerContract(
+				const ContractActor& actor,
+				const IContractInfo& draft,
+				const QByteArray& partnerTenantId,
+				const ContractSignatureRequest& partnerSignature,
+				QString& errorMessage) = 0;
 
 	/**
 		Change the terms. After the contract was sent every approval and signature ends with the change.
@@ -149,6 +175,61 @@ public:
 				const ContractSignatureRequest& signature,
 				QString& errorMessage) = 0;
 	virtual bool DeclineContract(const ContractActor& actor, const QByteArray& contractId, const QString& comment, QString& errorMessage) = 0;
+	/**
+		The user of the actor, in a group party of an internal contract signed by the organization, accepts its terms
+		or declines them for itself. A later answer replaces an earlier one; a decline gives a reason.
+	*/
+	virtual bool AnswerContract(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int expectedRevision,
+				bool isAccepted,
+				const QString& comment,
+				QString& errorMessage) = 0;
+	/**
+		Remind the users of the groups who did not answer an internal contract of the organization of the actor.
+	*/
+	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
+
+	/**
+		Put users into the list of a contract with people of the organization of the actor: its members and the users it
+		created only. The list is no part of the terms: the revision and the signatures stay. A contract in force offers
+		its terms to the users added who must accept it.
+		\param request The contract, the source and the users; the organization and the user who adds are the actor's.
+	*/
+	virtual bool AddContractAudience(const ContractActor& actor, const ContractAudienceAddRequest& request, ContractAudienceChange& change, QString& errorMessage) = 0;
+
+	/**
+		Take users out of the list of a contract of the organization of the actor: the contract gives them nothing more.
+		\param change The users taken out, also when the command failed after a part of them.
+	*/
+	virtual bool RemoveContractAudience(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				ContractAudienceChange& change,
+				QString& errorMessage) = 0;
+
+	/**
+		Offer the terms of the internal contracts in force to the user, who became bound by them through the groups and
+		did not answer; a user asked already is not asked again.
+		\return False when the contracts or the memberships of the user could not be read completely.
+	*/
+	virtual bool OfferTermsToMember(const QByteArray& userId) = 0;
+
+	/**
+		Offer the terms of the internal contracts in force binding the group or a group including it to the users who
+		became bound by them and did not answer, e.g. after the group was put into another one.
+	*/
+	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
+
+	/**
+		Tell that users may be bound by other contracts than before, so the offers of the contracts are checked again.
+		\param tenantId	The organization whose contracts are checked; empty for all.
+		\param userIds	The users that changed, when no others did: only the contracts that can concern them are checked,
+						\sa IContractProvider::GetOfferingContractIds. Empty for any users.
+	*/
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray(), const QByteArrayList& userIds = QByteArrayList()) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.
@@ -198,6 +279,12 @@ public:
 				ContractGrantableRoles& roles,
 				QString& errorMessage,
 				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
+
+	/**
+		The permissions the organization of the actor may give to the parties of its contracts: of its product and held by it.
+		A framework contract may bound them further for its parties.
+	*/
+	virtual bool GetGrantablePermissions(const ContractActor& actor, QByteArrayList& permissionIds, QString& errorMessage) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.
@@ -266,6 +353,20 @@ public:
 		\return False when it was noted before, or could not be noted.
 	*/
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) = 0;
+
+	/**
+		Tell the parties of the contracts that changed by the time alone: after \c from and not later than \c to a contract
+		started or ended, or permissions given in it started or ended. Nobody saves a contract at these times.
+		\return False when the contracts could not be selected: the same times are announced again then.
+	*/
+	virtual bool AnnounceTimeChanges(const QDateTime& from, const QDateTime& to) = 0;
+
+	/**
+		Carry the changed end of a framework contract into the next portion of the contracts under it. One that could not be
+		changed is tried again some minutes later.
+		\return False when nothing waits: to be asked again later.
+	*/
+	virtual bool ChangeNextContractsUnderFrameworks() = 0;
 };
 
 

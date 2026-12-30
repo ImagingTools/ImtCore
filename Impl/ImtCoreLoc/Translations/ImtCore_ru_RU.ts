@@ -25,6 +25,14 @@
     </message>
 </context>
 <context>
+    <name>AddressBookDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AddressBookDataProvider.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Не удалось загрузить адресную книгу</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+15"/>
@@ -151,6 +159,100 @@
         <source>Groups</source>
         <translation>Группы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Assistant</source>
+        <translation>Ассистент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Administration: %1</source>
+        <translation>Администрирование: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Ask the assistant</source>
+        <translation>Спросить ассистента</translation>
+    </message>
+</context>
+<context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>Смещение X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Смещение Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Преобразование</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Центр X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Центр Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Внутренний радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Внешний радиус</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Центр X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Центр Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Внутренний радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Внешний радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Начальный угол</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Конечный угол</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationInfoProvider</name>
@@ -162,26 +264,6 @@
 </context>
 <context>
     <name>ApplicationMain</name>
-    <message>
-        <source>Try connecting to authorization server ...</source>
-        <translation type="vanished">Попытка подключения к серверу авторизации...</translation>
-    </message>
-    <message>
-        <source>Try connecting to </source>
-        <translation type="vanished">Попытка подключения к </translation>
-    </message>
-    <message>
-        <source>Server connection error</source>
-        <translation type="vanished">Ошибка соединения с сервером</translation>
-    </message>
-    <message>
-        <source>Assigned to you</source>
-        <translation type="vanished">Назначено вам</translation>
-    </message>
-    <message>
-        <source>Click to open →</source>
-        <translation type="vanished">Нажмите, чтобы открыть →</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+79"/>
         <source>Connecting to the authorization server...</source>
@@ -235,16 +317,43 @@
         <translation>О продукте</translation>
     </message>
     <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-токены</translation>
-    </message>
-    <message>
-        <source>Authorization server connection error</source>
-        <translation type="vanished">Сервер авторизации недоступен</translation>
-    </message>
-    <message>
         <source>Server</source>
         <translation>Сервер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1: нет авторизации в %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Этот сервер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>сервер авторизации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Вход, пользователи и права предоставляются приложением %1. Администратор %1 должен авторизовать этот сервер там на странице «Серверы». Открытые страницы останутся без изменений; после этого приложение продолжит работу само.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Вход, пользователи и права предоставляются сервером авторизации. Его администратор должен авторизовать этот сервер там на странице «Серверы». Открытые страницы останутся без изменений; после этого приложение продолжит работу само.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Ожидание авторизации...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Ваши права изменены. Страницы и команды обновлены.</translation>
     </message>
 </context>
 <context>
@@ -317,6 +426,30 @@
 </context>
 <context>
     <name>Attribute</name>
+    <message>
+        <source>Contract proposal</source>
+        <translation>Предложение контракта</translation>
+    </message>
+    <message>
+        <source>{actor} proposes the contract &quot;{subject}&quot;</source>
+        <translation>{actor} предлагает контракт «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract proposal accepted</source>
+        <translation>Предложение контракта принято</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; accepted your proposal &quot;{subject}&quot;</source>
+        <translation>«{partner}» принимает ваше предложение «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract proposal declined</source>
+        <translation>Предложение контракта отклонено</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; declined your proposal &quot;{subject}&quot;</source>
+        <translation>«{partner}» отклоняет ваше предложение «{subject}»</translation>
+    </message>
     <message>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="+1259"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+421"/>
@@ -418,16 +551,6 @@
         <translation>{member} больше не участник «{subject}»</translation>
     </message>
     <message>
-        <location line="-110"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-84"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-32"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+44"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-104"/>
-        <source>New message from &quot;{subject}&quot;</source>
-        <translation>Новое сообщение от «{subject}»</translation>
-    </message>
-    <message>
         <location line="+4"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+56"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+80"/>
@@ -466,22 +589,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
         <source>The connection of &quot;{subject}&quot; with &quot;{partner}&quot; was removed</source>
         <translation>Связь «{subject}» с «{partner}» удалена</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; proposes a relationship to &quot;{subject}&quot;</source>
-        <translation type="vanished">«{partner}» предлагает связь с «{subject}»</translation>
-    </message>
-    <message>
-        <source>The relationship of &quot;{subject}&quot; with &quot;{partner}&quot; was accepted</source>
-        <translation type="vanished">Связь «{subject}» с «{partner}» принята</translation>
-    </message>
-    <message>
-        <source>The relationship proposal of &quot;{subject}&quot; with &quot;{partner}&quot; was declined</source>
-        <translation type="vanished">Предложение о связи «{subject}» с «{partner}» отклонено</translation>
-    </message>
-    <message>
-        <source>The relationship of &quot;{subject}&quot; with &quot;{partner}&quot; ended</source>
-        <translation type="vanished">Связь «{subject}» с «{partner}» завершена</translation>
     </message>
     <message>
         <location line="-680"/>
@@ -538,24 +645,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
         <source>Connection</source>
         <translation>Подключение</translation>
-    </message>
-    <message>
-        <source>Relationship proposal</source>
-        <translation type="vanished">Предложение о связи</translation>
-    </message>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Связь</translation>
-    </message>
-    <message>
-        <location line="+30"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+44"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-80"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-52"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-74"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+14"/>
-        <source>Message from organization</source>
-        <translation>Сообщение от организации</translation>
     </message>
     <message>
         <location line="+52"/>
@@ -686,22 +775,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
         <source>Connection removed</source>
         <translation>Связь удалена</translation>
-    </message>
-    <message>
-        <source>Relationship proposal received</source>
-        <translation type="vanished">Получено предложение о связи</translation>
-    </message>
-    <message>
-        <source>Relationship proposal approved</source>
-        <translation type="vanished">Предложение о связи одобрено</translation>
-    </message>
-    <message>
-        <source>Relationship proposal rejected</source>
-        <translation type="vanished">Предложение о связи отклонено</translation>
-    </message>
-    <message>
-        <source>Relationship ended</source>
-        <translation type="vanished">Связь прекращена</translation>
     </message>
     <message>
         <location line="-680"/>
@@ -1259,10 +1332,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+420"/>
         <source>New Group</source>
         <translation>Новая группа</translation>
-    </message>
-    <message>
-        <source>System Name</source>
-        <translation type="vanished">Название системы</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -1987,18 +2056,6 @@
         <translation>465</translation>
     </message>
     <message>
-        <source>qqmbxszuzxnylorx</source>
-        <translation type="vanished">qqmbxszuzxnylorx</translation>
-    </message>
-    <message>
-        <source>kucherenkord@gmail.com</source>
-        <translation type="vanished">kucherenkord@gmail.com</translation>
-    </message>
-    <message>
-        <source>smtp.gmail.com</source>
-        <translation type="vanished">smtp.gmail.com</translation>
-    </message>
-    <message>
         <location line="+8"/>
         <location line="+32"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+18"/>
@@ -2163,6 +2220,14 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Russian</source>
         <translation>Русский</translation>
+    </message>
+    <message>
+        <source>Kazakh</source>
+        <translation>Казахский</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Польский</translation>
     </message>
     <message>
         <location line="-314"/>
@@ -2563,10 +2628,6 @@
         <location line="+2"/>
         <source>Tenant</source>
         <translation>Тенант</translation>
-    </message>
-    <message>
-        <source>Tenant Name</source>
-        <translation type="vanished">Название тенанта</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -4585,34 +4646,6 @@ The code is valid for a few minutes. If you did not change the e-mail of an acco
         <translation>ContractType</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-40"/>
-        <location line="+2"/>
-        <location line="+40"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <source>CrossTenantMessage</source>
-        <translation>CrossTenantMessage</translation>
-    </message>
-    <message>
         <location line="-32"/>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-36"/>
@@ -4627,34 +4660,6 @@ The code is valid for a few minutes. If you did not change the e-mail of an acco
         <location line="+2"/>
         <source>DocumentShare</source>
         <translation>DocumentShare</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
-        <location line="+2"/>
-        <location line="+44"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <source>OrderRequest</source>
-        <translation>OrderRequest</translation>
     </message>
     <message>
         <location line="-28"/>
@@ -5697,22 +5702,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Запрошены изменения контракта</translation>
     </message>
     <message>
-        <source>&quot;{partner}&quot; suspended the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Права по контракту «{subject}» приостановлены стороной «{partner}»</translation>
-    </message>
-    <message>
-        <source>Contract permissions suspended</source>
-        <translation type="vanished">Права по контракту приостановлены</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; proposes to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">«{partner}» предлагает расторгнуть контракт «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract termination proposed</source>
-        <translation type="vanished">Предложено расторжение контракта</translation>
-    </message>
-    <message>
         <location line="-16"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+22"/>
@@ -5733,20 +5722,12 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт заключён</translation>
     </message>
     <message>
-        <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Права по контракту «{subject}» возобновлены стороной «{partner}»</translation>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» просит вас принять условия контракта «{subject}»</translation>
     </message>
     <message>
-        <source>Contract permissions resumed</source>
-        <translation type="vanished">Права по контракту возобновлены</translation>
-    </message>
-    <message>
-        <source>The parties agreed to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Стороны согласовали расторжение контракта «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract termination agreed</source>
-        <translation type="vanished">Расторжение контракта согласовано</translation>
+        <source>Contract terms to accept</source>
+        <translation>Условия контракта к принятию</translation>
     </message>
     <message>
         <location line="-48"/>
@@ -5857,14 +5838,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-50"/>
         <source>Contract permissions received</source>
         <translation>Получены права по контракту</translation>
-    </message>
-    <message>
-        <source>It is your turn to sign the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Ваша очередь подписать контракт «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract to sign</source>
-        <translation type="vanished">Контракт на подпись</translation>
     </message>
     <message>
         <location line="+28"/>
@@ -6898,50 +6871,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт не продлевается по окончании срока</translation>
     </message>
     <message>
-        <source>Propose termination</source>
-        <translation type="vanished">Предложить расторжение</translation>
-    </message>
-    <message>
-        <source>Propose the parties to end the contract on a day</source>
-        <translation type="vanished">Предложить сторонам расторгнуть договор с указанной даты</translation>
-    </message>
-    <message>
-        <source>Agree to terminate</source>
-        <translation type="vanished">Согласиться на расторжение</translation>
-    </message>
-    <message>
-        <source>Agree to end the contract on the proposed day</source>
-        <translation type="vanished">Согласиться расторгнуть договор в предложенный день</translation>
-    </message>
-    <message>
-        <source>Withdraw termination</source>
-        <translation type="vanished">Отозвать расторжение</translation>
-    </message>
-    <message>
-        <source>Withdraw the proposal to end the contract</source>
-        <translation type="vanished">Отозвать предложение о расторжении договора</translation>
-    </message>
-    <message>
-        <source>Stop permissions</source>
-        <translation type="vanished">Приостановить права</translation>
-    </message>
-    <message>
-        <source>Stop the permissions your organization gives within the contract</source>
-        <translation type="vanished">Приостановить права, которые ваша организация выдаёт по договору</translation>
-    </message>
-    <message>
-        <source>Resume permissions</source>
-        <translation type="vanished">Возобновить права</translation>
-    </message>
-    <message>
-        <source>Give the stopped permissions again</source>
-        <translation type="vanished">Снова выдать приостановленные права</translation>
-    </message>
-    <message>
-        <source>Archive</source>
-        <translation type="vanished">В архив</translation>
-    </message>
-    <message>
         <location line="+34"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+106"/>
@@ -7030,6 +6959,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Removed from a contract</source>
         <translation>Исключение из контракта</translation>
+    </message>
+    <message>
+        <source>Included in a contract</source>
+        <translation>Включение в контракт</translation>
     </message>
     <message>
         <location line="-48"/>
@@ -7211,6 +7144,142 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Reject</source>
         <translation>Отклонить</translation>
     </message>
+    <message>
+        <source>Contract accepted by a user</source>
+        <translation>Контракт принят пользователем</translation>
+    </message>
+    <message>
+        <source>{count, plural, =1 {{actor} accepted the contract &quot;{subject}&quot;} other {# users accepted the contract &quot;{subject}&quot;, the latest {actor}}}</source>
+        <translation>{count, plural, =1 {{actor} принимает контракт «{subject}»} other {Контракт «{subject}» приняли пользователи: #, последний — {actor}}}</translation>
+    </message>
+    <message>
+        <source>Contract refused by a user</source>
+        <translation>Отказ пользователя от контракта</translation>
+    </message>
+    <message>
+        <source>{count, plural, =1 {{actor} refused the contract &quot;{subject}&quot;} other {# users refused the contract &quot;{subject}&quot;, the latest {actor}}}</source>
+        <translation>{count, plural, =1 {{actor} отказывается от контракта «{subject}»} other {От контракта «{subject}» отказались пользователи: #, последний — {actor}}}</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; removed you from the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» исключает вас из контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; included you in the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» включает вас в контракт «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract ended</source>
+        <translation>Контракт завершён</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; ended the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» завершает контракт «{subject}»</translation>
+    </message>
+    <message>
+        <source>Contract ends</source>
+        <translation>Контракт завершается</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; ends the contract &quot;{subject}&quot; on {date}</source>
+        <translation>«{partner}» завершает контракт «{subject}» {date}</translation>
+    </message>
+    <message>
+        <source>Connection request of a user</source>
+        <translation>Запрос подключения от пользователя</translation>
+    </message>
+    <message>
+        <source>{actor} asks to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} просит подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Invitation to connect</source>
+        <translation>Приглашение подключиться</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; invites you to connect</source>
+        <translation>«{subject}» приглашает вас подключиться</translation>
+    </message>
+    <message>
+        <source>Connection request accepted</source>
+        <translation>Запрос подключения принят</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; accepted your connection request</source>
+        <translation>«{subject}» принимает ваш запрос подключения</translation>
+    </message>
+    <message>
+        <source>Connection request declined</source>
+        <translation>Запрос подключения отклонён</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; declined your connection request</source>
+        <translation>«{subject}» отклоняет ваш запрос подключения</translation>
+    </message>
+    <message>
+        <source>Invitation to connect accepted</source>
+        <translation>Приглашение подключиться принято</translation>
+    </message>
+    <message>
+        <source>{actor} accepted the invitation to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} принимает приглашение подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Invitation to connect declined</source>
+        <translation>Приглашение подключиться отклонено</translation>
+    </message>
+    <message>
+        <source>{actor} declined the invitation to connect to &quot;{subject}&quot;</source>
+        <translation>{actor} отклоняет приглашение подключиться к «{subject}»</translation>
+    </message>
+    <message>
+        <source>Connection removed by a user</source>
+        <translation>Пользователь отключился</translation>
+    </message>
+    <message>
+        <source>{actor} removed the connection with &quot;{subject}&quot;</source>
+        <translation>{actor} отключается от «{subject}»</translation>
+    </message>
+    <message>
+        <source>Connection removed by an organization</source>
+        <translation>Организация отключила пользователя</translation>
+    </message>
+    <message>
+        <source>&quot;{subject}&quot; removed the connection with you</source>
+        <translation>«{subject}» отключает вас</translation>
+    </message>
+    <message>
+        <source>Connected organization</source>
+        <translation>Подключённая организация</translation>
+    </message>
+    <message>
+        <source>Own contract proposal</source>
+        <translation>Собственное предложение контракта</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Шифрование</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS с самого начала (порт 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (порт 587 или 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Оставьте пустым, если сервер не требует входа</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Отправитель</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Если не указан, используется логин</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -7300,6 +7369,41 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Your password expires in %1 day(s). Please change it in your profile.</source>
         <translation>Срок действия пароля истекает через %1 дн. Смените его в профиле.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to the personal space in another tab.</source>
+        <translation>Вы перешли в личное пространство в другой вкладке.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to &quot;%1&quot; in another tab.</source>
+        <translation>Вы перешли в организацию «%1» в другой вкладке.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched the organization in another tab.</source>
+        <translation>Вы сменили организацию в другой вкладке.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page.</source>
+        <translation>В другой вкладке сменился сеанс. Несохранённые изменения здесь больше нельзя сохранить: скопируйте нужное, затем закройте документы или перезагрузите страницу.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You are no longer a member of the current organization. Switching to no organization.</source>
+        <translation>Вы больше не участник текущей организации. Выполняется переход в режим без организации.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; is no longer open to you. You work without an organization now.</source>
+        <translation>Организация «%1» больше вам недоступна. Теперь вы работаете без организации.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Set up two-factor authentication with the password sign-in first</source>
+        <translation>Сначала настройте двухфакторную аутентификацию при входе по паролю</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationPage</name>
@@ -7309,38 +7413,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добро пожаловать</translation>
     </message>
     <message>
-        <source>Login</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>Enter the login</source>
-        <translation type="vanished">Введите логин</translation>
-    </message>
-    <message>
         <location line="+154"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <source>Enter the password</source>
-        <translation type="vanished">Введите пароль</translation>
-    </message>
-    <message>
-        <source>Password recovery</source>
-        <translation type="vanished">Восстановить пароль</translation>
-    </message>
-    <message>
         <location line="+115"/>
         <source>Remember me</source>
         <translation>Запомнить меня</translation>
-    </message>
-    <message>
-        <source>Register</source>
-        <translation type="vanished">Зарегистрироваться</translation>
-    </message>
-    <message>
-        <source>User Registration</source>
-        <translation type="vanished">Регистрация пользователя</translation>
     </message>
     <message>
         <location line="+369"/>
@@ -7438,8 +7518,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Срок действия пароля истёк</translation>
+        <source>Set a new password</source>
+        <translation>Задайте новый пароль</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7473,8 +7553,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>На e-mail новой учётной записи отправлен код. Учётная запись будет создана после его ввода.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Код отправляется на %1. Учётная запись будет создана после его ввода. Если письмо не придёт в течение нескольких минут, проверьте адрес, отправьте код ещё раз или обратитесь к администратору.</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -7485,6 +7565,16 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Send</source>
         <translation>Отправить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>The code is not correct</source>
+        <translation>Неверный код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
+        <translation>В вашей организации вход выполняется через %1. Нажмите кнопку «%1» ниже.</translation>
     </message>
 </context>
 <context>
@@ -7844,6 +7934,19 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Улица</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Продукт ещё не передал свои права серверу авторизации. Включите токены серверов в настройках сервера авторизации и авторизуйте там сервер продукта</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Не удалось прочитать права продукта</translation>
     </message>
 </context>
 <context>
@@ -8866,6 +8969,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Refresh</source>
         <translation>Обновить</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
@@ -8885,8 +9003,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+132"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Роль с ID &apos;%1&apos; уже существует</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>Роль с ID &apos;%1&apos; уже существует. Выберите другое имя роли.</translation>
     </message>
     <message>
         <location line="-78"/>
@@ -9141,6 +9259,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>No connection to the server</source>
         <translation>Нет соединения с сервером</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>CTaskManagerGuiComp</name>
@@ -9311,10 +9444,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="-1"/>
         <source>User-ID</source>
         <translation>ID пользователя</translation>
-    </message>
-    <message>
-        <source>InputSub-ID</source>
-        <translation type="vanished">Вх. суб-ID</translation>
     </message>
     <message>
         <location line="-7"/>
@@ -9802,6 +9931,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Изменить пароль</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -9869,6 +10003,29 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+495"/>
         <source>Try a different search</source>
         <translation>Попробуйте изменить запрос поиска</translation>
+    </message>
+</context>
+<context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Центр X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Центр Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Ориентирована наружу</translation>
     </message>
 </context>
 <context>
@@ -9983,10 +10140,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Удаление  выбранного  элемента</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Удалить выбранный элемент из коллекции ?</translation>
-    </message>
-    <message>
         <location line="+150"/>
         <source>Please enter the name of the new node</source>
         <translation>Введите название для узла</translation>
@@ -10038,10 +10191,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>CollectionView</name>
     <message>
-        <source>Please select an item for showing additional informations</source>
-        <translation type="vanished">Выберите элемент чтобы увидеть дополнительную информацию</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+756"/>
         <source>Select an item to view additional information</source>
         <translation>Выберите объект для просмотра дополнительной информации</translation>
@@ -10049,6 +10198,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>CollectionViewBase</name>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Копировать с заголовками</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Выделить столбец</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Настройка столбцов</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+422"/>
         <source>Nothing matches the filters</source>
@@ -10066,8 +10231,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+12"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>Список ограничен активными фильтрами: %1.</translation>
+        <source>Active filters: %1</source>
+        <translation>Активных фильтров: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10101,10 +10266,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtcolgui/CollectionViewCommandsDelegateBase.qml" line="+18"/>
         <source>Deleting a selected element</source>
         <translation>Удаление  выбранного  элемента</translation>
-    </message>
-    <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Удалить выбранный элемент из коллекции ?</translation>
     </message>
     <message>
         <location line="+125"/>
@@ -10422,8 +10583,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractAllocationDialog</name>
     <message>
-        <source>Add</source>
-        <translation type="obsolete">Добавить</translation>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Выберите из прав вашей организации. Пользователь группы %1 получает их, как только примет условия контракта.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+51"/>
@@ -10431,41 +10592,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Отмена</translation>
     </message>
     <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 даёт %2</translation>
-    </message>
-    <message>
-        <source>Parties</source>
-        <translation type="vanished">Стороны</translation>
-    </message>
-    <message>
-        <source>Who gives</source>
-        <translation type="vanished">Кто даёт</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">Продукт</translation>
-    </message>
-    <message>
-        <source>Id of the product</source>
-        <translation type="vanished">Идентификатор продукта</translation>
-    </message>
-    <message>
         <location line="+135"/>
         <source>Permissions</source>
         <translation>Права</translation>
-    </message>
-    <message>
-        <source>Ids of the permissions, separated by commas</source>
-        <translation type="vanished">Идентификаторы прав через запятую</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Действует до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty while the contract is in force</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — пока действует контракт</translation>
     </message>
     <message>
         <location line="-136"/>
@@ -10518,10 +10647,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Необязательно</translation>
     </message>
     <message>
-        <source>Permissions of your organization</source>
-        <translation type="vanished">Права вашей организации</translation>
-    </message>
-    <message>
         <location line="-128"/>
         <source>Template of the role %1</source>
         <translation>Шаблон роли %1</translation>
@@ -10545,6 +10670,63 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
         <translation>Шаблон правится в роли, на странице «Роли сторон». %1 выдаёт права своим группам; пока контракт действует, их участники работают с ними в вашей организации.</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Пользователи списка получают выбранные права, пока контракт действует, после того как примут его условия.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Пользователи списка получают выбранные права, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force, after accepting its terms.</source>
+        <translation>Участники группы %1 получают выбранные права, пока контракт действует, после того как примут его условия.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Участники группы %1 получают выбранные права, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerSender</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Ответ не отправлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You accepted the contract</source>
+        <translation>Вы приняли контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You refused the contract</source>
+        <translation>Вы отказались от контракта</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudienceCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Не удалось загрузить пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>%1 (connected user)</source>
+        <translation>%1 (подключённый пользователь)</translation>
     </message>
 </context>
 <context>
@@ -10577,14 +10759,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractDocumentsPage</name>
-    <message>
-        <source>Yes</source>
-        <translation type="vanished">Да</translation>
-    </message>
-    <message>
-        <source>No</source>
-        <translation type="vanished">Нет</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+84"/>
         <location line="+48"/>
@@ -10662,17 +10836,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Файл</translation>
     </message>
     <message>
-        <source>Part of the terms</source>
-        <translation type="vanished">Часть условий</translation>
-    </message>
-    <message>
         <location line="+2"/>
         <source>Added</source>
         <translation>Добавлен</translation>
-    </message>
-    <message>
-        <source>By</source>
-        <translation type="vanished">Кем</translation>
     </message>
     <message>
         <location line="-1"/>
@@ -10683,14 +10849,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>State</source>
         <translation>Состояние</translation>
-    </message>
-    <message>
-        <source>New version</source>
-        <translation type="vanished">Новая версия</translation>
-    </message>
-    <message>
-        <source>The current version is kept as replaced</source>
-        <translation type="vanished">Текущая версия сохраняется как заменённая</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -10752,6 +10910,41 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Comment</source>
         <translation>Комментарий</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>No entries of this kind.</source>
+        <translation>Записей этого вида нет.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>1 entry</source>
+        <translation>1 запись</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1 entries</source>
+        <translation>Записей: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>The kind of the entries shown</source>
+        <translation>Вид показываемых записей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1-%2 of %3</source>
+        <translation>%1-%2 из %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Новее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Старее</translation>
     </message>
 </context>
 <context>
@@ -10819,7 +11012,81 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>ContractListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Не удалось загрузить контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Не удалось загрузить ваши контракты</translation>
+    </message>
+</context>
+<context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 пользователь</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Приняли %1 из %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>Пользователей: %1</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Контракт не требует принятия: пользователи групп получают права по нему, пока он действует.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Напомнить</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Пользователям, которые не ответили, будет отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп получают права по нему сразу.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10905,6 +11172,123 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>left on %1</source>
         <translation>вышла %1</translation>
     </message>
+    <message>
+        <source>(group)</source>
+        <translation>(группа)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Отвечает каждый</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Контракт организации с её собственными группами: организация подписывает его одна, пользователи групп принимают условия каждый за себя.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги. Или свяжите контрактом группы своей организации или список пользователей.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Группы...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Пользователи списка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Not applicable</source>
+        <translation>Не применяется</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Each user accepts</source>
+        <translation>Каждый пользователь принимает сам</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Signed automatically, a user may refuse</source>
+        <translation>Подписывается автоматически, пользователь может отказаться</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Members accept individually</source>
+        <translation>Участники принимают каждый за себя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>No acceptance required</source>
+        <translation>Принятие не требуется</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>The list of the users and the groups receive permissions, not party roles.</source>
+        <translation>Список пользователей и группы получают права, а не роли сторон.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then add the users on Users of the list and choose what they receive on Permissions.</source>
+        <translation>Сохраните черновик, затем добавьте пользователей на странице «Пользователи списка» и выберите, что они получат, на странице «Права».</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Who is in the list is on Users of the list; what they receive is on Permissions.</source>
+        <translation>Состав списка — на странице «Пользователи списка», выдаваемые права — на странице «Права».</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Groups receive permissions, not party roles. Adding a group here does not grant access.</source>
+        <translation>Группы получают права, а не роли сторон. Добавление группы здесь не даёт доступа.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then open Permissions to choose what each group receives.</source>
+        <translation>Сохраните черновик, затем откройте «Права» и выберите, что получит каждая группа.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions to see or change what each group receives.</source>
+        <translation>Откройте «Права», чтобы посмотреть или изменить, что получает каждая группа.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации или список пользователей.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions</source>
+        <translation>Открыть права</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users...</source>
+        <translation>Пользователи...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>A list of users: members of the organization and users it created, each answering for itself</source>
+        <translation>Список пользователей: участники организации и созданные ею пользователи, каждый отвечает за себя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Сторона</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Не удалось загрузить организации</translation>
+    </message>
 </context>
 <context>
     <name>ContractPartyDialog</name>
@@ -10917,10 +11301,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
-    </message>
-    <message>
-        <source>No role</source>
-        <translation type="vanished">Без роли</translation>
     </message>
     <message>
         <location line="+73"/>
@@ -10969,8 +11349,19 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Роль</translation>
     </message>
     <message>
-        <source>Signatures needed</source>
-        <translation type="vanished">Нужно подписей</translation>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>The organizations of the address book and the parties of your concluded contracts.</source>
+        <translation>Организации адресной книги и стороны заключённых вами контрактов.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Название</translation>
     </message>
 </context>
 <context>
@@ -11104,9 +11495,29 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>Через столько дней после уведомления сторона выходит; 0 — сразу</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Каждый пользователь принимает условия</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Пользователь группы получает права по контракту, когда примет его условия</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Переходный период</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Пользователь, принявший заменяемый контракт, сохраняет его на этот срок, пока не ответит</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Организация выдаёт права своим группам и может в любой момент их отозвать. Пользователь группы получает их, как только примет условия.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -11136,22 +11547,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+6"/>
         <source>Set by receiver</source>
         <translation>Задаёт получатель</translation>
-    </message>
-    <message>
-        <source>When in force</source>
-        <translation type="vanished">Когда вступит в силу</translation>
-    </message>
-    <message>
-        <source>None yet</source>
-        <translation type="vanished">Пока нет</translation>
-    </message>
-    <message>
-        <source>1 group</source>
-        <translation type="vanished">1 группа</translation>
-    </message>
-    <message>
-        <source>%1 groups</source>
-        <translation type="vanished">Групп: %1</translation>
     </message>
     <message>
         <location line="+47"/>
@@ -11213,14 +11608,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Take back these permissions? The members of the other organization lose them at once.</source>
         <translation>Забрать эти права? Участники другой организации сразу их потеряют.</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Группы, получающие права</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
     <message>
         <location line="-266"/>
@@ -11298,6 +11685,238 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Set for the whole organization</source>
         <translation>Задать для всей организации</translation>
     </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Пользователи списка получают права, выданные списку, пока контракт действует, после того как примут его условия.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Пользователи списка получают права, выданные списку, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Участники группы получают только права, выданные их группе, пока контракт действует и после принятия его условий.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Участники группы получают только права, выданные их группе, пока контракт действует. Личное согласие не требуется.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The users of the list lose them at once.</source>
+        <translation>Отозвать эти права? Пользователи списка потеряют их сразу.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The members of the group lose them at once.</source>
+        <translation>Отозвать эти права? Участники группы потеряют их сразу.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load your proposals</source>
+        <translation>Не удалось загрузить ваши предложения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not send the proposal</source>
+        <translation>Не удалось отправить предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not withdraw the proposal</source>
+        <translation>Не удалось отозвать предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposal</source>
+        <translation>Не удалось загрузить предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposals</source>
+        <translation>Не удалось загрузить предложения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not accept the proposal</source>
+        <translation>Не удалось принять предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not decline the proposal</source>
+        <translation>Не удалось отклонить предложение</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 из %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not withdrawn</source>
+        <translation>Предложение не отозвано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was withdrawn</source>
+        <translation>Предложение отозвано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not accepted</source>
+        <translation>Предложение не принято</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>A draft of the contract was made of the proposal. Check it and sign it.</source>
+        <translation>По предложению создан черновик контракта. Проверьте и подпишите его.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not declined</source>
+        <translation>Предложение не отклонено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was declined</source>
+        <translation>Предложение отклонено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.</source>
+        <translation>Предложите контракт организации на странице «Организации». Приняв предложение, она подготовит и подпишет контракт, после чего вы ответите на него на странице «Контракты».</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.</source>
+        <translation>Контракты, которые предлагают подключённые к организации пользователи. Принятое предложение становится черновиком контракта с пользователем; организация подписывает его, затем отвечает пользователь.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or organization</source>
+        <translation>Поиск по названию или организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or user</source>
+        <translation>Поиск по названию или пользователю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No proposal matches</source>
+        <translation>Подходящих предложений нет</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>You have not proposed any contract</source>
+        <translation>Вы ещё не предлагали контрактов</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No user has proposed a contract</source>
+        <translation>Пользователи ещё не предлагали контрактов</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Сообщение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>С даты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Отозвать</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposal</source>
+        <translation>Предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposed by %1 · %2</source>
+        <translation>Предложил(а) %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal has no terms text.</source>
+        <translation>У предложения нет текста условий.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>If you decline, you may tell the user why:</source>
+        <translation>Отклоняя, вы можете сообщить пользователю причину:</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11325,14 +11944,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Optional</source>
         <translation>Необязательно</translation>
-    </message>
-    <message>
-        <source>Terminate on</source>
-        <translation type="vanished">Расторгнуть с</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for today</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — сегодня</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -11381,6 +11992,16 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Reference</source>
         <translation>Ссылка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose a sent contract</source>
+        <translation>Выберите отправленный контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Number or name</source>
+        <translation>Номер или название</translation>
     </message>
 </context>
 <context>
@@ -11481,26 +12102,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>e.g. Director</source>
         <translation>например, директор</translation>
     </message>
-    <message>
-        <source>Signature</source>
-        <translation type="vanished">Подпись</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Подписанный экземпляр</translation>
-    </message>
-    <message>
-        <source>Id of the signature</source>
-        <translation type="vanished">Идентификатор подписи</translation>
-    </message>
-    <message>
-        <source>The id given by the signature service</source>
-        <translation type="vanished">Идентификатор, выданный сервисом подписи</translation>
-    </message>
-    <message>
-        <source>Attach the scan of the signed copy to the contract first.</source>
-        <translation type="vanished">Сначала приложите к контракту скан подписанного экземпляра.</translation>
-    </message>
 </context>
 <context>
     <name>ContractStateBar</name>
@@ -11533,6 +12134,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+160"/>
         <source>(you)</source>
         <translation>(вы)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Awaiting start</source>
+        <translation>Ожидает начала</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient list</source>
+        <translation>Список получателей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient group</source>
+        <translation>Группа получателей</translation>
     </message>
 </context>
 <context>
@@ -11604,10 +12220,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>Rejected</source>
         <translation>Отклонён</translation>
-    </message>
-    <message>
-        <source>Offer expired</source>
-        <translation type="vanished">Срок оферты истёк</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -11716,26 +12328,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Права забраны</translation>
     </message>
     <message>
-        <source>Main text</source>
-        <translation type="vanished">Основной текст</translation>
-    </message>
-    <message>
-        <source>Appendix</source>
-        <translation type="vanished">Приложение</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Подписанный экземпляр</translation>
-    </message>
-    <message>
-        <source>Amendment draft</source>
-        <translation type="vanished">Проект изменений</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation type="obsolete">Другое</translation>
-    </message>
-    <message>
         <location line="-42"/>
         <source>Replaces</source>
         <translation>Заменяет</translation>
@@ -11749,18 +12341,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Related to</source>
         <translation>Связан с</translation>
-    </message>
-    <message>
-        <source>Scan of the signed copy</source>
-        <translation type="vanished">Скан подписанного экземпляра</translation>
-    </message>
-    <message>
-        <source>External electronic signature</source>
-        <translation type="vanished">Внешняя электронная подпись</translation>
-    </message>
-    <message>
-        <source>In the system</source>
-        <translation type="vanished">В системе</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -11816,30 +12396,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>Renewal stopped</source>
         <translation>Продление остановлено</translation>
-    </message>
-    <message>
-        <source>Termination proposed</source>
-        <translation type="vanished">Предложено расторжение</translation>
-    </message>
-    <message>
-        <source>Termination agreed by a party</source>
-        <translation type="vanished">Сторона согласилась на расторжение</translation>
-    </message>
-    <message>
-        <source>Termination proposal withdrawn</source>
-        <translation type="vanished">Предложение о расторжении отозвано</translation>
-    </message>
-    <message>
-        <source>Termination agreed</source>
-        <translation type="vanished">Расторжение согласовано</translation>
-    </message>
-    <message>
-        <source>Permissions stopped</source>
-        <translation type="vanished">Права приостановлены</translation>
-    </message>
-    <message>
-        <source>Permissions resumed</source>
-        <translation type="vanished">Права возобновлены</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -11946,6 +12502,195 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>%1 groups</source>
         <translation>Групп: %1</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Нет ответа</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Принял</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Нет ответа, действует заменённый контракт</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Пользователь принял условия</translation>
+    </message>
+    <message>
+        <source>Terms refused by a user</source>
+        <translation>Пользователь отказался от условий</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Отказ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list</source>
+        <translation>Пользователи добавлены в список</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list</source>
+        <translation>Пользователи удалены из списка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>All entries</source>
+        <translation>Все записи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms and signing</source>
+        <translation>Условия и подписание</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Права</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Общие документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Answers of the users</source>
+        <translation>Ответы пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Internal entries</source>
+        <translation>Внутренние записи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Chosen</source>
+        <translation>Выбран</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Imported</source>
+        <translation>Импортирован</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Создан организацией</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a filter</source>
+        <translation>По фильтру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Asked by the user</source>
+        <translation>По запросу пользователя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept</source>
+        <translation>Должен принять</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically</source>
+        <translation>Подписывается автоматически</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept (as the contract)</source>
+        <translation>Должен принять (как в контракте)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically (as the contract)</source>
+        <translation>Подписывается автоматически (как в контракте)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>As the contract requires</source>
+        <translation>Как требует контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>The users must accept</source>
+        <translation>Пользователи должны принять</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for your answer</source>
+        <translation>Ждёт вашего ответа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>In force, you may refuse it</source>
+        <translation>Действует, вы можете отказаться</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Every answer</source>
+        <translation>Любой ответ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list: %1</source>
+        <translation>Пользователей добавлено в список: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>already in the list: %1</source>
+        <translation>уже в списке: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list: %1</source>
+        <translation>Пользователей удалено из списка: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>not found: %1</source>
+        <translation>не найдено: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Nothing changed</source>
+        <translation>Ничего не изменилось</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By the connection code</source>
+        <translation>По коду подключения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Through the directory</source>
+        <translation>Через каталог</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By an invitation</source>
+        <translation>По приглашению</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a contract</source>
+        <translation>По контракту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Ожидает ответа организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Accepted: the organization prepares the contract</source>
+        <translation>Принято: организация готовит контракт</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -11978,94 +12723,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>One party linked with every other one</source>
-        <translation type="vanished">Одна сторона связана со всеми остальными</translation>
-    </message>
-    <message>
-        <source>Chosen by the initiator</source>
-        <translation type="vanished">Выбирает инициатор</translation>
-    </message>
-    <message>
-        <source>Every party linked with every other one</source>
-        <translation type="vanished">Каждая сторона связана с каждой</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">например, договор поставки</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Описание</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>Prefix of the numbers</source>
-        <translation type="vanished">Префикс номеров</translation>
-    </message>
-    <message>
-        <source>e.g. SUP</source>
-        <translation type="vanished">например, ПОС</translation>
-    </message>
-    <message>
-        <source>Links</source>
-        <translation type="vanished">Связи</translation>
-    </message>
-    <message>
-        <source>Linked with every other party</source>
-        <translation type="vanished">Связана со всеми сторонами</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Срок, дней</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Период продления, дней</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Отказаться от продления не позднее чем за, дней</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Срок уведомления о выходе, дней</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Стороны подписывают по очереди</translation>
-    </message>
-    <message>
-        <source>Signatures of each party</source>
-        <translation type="vanished">Подписей от каждой стороны</translation>
-    </message>
-    <message>
-        <source>Parties by role (0 - any number)</source>
-        <translation type="vanished">Стороны по ролям (0 — любое число)</translation>
-    </message>
-    <message>
-        <source>at least</source>
-        <translation type="vanished">не менее</translation>
-    </message>
-    <message>
-        <source>at most</source>
-        <translation type="vanished">не более</translation>
-    </message>
-    <message>
-        <source>Documents needed before sending</source>
-        <translation type="vanished">Документы, нужные до отправки</translation>
     </message>
 </context>
 <context>
@@ -12283,6 +12940,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>ContractView</name>
     <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Контракт действует. Пользователь его групп получает права контракта, как только примет его условия.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
         <translation>Ответственный</translation>
@@ -12303,57 +12964,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Ответственный за контракт</translation>
     </message>
     <message>
-        <source>Save responsible person</source>
-        <translation type="vanished">Сохранить ответственного</translation>
-    </message>
-    <message>
         <location line="-386"/>
         <source>The responsible person was saved</source>
         <translation>Ответственный сохранён</translation>
-    </message>
-    <message>
-        <source>Relationship and counterparty tenant are required.</source>
-        <translation type="vanished">Необходимо указать связь и организацию-контрагента.</translation>
-    </message>
-    <message>
-        <source>Cooperation Contract</source>
-        <translation type="vanished">Договор о сотрудничестве</translation>
-    </message>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Связь</translation>
-    </message>
-    <message>
-        <source>Select relationship...</source>
-        <translation type="vanished">Выберите связь...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Counterparty Tenant</source>
-        <translation type="vanished">Организация-контрагент</translation>
-    </message>
-    <message>
-        <source>Select tenant...</source>
-        <translation type="vanished">Выберите организацию...</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="vanished">Область</translation>
-    </message>
-    <message>
-        <source>Optional — agreed scope of cooperation</source>
-        <translation type="vanished">Необязательно — согласованная область сотрудничества</translation>
-    </message>
-    <message>
-        <source>Valid From</source>
-        <translation type="vanished">Действует с</translation>
-    </message>
-    <message>
-        <source>Valid Until</source>
-        <translation type="vanished">Действует до</translation>
     </message>
     <message>
         <location line="-549"/>
@@ -12370,14 +12983,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+68"/>
         <source>A contract needs a name.</source>
         <translation>Укажите название контракта.</translation>
-    </message>
-    <message>
-        <source>Type the dates as dd.MM.yyyy.</source>
-        <translation type="vanished">Введите даты в формате дд.ММ.гггг.</translation>
-    </message>
-    <message>
-        <source>No type</source>
-        <translation type="vanished">Без типа</translation>
     </message>
     <message>
         <location line="+436"/>
@@ -12410,10 +13015,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Документ приложен</translation>
     </message>
     <message>
-        <source>The internal data were saved</source>
-        <translation type="vanished">Внутренние данные сохранены</translation>
-    </message>
-    <message>
         <location line="+23"/>
         <source>Done</source>
         <translation>Готово</translation>
@@ -12429,17 +13030,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Документ</translation>
     </message>
     <message>
-        <source>A new draft. The parties see it once it is sent.</source>
-        <translation type="vanished">Новый черновик. Стороны увидят его после отправки.</translation>
-    </message>
-    <message>
         <location line="+33"/>
         <source>State: %1</source>
         <translation>Состояние: %1</translation>
-    </message>
-    <message>
-        <source>your organization: %1</source>
-        <translation type="vanished">ваша организация: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -12457,33 +13050,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>сторона запросила изменения</translation>
     </message>
     <message>
-        <source>some permissions are stopped</source>
-        <translation type="vanished">часть прав приостановлена</translation>
-    </message>
-    <message>
-        <source>Termination on %1 proposed by %2: %3</source>
-        <translation type="vanished">%2 предлагает расторгнуть с %1: %3</translation>
-    </message>
-    <message>
-        <source>Create draft</source>
-        <translation type="vanished">Создать черновик</translation>
-    </message>
-    <message>
-        <source>Save terms</source>
-        <translation type="vanished">Сохранить условия</translation>
-    </message>
-    <message>
-        <source>Send to the parties</source>
-        <translation type="vanished">Отправить сторонам</translation>
-    </message>
-    <message>
         <location line="-625"/>
         <source>Remove draft</source>
         <translation>Удалить черновик</translation>
-    </message>
-    <message>
-        <source>Withdraw offer</source>
-        <translation type="vanished">Отозвать оферту</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -12494,14 +13063,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Withdraw</source>
         <translation>Отозвать</translation>
-    </message>
-    <message>
-        <source>Approve</source>
-        <translation type="vanished">Согласовать</translation>
-    </message>
-    <message>
-        <source>Sign</source>
-        <translation type="vanished">Подписать</translation>
     </message>
     <message>
         <location line="+1113"/>
@@ -12800,6 +13361,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Нет партнёров для добавления. Добавьте организацию по коду подключения или партнёра на странице «Партнёры» организации.</translation>
     </message>
     <message>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Нет партнёров для добавления. Добавьте партнёра на странице «Партнёры» организации.</translation>
+    </message>
+    <message>
         <location line="+9"/>
         <source>Save the changes first: a party found by its code is added to the saved terms.</source>
         <translation>Сначала сохраните изменения: сторона по коду добавляется к сохранённым условиям.</translation>
@@ -12826,114 +13391,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Уведомить о выходе</translation>
     </message>
     <message>
-        <source>Revoke notice</source>
-        <translation type="vanished">Отозвать уведомление</translation>
-    </message>
-    <message>
-        <source>Stop renewal</source>
-        <translation type="vanished">Отказаться от продления</translation>
-    </message>
-    <message>
-        <source>Propose termination</source>
-        <translation type="vanished">Предложить расторжение</translation>
-    </message>
-    <message>
-        <source>Agree to terminate</source>
-        <translation type="vanished">Согласиться на расторжение</translation>
-    </message>
-    <message>
-        <source>Withdraw termination</source>
-        <translation type="vanished">Отозвать расторжение</translation>
-    </message>
-    <message>
-        <source>Resume permissions</source>
-        <translation type="vanished">Возобновить права</translation>
-    </message>
-    <message>
-        <source>Stop permissions</source>
-        <translation type="vanished">Приостановить права</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">например, договор поставки</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="obsolete">Тип</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>The terms agreed, or attach the main text</source>
-        <translation type="vanished">Согласованные условия или приложите основной текст</translation>
-    </message>
-    <message>
-        <source>In force from</source>
-        <translation type="vanished">Действует с</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty from the conclusion</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — с момента заключения</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Срок, дней</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Действует до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no end</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — без окончания</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Период продления, дней</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Отказаться от продления не позднее чем за, дней</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Срок уведомления о выходе, дней</translation>
-    </message>
-    <message>
-        <source>Sign until</source>
-        <translation type="vanished">Подписать до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no deadline</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — без срока</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Стороны подписывают по очереди</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation type="vanished">Сумма</translation>
-    </message>
-    <message>
-        <source>Currency</source>
-        <translation type="vanished">Валюта</translation>
-    </message>
-    <message>
-        <source>e.g. EUR</source>
-        <translation type="vanished">например, RUB</translation>
-    </message>
-    <message>
         <location line="-277"/>
         <source>Parties</source>
         <translation>Стороны</translation>
@@ -12944,97 +13401,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добавить сторону</translation>
     </message>
     <message>
-        <source>Add by code</source>
-        <translation type="vanished">Добавить по коду</translation>
-    </message>
-    <message>
-        <source>(your organization)</source>
-        <translation type="vanished">(ваша организация)</translation>
-    </message>
-    <message>
-        <source>signatures %1 of %2</source>
-        <translation type="vanished">подписей %1 из %2</translation>
-    </message>
-    <message>
-        <source>leaves on %1</source>
-        <translation type="vanished">выходит %1</translation>
-    </message>
-    <message>
-        <source>its permissions are stopped</source>
-        <translation type="vanished">её права приостановлены</translation>
-    </message>
-    <message>
-        <source>Signed by %1%2 on %3, revision %4</source>
-        <translation type="vanished">Подписал(а) %1%2 %3, редакция %4</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation type="obsolete">Роль</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Удалить</translation>
-    </message>
-    <message>
-        <source>Links between the parties</source>
-        <translation type="vanished">Связи между сторонами</translation>
-    </message>
-    <message>
-        <source>The links appear with the parties: the parties of a link may exchange messages and documents and give each other permissions.</source>
-        <translation type="vanished">Связи появляются вместе со сторонами: стороны связи могут обмениваться сообщениями и документами и выдавать друг другу права.</translation>
-    </message>
-    <message>
-        <source>new</source>
-        <translation type="vanished">новая</translation>
-    </message>
-    <message>
-        <source>in force</source>
-        <translation type="vanished">действует</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation type="vanished">Сообщения</translation>
-    </message>
-    <message>
-        <source>Documents</source>
-        <translation type="vanished">Документы</translation>
-    </message>
-    <message>
-        <source>Permissions given within the contract</source>
-        <translation type="vanished">Права, выдаваемые по контракту</translation>
-    </message>
-    <message>
         <location line="+77"/>
         <source>Give permissions</source>
         <translation>Выдать права</translation>
-    </message>
-    <message>
-        <source>Save the terms first: the permissions are given within a saved link.</source>
-        <translation type="vanished">Сначала сохраните условия: права выдаются в рамках сохранённой связи.</translation>
-    </message>
-    <message>
-        <source>No permissions are given. The organization receiving permissions gives them to its groups once the contract is in force.</source>
-        <translation type="vanished">Права не выдаются. Организация, получающая права, раздаёт их своим группам, когда контракт вступит в силу.</translation>
-    </message>
-    <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 даёт %2</translation>
-    </message>
-    <message>
-        <source>until %1</source>
-        <translation type="vanished">до %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>given to %n group(s)</source>
-        <translation type="vanished">
-            <numerusform>выдано %n группе</numerusform>
-            <numerusform>выдано %n группам</numerusform>
-            <numerusform>выдано %n группам</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="obsolete">Группы</translation>
     </message>
     <message>
         <location line="-309"/>
@@ -13045,54 +13414,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+324"/>
         <source>Refer to a contract</source>
         <translation>Сослаться на контракт</translation>
-    </message>
-    <message>
-        <source>Replaced by another contract on %1</source>
-        <translation type="vanished">Заменён другим контрактом %1</translation>
-    </message>
-    <message>
-        <source>Internal</source>
-        <translation type="obsolete">Внутренняя</translation>
-    </message>
-    <message>
-        <source>Seen by your organization only</source>
-        <translation type="vanished">Видно только вашей организации</translation>
-    </message>
-    <message>
-        <source>Attach file</source>
-        <translation type="vanished">Приложить файл</translation>
-    </message>
-    <message>
-        <source>internal</source>
-        <translation type="vanished">внутренний</translation>
-    </message>
-    <message>
-        <source>replaced</source>
-        <translation type="vanished">заменён</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation type="obsolete">Скачать</translation>
-    </message>
-    <message>
-        <source>Internal data</source>
-        <translation type="vanished">Внутренние данные</translation>
-    </message>
-    <message>
-        <source>Internal number</source>
-        <translation type="vanished">Внутренний номер</translation>
-    </message>
-    <message>
-        <source>Notes</source>
-        <translation type="vanished">Заметки</translation>
-    </message>
-    <message>
-        <source>Remind of the deadlines, days before</source>
-        <translation type="vanished">Напоминать о сроках за, дней</translation>
-    </message>
-    <message>
-        <source>Save internal data</source>
-        <translation type="vanished">Сохранить внутренние данные</translation>
     </message>
     <message>
         <location line="-316"/>
@@ -13115,21 +13436,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Организация выйдет из контракта по истечении срока уведомления. Остальные стороны получат уведомление сейчас.</translation>
     </message>
     <message>
-        <source>The contract ends on the day once every bound party agrees.</source>
-        <translation type="vanished">Контракт прекратится в указанный день, когда согласятся все связанные им стороны.</translation>
-    </message>
-    <message>
-        <source>Propose</source>
-        <translation type="vanished">Предложить</translation>
-    </message>
-    <message>
         <location line="+19"/>
         <source>Sign the contract</source>
         <translation>Подписание контракта</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Группы, получающие права</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -13142,17 +13451,132 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Сохранить документ</translation>
     </message>
     <message>
-        <source>Optional description</source>
-        <translation type="vanished">Необязательное описание</translation>
-    </message>
-    <message>
         <location line="-343"/>
         <source>Terms</source>
         <translation>Условия</translation>
     </message>
     <message>
-        <source>Optional free-form terms metadata</source>
-        <translation type="vanished">Необязательные условия в свободной форме</translation>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ваша группа — сторона контракта. Прочитайте условия и примите их: права по контракту вы получите после принятия.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Контракт заменяет принятый вами, который действует для вас до конца переходного периода. Прочитайте новые условия и примите их.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Вы приняли условия: права по контракту ваши, пока он действует.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Вы отказались от условий: прав по контракту у вас нет. Вы ещё можете их принять.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ваш ответ сохранён</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Пользователям, которые не ответили, отправлено напоминание</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Принять условия</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Без принятия условий у вас нет прав по контракту. Организация увидит вашу причину.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Пользователи групп</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Группы, связанные контрактом</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Отказаться от условий</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Тогда контракт заканчивается для всех его пользователей.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Пользователи списка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.</source>
+        <translation>Добавьте пользователей на странице «Пользователи списка» и выберите, что они получат, на странице «Права», затем отправьте и подпишите контракт.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.</source>
+        <translation>Выберите на странице «Права», что получат группы, затем отправьте и подпишите контракт. Добавление группы само по себе прав не даёт.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is signed. Its permissions take effect no earlier than the start date.</source>
+        <translation>Контракт подписан. Его права начнут действовать не раньше даты начала.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Контракт действует. Каждый пользователь списка получает права так, как требует контракт: после принятия условий или сразу.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Контракт действует. Участники групп и пользователи списка получают права так, как требует контракт: после принятия условий или сразу.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.</source>
+        <translation>Контракт действует. Каждый участник группы получает права, выданные его группе, после принятия условий.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Group members get the permissions granted to their group without accepting the terms.</source>
+        <translation>Контракт действует. Участники групп получают права, выданные их группе, без принятия условий.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Read and accept the terms to use any permissions granted to your groups under this contract.</source>
+        <translation>Прочитайте и примите условия, чтобы пользоваться правами, выданными вашим группам по этому контракту.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>You accepted the terms. Any permissions granted to your groups apply while the contract is in force.</source>
+        <translation>Вы приняли условия. Права, выданные вашим группам, действуют, пока действует контракт.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Не удалось загрузить контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users</source>
+        <translation>Пользователи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Не удалось загрузить вложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>No group can receive permissions. Check the saved groups and your right to change organization groups.</source>
+        <translation>Нет группы, которой можно выдать права. Проверьте сохранённые группы и своё право изменять группы организации.</translation>
     </message>
 </context>
 <context>
@@ -13250,98 +13674,19 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>CounterpartyListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/CounterpartyListDataProvider.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Не удалось загрузить контрагентов</translation>
+    </message>
+</context>
+<context>
     <name>CriticalErrorDialog</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/CriticalErrorDialog.qml" line="+11"/>
         <source>Error</source>
         <translation>Ошибка</translation>
-    </message>
-</context>
-<context>
-    <name>CrossOrgGrantView</name>
-    <message>
-        <source>This grant was created for your organization (read-only)</source>
-        <translation type="vanished">Этот доступ предоставлен вашей организации (только чтение)</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Имя</translation>
-    </message>
-    <message>
-        <source>Generated from the organization and the roles if left empty</source>
-        <translation type="vanished">Если не заполнено, формируется из организации и ролей</translation>
-    </message>
-    <message>
-        <source>Granting Organization</source>
-        <translation type="vanished">Предоставляющая организация</translation>
-    </message>
-    <message>
-        <source>Target Organization</source>
-        <translation type="vanished">Целевая организация</translation>
-    </message>
-    <message>
-        <source>Select organization...</source>
-        <translation type="vanished">Выберите организацию...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Удалить</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
-    </message>
-    <message>
-        <source>Add Role</source>
-        <translation type="vanished">Добавить роль</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Optional description</source>
-        <translation type="vanished">Необязательное описание</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Expires At</source>
-        <translation type="vanished">Истекает</translation>
-    </message>
-    <message>
-        <source>The grant will expire on the selected date</source>
-        <translation type="vanished">Срок действия доступа истечёт в выбранную дату</translation>
-    </message>
-    <message>
-        <source>7 Days</source>
-        <translation type="vanished">7 дней</translation>
-    </message>
-    <message>
-        <source>30 Days</source>
-        <translation type="vanished">30 дней</translation>
-    </message>
-    <message>
-        <source>60 Days</source>
-        <translation type="vanished">60 дней</translation>
-    </message>
-    <message>
-        <source>90 Days</source>
-        <translation type="vanished">90 дней</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Без срока действия</translation>
-    </message>
-    <message>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation type="vanished">Нет связанных организаций. Сначала добавьте связь в разделе «Связи».</translation>
     </message>
 </context>
 <context>
@@ -13359,26 +13704,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>DatabaseAccessSettingsEditor</name>
-    <message>
-        <source>Database restore was successful</source>
-        <translation type="vanished">База данных успешно восстановлена</translation>
-    </message>
-    <message>
-        <source>Error when trying to restore the database</source>
-        <translation type="vanished">Ошибка при попытки восстановить базу данных</translation>
-    </message>
-    <message>
-        <source>Error when trying to create a database backup</source>
-        <translation type="vanished">Ошибка при попытки создать резервную копию</translation>
-    </message>
-    <message>
-        <source>Select backup file</source>
-        <translation type="vanished">Выберите файл для восстановления</translation>
-    </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Сохранить файл</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+41"/>
         <source>Database name</source>
@@ -13429,30 +13754,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Test connection successfully</source>
         <translation>Соединение успешно</translation>
     </message>
-    <message>
-        <source>Backup Information</source>
-        <translation type="vanished">Информация о резервной копии</translation>
-    </message>
-    <message>
-        <source>Backup data</source>
-        <translation type="vanished">Резервная копия</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Перед выполнением операции проверьте подключение к серверу</translation>
-    </message>
-    <message>
-        <source>Backup</source>
-        <translation type="vanished">Резервная копия</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">Восстановление данных из резервной копии</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Восстановить</translation>
-    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -13465,10 +13766,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>Backup data</source>
         <translation>Резервная копия</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Перед выполнением операции проверьте подключение к серверу</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -13489,10 +13786,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Restore</source>
         <translation>Восстановить</translation>
-    </message>
-    <message>
-        <source>Restore successful</source>
-        <translation type="vanished">Восстановлени</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -13551,25 +13844,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Резервная копия создаётся на этом компьютере с помощью инструментов PostgreSQL (pg_dump)</translation>
     </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Сохранить файл</translation>
-    </message>
 </context>
 <context>
     <name>DateInput</name>
-    <message>
-        <source>Wrong date format!</source>
-        <translation type="vanished">Неверный формат даты!</translation>
-    </message>
-    <message>
-        <source>Invalid month value!</source>
-        <translation type="vanished">Неверное значение месяца!</translation>
-    </message>
-    <message>
-        <source>Invalid day value!</source>
-        <translation type="vanished">Неверное значение дня!</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
@@ -13831,6 +14108,24 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Не удалось сохранить изменения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Сервер не подтвердил изменения. Документ не сохранён.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Редактор был закрыт до сохранения изменений</translation>
+    </message>
+</context>
+<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+18"/>
@@ -13888,21 +14183,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Error loading document history</source>
         <translation>Ошибка загрузки истории документа</translation>
     </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>There is no history for this document</source>
-        <translation type="vanished">Нет истории для этого документа</translation>
-    </message>
 </context>
 <context>
     <name>DocumentRevisionDialog</name>
-    <message>
-        <source>Revision Manager</source>
-        <translation type="vanished">Менеджер ревизий</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+13"/>
         <source>Revisions (%1)</source>
@@ -13922,10 +14205,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+3"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully delete</source>
-        <translation type="vanished">Ревизия документа успешно удалена</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -13957,26 +14236,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Delete the selected revision?</source>
         <translation>Удалить выбранную ревизию?</translation>
     </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Пользователь</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">Ревизия</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation type="vanished">Время</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
 </context>
 <context>
     <name>DocumentRevisionsDataProvider</name>
@@ -14004,6 +14263,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Не удалось получить модель для документа. Ошибка: контроллер данных документа недействителен</translation>
@@ -14022,6 +14285,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -14106,57 +14373,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>No entity selected</source>
         <translation>Объект не выбран</translation>
-    </message>
-</context>
-<context>
-    <name>EntityContextTicketsDialog</name>
-    <message>
-        <source>Entity Tickets</source>
-        <translation type="vanished">Заявки сущности</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Ticket successfully created</source>
-        <translation type="vanished">Заявка успешно создана</translation>
-    </message>
-    <message>
-        <source>Create ticket for this entity</source>
-        <translation type="vanished">Создать заявку для этой сущности</translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation type="vanished">Заголовок</translation>
-    </message>
-    <message>
-        <source>Enter ticket title...</source>
-        <translation type="vanished">Введите заголовок заявки...</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Describe the issue...</source>
-        <translation type="vanished">Опишите проблему...</translation>
-    </message>
-    <message>
-        <source>Create Ticket</source>
-        <translation type="vanished">Создать заявку</translation>
-    </message>
-    <message>
-        <source>Linked Tickets</source>
-        <translation type="vanished">Связанные заявки</translation>
-    </message>
-    <message>
-        <source>No tickets linked to this entity</source>
-        <translation type="vanished">Нет заявок, связанных с этой сущностью</translation>
-    </message>
-    <message>
-        <source>Loading tickets...</source>
-        <translation type="vanished">Загрузка заявок...</translation>
     </message>
 </context>
 <context>
@@ -14733,14 +14949,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Позволяет выдавать права организации другим сторонам её контрактов и забирать их.</translation>
     </message>
     <message>
-        <source>Suspend Permissions</source>
-        <translation type="vanished">Приостановка прав</translation>
-    </message>
-    <message>
-        <source>Allows stopping and resuming the permissions the organization gives by a contract.</source>
-        <translation type="vanished">Позволяет приостанавливать и возобновлять права, выдаваемые организацией по контракту.</translation>
-    </message>
-    <message>
         <location line="+3"/>
         <source>Distribute Received Permissions</source>
         <translation>Раздача полученных прав</translation>
@@ -14850,12 +15058,25 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Allows creating, changing and deleting the tags of the organization.</source>
         <translation>Позволяет создавать, изменять и удалять теги организации.</translation>
     </message>
-</context>
-<context>
-    <name>FeatureCollectionView</name>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Documents</source>
+        <translation>Документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Provides access to the documents of the organization as a whole.</source>
+        <translation>Предоставляет доступ к документам организации в целом.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Transfer Own Documents</source>
+        <translation>Перенос своих документов</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Allows moving the documents the user created to another organization of the user or to the personal space.</source>
+        <translation>Позволяет переносить созданные пользователем документы в другую его организацию или в личное пространство.</translation>
     </message>
 </context>
 <context>
@@ -15131,10 +15352,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>и ещё %1</translation>
     </message>
     <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Идентификатор</translation>
-    </message>
-    <message>
         <location line="-1179"/>
         <source>Enter the feature ID</source>
         <translation>Введите идентификатор</translation>
@@ -15147,25 +15364,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Описание</translation>
     </message>
     <message>
-        <source>Is Optional</source>
-        <translation type="vanished">Необязательный</translation>
-    </message>
-    <message>
-        <source>Feature Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Is Permission</source>
-        <translation type="vanished">Право</translation>
-    </message>
-    <message>
         <location line="-547"/>
         <source>Enter the description</source>
         <translation>Введите описание</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Зависимости</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -15230,10 +15431,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Select all</source>
         <translation>Выделить все</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
     </message>
 </context>
 <context>
@@ -15666,41 +15863,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>GqlBasedCollectionDocumentService</name>
-    <message>
-        <source>Invalid user-ID</source>
-        <translation type="vanished">Неверный ID пользователя</translation>
-    </message>
-    <message>
-        <source>Invalid document-ID</source>
-        <translation type="vanished">Неверный ID документа</translation>
-    </message>
-    <message>
-        <source>Document data is invalid</source>
-        <translation type="vanished">Данные документа недействительны</translation>
-    </message>
-    <message>
-        <source>Save document failed</source>
-        <translation type="vanished">Не удалось сохранить документ</translation>
-    </message>
-    <message>
-        <source>Close document failed</source>
-        <translation type="vanished">Не удалось закрыть документ</translation>
-    </message>
-    <message>
-        <source>Undo failed</source>
-        <translation type="vanished">Не удалось отменить действие</translation>
-    </message>
-    <message>
-        <source>Invalid step count</source>
-        <translation type="vanished">Неверное количество шагов</translation>
-    </message>
-    <message>
-        <source>Redo failed</source>
-        <translation type="vanished">Не удалось повторить действие</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedContractsApiClient</name>
     <message>
         <location filename="../../../Qml/imtguigql/GqlBasedContractsApiClient.qml" line="+263"/>
@@ -15721,6 +15883,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+18"/>
         <source>The server returned no data. Please try again.</source>
         <translation>Сервер не вернул данных. Попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
     </message>
 </context>
 <context>
@@ -15756,17 +15922,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>GqlBasedProfileApiClient</name>
-    <message>
-        <source>(delegated)</source>
-        <translation type="vanished">(делегировано)</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Нет организации</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedServerSettingsController</name>
     <message>
         <source>Server tokens</source>
@@ -15797,8 +15952,44 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Приглашение отправлено повторно</translation>
     </message>
     <message>
-        <source>The changes could not be saved</source>
-        <translation type="vanished">Не удалось сохранить изменения</translation>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Не удалось загрузить права партнёра</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Не удалось изменить права партнёра</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Не удалось загрузить адресную книгу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Не удалось загрузить участников</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>You are not a member of this organization</source>
+        <translation>Вы не участник этой организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not leave the organization</source>
+        <translation>Не удалось покинуть организацию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not remove the organization</source>
+        <translation>Не удалось удалить организацию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>The audit log could not be read</source>
+        <translation>Не удалось прочитать журнал аудита</translation>
     </message>
 </context>
 <context>
@@ -15829,6 +16020,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+4"/>
         <source>The account could not be unlocked</source>
         <translation>Не удалось разблокировать учётную запись</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The session ended before the changes were applied</source>
+        <translation>Сеанс завершился до применения изменений</translation>
     </message>
 </context>
 <context>
@@ -15967,17 +16163,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>LicenseEditor</name>
     <message>
-        <source>License Name</source>
-        <translation type="vanished">Название лицензии</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+599"/>
         <source>Enter the license name</source>
         <translation>Введите название лицензии</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="vanished">Идентификатор лицензии</translation>
     </message>
     <message>
         <location line="-258"/>
@@ -16188,10 +16376,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Очистить</translation>
     </message>
     <message>
-        <source>Enter the license description</source>
-        <translation type="vanished">Введите описание лицензии</translation>
-    </message>
-    <message>
         <location line="-463"/>
         <source>Product</source>
         <translation>Продукт</translation>
@@ -16201,13 +16385,28 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Features</source>
         <translation>Свойства</translation>
     </message>
+</context>
+<context>
+    <name>Line2dParamsEditor</name>
     <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Зависимости</translation>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>Точка 1 X</translation>
     </message>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>Точка 1 Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>Точка 2 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>Точка 2 Y</translation>
     </message>
 </context>
 <context>
@@ -16364,75 +16563,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtcontrols/Dialogs/MessagePopup.qml" line="+9"/>
         <source>Message</source>
         <translation>Сообщение</translation>
-    </message>
-</context>
-<context>
-    <name>MessageView</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/MessageView.qml" line="+66"/>
-        <source>Cross-Tenant Message</source>
-        <translation>Межорганизационное сообщение</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Direction</source>
-        <translation>Направление</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>▶ Outgoing</source>
-        <translation>▶ Исходящее</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation>◀ Входящее</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Peer</source>
-        <translation>Собеседник</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>To: %1</source>
-        <translation>Кому: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation>От: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Message Type</source>
-        <translation>Тип сообщения</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Status</source>
-        <translation>Статус</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Payload</source>
-        <translation>Содержимое</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Sent At</source>
-        <translation>Отправлено</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <location line="+11"/>
-        <source>—</source>
-        <translation>—</translation>
-    </message>
-    <message>
-        <location line="-3"/>
-        <source>Processed At</source>
-        <translation>Обработано</translation>
     </message>
 </context>
 <context>
@@ -16633,6 +16763,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>%1 new notifications while you were away</source>
         <translation>Новых уведомлений, пока вас не было: %1</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Сохраните или закройте изменённые документы, прежде чем открывать уведомление в другой организации.</translation>
+    </message>
 </context>
 <context>
     <name>NotificationDelegate</name>
@@ -16699,14 +16834,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Информация</translation>
     </message>
     <message>
-        <source>Read</source>
-        <translation type="vanished">Прочитанные</translation>
-    </message>
-    <message>
-        <source>Remove the selected notifications?</source>
-        <translation type="vanished">Удалить выбранные уведомления?</translation>
-    </message>
-    <message>
         <location line="-169"/>
         <source>Removing notifications</source>
         <translation>Удаление уведомлений</translation>
@@ -16722,17 +16849,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Важность</translation>
     </message>
     <message>
-        <source>State</source>
-        <translation type="vanished">Состояние</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Type</source>
         <translation>Тип</translation>
-    </message>
-    <message>
-        <source>Unread</source>
-        <translation type="vanished">Непрочитанные</translation>
     </message>
     <message>
         <location line="-224"/>
@@ -16742,15 +16861,62 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>OrganizationEditorDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>New organization</source>
+        <translation>Новая организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>You left the organization &quot;%1&quot;.</source>
+        <translation>Вы покинули организацию «%1».</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was removed.</source>
+        <translation>Организация «%1» удалена.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Leave organization</source>
+        <translation>Покинуть организацию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Are you sure you want to leave &quot;%1&quot;?</source>
+        <translation>Вы уверены, что хотите покинуть «%1»?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove organization</source>
+        <translation>Удалить организацию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove the organization &quot;%1&quot; with its members, roles, groups and contracts?</source>
+        <translation>Удалить организацию «%1» вместе с её участниками, ролями, группами и контрактами?</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationMemberDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationMemberDataProvider.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Не удалось загрузить участников</translation>
+    </message>
+</context>
+<context>
     <name>PackageCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageCollectionViewCommandsDelegate.qml" line="+9"/>
         <source>Deleting a feature</source>
         <translation>Удаление фичи</translation>
-    </message>
-    <message>
-        <source>Delete the selected feature ?</source>
-        <translation type="vanished">Удалить выбранную фичу ?</translation>
     </message>
 </context>
 <context>
@@ -16768,14 +16934,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>PageAboutProvider</name>
-    <message>
-        <source>Server Log</source>
-        <translation type="vanished">Серверный лог</translation>
-    </message>
-    <message>
-        <source>Server Version</source>
-        <translation type="vanished">Версия сервера</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
@@ -16801,10 +16959,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>Pagination</name>
     <message>
-        <source>Per page: </source>
-        <translation type="vanished">На страницу: </translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+118"/>
         <source>No items</source>
         <translation>Нет элементов</translation>
@@ -16818,6 +16972,39 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+102"/>
         <source>Per page:</source>
         <translation>На странице:</translation>
+    </message>
+</context>
+<context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Угол X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Угол Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>Ось X: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>Ось X: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Ось Y: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Ось Y: Y</translation>
     </message>
 </context>
 <context>
@@ -16874,86 +17061,56 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>PartnerTermsDialog</name>
+    <name>PartnerPermissionsDialog</name>
     <message>
-        <source>Partner</source>
-        <translation type="vanished">Партнёр</translation>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>Права организации «%1»</translation>
     </message>
     <message>
-        <source>Supplier</source>
-        <translation type="vanished">Поставщик</translation>
+        <location line="+1"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
     </message>
     <message>
-        <source>Customer</source>
-        <translation type="vanished">Заказчик</translation>
-    </message>
-    <message>
-        <source>Affiliate</source>
-        <translation type="vanished">Аффилированная организация</translation>
-    </message>
-    <message>
-        <source>Parent organization</source>
-        <translation type="vanished">Материнская организация</translation>
-    </message>
-    <message>
-        <source>Subsidiary</source>
-        <translation type="vanished">Дочерняя организация</translation>
-    </message>
-    <message>
-        <source>Send request</source>
-        <translation type="vanished">Отправить запрос</translation>
-    </message>
-    <message>
-        <source>Propose terms</source>
-        <translation type="vanished">Предложить условия</translation>
-    </message>
-    <message>
+        <location line="+1"/>
         <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
-        <source>Organizations do not see each other. You can connect only by the code the partner gave you.</source>
-        <translation type="vanished">Организации не видят друг друга. Подключиться можно только по коду, который дал партнёр.</translation>
+        <location line="+1"/>
+        <source>Take permissions</source>
+        <translation>Отзыв прав</translation>
     </message>
     <message>
-        <source>Partner&apos;s code</source>
-        <translation type="vanished">Код партнёра</translation>
+        <location line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>У владельца, ролей и подорганизаций «%2» будет отозвано прав: %1. Продолжить?</translation>
     </message>
     <message>
-        <source>Enter code...</source>
-        <translation type="vanished">Введите код...</translation>
+        <location line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Права партнёра изменены</translation>
     </message>
     <message>
-        <source>We are for them</source>
-        <translation type="vanished">Мы для них</translation>
+        <location line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Выберите, что разрешено этому партнёру. Владелец организации получает все выбранные права, её ролям, участникам и подорганизациям можно дать только их. Расширить этот список сам партнёр не может. Выбирать можно только из прав вашей организации.</translation>
     </message>
     <message>
-        <source>They are for us</source>
-        <translation type="vanished">Они для нас</translation>
+        <location line="+1"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
     </message>
     <message>
-        <source>Scope</source>
-        <translation type="vanished">Область</translation>
+        <location line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>У вашей организации нет прав, которые можно выдать.</translation>
     </message>
     <message>
-        <source>Optional — empty applies to all resources</source>
-        <translation type="vanished">Необязательно — пусто означает все ресурсы</translation>
-    </message>
-    <message>
-        <source>Message to the partner</source>
-        <translation type="vanished">Сообщение партнёру</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>The partner accepts the request once: the connection and the relationship come into force together. Access to your data is given separately, with grants.</source>
-        <translation type="vanished">Партнёр принимает запрос один раз: подключение и отношения вступают в силу вместе. Доступ к вашим данным выдаётся отдельно, через права доступа.</translation>
-    </message>
-    <message>
-        <source>The new terms come into force when the partner accepts them.</source>
-        <translation type="vanished">Новые условия вступят в силу, когда партнёр их примет.</translation>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Не удалось загрузить права партнёра</translation>
     </message>
 </context>
 <context>
@@ -17097,53 +17254,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Восстановить</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>None</source>
-        <translation type="obsolete">Нет</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Distributor</source>
-        <translation type="vanished">например, дистрибьютор</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Описание</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>Role of a party</source>
-        <translation type="vanished">Роль стороны</translation>
-    </message>
-    <message>
-        <source>The role an organization has in a contract</source>
-        <translation type="vanished">Роль организации в контракте</translation>
-    </message>
-    <message>
-        <source>Role in a link</source>
-        <translation type="vanished">Роль в связи</translation>
-    </message>
-    <message>
-        <source>The role an organization has for another party</source>
-        <translation type="vanished">Роль организации по отношению к другой стороне</translation>
-    </message>
-    <message>
-        <source>Paired role</source>
-        <translation type="vanished">Парная роль</translation>
     </message>
 </context>
 <context>
@@ -17406,6 +17519,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>System role: only the roles to give are of your organization</source>
         <translation>Системная роль: выдаваемые роли — роли вашей организации</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role of a party or in a link</source>
+        <translation>Роль стороны или в связи</translation>
+    </message>
 </context>
 <context>
     <name>PasswordInput</name>
@@ -17548,10 +17666,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Проверить почту</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation type="vanished">Да</translation>
-    </message>
-    <message>
         <location line="-29"/>
         <source>Check the code</source>
         <translation>Проверить код</translation>
@@ -17622,14 +17736,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Новый код можно получить через</translation>
     </message>
     <message>
-        <source>Username</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>For this email this account has been found, is that you?</source>
-        <translation type="vanished">Для этого адреса электронной почты найден аккаунт, это вы?</translation>
-    </message>
-    <message>
         <location line="+169"/>
         <source>Password changed successfully</source>
         <translation>Пароль успешно изменен</translation>
@@ -17641,105 +17747,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>PatTokenParamEditor</name>
+    <name>PasswordRequirementsView</name>
     <message>
-        <source>Token Created Successfully</source>
-        <translation type="vanished">Токен успешно создан</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">ОК</translation>
-    </message>
-    <message>
-        <source>Please copy and save the token:</source>
-        <translation type="vanished">Пожалуйста, скопируйте и сохраните токен:</translation>
-    </message>
-    <message>
-        <source>The token is copied</source>
-        <translation type="vanished">Токен скопирован</translation>
-    </message>
-    <message>
-        <source>Copy the token</source>
-        <translation type="vanished">Скопировать токен</translation>
-    </message>
-    <message>
-        <source>New Token</source>
-        <translation type="vanished">Новый токен</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Без срока действия</translation>
-    </message>
-    <message>
-        <source>Delete Token</source>
-        <translation type="vanished">Удалить токен</translation>
-    </message>
-    <message>
-        <source>Revoke Token</source>
-        <translation type="vanished">Отозвать токен</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Отозван</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete this token?</source>
-        <translation type="vanished">Вы уверены, что хотите удалить этот токен?</translation>
-    </message>
-    <message>
-        <source>Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</source>
-        <translation type="vanished">Все приложения или скрипты, использующие этот токен, больше не смогут получить доступ к API. Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Add PAT Token</source>
-        <translation type="vanished">Добавить PAT-токен</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="vanished">Добавить</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Token Name</source>
-        <translation type="vanished">Название токена</translation>
-    </message>
-    <message>
-        <source>A descriptive name for this token</source>
-        <translation type="vanished">Описательное название для этого токена</translation>
-    </message>
-    <message>
-        <source>Please enter the token name</source>
-        <translation type="vanished">Пожалуйста, введите название токена</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Optional description for this token</source>
-        <translation type="vanished">Необязательное описание для этого токена</translation>
-    </message>
-    <message>
-        <source>Expiration</source>
-        <translation type="vanished">Срок действия</translation>
-    </message>
-    <message>
-        <source>The token will expire on the selected date</source>
-        <translation type="vanished">Токен истечёт в выбранную дату</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenSettingsController</name>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-токены</translation>
-    </message>
-    <message>
-        <source>Personal Access Tokens for API authentication</source>
-        <translation type="vanished">Персональные токены доступа для аутентификации API</translation>
+        <location filename="../../../Qml/imtauthgui/PasswordRequirementsView.qml" line="+1"/>
+        <source>Password requirements:</source>
+        <translation>Требования к паролю:</translation>
     </message>
 </context>
 <context>
@@ -17924,11 +17936,32 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Замкнутая</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Нет данных</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -17975,10 +18008,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Удаление продукта</translation>
     </message>
     <message>
-        <source>Delete the selected product ?</source>
-        <translation type="vanished">Удалить выбранный продукт ?</translation>
-    </message>
-    <message>
         <location line="+7"/>
         <source>Export the product to a file</source>
         <translation>Экспортировать продукт в файл</translation>
@@ -18007,18 +18036,6 @@ Choose a file and import?</source>
 Выбрать файл и импортировать?</translation>
     </message>
     <message>
-        <source>Select product</source>
-        <translation type="vanished">Выберите продукт</translation>
-    </message>
-    <message>
-        <source>Feature overwriting</source>
-        <translation type="vanished">Перезапись свойств</translation>
-    </message>
-    <message>
-        <source>Overwrite features ?</source>
-        <translation type="vanished">Перезаписать свойства ?</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Please enter the name of the document:</source>
         <translation>Введите название документа:</translation>
@@ -18027,21 +18044,9 @@ Choose a file and import?</source>
 <context>
     <name>ProductView</name>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Идентификатор</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1186"/>
         <source>Description</source>
         <translation>Описание</translation>
-    </message>
-    <message>
-        <source>Product Name</source>
-        <translation type="vanished">Название продукта</translation>
     </message>
     <message>
         <location line="-694"/>
@@ -18365,6 +18370,18 @@ Choose a file and import?</source>
 <context>
     <name>ProfileGeneralPage</name>
     <message>
+        <source>Space on sign-in</source>
+        <translation>Пространство при входе</translation>
+    </message>
+    <message>
+        <source>Ask me on next sign-in</source>
+        <translation>Спрашивать при следующем входе</translation>
+    </message>
+    <message>
+        <source>You can choose a space next time you sign in.</source>
+        <translation>При следующем входе вы сможете выбрать пространство.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+56"/>
         <source>Profile saved</source>
         <translation>Профиль сохранён</translation>
@@ -18500,6 +18517,11 @@ Choose a file and import?</source>
         <source>Enter the code</source>
         <translation>Введите код</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Изменить пароль</translation>
+    </message>
 </context>
 <context>
     <name>ProfileLinkedAccountsPage</name>
@@ -18570,73 +18592,6 @@ Choose a file and import?</source>
         <location filename="../../../Qml/imtauthgui/ProfileNoticeBanner.qml" line="+86"/>
         <source>Dismiss</source>
         <translation>Закрыть</translation>
-    </message>
-</context>
-<context>
-    <name>ProfileOrganizationsPage</name>
-    <message>
-        <source>Invitation accepted</source>
-        <translation type="vanished">Приглашение принято</translation>
-    </message>
-    <message>
-        <source>Invitation declined</source>
-        <translation type="vanished">Приглашение отклонено</translation>
-    </message>
-    <message>
-        <source>You have left the organization</source>
-        <translation type="vanished">Вы покинули организацию</translation>
-    </message>
-    <message>
-        <source>Unable to complete the request.</source>
-        <translation type="vanished">Не удалось выполнить запрос.</translation>
-    </message>
-    <message>
-        <source>Leave organization</source>
-        <translation type="vanished">Покинуть организацию</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to leave &quot;%1&quot;?</source>
-        <translation type="vanished">Вы уверены, что хотите покинуть «%1»?</translation>
-    </message>
-    <message>
-        <source>Current organization</source>
-        <translation type="vanished">Текущая организация</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Нет организации</translation>
-    </message>
-    <message>
-        <source>You are currently working in this organization. Everything you do applies here.</source>
-        <translation type="vanished">Вы сейчас работаете в этой организации. Все ваши действия применяются здесь.</translation>
-    </message>
-    <message>
-        <source>Pending invitations</source>
-        <translation type="vanished">Ожидающие приглашения</translation>
-    </message>
-    <message>
-        <source>Accept</source>
-        <translation type="vanished">Принять</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Отклонить</translation>
-    </message>
-    <message>
-        <source>Other organizations</source>
-        <translation type="vanished">Другие организации</translation>
-    </message>
-    <message>
-        <source>Switch</source>
-        <translation type="vanished">Переключиться</translation>
-    </message>
-    <message>
-        <source>Leave</source>
-        <translation type="vanished">Покинуть</translation>
-    </message>
-    <message>
-        <source>You are not a member of any other organization yet.</source>
-        <translation type="vanished">Вы пока не состоите ни в одной другой организации.</translation>
     </message>
 </context>
 <context>
@@ -18832,10 +18787,6 @@ Choose a file and import?</source>
         <translation>Основное</translation>
     </message>
     <message>
-        <source>Organizations</source>
-        <translation type="vanished">Организации</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Access Tokens</source>
         <translation>Токены доступа</translation>
@@ -18849,58 +18800,6 @@ Choose a file and import?</source>
         <location line="+14"/>
         <source>Linked Accounts</source>
         <translation>Привязанные учётные записи</translation>
-    </message>
-    <message>
-        <source>Username</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Enter the name</source>
-        <translation type="vanished">Введите название</translation>
-    </message>
-    <message>
-        <source>Email Address</source>
-        <translation type="vanished">Email</translation>
-    </message>
-    <message>
-        <source>Enter the email</source>
-        <translation type="vanished">Введите email</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
-    </message>
-    <message>
-        <source>Change password</source>
-        <translation type="vanished">Сменить пароль</translation>
-    </message>
-    <message>
-        <source>Change</source>
-        <translation type="vanished">Изменить</translation>
-    </message>
-    <message>
-        <source>Change Password</source>
-        <translation type="vanished">Сменить пароль</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="vanished">Группы</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
     </message>
 </context>
 <context>
@@ -19027,22 +18926,6 @@ Choose a file and import?</source>
         <translation>Неизвестный</translation>
     </message>
     <message>
-        <source>City</source>
-        <translation type="vanished">Город</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="vanished">Страна</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="vanished">Почтовый индекс</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="vanished">Улица</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtaccount/CContactInfoMetaInfoCreatorComp.cpp" line="-10"/>
         <source>EMail</source>
         <translation>Электронная почта</translation>
@@ -19099,10 +18982,6 @@ Choose a file and import?</source>
         <translation>%1</translation>
     </message>
     <message>
-        <source>Can not insert object: %1</source>
-        <translation type="vanished">Не удалось вставить объект: %1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgeo/CAddressControllerComp.cpp" line="+30"/>
         <source>Unable to get an address info</source>
         <translation>Не удалось получить информацию об адресе</translation>
@@ -19126,14 +19005,6 @@ Choose a file and import?</source>
         <location line="+7"/>
         <source>Invalid JSON input!</source>
         <translation>Некорректные входные данные JSON!</translation>
-    </message>
-    <message>
-        <source>Can not update object: %1</source>
-        <translation type="vanished">Не удалось обновить объект: %1</translation>
-    </message>
-    <message>
-        <source>Can not create object for update: %1</source>
-        <translation type="vanished">Не удалось создать объект для обновления: %1</translation>
     </message>
     <message>
         <location filename="../../../Include/imtgui/TStandardDocumentViewDecorator.h" line="+373"/>
@@ -19643,18 +19514,6 @@ Errors: 0</source>
         <translation>Не удалось подключиться к серверу %1 по адресу %2.</translation>
     </message>
     <message>
-        <source>Token</source>
-        <translation type="vanished">Токен</translation>
-    </message>
-    <message>
-        <source>User-ID</source>
-        <translation type="vanished">ID пользователя</translation>
-    </message>
-    <message>
-        <source>Tenant-ID</source>
-        <translation type="vanished">ID тенанта</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtdb/CSqlDatabaseDocumentDelegateLegacyComp.cpp" line="+196"/>
         <source>Initial revision</source>
         <translation>Начальная ревизия</translation>
@@ -19819,6 +19678,10 @@ Errors: 0</source>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Фильтр групп...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Группы, получающие права</translation>
@@ -19827,6 +19690,29 @@ Errors: 0</source>
         <location line="+22"/>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+</context>
+<context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Слева</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Сверху</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Справа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Снизу</translation>
     </message>
 </context>
 <context>
@@ -19845,6 +19731,11 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Update</source>
         <translation>Обновить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>Documents moved: %1</source>
+        <translation>Перенесено документов: %1</translation>
     </message>
 </context>
 <context>
@@ -19971,10 +19862,6 @@ Errors: 0</source>
         <translation>Удаление роли</translation>
     </message>
     <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Удалить выбранную роль ?</translation>
-    </message>
-    <message>
         <location line="+4"/>
         <source>Role</source>
         <translation>Роль</translation>
@@ -19986,10 +19873,6 @@ Errors: 0</source>
         <location filename="../../../Qml/imtauthgui/RoleCollectionViewCommandsDelegate.qml" line="+10"/>
         <source>Deleting a role</source>
         <translation>Удаление роли</translation>
-    </message>
-    <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Удалить выбранную роль ?</translation>
     </message>
 </context>
 <context>
@@ -20086,10 +19969,6 @@ Errors: 0</source>
         <translation>Родительские роли</translation>
     </message>
     <message>
-        <source>Adding Parent Role</source>
-        <translation type="vanished">Добавить родительскую роль</translation>
-    </message>
-    <message>
         <location line="-285"/>
         <location line="+364"/>
         <source>Permissions</source>
@@ -20132,6 +20011,11 @@ Errors: 0</source>
         <location line="+4"/>
         <source>Month</source>
         <translation>Месяц</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Выкл.</translation>
     </message>
 </context>
 <context>
@@ -20511,10 +20395,6 @@ Errors: 0</source>
 <context>
     <name>ServiceDependencyView</name>
     <message>
-        <source>Download log</source>
-        <translation type="vanished">Скачать лог</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+72"/>
         <source>Save file</source>
         <translation>Сохранить файл</translation>
@@ -20630,6 +20510,44 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Узел</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Трубка, мин.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Трубка, макс.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+</context>
+<context>
     <name>ShareDocumentDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+27"/>
@@ -20714,26 +20632,6 @@ Errors: 0</source>
         <translation>Не удалось прочитать организации для передачи</translation>
     </message>
     <message>
-        <source>Clear selection</source>
-        <translation type="vanished">Снять выбор</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="vanished">Выделить все</translation>
-    </message>
-    <message>
-        <source>Loading organizations...</source>
-        <translation type="vanished">Загрузка организаций...</translation>
-    </message>
-    <message>
-        <source>There are no related organizations. Documents can be shared only with organizations that have an active relationship with yours.</source>
-        <translation type="vanished">Нет связанных организаций. Делиться документами можно только с организациями, имеющими активную связь с вашей.</translation>
-    </message>
-    <message>
-        <source>There are no organizations to share with. Documents are shared with the parties of your contracts whose terms allow it.</source>
-        <translation type="vanished">Нет организаций, с которыми можно поделиться. Документами делятся со сторонами ваших контрактов, если их условия это позволяют.</translation>
-    </message>
-    <message>
         <location line="-133"/>
         <source>Remove access</source>
         <translation>Удалить доступ</translation>
@@ -20742,14 +20640,6 @@ Errors: 0</source>
         <location line="+34"/>
         <source>Access</source>
         <translation>Доступ</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open and change the document. Only your organization can delete it.</source>
-        <translation type="vanished">Участники организаций могут открывать и изменять документ. Удалить его может только ваша организация.</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open the document, but cannot change it.</source>
-        <translation type="vanished">Участники организаций могут открывать документ, но не могут его изменять.</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -21159,14 +21049,6 @@ Errors: 0</source>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Please fill in the information for the system administrator</source>
-        <translation type="vanished">Пожалуйста, заполните информацию для системного администратора</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">ОК</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Unable to create the administrator account</source>
         <translation>Не удалось создать учётную запись администратора</translation>
@@ -21191,23 +21073,599 @@ Errors: 0</source>
         <source>Create account</source>
         <translation>Создать учётную запись</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
+</context>
+<context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Это приложение</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Страница: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>на странице %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Спасибо! Вот что получит поддержка. Проверьте и нажмите «Отправить в поддержку».</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Страница</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка #%1 передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Готово! Заявка передана в поддержку. Мы сообщим вам, когда на неё ответят.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Что-то не так? Напишите в поддержку</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Поддержка</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Расскажите, что пошло не так</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Здравствуйте! Опишите проблему своими словами — так, как рассказали бы коллеге.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Я приложу то, что у вас сейчас открыто, — поддержка увидит, где именно это произошло.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Что-то не работает</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Когда я </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Как мне </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>У меня вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Есть идея</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Было бы удобно, если бы </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ваше обращение в поддержку</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Проблема</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Вопрос</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Идея</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Не удалось отправить обращение. Проверьте подключение и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Отправка…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>Отправить в поддержку</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Заявка #%1 создана</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Заявка создана</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Открыть заявку</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Новое обращение</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Опишите проблему…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter — отправить · Shift+Enter — новая строка</translation>
+    </message>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
-        <source>Close document</source>
-        <translation type="vanished">Закрыть документ</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Вы хотите сохранить изменения в документе
-%1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Не удалось открыть документ</translation>
+    </message>
+</context>
+<context>
+    <name>TenantAuditLogPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 из %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Новее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Старее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Audit log</source>
+        <translation>Журнал аудита</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Критично</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Ошибка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Предупреждение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Info</source>
+        <translation>Информация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization changed</source>
+        <translation>Организация изменена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization activated</source>
+        <translation>Организация активирована</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization deactivated</source>
+        <translation>Организация деактивирована</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member added</source>
+        <translation>Участник добавлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member removed</source>
+        <translation>Участник удалён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a member changed</source>
+        <translation>Права участника изменены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Ownership transferred</source>
+        <translation>Владение передано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent</source>
+        <translation>Приглашение отправлено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent again</source>
+        <translation>Приглашение отправлено повторно</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation revoked</source>
+        <translation>Приглашение отозвано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation accepted</source>
+        <translation>Приглашение принято</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation rejected</source>
+        <translation>Приглашение отклонено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection requested</source>
+        <translation>Запрошено подключение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection approved</source>
+        <translation>Подключение одобрено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection rejected</source>
+        <translation>Подключение отклонено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection request cancelled</source>
+        <translation>Запрос на подключение отменён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection removed</source>
+        <translation>Связь удалена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection code renewed</source>
+        <translation>Код подключения обновлён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connecting by code changed</source>
+        <translation>Подключение по коду изменено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Partner organization created</source>
+        <translation>Создана организация партнёра</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a partner organization changed</source>
+        <translation>Права организации партнёра изменены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in</source>
+        <translation>Вход</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in denied</source>
+        <translation>Во входе отказано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-out</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Session ended</source>
+        <translation>Сеанс завершён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User rights changed</source>
+        <translation>Права пользователя изменены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Second factor removed</source>
+        <translation>Второй фактор удалён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>failed</source>
+        <translation>неудачно</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All severities</source>
+        <translation>Любая важность</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warnings and errors</source>
+        <translation>Предупреждения и ошибки</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Errors only</source>
+        <translation>Только ошибки</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All time</source>
+        <translation>За всё время</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last hour</source>
+        <translation>За последний час</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 24 hours</source>
+        <translation>За последние 24 часа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 7 days</source>
+        <translation>За последние 7 дней</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last month</source>
+        <translation>За последний месяц</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last year</source>
+        <translation>За последний год</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Search in event, user and text</source>
+        <translation>Поиск по событию, пользователю и тексту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>No entries found.</source>
+        <translation>Записи не найдены.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Time</source>
+        <translation>Время</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Важность</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Event</source>
+        <translation>Событие</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Subject</source>
+        <translation>Объект</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Подробности</translation>
+    </message>
+</context>
+<context>
+    <name>TenantCounterpartiesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>С даты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparty</source>
+        <translation>Контрагент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Контрагенты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>The organizations you have contracts with. Open one to see the contracts with it.</source>
+        <translation>Организации, с которыми у вас есть контракты. Откройте организацию, чтобы увидеть контракты с ней.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Название организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract in force binds you to another organization</source>
+        <translation>Нет действующих контрактов с другими организациями</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract binds you to another organization yet</source>
+        <translation>Контрактов с другими организациями пока нет</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Kind</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Адресная книга</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts in force only</source>
+        <translation>Только с действующими контрактами</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n in force</source>
+        <translation>
+            <numerusform>%n действует</numerusform>
+            <numerusform>%n действуют</numerusform>
+            <numerusform>%n действуют</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n being agreed</source>
+        <translation>
+            <numerusform>%n согласовывается</numerusform>
+            <numerusform>%n согласовываются</numerusform>
+            <numerusform>%n согласовываются</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n ended</source>
+        <translation>
+            <numerusform>%n завершён</numerusform>
+            <numerusform>%n завершены</numerusform>
+            <numerusform>%n завершены</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Partner</source>
+        <translation>Партнёр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Being agreed</source>
+        <translation>Согласовывается</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Former partner</source>
+        <translation>Бывший партнёр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>organization inactive</source>
+        <translation>организация неактивна</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Yes</source>
+        <translation>Да</translation>
     </message>
 </context>
 <context>
@@ -21284,19 +21742,24 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Системный документ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Системный документ: изменять его может только суперпользователь</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
         <source>Table configuration</source>
         <translation>Конфигурация таблицы</translation>
-    </message>
-    <message>
-        <source>Select at least one column</source>
-        <translation type="vanished">Выберите хотя бы одну колонку</translation>
-    </message>
-    <message>
-        <source>Available Columns</source>
-        <translation type="vanished">Доступные колонки</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -21768,14 +22231,6 @@ ID входных данных: </translation>
 <context>
     <name>TenantConnectionCodePage</name>
     <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Код подключения</translation>
-    </message>
-    <message>
-        <source>Share this code with other organizations so they can send you a connection request.</source>
-        <translation type="vanished">Сообщите этот код другим организациям, чтобы они могли отправить вам запрос на подключение.</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+54"/>
         <source>The code was copied</source>
         <translation>Код скопирован</translation>
@@ -21841,119 +22296,14 @@ ID входных данных: </translation>
         <translation>Сейчас никто не может отправить запрос по коду</translation>
     </message>
     <message>
-        <source>Copied!</source>
-        <translation type="vanished">Скопировано!</translation>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.</source>
+        <translation>Передайте код знакомой организации или человеку: по нему они запросят подключение к вашей организации. Каждый запрос вы принимаете или отклоняете.</translation>
     </message>
     <message>
-        <source>Regenerate Code</source>
-        <translation type="vanished">Сгенерировать код заново</translation>
-    </message>
-    <message>
-        <source>Regenerate Connection Code</source>
-        <translation type="vanished">Повторная генерация кода подключения</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to regenerate the connection code? The old code will stop working.</source>
-        <translation type="vanished">Вы уверены, что хотите сгенерировать код подключения заново? Старый код перестанет работать.</translation>
-    </message>
-    <message>
-        <source>Access</source>
-        <translation type="vanished">Доступ</translation>
-    </message>
-    <message>
-        <source>Allow other organizations to connect by code</source>
-        <translation type="vanished">Разрешить другим организациям подключаться по коду</translation>
-    </message>
-    <message>
-        <source>When disabled, other organizations cannot send you connection requests using your code.</source>
-        <translation type="vanished">Если отключено, другие организации не смогут отправлять вам запросы на подключение по вашему коду.</translation>
-    </message>
-</context>
-<context>
-    <name>TenantContractCatalogsPage</name>
-    <message>
-        <source>party and link</source>
-        <translation type="vanished">сторона и связь</translation>
-    </message>
-    <message>
-        <source>party</source>
-        <translation type="vanished">сторона</translation>
-    </message>
-    <message>
-        <source>link</source>
-        <translation type="vanished">связь</translation>
-    </message>
-    <message>
-        <source>Saved</source>
-        <translation type="obsolete">Сохранено</translation>
-    </message>
-    <message>
-        <source>Show archived</source>
-        <translation type="vanished">Показывать архивные</translation>
-    </message>
-    <message>
-        <source>Roles of the parties</source>
-        <translation type="vanished">Роли сторон</translation>
-    </message>
-    <message>
-        <source>Add role</source>
-        <translation type="vanished">Добавить роль</translation>
-    </message>
-    <message>
-        <source>system</source>
-        <translation type="vanished">системная</translation>
-    </message>
-    <message>
-        <source>archived</source>
-        <translation type="vanished">в архиве</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Редактировать</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="obsolete">Восстановить</translation>
-    </message>
-    <message>
-        <source>Archive</source>
-        <translation type="vanished">В архив</translation>
-    </message>
-    <message>
-        <source>Types of contracts</source>
-        <translation type="vanished">Типы контрактов</translation>
-    </message>
-    <message>
-        <source>Add type</source>
-        <translation type="vanished">Добавить тип</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n day(s)</source>
-        <translation type="vanished">
-            <numerusform>%n день</numerusform>
-            <numerusform>%n дня</numerusform>
-            <numerusform>%n дней</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>no term</source>
-        <translation type="vanished">без срока</translation>
-    </message>
-    <message>
-        <source>renewed automatically</source>
-        <translation type="vanished">продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>signed in order</source>
-        <translation type="vanished">подписывается по очереди</translation>
-    </message>
-    <message>
-        <source>Edit role</source>
-        <translation type="vanished">Изменение роли</translation>
-    </message>
-    <message>
-        <source>Edit type</source>
-        <translation type="vanished">Изменение типа</translation>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Organizations and users can send a request by this code</source>
+        <translation>Организации и пользователи могут отправить запрос по этому коду</translation>
     </message>
 </context>
 <context>
@@ -22116,14 +22466,6 @@ ID входных данных: </translation>
         <translation>Договорённости организации с другими организациями: стороны, их роли, права, которые они выдают друг другу, и документы.</translation>
     </message>
     <message>
-        <source>No contracts yet.</source>
-        <translation type="vanished">Контрактов пока нет.</translation>
-    </message>
-    <message>
-        <source>No contracts yet. Press &quot;+ New contract&quot;, add a partner as a party, agree on the terms and sign. A partner is added on the page Address book.</source>
-        <translation type="vanished">Контрактов пока нет. Нажмите «+ Новый контракт», добавьте партнёра как сторону, согласуйте условия и подпишите. Партнёр добавляется на странице «Адресная книга».</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>No contracts</source>
         <translation>Нет договоров</translation>
@@ -22179,200 +22521,108 @@ ID входных данных: </translation>
         <translation>истекает</translation>
     </message>
     <message>
-        <source>Cooperation Contracts</source>
-        <translation type="vanished">Договоры о сотрудничестве</translation>
-    </message>
-    <message>
-        <source>Manage bilateral cooperation agreements with partner tenants.</source>
-        <translation type="vanished">Управление двусторонними соглашениями о сотрудничестве с организациями-партнёрами.</translation>
-    </message>
-    <message>
-        <source>Contract created successfully</source>
-        <translation type="vanished">Договор успешно создан</translation>
-    </message>
-    <message>
-        <source>Contract status updated</source>
-        <translation type="vanished">Статус договора обновлён</translation>
-    </message>
-    <message>
-        <source>Contract terminated</source>
-        <translation type="vanished">Договор расторгнут</translation>
-    </message>
-    <message>
-        <source>+ Create Contract</source>
-        <translation type="vanished">+ Создать договор</translation>
-    </message>
-    <message>
-        <source>Target: %1</source>
-        <translation type="vanished">Цель: %1</translation>
-    </message>
-    <message>
-        <source>Status: %1   Scope: %2</source>
-        <translation type="vanished">Статус: %1   Область: %2</translation>
-    </message>
-    <message>
         <location line="-13"/>
         <location line="+2"/>
         <source>Draft</source>
         <translation>Черновик</translation>
     </message>
     <message>
-        <source>All</source>
-        <translation type="vanished">Все</translation>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Контракты организации с вашими группами. Контракт, требующий вашего согласия, даёт права после того, как вы примете его условия.</translation>
     </message>
     <message>
-        <source>Valid: %1 – %2</source>
-        <translation type="vanished">Действует: %1 – %2</translation>
+        <source>No contract binds your groups</source>
+        <translation>Ваши группы не связаны ни одним контрактом</translation>
     </message>
     <message>
-        <source>now</source>
-        <translation type="vanished">сейчас</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
     </message>
     <message>
-        <source>open</source>
-        <translation type="vanished">бессрочно</translation>
-    </message>
-    <message>
-        <source>Activate</source>
-        <translation type="vanished">Активировать</translation>
-    </message>
-    <message>
-        <source>Terminate</source>
-        <translation type="vanished">Расторгнуть</translation>
-    </message>
-</context>
-<context>
-    <name>TenantCrossOrgGrantsPage</name>
-    <message>
-        <source>Grant</source>
-        <translation type="vanished">Предоставить</translation>
-    </message>
-    <message>
-        <source>Cross Organization Grants</source>
-        <translation type="vanished">Межорганизационные права доступа</translation>
-    </message>
-    <message>
-        <source>Delegate scoped access from this organization to another organization.</source>
-        <translation type="vanished">Делегирование ограниченного доступа от этой организации другой организации.</translation>
-    </message>
-    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
         <source>Organization</source>
-        <translation type="vanished">Организация</translation>
+        <translation>Организация</translation>
     </message>
     <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Открыть</translation>
     </message>
     <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts waiting for your answer: %1</source>
+        <translation>Контракты, ждущие вашего ответа: %1</translation>
     </message>
     <message>
-        <source>State</source>
-        <translation type="vanished">Состояние</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>The contracts of the organizations with you, and of your groups in them.</source>
+        <translation>Контракты организаций с вами и с вашими группами в них.</translation>
     </message>
     <message>
-        <source>Expires</source>
-        <translation type="vanished">Истекает</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.</source>
+        <translation>Контракты с организациями-партнёрами, с вашими группами и с пользователями. «Мои группы» показывает контракты, которые относятся лично к вам.</translation>
     </message>
     <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.</source>
+        <translation>Контракты, которые относятся к вашим группам. Если действующий контракт требует вашего согласия, права по нему вы получите только после принятия.</translation>
     </message>
     <message>
-        <source>Received</source>
-        <translation type="vanished">Получен</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>You have no contracts</source>
+        <translation>У вас нет контрактов</translation>
     </message>
     <message>
-        <source>Granted</source>
-        <translation type="vanished">Предоставлен</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>No contract applies to your groups</source>
+        <translation>К вашим группам не относится ни один контракт</translation>
     </message>
     <message>
-        <source>Inactive</source>
-        <translation type="vanished">Неактивный</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My groups</source>
+        <translation>Мои группы</translation>
     </message>
     <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-</context>
-<context>
-    <name>TenantDirectoryPage</name>
-    <message>
-        <source>The profile was saved</source>
-        <translation type="vanished">Профиль сохранён</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>With %1</source>
+        <translation>С контрагентом: %1</translation>
     </message>
     <message>
-        <source>The request was sent to the organization</source>
-        <translation type="vanished">Запрос отправлен организации</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Показать все</translation>
     </message>
     <message>
-        <source>Profile in the directory</source>
-        <translation type="vanished">Профиль в справочнике</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contract state</source>
+        <translation>Состояние контракта</translation>
     </message>
     <message>
-        <source>A listed organization is found by the others. Its members and contracts stay hidden.</source>
-        <translation type="vanished">Организацию из справочника находят другие. Её участники и контракты остаются скрытыми.</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My response</source>
+        <translation>Мой ответ</translation>
     </message>
     <message>
-        <source>Listed in the directory</source>
-        <translation type="vanished">Показывать в справочнике</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>This contract is no longer available to you.</source>
+        <translation>Этот контракт вам больше недоступен.</translation>
     </message>
     <message>
-        <source>Accept contracts from unknown organizations</source>
-        <translation type="vanished">Принимать контракты от незнакомых организаций</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Only unsent drafts from this product can be removed.</source>
+        <translation>Удалить можно только неотправленные черновики этого продукта.</translation>
     </message>
     <message>
-        <source>An organization not in the address book may invite yours to a contract</source>
-        <translation type="vanished">Организация не из адресной книги может пригласить вашу в контракт</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Reply needed</source>
+        <translation>Нужен ответ</translation>
     </message>
     <message>
-        <source>About the organization</source>
-        <translation type="vanished">Об организации</translation>
-    </message>
-    <message>
-        <source>Industry</source>
-        <translation type="vanished">Отрасль</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">Страна</translation>
-    </message>
-    <message>
-        <source>Website</source>
-        <translation type="vanished">Сайт</translation>
-    </message>
-    <message>
-        <source>Roles the organization offers</source>
-        <translation type="vanished">Роли, которые предлагает организация</translation>
-    </message>
-    <message>
-        <source>Save profile</source>
-        <translation type="vanished">Сохранить профиль</translation>
-    </message>
-    <message>
-        <source>Find an organization</source>
-        <translation type="vanished">Найти организацию</translation>
-    </message>
-    <message>
-        <source>Name or description</source>
-        <translation type="vanished">Название или описание</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation type="obsolete">Поиск</translation>
-    </message>
-    <message>
-        <source>No organizations found.</source>
-        <translation type="vanished">Организации не найдены.</translation>
-    </message>
-    <message>
-        <source>offers: %1</source>
-        <translation type="vanished">предлагает: %1</translation>
-    </message>
-    <message>
-        <source>Add to address book</source>
-        <translation type="vanished">Добавить в адресную книгу</translation>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Not required</source>
+        <translation>Не требуется</translation>
     </message>
 </context>
 <context>
@@ -22522,6 +22772,10 @@ ID входных данных: </translation>
         <translation>Организации не найдены. Попробуйте другой текст или пригласите партнёра по коду подключения в адресной книге.</translation>
     </message>
     <message>
+        <source>No organization found. Try another text.</source>
+        <translation>Организации не найдены. Попробуйте другой текст.</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Industry</source>
         <translation>Отрасль</translation>
@@ -22617,14 +22871,6 @@ ID входных данных: </translation>
         <translation>Отозвать</translation>
     </message>
     <message>
-        <source>Groups (%1)...</source>
-        <translation type="vanished">Группы (%1)...</translation>
-    </message>
-    <message>
-        <source>Groups...</source>
-        <translation type="vanished">Группы...</translation>
-    </message>
-    <message>
         <location line="-305"/>
         <location line="+228"/>
         <source>Decline</source>
@@ -22637,21 +22883,9 @@ ID входных данных: </translation>
         <translation>Принять</translation>
     </message>
     <message>
-        <source>Received</source>
-        <translation type="vanished">Получен</translation>
-    </message>
-    <message>
-        <source>Documents shared with this organization are visible to its members within their own permissions. Restrict a received document to some groups to hide it from the others.</source>
-        <translation type="vanished">Документы, предоставленные этой организации, видны её участникам в рамках их прав. Ограничьте полученный документ некоторыми группами, чтобы скрыть его от остальных.</translation>
-    </message>
-    <message>
         <location line="-41"/>
         <source>No documents are shared with this organization</source>
         <translation>Этой организации не предоставлено ни одного документа</translation>
-    </message>
-    <message>
-        <source>Shared by us</source>
-        <translation type="vanished">Предоставленные нами</translation>
     </message>
     <message>
         <location line="+95"/>
@@ -22888,10 +23122,6 @@ ID входных данных: </translation>
         <translation>Не удалось сохранить решение</translation>
     </message>
     <message>
-        <source>Groups seeing the document</source>
-        <translation type="vanished">Группы, которым виден документ</translation>
-    </message>
-    <message>
         <location line="-344"/>
         <location line="+146"/>
         <source>Save</source>
@@ -22904,10 +23134,6 @@ ID входных данных: </translation>
         <translation>Отмена</translation>
     </message>
     <message>
-        <source>Without groups every member of the organization sees the document.</source>
-        <translation type="vanished">Если группы не указаны, документ видят все участники организации.</translation>
-    </message>
-    <message>
         <location line="-57"/>
         <source>Groups</source>
         <translation>Группы</translation>
@@ -22916,6 +23142,44 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>Add Group</source>
         <translation>Добавить группу</translation>
+    </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Документы, которыми вы делитесь с организациями по контрактам с ними.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Вы не делитесь ни одним документом</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Ended or not available</source>
+        <translation>Завершён или недоступен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Suspended</source>
+        <translation>Приостановлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Документы, которыми другие организации и пользователи делятся с вашей организацией по контрактам. Ваши участники видят их в пределах своих прав и того, что предоставляет ваша организация.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Could not load the documents</source>
+        <translation>Не удалось загрузить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Search by document or organization...</source>
+        <translation>Поиск по документу или организации...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Validity as it is</source>
+        <translation>Без изменения срока действия</translation>
     </message>
 </context>
 <context>
@@ -22934,10 +23198,6 @@ ID входных данных: </translation>
         <location line="+2"/>
         <source>Members and invitations</source>
         <translation>Участники и приглашения</translation>
-    </message>
-    <message>
-        <source>External links</source>
-        <translation type="vanished">Внешние связи</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -22967,10 +23227,6 @@ ID входных данных: </translation>
         <translation>Общее</translation>
     </message>
     <message>
-        <source>Members</source>
-        <translation type="vanished">Участники</translation>
-    </message>
-    <message>
         <location line="+10"/>
         <source>Roles</source>
         <translation>Роли</translation>
@@ -22981,46 +23237,10 @@ ID входных данных: </translation>
         <translation>Группы</translation>
     </message>
     <message>
-        <source>Grants</source>
-        <translation type="vanished">Права доступа</translation>
-    </message>
-    <message>
-        <source>Relationships</source>
-        <translation type="vanished">Отношения</translation>
-    </message>
-    <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Код подключения</translation>
-    </message>
-    <message>
-        <source>Connect Organization</source>
-        <translation type="vanished">Подключить организацию</translation>
-    </message>
-    <message>
-        <source>My Relationships</source>
-        <translation type="vanished">Мои отношения</translation>
-    </message>
-    <message>
-        <source>Proposals</source>
-        <translation type="vanished">Предложения</translation>
-    </message>
-    <message>
         <location line="+28"/>
         <location line="+2"/>
         <source>Contracts</source>
         <translation>Контракты</translation>
-    </message>
-    <message>
-        <source>Roles and types of contracts</source>
-        <translation type="vanished">Роли и типы контрактов</translation>
-    </message>
-    <message>
-        <source>Directory</source>
-        <translation type="obsolete">Директория</translation>
-    </message>
-    <message>
-        <source>Shared Documents</source>
-        <translation type="vanished">Общие документы</translation>
     </message>
     <message>
         <location line="-17"/>
@@ -23088,13 +23308,63 @@ ID входных данных: </translation>
         <translation>Вы были исключены из этой организации. Редактор закрывается.</translation>
     </message>
     <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
-    </message>
-    <message>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Полученные права</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Мои контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Все контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Контрагенты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Connected users</source>
+        <translation>Подключённые пользователи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Proposals of users</source>
+        <translation>Предложения пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Audit</source>
+        <translation>Аудит</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Application log</source>
+        <translation>Журнал приложения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security log</source>
+        <translation>Журнал безопасности</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Changes of the organization, its members, invitations and connections.</source>
+        <translation>Изменения организации, её участников, приглашений и подключений.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security events of the members of the organization, such as changed rights and ended sessions.</source>
+        <translation>События безопасности участников организации, например изменение прав и завершение сеансов.</translation>
     </message>
 </context>
 <context>
@@ -23186,18 +23456,6 @@ ID входных данных: </translation>
         <translation>Родительская организация</translation>
     </message>
     <message>
-        <source>General</source>
-        <translation type="vanished">Общее</translation>
-    </message>
-    <message>
-        <source>Basic settings of the organization.</source>
-        <translation type="vanished">Основные настройки организации.</translation>
-    </message>
-    <message>
-        <source>Organization Name</source>
-        <translation type="vanished">Название организации</translation>
-    </message>
-    <message>
         <location line="-24"/>
         <source>Enter the organization name</source>
         <translation>Введите название организации</translation>
@@ -23246,100 +23504,9 @@ ID входных данных: </translation>
         <translation>Группы</translation>
     </message>
     <message>
-        <source>Create Group</source>
-        <translation type="vanished">Создать группу</translation>
-    </message>
-    <message>
-        <source>Create New Group</source>
-        <translation type="vanished">Создать новую группу</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Organize members into groups for easier permission management.</source>
         <translation>Объединяйте участников в группы для удобного управления правами.</translation>
-    </message>
-    <message>
-        <source>Filter groups...</source>
-        <translation type="vanished">Фильтр групп...</translation>
-    </message>
-    <message>
-        <source>No groups created yet.</source>
-        <translation type="vanished">Группы ещё не созданы.</translation>
-    </message>
-    <message>
-        <source>Edit Group</source>
-        <translation type="vanished">Редактировать группу</translation>
-    </message>
-    <message>
-        <source>Delete Group</source>
-        <translation type="vanished">Удалить группу</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete the group &quot;%1&quot;? This action cannot be undone.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить группу &quot;%1&quot;? Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
-    </message>
-</context>
-<context>
-    <name>TenantMemberDelegate</name>
-    <message>
-        <source>You</source>
-        <translation type="vanished">Вы</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Expired</source>
-        <translation type="vanished">Истёк</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Отозван</translation>
-    </message>
-    <message>
-        <source>Pending</source>
-        <translation type="vanished">Ожидание</translation>
-    </message>
-    <message>
-        <source>Actions</source>
-        <translation type="vanished">Действия</translation>
-    </message>
-    <message>
-        <source>Change Environment Role</source>
-        <translation type="vanished">Изменить роль в окружении</translation>
-    </message>
-    <message>
-        <source>Remove Member</source>
-        <translation type="vanished">Удалить участника</translation>
-    </message>
-    <message>
-        <source>Transfer Ownership</source>
-        <translation type="vanished">Передать владение</translation>
-    </message>
-    <message>
-        <source>Leave Organization</source>
-        <translation type="vanished">Покинуть организацию</translation>
-    </message>
-    <message>
-        <source>Resend Invitation</source>
-        <translation type="vanished">Повторно отправить приглашение</translation>
-    </message>
-    <message>
-        <source>Revoke Invitation</source>
-        <translation type="vanished">Отозвать приглашение</translation>
     </message>
 </context>
 <context>
@@ -23547,10 +23714,6 @@ ID входных данных: </translation>
         <translation>Создать пользователя</translation>
     </message>
     <message>
-        <source>Create New User</source>
-        <translation type="vanished">Создать нового пользователя</translation>
-    </message>
-    <message>
         <location line="+22"/>
         <source>Create Invitation</source>
         <translation>Создать приглашение</translation>
@@ -23561,37 +23724,9 @@ ID входных данных: </translation>
         <translation>Управление участниками организации. Созданные здесь пользователи автоматически становятся участниками.</translation>
     </message>
     <message>
-        <source>Filter members...</source>
-        <translation type="vanished">Фильтр участников...</translation>
-    </message>
-    <message>
-        <source>No members found.</source>
-        <translation type="vanished">Участники не найдены.</translation>
-    </message>
-    <message>
-        <source>Edit User</source>
-        <translation type="vanished">Редактировать пользователя</translation>
-    </message>
-    <message>
-        <source>Remove Member</source>
-        <translation type="vanished">Удалить участника</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to remove &quot;%1&quot;? They will lose access to this workspace.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить &quot;%1&quot;? Пользователь потеряет доступ к этому рабочему пространству.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
         <location line="+287"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
     <message>
         <location line="+706"/>
@@ -23618,60 +23753,45 @@ ID входных данных: </translation>
         <source>Make Member</source>
         <translation>Сделать участником</translation>
     </message>
-</context>
-<context>
-    <name>TenantMessagesPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantMessagesPage.qml" line="+20"/>
-        <source>Message</source>
-        <translation>Сообщение</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Создан организацией</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Cross-Tenant Messages</source>
-        <translation>Межтенантные сообщения</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Не удалось загрузить участников</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Incoming and outgoing cross-tenant protocol messages.</source>
-        <translation>Входящие и исходящие сообщения межтенантного протокола.</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.</source>
+        <translation>Управление участниками организации. Созданные здесь пользователи становятся участниками; внешний пользователь в организацию не входит, но в обоих случаях создателем остаётся организация.</translation>
     </message>
     <message>
-        <location line="+87"/>
-        <source>▶ Outgoing</source>
-        <translation>▶ Исходящее</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Create External User</source>
+        <translation>Создать внешнего пользователя</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation>◀ Входящее</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 of the chosen users are already members or invited.</source>
+        <translation>Из выбранных пользователей уже участвуют или приглашены: %1.</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <location line="+8"/>
-        <source>· %1</source>
-        <translation>· %1</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>The owner, the creator of the organization, external users and you cannot be excluded here.</source>
+        <translation>Владельца, создателя организации, внешних пользователей и себя здесь исключить нельзя.</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>To: %1</source>
-        <translation>Кому: %1</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>External user</source>
+        <translation>Внешний пользователь</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation>От: %1</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>Sent: %1  Processed: %2</source>
-        <translation>Отправлено: %1  Обработано: %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+1"/>
-        <source>—</source>
-        <translation>—</translation>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Not a member</source>
+        <translation>Не участник</translation>
     </message>
 </context>
 <context>
@@ -23680,10 +23800,6 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+96"/>
         <source>The request was sent to the partner</source>
         <translation>Запрос отправлен партнёру</translation>
-    </message>
-    <message>
-        <source>The partnership came into force</source>
-        <translation type="vanished">Партнёрство вступило в силу</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -23696,62 +23812,10 @@ ID входных данных: </translation>
         <translation>Запрос отозван</translation>
     </message>
     <message>
-        <source>The new terms were sent to the partner</source>
-        <translation type="vanished">Новые условия отправлены партнёру</translation>
-    </message>
-    <message>
-        <source>The new terms came into force</source>
-        <translation type="vanished">Новые условия вступили в силу</translation>
-    </message>
-    <message>
-        <source>The new terms were declined</source>
-        <translation type="vanished">Новые условия отклонены</translation>
-    </message>
-    <message>
-        <source>The new terms were withdrawn</source>
-        <translation type="vanished">Новые условия отозваны</translation>
-    </message>
-    <message>
-        <source>The partnership was ended</source>
-        <translation type="vanished">Партнёрство прекращено</translation>
-    </message>
-    <message>
-        <source>supplier</source>
-        <translation type="vanished">поставщик</translation>
-    </message>
-    <message>
-        <source>customer</source>
-        <translation type="vanished">заказчик</translation>
-    </message>
-    <message>
-        <source>affiliate</source>
-        <translation type="vanished">аффилированная организация</translation>
-    </message>
-    <message>
-        <source>parent organization</source>
-        <translation type="vanished">материнская организация</translation>
-    </message>
-    <message>
-        <source>subsidiary</source>
-        <translation type="vanished">дочерняя организация</translation>
-    </message>
-    <message>
-        <source>partner</source>
-        <translation type="vanished">партнёр</translation>
-    </message>
-    <message>
-        <source>We are %1, they are %2</source>
-        <translation type="vanished">Мы — %1, они — %2</translation>
-    </message>
-    <message>
         <location line="+29"/>
         <location line="+12"/>
         <source>Unknown organization</source>
         <translation>Неизвестная организация</translation>
-    </message>
-    <message>
-        <source>Connection without terms</source>
-        <translation type="vanished">Подключение без условий</translation>
     </message>
     <message>
         <location line="-10"/>
@@ -23764,51 +23828,15 @@ ID входных данных: </translation>
         <translation>Ждёт ответа партнёра</translation>
     </message>
     <message>
-        <source>No terms yet</source>
-        <translation type="vanished">Условий пока нет</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Действует</translation>
-    </message>
-    <message>
-        <source>New terms wait for the partner</source>
-        <translation type="vanished">Новые условия ждут ответа партнёра</translation>
-    </message>
-    <message>
-        <source>New terms wait for your answer</source>
-        <translation type="vanished">Новые условия ждут вашего ответа</translation>
-    </message>
-    <message>
-        <source>End of the partnership proposed</source>
-        <translation type="vanished">Предложено прекратить партнёрство</translation>
-    </message>
-    <message>
-        <source>Partners</source>
-        <translation type="vanished">Партнёры</translation>
-    </message>
-    <message>
-        <source>Organizations you work with. A partnership is in force when both sides agree.</source>
-        <translation type="vanished">Организации, с которыми вы работаете. Партнёрство действует, когда согласны обе стороны.</translation>
-    </message>
-    <message>
         <location line="+159"/>
         <location line="+101"/>
         <source>Invite partner</source>
         <translation>Пригласить партнёра</translation>
     </message>
     <message>
-        <source>No partners yet. Invite one by the code the partner gave you.</source>
-        <translation type="vanished">Партнёров пока нет. Пригласите партнёра по коду, который он вам дал.</translation>
-    </message>
-    <message>
         <location line="-70"/>
         <source>Partner</source>
         <translation>Партнёр</translation>
-    </message>
-    <message>
-        <source>Terms</source>
-        <translation type="vanished">Условия</translation>
     </message>
     <message>
         <location line="-223"/>
@@ -23844,6 +23872,10 @@ ID входных данных: </translation>
         <location line="+21"/>
         <source>No partners yet. Invite one by the code the partner gave you or find one in the directory.</source>
         <translation>Партнёров пока нет. Пригласите партнёра по его коду или найдите в справочнике.</translation>
+    </message>
+    <message>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Партнёров пока нет. Найдите партнёра в справочнике.</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -23886,20 +23918,29 @@ ID входных данных: </translation>
         <translation>Удалить «%1» из адресной книги? Контракты с этой организацией продолжат действовать.</translation>
     </message>
     <message>
-        <source>Change terms</source>
-        <translation type="vanished">Изменить условия</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Права</translation>
     </message>
     <message>
-        <source>End</source>
-        <translation type="vanished">Прекратить</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>С даты</translation>
     </message>
     <message>
-        <source>End partnership</source>
-        <translation type="vanished">Прекращение партнёрства</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Партнёры</translation>
     </message>
     <message>
-        <source>End the partnership with &quot;%1&quot;? The relationship with this organization ends with it.</source>
-        <translation type="vanished">Прекратить партнёрство с «%1»? Отношения с этой организацией прекратятся вместе с ним.</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Название организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No organization of the address book has this name.</source>
+        <translation>В адресной книге нет организации с таким названием.</translation>
     </message>
 </context>
 <context>
@@ -24058,6 +24099,21 @@ ID входных данных: </translation>
 <context>
     <name>TenantPermissionsPage</name>
     <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
         <translation>Другие права</translation>
@@ -24127,58 +24183,6 @@ ID входных данных: </translation>
         <source>Selected only</source>
         <translation>Только выбранные</translation>
     </message>
-    <message>
-        <source>Available permissions</source>
-        <translation type="vanished">Доступные права</translation>
-    </message>
-    <message>
-        <source>The roles and the owner of this organization hold nothing beyond these permissions. Only the creator of the organization changes them.</source>
-        <translation type="vanished">Роли и владелец этой организации не получают ничего сверх этих прав. Изменять их может только создатель организации.</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization. Only the features of the parent organization can be chosen.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации. Доступны только возможности родительской организации.</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization. Its roles and owner hold nothing beyond them.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации. Её роли и владелец не получают ничего сверх них.</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации.</translation>
-    </message>
-    <message>
-        <source>Check All</source>
-        <translation type="vanished">Выбрать все</translation>
-    </message>
-    <message>
-        <source>Uncheck All</source>
-        <translation type="vanished">Снять все</translation>
-    </message>
-    <message>
-        <source>Expand All</source>
-        <translation type="vanished">Развернуть все</translation>
-    </message>
-    <message>
-        <source>Collapse All</source>
-        <translation type="vanished">Свернуть все</translation>
-    </message>
-    <message>
-        <source>Filter permissions...</source>
-        <translation type="vanished">Фильтр прав...</translation>
-    </message>
-    <message>
-        <source>Permission</source>
-        <translation type="vanished">Разрешение</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
 </context>
 <context>
     <name>TenantPropertiesRepresentationController</name>
@@ -24203,7 +24207,7 @@ ID входных данных: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation>Кто из наших участников получает права, которые партнёры выдают по контрактам. Контракт или отдельная выдача могут выбрать свои группы в карточке контракта, вкладка «Права». Пока группы не выбраны, права никто не получает.</translation>
     </message>
     <message>
@@ -24253,49 +24257,9 @@ ID входных данных: </translation>
         <translation>Роли</translation>
     </message>
     <message>
-        <source>Create Role</source>
-        <translation type="vanished">Создать роль</translation>
-    </message>
-    <message>
-        <source>Create New Role</source>
-        <translation type="vanished">Создать новую роль</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Manage the roles of the organization and assign permissions to its members.</source>
         <translation>Управление ролями организации и назначение прав участникам.</translation>
-    </message>
-    <message>
-        <source>Filter roles...</source>
-        <translation type="vanished">Фильтр ролей...</translation>
-    </message>
-    <message>
-        <source>No roles created yet.</source>
-        <translation type="vanished">Роли ещё не созданы.</translation>
-    </message>
-    <message>
-        <source>Edit Role</source>
-        <translation type="vanished">Редактировать роль</translation>
-    </message>
-    <message>
-        <source>Delete Role</source>
-        <translation type="vanished">Удалить роль</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete the role &quot;%1&quot;? This action cannot be undone.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить роль &quot;%1&quot;? Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
 </context>
 <context>
@@ -24834,38 +24798,6 @@ ID входных данных: </translation>
         <translation>У вас доступ только для чтения к этой заявке. Редактировать могут только автор, исполнители и администраторы.</translation>
     </message>
     <message>
-        <source>New</source>
-        <translation type="vanished">Новая</translation>
-    </message>
-    <message>
-        <source>Triaged</source>
-        <translation type="vanished">Разобрана</translation>
-    </message>
-    <message>
-        <source>Assigned</source>
-        <translation type="vanished">Назначена</translation>
-    </message>
-    <message>
-        <source>In progress</source>
-        <translation type="vanished">В работе</translation>
-    </message>
-    <message>
-        <source>On hold</source>
-        <translation type="vanished">Приостановлена</translation>
-    </message>
-    <message>
-        <source>Resolved</source>
-        <translation type="vanished">Решена</translation>
-    </message>
-    <message>
-        <source>Closed</source>
-        <translation type="vanished">Закрыта</translation>
-    </message>
-    <message>
-        <source>Rejected</source>
-        <translation type="vanished">Отклонена</translation>
-    </message>
-    <message>
         <location line="-2314"/>
         <source>No description</source>
         <translation>Нет описания</translation>
@@ -25374,10 +25306,6 @@ ID входных данных: </translation>
         <source>Time:</source>
         <translation>Время:</translation>
     </message>
-    <message>
-        <source>Wrong time format!</source>
-        <translation type="vanished">Неверный формат времени!</translation>
-    </message>
 </context>
 <context>
     <name>TimeIntervalPicker</name>
@@ -25411,6 +25339,297 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>CObjectCollectionControllerCompBase</name>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents of the collection &apos;%1&apos; cannot be transferred</source>
+        <translation>Документы коллекции «%1» нельзя переносить</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only a user can transfer documents</source>
+        <translation>Переносить документы может только пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents and the target space are required</source>
+        <translation>Нужно указать документы и пространство назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the organization could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступ к организации. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not transfer documents of the organization</source>
+        <translation>У вас нет права переносить документы этой организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the target space could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступ к пространству назначения. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user has no access to the target space</source>
+        <translation>У вас нет доступа к пространству назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>You are not an active member of this organization</source>
+        <translation>Вы не являетесь активным участником этой организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The personal space is not available</source>
+        <translation>Личное пространство недоступно</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Organization not found</source>
+        <translation>Организация не найдена</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The organization is not active</source>
+        <translation>Организация не активна</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not create documents of this kind in the target space</source>
+        <translation>У вас нет права создавать такие документы в пространстве назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The owners of the documents could not be read. Try again.</source>
+        <translation>Не удалось прочитать владельцев документов. Повторите попытку.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the author can transfer the document</source>
+        <translation>Перенести документ может только его автор</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the superuser can make system documents</source>
+        <translation>Сделать документы системными может только суперпользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>System</source>
+        <translation>Системные</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is already in the target space</source>
+        <translation>Документ уже находится в пространстве назначения</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be revoked</source>
+        <translation>Не удалось отозвать доступы к документу</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document could not be moved, e.g. the target space has one with the same key</source>
+        <translation>Документ не удалось перенести: например, в пространстве назначения уже есть документ с тем же ключом</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document was changed meanwhile</source>
+        <translation>Документ тем временем был изменён</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The result of the transfer could not be read</source>
+        <translation>Не удалось прочитать результат переноса</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Документа нет в этом пространстве: его переместили или удалили</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to more than one space</source>
+        <translation>Документ принадлежит больше чем одному пространству</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Не удалось прочитать доступы к документу. Попробуйте ещё раз.</translation>
+    </message>
+</context>
+<context>
+    <name>TransferDocumentsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Unnamed document</source>
+        <translation>Документ без названия</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move &quot;%1&quot;</source>
+        <translation>Перенести «%1»</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move %1 documents</source>
+        <translation>Перенести документы (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move</source>
+        <translation>Перенести</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>System documents</source>
+        <translation>Системные документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move (%1)</source>
+        <translation>Перенести (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>There is no other space to move the documents to. Documents move between your organizations and your personal space.</source>
+        <translation>Документы некуда перенести. Документы переносятся между вашими организациями и личным пространством.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move to</source>
+        <translation>Перенести в</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Checking the documents...</source>
+        <translation>Проверка документов...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
+        <translation>Будет отозвано доступов к документам: %1. Организации, которым они открыты, потеряют доступ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be checked</source>
+        <translation>Не удалось проверить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Найти пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Ничего не найдено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Выберите, куда переместить документы.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Не перемещается</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Будет перемещён, доступы будут отозваны: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Будет перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Перемещён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Документы перемещаются...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Перемещено в «%1»: %2. Не перемещено: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>В «%1»: будет перемещено %2, останется здесь %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>В «%1»: будут перемещены все %2.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Документы (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Не удалось переместить документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Документы сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Перемещать можно только созданные вами документы. Они сохраняют свои идентификаторы. Ссылки других документов на них будут недоступны, пока не перенесут и те. Теги и группы этого пространства не переносятся.</translation>
+    </message>
+</context>
+<context>
     <name>TreeExplorerView</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+40"/>
@@ -25436,14 +25655,6 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>This folder is empty</source>
         <translation>Эта папка пуста</translation>
-    </message>
-    <message>
-        <source>This folder has no subfolders</source>
-        <translation type="vanished">В этой папке нет подпапок</translation>
-    </message>
-    <message>
-        <source>This location is outside the start folder</source>
-        <translation type="vanished">Это расположение находится вне начальной папки</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -25612,6 +25823,14 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Замкнутая</translation>
+    </message>
+</context>
+<context>
     <name>TypingIndicator</name>
     <message>
         <location filename="../../../Qml/imtchatgui/TypingIndicator.qml" line="+32"/>
@@ -25675,10 +25894,6 @@ ID входных данных: </translation>
         <translation>Никогда</translation>
     </message>
     <message>
-        <source>System Info</source>
-        <translation type="vanished">Система</translation>
-    </message>
-    <message>
         <location line="-54"/>
         <source>Internal</source>
         <translation>Внутренняя</translation>
@@ -25688,37 +25903,63 @@ ID входных данных: </translation>
         <source>LDAP</source>
         <translation>LDAP</translation>
     </message>
+</context>
+<context>
+    <name>UserConnectionsApiClient</name>
     <message>
-        <source>View roles</source>
-        <translation type="vanished">Посмотреть роли</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your organizations</source>
+        <translation>Не удалось загрузить ваши организации</translation>
     </message>
     <message>
-        <source>has been assigned</source>
-        <translation type="vanished">были назначены</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your connection requests</source>
+        <translation>Не удалось загрузить ваши запросы на подключение</translation>
     </message>
     <message>
-        <source>roles:</source>
-        <translation type="vanished">ролей:</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the connection request</source>
+        <translation>Не удалось отправить запрос на подключение</translation>
     </message>
     <message>
-        <source>No roles</source>
-        <translation type="vanished">Нет ролей</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the connection request</source>
+        <translation>Не удалось отменить запрос на подключение</translation>
     </message>
     <message>
-        <source>View groups</source>
-        <translation type="vanished">Посмотреть группы</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the invitation</source>
+        <translation>Не удалось ответить на приглашение</translation>
     </message>
     <message>
-        <source>is included into</source>
-        <translation type="vanished">состоит в</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not remove the connection</source>
+        <translation>Не удалось удалить подключение</translation>
     </message>
     <message>
-        <source>groups</source>
-        <translation type="vanished">группах</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connected users</source>
+        <translation>Не удалось загрузить подключённых пользователей</translation>
     </message>
     <message>
-        <source>No groups</source>
-        <translation type="vanished">Нет групп</translation>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connection requests</source>
+        <translation>Не удалось загрузить запросы на подключение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the invitation</source>
+        <translation>Не удалось отправить приглашение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the connection request</source>
+        <translation>Не удалось ответить на запрос на подключение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the invitation</source>
+        <translation>Не удалось отменить приглашение</translation>
     </message>
 </context>
 <context>
@@ -25844,6 +26085,21 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
         <translation>Пользователь входит только по паролю и настраивает новое приложение-аутентификатор. Продолжить?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset password</source>
+        <translation>Сбросить пароль</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset Password</source>
+        <translation>Сброс пароля</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>The password reset could not be authorized.</source>
+        <translation>Не удалось подтвердить право на сброс пароля.</translation>
     </message>
 </context>
 <context>
@@ -25993,21 +26249,9 @@ ID входных данных: </translation>
         <translation>Родительские группы</translation>
     </message>
     <message>
-        <source>Adding Parent Group</source>
-        <translation type="vanished">Добавление родительской группы</translation>
-    </message>
-    <message>
         <location line="+145"/>
         <source>Users</source>
         <translation>Пользователи</translation>
-    </message>
-    <message>
-        <source>Adding Users</source>
-        <translation type="vanished">Добавление пользователей</translation>
-    </message>
-    <message>
-        <source>Adding Roles</source>
-        <translation type="vanished">Добавление ролей</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -26018,6 +26262,34 @@ ID входных данных: </translation>
 </context>
 <context>
     <name>UserPanel</name>
+    <message>
+        <source>Save or close your edited documents before switching spaces.</source>
+        <translation>Сохраните или закройте изменённые документы перед сменой пространства.</translation>
+    </message>
+    <message>
+        <source>Switched to %1</source>
+        <translation>Вы перешли в «%1»</translation>
+    </message>
+    <message>
+        <source>Spaces</source>
+        <translation>Пространства</translation>
+    </message>
+    <message>
+        <source>Switch space</source>
+        <translation>Сменить пространство</translation>
+    </message>
+    <message>
+        <source>My documents and contracts</source>
+        <translation>Мои документы и договоры</translation>
+    </message>
+    <message>
+        <source>Invitations</source>
+        <translation>Приглашения</translation>
+    </message>
+    <message>
+        <source>Create organization</source>
+        <translation>Создать организацию</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+334"/>
         <source>Settings</source>
@@ -26085,6 +26357,44 @@ ID входных данных: </translation>
         <location line="+295"/>
         <source>Logout</source>
         <translation>Выход из системы</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Организации не найдены</translation>
+    </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>Organization settings</source>
+        <translation>Настройки организации</translation>
+    </message>
+    <message>
+        <source>Personal space settings</source>
+        <translation>Настройки личного пространства</translation>
+    </message>
+    <message>
+        <source>Personal</source>
+        <translation>Личное</translation>
+    </message>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>You are now working in the organization &quot;%1&quot;.</source>
+        <translation>Теперь вы работаете в организации «%1».</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
+        <translation>Организация «%1» создана неактивной. Активируйте её, чтобы работать в ней.</translation>
     </message>
 </context>
 <context>
@@ -26212,18 +26522,35 @@ ID входных данных: </translation>
         <translation>Пользователь не получает прав от ролей или групп.</translation>
     </message>
     <message>
-        <source>Adding Role</source>
-        <translation type="vanished">Добавление роли</translation>
-    </message>
-    <message>
-        <source>Adding Group</source>
-        <translation type="vanished">Добавление группы</translation>
-    </message>
-    <message>
         <location line="-102"/>
         <location line="+58"/>
         <source>Groups</source>
         <translation>Группы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Username</source>
+        <translation>Имя пользователя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Email Address</source>
+        <translation>Адрес электронной почты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.</source>
+        <translation>Внешний пользователь не является участником организации: ролей и групп в ней у него нет. Ваша организация остаётся его создателем и добавляет его в свои контракты с людьми, которые и дают ему права.</translation>
     </message>
 </context>
 <context>
@@ -26674,6 +27001,33 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>imtauthgql::CConnectedProductCollectionControllerComp</name>
+    <message>
+        <source>This server</source>
+        <translation>Этот сервер</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Нет токена</translation>
+    </message>
+    <message>
+        <source>Never connected</source>
+        <translation>Не подключался</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+</context>
+<context>
     <name>imtauthgql::CRoleCollectionControllerComp</name>
     <message>
         <location filename="../../../Include/imtauthgql/CRoleCollectionControllerComp.cpp" line="+142"/>
@@ -26697,10 +27051,6 @@ ID входных данных: </translation>
         <location line="-335"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Логин не может быть пустым!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Пользователь с таким логином уже существует</translation>
     </message>
     <message>
         <location line="+128"/>
@@ -26727,10 +27077,6 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Логин не может быть пустым!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Пользователь с таким логином уже существует</translation>
     </message>
 </context>
 <context>
@@ -26900,6 +27246,21 @@ ID входных данных: </translation>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -26927,6 +27288,26 @@ ID входных данных: </translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Нет соединения с сервером</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
     </message>
 </context>
 <context>
@@ -26985,13 +27366,6 @@ ID входных данных: </translation>
         <location line="+4"/>
         <source>Operation &apos;%1&apos;</source>
         <translation>Операция &apos;%1&apos;</translation>
-    </message>
-</context>
-<context>
-    <name>imtbase::CSystemStatusComp</name>
-    <message>
-        <source>Try connect to: &apos;%1&apos; ...</source>
-        <translation type="vanished">Попытка подключения к: &apos;%1&apos; ...</translation>
     </message>
 </context>
 <context>
@@ -27057,17 +27431,6 @@ ID входных данных: </translation>
         <location line="+7"/>
         <source>The template dir path is invalid</source>
         <translation>Неверный путь к директории шаблонов</translation>
-    </message>
-</context>
-<context>
-    <name>imtgeo::CAddressControllerComp</name>
-    <message>
-        <source>Unable to get an address info</source>
-        <translation type="vanished">Не удалось получить информацию об адресе</translation>
-    </message>
-    <message>
-        <source>Unable to get an address info!</source>
-        <translation type="vanished">Не удалось получить информацию об адресе!</translation>
     </message>
 </context>
 <context>
@@ -27878,10 +28241,6 @@ ID входных данных: </translation>
         <translation>Название задачи содержит недопустимые символы</translation>
     </message>
     <message>
-        <source>Acq-SubId must be a number</source>
-        <translation type="vanished">Acq-SubId должен быть числом</translation>
-    </message>
-    <message>
         <location line="+109"/>
         <source>Acquisition Manager</source>
         <translation>Менеджер захвата</translation>
@@ -28043,17 +28402,6 @@ ID входных данных: </translation>
         <location line="+98"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Не удалось получить объект. Параметры GQL недействительны.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <source>Product Name cannot be empty</source>
-        <translation type="vanished">Название продукта не может быть пустым</translation>
-    </message>
-    <message>
-        <source>Product Name is empty</source>
-        <translation type="vanished">Название продукта пустое</translation>
     </message>
 </context>
 <context>
@@ -28493,6 +28841,804 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Where would you like to work?</source>
+        <translation>Где вы хотите работать?</translation>
+    </message>
+    <message>
+        <source>My documents and contracts</source>
+        <translation>Мои документы и договоры</translation>
+    </message>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Делегирован</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Создатель</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Участник</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Организация, которую вы выбрали для входа, вам больше недоступна. Выберите снова.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Найти организацию</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Нет организаций, подходящих под поиск</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Запомнить выбор на этом устройстве</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Изменения не сохранены</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Не заполнены обязательные поля: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerDialog</name>
+    <message>
+        <source>Your reason: %1</source>
+        <translation>Ваша причина: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Refuse</source>
+        <translation>Отказаться</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Organization: %1</source>
+        <translation>Организация: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract gives its permissions without your acceptance; you may refuse it.</source>
+        <translation>Контракт даёт права и без вашего согласия; вы можете от него отказаться.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract has no terms text.</source>
+        <translation>У контракта нет текста условий.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract could not be read.</source>
+        <translation>Не удалось прочитать контракт.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>To refuse, give your reason:</source>
+        <translation>Чтобы отказаться, укажите причину:</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsPage</name>
+    <message>
+        <source>Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.</source>
+        <translation>Организации, с которыми вы связаны, не будучи их участником. Они могут предлагать вам свои контракты; связь не даёт им доступа к вашим данным. Организации, в которых вы работаете, — в списке пространств.</translation>
+    </message>
+    <message>
+        <source>No organization is connected to you</source>
+        <translation>С вами не связана ни одна организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Ответ не отправлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 из %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Сообщение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>С даты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Отозвать</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Ожидает ответа организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invites you</source>
+        <translation>Приглашает вас</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invited, waiting for the user</source>
+        <translation>Приглашён, ожидается ответ пользователя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Asks to connect</source>
+        <translation>Просит подключить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was sent to the organization</source>
+        <translation>Запрос отправлен организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not sent</source>
+        <translation>Запрос не отправлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>An invitation of this user is waiting already</source>
+        <translation>Этот пользователь уже приглашён и ещё не ответил</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was sent</source>
+        <translation>Приглашение отправлено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not sent</source>
+        <translation>Приглашение не отправлено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>You are connected to the organization</source>
+        <translation>Вы подключены к организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was declined</source>
+        <translation>Приглашение отклонено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user is connected</source>
+        <translation>Пользователь подключён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was declined</source>
+        <translation>Запрос отклонён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was withdrawn</source>
+        <translation>Запрос отозван</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not withdrawn</source>
+        <translation>Запрос не отозван</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was withdrawn</source>
+        <translation>Приглашение отозвано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not withdrawn</source>
+        <translation>Приглашение не отозвано</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was removed</source>
+        <translation>Подключение удалено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was not removed</source>
+        <translation>Подключение не удалено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was not sent</source>
+        <translation>Предложение не отправлено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was sent to the organization</source>
+        <translation>Предложение отправлено организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Пользователи, подключённые к организации, но не являющиеся её участниками. Их можно добавлять в контракты с людьми; подключение не даёт доступа к их данным.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by organization</source>
+        <translation>Поиск по организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by user</source>
+        <translation>Поиск по пользователю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connect to an organization</source>
+        <translation>Подключиться к организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invite a user</source>
+        <translation>Пригласить пользователя</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting: %1</source>
+        <translation>Ожидают: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected: %1</source>
+        <translation>Подключено: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization matches</source>
+        <translation>Подходящих организаций нет</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No connected user matches</source>
+        <translation>Подходящих подключённых пользователей нет</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No user is connected to the organization</source>
+        <translation>К организации не подключён ни один пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract</source>
+        <translation>Предложить контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection</source>
+        <translation>Удалить подключение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? It will not offer you new contracts; the contracts you have stay in force.</source>
+        <translation>Удалить подключение к «%1»? Организация больше не сможет предлагать вам новые контракты; уже заключённые остаются в силе.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? The user can no longer be added to new contracts; the contracts in force stay.</source>
+        <translation>Удалить подключение к «%1»? Пользователя больше нельзя будет добавить в новые контракты; действующие контракты сохранятся.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send request</source>
+        <translation>Отправить запрос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the connection code the organization gave you. Once it accepts, it may offer you its contracts.</source>
+        <translation>Введите код подключения, который дала вам организация. Приняв запрос, она сможет предлагать вам контракты.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Код подключения</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter code...</source>
+        <translation>Введите код...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the organization</source>
+        <translation>Сообщение организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Необязательно</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send invitation</source>
+        <translation>Отправить приглашение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.</source>
+        <translation>Пользователь увидит приглашение на своей странице организаций. Пока он не примет его, вы не узнаете, есть ли пользователь с таким логином или адресом эл. почты.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Login or e-mail</source>
+        <translation>Логин или эл. почта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the login or e-mail...</source>
+        <translation>Введите логин или эл. почту...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the user</source>
+        <translation>Сообщение пользователю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract to &quot;%1&quot;</source>
+        <translation>Предложить контракт организации «%1»</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send proposal</source>
+        <translation>Отправить предложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it among your contracts.</source>
+        <translation>Решение по предложению принимает организация. Если она согласится, то подготовит контракт, возможно изменит его и подпишет; затем вы ответите на него в своих контрактах.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Name of the contract</source>
+        <translation>Название контракта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter name...</source>
+        <translation>Введите название...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Условия</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>What you propose</source>
+        <translation>Что вы предлагаете</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceSwitcher</name>
+    <message>
+        <source>Switching…</source>
+        <translation>Переключение…</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Не удалось загрузить права</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Не удалось загрузить пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Не удалось загрузить контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Не удалось загрузить ваши контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Не удалось загрузить организации</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Не удалось загрузить контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Не удалось загрузить вложение</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the groups</source>
+        <translation>Не удалось загрузить группы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract journal</source>
+        <translation>Не удалось загрузить журнал контракта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Не удалось загрузить контрагентов</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract members</source>
+        <translation>Не удалось загрузить участников контракта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users of the contract</source>
+        <translation>Не удалось загрузить пользователей контракта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not add the users</source>
+        <translation>Не удалось добавить пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not remove the users</source>
+        <translation>Не удалось удалить пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the contract</source>
+        <translation>Не удалось загрузить контракт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not send the answer</source>
+        <translation>Не удалось отправить ответ</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 отказался от контракта. При удалении из списка ответ забывается: добавленный снова, пользователь отвечает заново.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list of the users was not changed</source>
+        <translation>Список пользователей не изменён</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 accepted the contract. Removed from the list, the user loses the permissions of the contract, and the documents the user shared under it are suspended. Added again, the user answers anew.</source>
+        <translation>%1: контракт принят. После удаления из списка пользователь теряет права по контракту, а документы, которыми он поделился по контракту, приостанавливаются. Если добавить его снова, он ответит заново.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>1 user</source>
+        <translation>1 пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 users</source>
+        <translation>Пользователей: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>accepted by %1</source>
+        <translation>приняли: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>refused by %1</source>
+        <translation>отказались: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Each user gets the permissions of the list after accepting the terms.</source>
+        <translation>Каждый пользователь получает права списка после того, как примет условия.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The users get the permissions of the list while the contract is in force; a user may refuse it.</source>
+        <translation>Пользователи получают права списка, пока контракт действует; пользователь может от него отказаться.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Whether the users added must accept the terms</source>
+        <translation>Должны ли добавленные пользователи принять условия</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add users...</source>
+        <translation>Добавить пользователей...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import...</source>
+        <translation>Импорт...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>All created users</source>
+        <translation>Все созданные пользователи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user the organization created, also the ones it creates later by hand only</source>
+        <translation>Все пользователи, созданные организацией; созданные позже добавляются только вручную</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Search by name</source>
+        <translation>Поиск по имени</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user of the list matches</source>
+        <translation>В списке нет подходящих пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty. Add users one by one, import their logins or e-mails, or add all the users your organization created.</source>
+        <translation>Список пуст. Добавьте пользователей по одному, импортируйте их логины или адреса эл. почты либо добавьте всех пользователей, созданных вашей организацией.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty</source>
+        <translation>Список пуст</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 из %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Далее</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Acceptance</source>
+        <translation>Принятие</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Ответ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Причина</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added</source>
+        <translation>Добавлен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added on</source>
+        <translation>Дата добавления</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Remove from the list</source>
+        <translation>Удалить из списка</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user to add</source>
+        <translation>Нет пользователей для добавления</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Users to add</source>
+        <translation>Добавляемые пользователи</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import users</source>
+        <translation>Импорт пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization and the users it created are added.</source>
+        <translation>Логины или адреса эл. почты пользователей, по одному в строке либо через запятую или точку с запятой. Добавляются только участники организации и созданные ею пользователи.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>anna@example.com
+boris</source>
+        <translation>anna@example.com
+boris</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add all created users</source>
+        <translation>Добавить всех созданных пользователей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
+        <translation>В список будут добавлены все пользователи, созданные вашей организацией. Те, кто уже есть в списке, останутся без изменений.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Организации</translation>
+    </message>
+    <message>
+        <source>My proposals</source>
+        <translation>Мои предложения</translation>
+    </message>
+    <message>
+        <source>Shared documents</source>
+        <translation>Общие документы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Партнёры</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Контракты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Все контракты</translation>
     </message>
 </context>
 </TS>

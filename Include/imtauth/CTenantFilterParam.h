@@ -26,6 +26,8 @@ public:
 	virtual void SetSharingScope(SharingScope scope) override;
 	virtual IDocumentShareInfo::AccessLevel GetMinimumAccessLevel() const override;
 	virtual void SetMinimumAccessLevel(IDocumentShareInfo::AccessLevel accessLevel) override;
+	virtual IDocumentShareInfo::AccessLevel GetSystemDocumentsAccessLevel() const override;
+	virtual void SetSystemDocumentsAccessLevel(IDocumentShareInfo::AccessLevel accessLevel) override;
 	virtual QByteArrayList GetUserGroupIds() const override;
 	virtual bool IsGroupRestrictionEnabled() const override;
 	virtual void SetUserGroupIds(const QByteArrayList& groupIds, bool restrictionEnabled) override;
@@ -57,6 +59,7 @@ private:
 	TenantFilterMode m_filterMode;
 	SharingScope m_sharingScope;
 	IDocumentShareInfo::AccessLevel m_minimumAccessLevel;
+	IDocumentShareInfo::AccessLevel m_systemDocumentsAccessLevel;
 	QByteArrayList m_userGroupIds;
 	bool m_isGroupRestrictionEnabled;
 	QByteArrayList m_shareOwnerTenantIds;
