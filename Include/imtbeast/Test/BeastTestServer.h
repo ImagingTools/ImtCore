@@ -56,7 +56,12 @@ struct BeastTestServer
 		GetServer().SetBoolAttr("AllowUnencryptedRemoteConnections", false);
 		GetServer().SetIdAttr("ProductId", "Test");
 		GetServer().SetRef("HttpProtocolEngine", httpEngine);
-		GetServer().SetRef("HttpRequestHandler", httpServlet);
+		if (requestHandlerSetter){
+			requestHandlerSetter();
+		}
+		else{
+			GetServer().SetRef("HttpRequestHandler", httpServlet);
+		}
 		GetServer().SetRef("WebSocketProtocolEngine", webSocketEngine);
 		GetServer().SetRef("WebSocketRequestHandler", webSocketServlet);
 		GetServer().SetRef("ServerInterface", connection);
@@ -100,6 +105,8 @@ struct BeastTestServer
 		return GetServer().SendRequest(clientId, requestPtr);
 	}
 
+	/** Set by the setup for another handler than httpServlet. */
+	std::function<void()> requestHandlerSetter;
 	int port = 0;
 	/** Set by the setup for a port of its own. */
 	int webSocketPort = 0;

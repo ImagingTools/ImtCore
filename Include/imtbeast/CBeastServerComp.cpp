@@ -372,7 +372,10 @@ void CBeastServerComp::OnClientStatusChanged(const QByteArray& clientId, imtcom:
 {
 	const bool isConnected = (status == imtcom::IConnectionStatusProvider::CS_CONNECTED);
 	typedef imtcom::IConnectionStatusProvider Status;
-	istd::IChangeable::ChangeSet changeSet(isConnected ? Status::CF_CONNECTED : Status::CF_DISCONNECTED, isConnected ? QStringLiteral("Login") : QStringLiteral("Logout"));
+	// The subscription managers look for the flag, CAgentChangeObserverComp of Agentino for the status, which was the only ID in imthttp
+	istd::IChangeable::ChangeSet changeSet = isConnected
+				? istd::IChangeable::ChangeSet(Status::CF_CONNECTED, Status::CS_CONNECTED, QStringLiteral("Login"))
+				: istd::IChangeable::ChangeSet(Status::CF_DISCONNECTED, QStringLiteral("Logout"));
 	changeSet.SetChangeInfo("ClientId", clientId);
 	istd::CChangeNotifier notifier(this, &changeSet);
 }

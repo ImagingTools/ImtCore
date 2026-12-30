@@ -20,6 +20,10 @@
 #include <iprm/COptionsManager.h>
 
 // ImtCore includes
+#include <imtclientgql/CSubscriptionManagerComp.h>
+#include <imtgql/CGqlContext.h>
+
+// ImtCore includes
 #include <imtbeast/CConnectionManager.h>
 
 
@@ -127,7 +131,9 @@ protected:
 		const bool isLogin = changeSet.Contains(Status::CF_CONNECTED);
 		const bool isLogout = changeSet.Contains(Status::CF_DISCONNECTED);
 		const QString expected = isLogin ? QStringLiteral("Login") : QStringLiteral("Logout");
-		if ((isLogin == isLogout) || (changeSet.GetDescription() != expected)){
+		// CAgentChangeObserverComp of Agentino looks for the status
+		const bool hasStatus = changeSet.Contains(Status::CS_CONNECTED);
+		if ((isLogin == isLogout) || (hasStatus != isLogin) || (changeSet.GetDescription() != expected)){
 			m_changes.append(QStringLiteral("Invalid connection flags"));
 
 			return;
@@ -139,6 +145,20 @@ protected:
 private:
 	mutable QMutex m_mutex;
 	QStringList m_changes;
+};
+
+
+/** Hears nothing, only the registration of its subscription is tested. */
+class CTestSubscriptionClient: virtual public imtclientgql::IGqlSubscriptionClient
+{
+public:
+	void OnResponseReceived(const QByteArray& /*subscriptionId*/, const QByteArray& /*subscriptionData*/) override
+	{
+	}
+
+	void OnSubscriptionStatusChanged(const QByteArray& /*subscriptionId*/, const SubscriptionStatus& /*status*/, const QString& /*message*/) override
+	{
+	}
 };
 
 
@@ -625,6 +645,53 @@ void CBeastServerWebSocketTest::ClientStatusTest()
 	QTRY_COMPARE_WITH_TIMEOUT(observer.GetChanges(), QStringList({"Login agent", "Login agent", "Logout agent"}), s_timeoutMs);
 	QVERIFY(!server.SendToClient("agent", "request"));
 
+	server.GetServer().DetachObserver(&observer);
+}
+
+
+// A server has subscribed at its client, as Agentino at an agent: the client that has connected again gets the subscription again
+void CBeastServerWebSocketTest::SubscriptionsOfReturnedClientTest()
+{
+	BeastTestServer server;
+	TSimModelComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
+	manager->SetRef("RequestManager", *server.serverPtr);
+	manager->SetRef("WebLoginStatus", *server.serverPtr);
+	manager->SetRef("ProtocolEngine", server.webSocketEngine);
+	manager->InitComponent();
+
+	const auto connectClient = [&server](){
+		auto retVal = std::make_unique<WebSocketTestClient>(server.port);
+		(void)QTest::qWaitFor([&retVal](){ return retVal->IsConnected(); }, s_timeoutMs);
+		retVal->Init("agent");
+
+		return retVal;
+	};
+	const auto countStarts = [](const WebSocketTestClient& client){
+		return client.messages.filter(QStringLiteral("\"start\"")).size();
+	};
+
+	std::unique_ptr<WebSocketTestClient> clientPtr = connectClient();
+	QTRY_COMPARE_WITH_TIMEOUT(clientPtr->payloads.filter("ack").size(), 1, s_timeoutMs);
+
+	imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnTest");
+	request.SetGqlContext(imtgql::IGqlContextSharedPtr(new imtgql::CGqlContext));
+	request.SetHeader("clientid", "agent");
+	CTestSubscriptionClient subscriptionClient;
+	const QByteArray subscriptionId = manager->RegisterSubscription(request, subscriptionClient);
+	QVERIFY(!subscriptionId.isEmpty());
+	QTRY_COMPARE_WITH_TIMEOUT(countStarts(*clientPtr), 1, s_timeoutMs);
+
+	clientPtr = connectClient();
+	QTRY_COMPARE_WITH_TIMEOUT(countStarts(*clientPtr), 1, s_timeoutMs);
+	QVERIFY(clientPtr->messages.filter("start").first().contains(QString::fromUtf8(subscriptionId)));
+
+	manager->UnregisterSubscription(subscriptionId, subscriptionClient);
+
+	// The manager does not wait in its destructor for a notification of another thread: the last one has to be over
+	CStatusObserver observer;
+	QVERIFY(server.GetServer().AttachObserver(&observer));
+	clientPtr.reset();
+	QTRY_COMPARE_WITH_TIMEOUT(observer.GetChanges(), QStringList{"Logout agent"}, s_timeoutMs);
 	server.GetServer().DetachObserver(&observer);
 }
 

@@ -40,6 +40,7 @@ private slots:
 	void MemoryOfWaitingMessagesTest_data();
 	void MemoryOfWaitingMessagesTest();
 	void ClientStatusTest();
+	void SubscriptionsOfReturnedClientTest();
 	void StatusOfManyClientsTest();
 	void ConnectionsLimitTest();
 	void InvalidLimitsTest();

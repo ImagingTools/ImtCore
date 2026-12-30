@@ -23,7 +23,8 @@ place of both servers of `imthttp` and works with the same protocol engines, ser
   If it takes ownership earlier, it must emit `CHttpRequest::OwnershipTaken()` synchronously at that point, as the worker manager does.
 - The messages of one WebSocket client are processed one at a time and in their order. The release of its subscriptions is the last step.
 - The logins and logouts of the clients are notified by one thread in their order: a model joins changes that overlap to one, and the
-  observers would miss a client. Only named clients produce `CF_CONNECTED` and `CF_DISCONNECTED` changes. An anonymous
+  observers would miss a client. Only named clients produce `CF_CONNECTED` and `CF_DISCONNECTED` changes. A login has the ID
+  `CS_CONNECTED` of `imthttp`, too: Agentino looks for it. An anonymous
   `connection_init` still receives its acknowledgement. A slow observer delays notifications while other clients continue.
 - A client that has left is noticed also while its request is processed or its response has no data: the server reads from it after one
   second. If 64 KiB of pipelined data fills the buffer, the server waits at most `RequestInactivityTimeoutMs` more for progress

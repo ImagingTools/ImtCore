@@ -84,23 +84,22 @@ ConstResponsePtr CWorkerManagerComp::ProcessRequest(const IRequest& request, con
 		// (defensive); no-op when already initialized on main.
 		imtcom::CRequestSender::InitializeNetworkBackend();
 
-		CWorkerThread* workerPtr = new CWorkerThread(this, subCommandId);
-		// The worker notifies completion by calling OnFinish via a queued lambda
-		// (CWorkerThread::NotifyFinished) - no FinishProcess signal / raw-pointer
-		// queued metatype involved.
-		m_workerList.append(workerPtr);
+		// Create servlet on THIS (manager/app) thread — not inside CWorkerThread::run().
+		IRequestServletPtr servletPtr;
+		try{
+			servletPtr = CreateServlet();
+		}
+		catch (const std::exception& error){
+			// The request is taken already, so it is answered here, and no worker without a servlet stays in the list
+			SendErrorMessage(0, QStringLiteral("The servlet for the worker failed: %1").arg(QString::fromLocal8Bit(error.what())));
+		}
 
 		// Pop request from the queue:
 		const IRequest* requestPtr = m_requestList.at(0);
 		m_requestList.removeAt(0);
 
-		// Create servlet on THIS (manager/app) thread — not inside CWorkerThread::run().
-		IRequestServletPtr servletPtr = CreateServlet();
 		if (!servletPtr.IsValid()){
 			SendErrorMessage(0, QStringLiteral("Unable to create a servlet for the worker"));
-
-			m_workerList.removeOne(workerPtr);
-			delete workerPtr;
 
 			// The request is answered and freed: nobody else would do it
 			RespondWithInternalError(*requestPtr);
@@ -108,6 +107,12 @@ ConstResponsePtr CWorkerManagerComp::ProcessRequest(const IRequest& request, con
 
 			return retVal;
 		}
+
+		CWorkerThread* workerPtr = new CWorkerThread(this, subCommandId);
+		// The worker notifies completion by calling OnFinish via a queued lambda
+		// (CWorkerThread::NotifyFinished) - no FinishProcess signal / raw-pointer
+		// queued metatype involved.
+		m_workerList.append(workerPtr);
 		workerPtr->SetServlet(std::move(servletPtr));
 
 		// Set popped request to the worker thread:

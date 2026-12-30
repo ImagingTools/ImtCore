@@ -26,6 +26,7 @@
 
 // ImtCore includes
 #include <imthttp/CHttpStreamingResponse.h>
+#include <imthttp/CWorkerManagerComp.h>
 #include <imthttp/IHttpRequestBodySink.h>
 #include <imthttp/IResponseBodySource.h>
 #include <imthttp/Test/SslTestComponents.h>
@@ -413,6 +414,33 @@ public:
 	void Abort() override
 	{
 	}
+};
+
+
+/** Cannot make the first servlet. */
+class CFailingServletFactory: public istd::TIFactory<icomp::IComponent>
+{
+public:
+	// reimplemented (istd::TIFactory)
+	istd::TUniqueInterfacePtr<icomp::IComponent> CreateInstance(const QByteArray& /*keyId*/) const override
+	{
+		if (++callCount == 1){
+			throw std::runtime_error("test");
+		}
+
+		auto* componentPtr = new icomp::TSimComponentWrap<CHttpTestServletComp>;
+		componentPtr->InitComponent();
+
+		return istd::TUniqueInterfacePtr<icomp::IComponent>(componentPtr);
+	}
+
+	// reimplemented (istd::IFactoryInfo)
+	KeyList GetFactoryKeys() const override
+	{
+		return {};
+	}
+
+	mutable std::atomic<int> callCount{0};
 };
 
 
@@ -1042,6 +1070,29 @@ void CBeastServerHttpTest::PortChangesUnderLoadTest()
 
 
 // The clients that know two servers from their settings find both
+// The worker manager has taken the request when its servlet fails: it answers the request and keeps the place of the worker free
+void CBeastServerHttpTest::FailedServletCreationTest()
+{
+	CFailingServletFactory factory;
+	icomp::TSimSharedComponentPtr<imthttp::CWorkerManagerComp> workerManager;
+	BeastTestServer server([&](BeastTestServer& self){
+		workerManager->SetIntAttr("ThreadsLimit", 1);
+		workerManager->SetFactory("RequestHandler", &factory);
+		workerManager->SetRef("RequestManager", *self.serverPtr);
+		workerManager->InitComponent();
+		self.requestHandlerSetter = [&](){ self.GetServer().SetRef("HttpRequestHandler", workerManager); };
+	});
+
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("GET /first HTTP/1.1\r\nHost: a\r\n\r\n");
+	QVERIFY(ReadUntil(socket, "\r\n\r\n").startsWith("HTTP/1.1 500"));
+	socket.write("GET /second HTTP/1.1\r\nHost: a\r\n\r\n");
+	QVERIFY(ReadUntil(socket, "/second|").endsWith("/second|"));
+	QCOMPARE(factory.callCount.load(), 2);
+}
+
+
 void CBeastServerHttpTest::BusyPortTest_data()
 {
 	QTest::addColumn<bool>("busyMain");

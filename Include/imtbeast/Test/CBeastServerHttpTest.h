@@ -38,6 +38,7 @@ private slots:
 	void SourceThreadTest();
 	void InvalidBlockTest_data();
 	void InvalidBlockTest();
+	void FailedServletCreationTest();
 	void BusyPortTest_data();
 	void BusyPortTest();
 	void FailedHandlerTest_data();
