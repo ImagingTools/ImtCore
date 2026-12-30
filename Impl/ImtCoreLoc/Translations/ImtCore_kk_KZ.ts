@@ -6461,12 +6461,12 @@
     </message>
     <message>
         <location line="+104"/>
-        <source>Restore all items with the current filter ?</source>
+        <source>Restore all items with the current filter?</source>
         <translation>Ағымдағы сүзгімен барлық элементтерді қалпына келтіресіз бе?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
+        <source>Restore all data from this collection?</source>
         <translation>Осы жинақтан барлық деректерді қалпына келтіресіз бе?</translation>
     </message>
     <message>
@@ -6506,7 +6506,7 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
+        <source>Restore the selected objects?</source>
         <translation>Таңдалған нысандарды қалпына келтіресіз бе?</translation>
     </message>
     <message>
@@ -6646,7 +6646,7 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Барлық өзгерістерді сақтайсыз ба?</translation>
     </message>
     <message>
@@ -10256,16 +10256,6 @@ boris</translation>
         <translation>Деректер қоры сәтті қалпына келтірілді</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Деректер қорын қалпына келтіру кезінде қате</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Деректер қорының сақтық көшірмесін жасау кезінде қате</translation>
-    </message>
-    <message>
         <location line="+21"/>
         <source>Select backup file</source>
         <translation>Сақтық көшірме файлын таңдаңыз</translation>
@@ -10765,8 +10755,8 @@ boris</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
-        <translation>Құжатты таңдалған нұсқаға қайтару керек пе ?</translation>
+        <source>Restore the document to the selected revision?</source>
+        <translation>Құжатты таңдалған нұсқаға қайтару керек пе?</translation>
     </message>
 </context>
 <context>
@@ -10788,11 +10778,6 @@ boris</translation>
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+9"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;атауы жоқ&gt;</translation>
-    </message>
-    <message>
-        <location line="+286"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Құжат моделін алу мүмкін емес. Қате: Құжат деректер контроллері жарамсыз</translation>
     </message>
     <message>
         <location line="+363"/>
@@ -11220,13 +11205,6 @@ boris</translation>
         <location line="+169"/>
         <source>No items found</source>
         <translation>Элементтер табылмады</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <location line="+1"/>
-        <location line="+0"/>
-        <source>Error loading items</source>
-        <translation>Элементтерді жүктеу қатесі</translation>
     </message>
     <message>
         <location line="+98"/>
@@ -11908,7 +11886,7 @@ boris</translation>
     <name>MultiDocWorkspaceView</name>
     <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+173"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Барлық өзгерістерді сақтайсыз ба?</translation>
     </message>
     <message>
@@ -11946,7 +11924,7 @@ boris</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Барлық өзгерістерді сақтайсыз ба?</translation>
     </message>
     <message>
@@ -15872,7 +15850,7 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Барлық өзгерістерді сақтайсыз ба?</translation>
     </message>
     <message>
@@ -15915,8 +15893,8 @@ Errors: 0</source>
     </message>
     <message>
         <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Барлық өзгерістерді сақтау керек пе ?</translation>
+        <source>Save all changes?</source>
+        <translation>Барлық өзгерістерді сақтау керек пе?</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
@@ -15948,7 +15926,7 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Барлық өзгерістерді сақтайсыз ба?</translation>
     </message>
 </context>
@@ -16254,7 +16232,7 @@ Input-ID: </source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
+        <source>Reset header settings to default?</source>
         <translation>Тақырып параметрлерін әдепкіге қалпына келтіресіз бе?</translation>
     </message>
     <message>

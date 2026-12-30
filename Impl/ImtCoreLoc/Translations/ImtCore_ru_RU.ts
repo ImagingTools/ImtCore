@@ -7576,6 +7576,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
         <translation>В вашей организации вход выполняется через %1. Нажмите кнопку «%1» ниже.</translation>
     </message>
+    <message>
+        <source>A new code is on its way to your e-mail</source>
+        <translation>Новый код отправлен на ваш e-mail</translation>
+    </message>
 </context>
 <context>
     <name>BasicTreeView</name>
@@ -9936,6 +9940,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Change Password</source>
         <translation>Изменить пароль</translation>
     </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Не удалось изменить пароль.</translation>
+    </message>
+    <message>
+        <source>This server may not reset the password. Reset it on the server that manages the accounts.</source>
+        <translation>Этому серверу нельзя сбрасывать пароль. Сбросьте его на сервере, который управляет учётными записями.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -10284,12 +10296,12 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+104"/>
-        <source>Restore all items with the current filter ?</source>
+        <source>Restore all items with the current filter?</source>
         <translation>Восстановить все элементы с текущим фильтром?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
+        <source>Restore all data from this collection?</source>
         <translation>Восстановить все данные из этой коллекции?</translation>
     </message>
     <message>
@@ -10329,7 +10341,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
+        <source>Restore the selected objects?</source>
         <translation>Восстановить выбранные объекты?</translation>
     </message>
     <message>
@@ -10408,6 +10420,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Delete &quot;%1&quot;?</source>
         <translation>Удалить «%1»?</translation>
     </message>
+    <message>
+        <source>This type of file cannot be imported. Choose one of: %1</source>
+        <translation>Файл этого типа нельзя импортировать. Выберите один из типов: %1</translation>
+    </message>
 </context>
 <context>
     <name>ComboBoxAddressElementView</name>
@@ -10478,8 +10494,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -11917,6 +11933,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>If you decline, you may tell the user why:</source>
         <translation>Отклоняя, вы можете сообщить пользователю причину:</translation>
     </message>
+    <message>
+        <source>Waiting for your answer</source>
+        <translation>Ждёт вашего ответа</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -12073,6 +12093,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>0: any number</source>
         <translation>0 — любое число</translation>
+    </message>
+    <message>
+        <source>Cannot be less than &quot;At least&quot;; 0: any number</source>
+        <translation>Не может быть меньше значения «Не меньше»; 0 — любое число</translation>
     </message>
 </context>
 <context>
@@ -13793,16 +13817,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>База данных успешно восстановлена</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Ошибка при попытки восстановить базу данных</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Ошибка при попытки создать резервную копию</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation>Резервная копия базы данных создана</translation>
@@ -13843,6 +13857,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+35"/>
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Резервная копия создаётся на этом компьютере с помощью инструментов PostgreSQL (pg_dump)</translation>
+    </message>
+    <message>
+        <source>The backup of the database could not be created.</source>
+        <translation>Не удалось создать резервную копию базы данных.</translation>
+    </message>
+    <message>
+        <source>The database could not be restored.</source>
+        <translation>Не удалось восстановить базу данных.</translation>
     </message>
 </context>
 <context>
@@ -14223,8 +14245,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
-        <translation>Восстановить документ до выбранной ревизии ?</translation>
+        <source>Restore the document to the selected revision?</source>
+        <translation>Восстановить документ до выбранной ревизии?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -14267,16 +14289,15 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
     </message>
     <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Не удалось получить модель для документа. Ошибка: контроллер данных документа недействителен</translation>
-    </message>
-    <message>
         <location line="+427"/>
         <location line="+72"/>
         <location line="+4"/>
         <source>Internal error</source>
         <translation>Внутренняя ошибка</translation>
+    </message>
+    <message>
+        <source>The document could not be opened. Close its tab and open it again.</source>
+        <translation>Не удалось открыть документ. Закройте его вкладку и откройте документ снова.</translation>
     </message>
 </context>
 <context>
@@ -14486,6 +14507,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+9"/>
         <source>Failed to create the ticket. Please try again.</source>
         <translation>Не удалось создать заявку. Пожалуйста, попробуйте снова.</translation>
+    </message>
+    <message>
+        <source>No tickets match the filter</source>
+        <translation>Нет заявок, подходящих под фильтр</translation>
     </message>
 </context>
 <context>
@@ -15374,6 +15399,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Optional</source>
         <translation>Опционально</translation>
     </message>
+    <message>
+        <source>Name and Feature ID of every sub-feature</source>
+        <translation>Название и идентификатор каждой подфункции</translation>
+    </message>
 </context>
 <context>
     <name>FeaturesDialog</name>
@@ -15791,12 +15820,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-958"/>
         <source>No items found</source>
         <translation>Элементы не найдены</translation>
-    </message>
-    <message>
-        <location line="+849"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation>Ошибка загрузки элементов</translation>
     </message>
     <message>
         <location line="+108"/>
@@ -16385,6 +16408,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Features</source>
         <translation>Свойства</translation>
     </message>
+    <message>
+        <source>from 1 license</source>
+        <translation>из 1 лицензии</translation>
+    </message>
+    <message>
+        <source>Tick the features this license grants</source>
+        <translation>Отметьте функции, которые предоставляет эта лицензия</translation>
+    </message>
 </context>
 <context>
     <name>Line2dParamsEditor</name>
@@ -16643,6 +16674,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
         <translation>Двухфакторная аутентификация настроена. Храните эти коды восстановления в надёжном месте: каждый из них позволяет войти один раз, если вы потеряете телефон. Повторно они не показываются.</translation>
     </message>
+    <message>
+        <source>Continue to sign in</source>
+        <translation>Перейти ко входу</translation>
+    </message>
+    <message>
+        <source>Copy the key</source>
+        <translation>Скопировать ключ</translation>
+    </message>
+    <message>
+        <source>Copy the link</source>
+        <translation>Скопировать ссылку</translation>
+    </message>
+    <message>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again. To sign in now, wait for the next code of the app.</source>
+        <translation>Двухфакторная аутентификация настроена. Храните эти коды восстановления в надёжном месте: каждый из них позволяет войти один раз, если вы потеряете телефон. Повторно они не показываются. Чтобы войти сейчас, дождитесь следующего кода в приложении.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
 </context>
 <context>
     <name>ModalDialogManager</name>
@@ -16671,8 +16726,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <name>MultiDocWorkspaceView</name>
     <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+253"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
     <message>
         <location line="+150"/>
@@ -16688,6 +16743,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-152"/>
         <source>Save document</source>
         <translation>Сохранение документа</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Сохранить изменения в «%1»?</translation>
     </message>
 </context>
 <context>
@@ -16709,8 +16768,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
     <message>
         <location line="+222"/>
@@ -16726,6 +16785,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Закрыть все документы</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Сохранить изменения в «%1»?</translation>
     </message>
 </context>
 <context>
@@ -18278,6 +18341,10 @@ Choose a file and import?</source>
         <source>Tick the optional parts on the right; the rest always comes with the feature</source>
         <translation>Отметьте опциональные части справа; остальное всегда входит в функцию</translation>
     </message>
+    <message>
+        <source>Select a feature to pick its parts</source>
+        <translation>Выберите функцию, чтобы указать её части</translation>
+    </message>
 </context>
 <context>
     <name>ProfileAccessPage</name>
@@ -18772,6 +18839,74 @@ Choose a file and import?</source>
         <location line="+52"/>
         <source>No permissions available to assign to this token.</source>
         <translation>Нет прав, которые можно назначить этому токену.</translation>
+    </message>
+    <message>
+        <source>The token was deleted</source>
+        <translation>Токен удалён</translation>
+    </message>
+    <message>
+        <source>The token was revoked</source>
+        <translation>Токен отозван</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>Истёк</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Активен</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Никогда</translation>
+    </message>
+    <message>
+        <source>Revoke the token?</source>
+        <translation>Отозвать токен?</translation>
+    </message>
+    <message>
+        <source>Scripts and integrations that use &quot;%1&quot; lose the access at once. This cannot be undone.</source>
+        <translation>Скрипты и интеграции, которые используют «%1», сразу потеряют доступ. Отменить это нельзя.</translation>
+    </message>
+    <message>
+        <source>Delete the token?</source>
+        <translation>Удалить токен?</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is removed from the list. Scripts and integrations that still use it lose the access at once. This cannot be undone.</source>
+        <translation>«%1» будет удалён из списка. Скрипты и интеграции, которые ещё его используют, сразу потеряют доступ. Отменить это нельзя.</translation>
+    </message>
+    <message>
+        <source>Revoke</source>
+        <translation>Отозвать</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>Истекает</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Последнее использование</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Copy the token now and keep it in a safe place. It is not shown again.</source>
+        <translation>Скопируйте токен сейчас и храните его в надёжном месте. Повторно он не показывается.</translation>
     </message>
 </context>
 <context>
@@ -20830,8 +20965,8 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
     <message>
         <location line="+0"/>
@@ -20863,8 +20998,8 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -20901,8 +21036,8 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Сохранить все изменения ?</translation>
+        <source>Save all changes?</source>
+        <translation>Сохранить все изменения?</translation>
     </message>
 </context>
 <context>
@@ -21838,8 +21973,8 @@ ID входных данных: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Сбросить настройки заголовков на стандартные ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Сбросить настройки заголовков на стандартные?</translation>
     </message>
 </context>
 <context>
@@ -21936,6 +22071,10 @@ ID входных данных: </translation>
         <location line="+33"/>
         <source>Delete tag</source>
         <translation>Удалить тег</translation>
+    </message>
+    <message>
+        <source>No tags match the filter</source>
+        <translation>Нет тегов, подходящих под фильтр</translation>
     </message>
 </context>
 <context>
@@ -23792,6 +23931,46 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
         <source>Not a member</source>
         <translation>Не участник</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. As the creator you can still manage the organization, but its documents open to you only with a role.</source>
+        <translation>Вернуть владение может только новый владелец. Как создатель вы по-прежнему сможете управлять организацией, но её документы будут доступны вам только при наличии роли.</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. You stay a member with the roles and permissions given to you.</source>
+        <translation>Вернуть владение может только новый владелец. Вы останетесь участником с выданными вам ролями и правами.</translation>
+    </message>
+    <message>
+        <source>Access to the documents of the organization ends at once and comes back only with a new invitation. The documents stay in the organization.</source>
+        <translation>Доступ к документам организации прекратится сразу и вернётся только по новому приглашению. Документы останутся в организации.</translation>
+    </message>
+    <message>
+        <source>You are the owner of the organization: transfer the ownership to another member before you leave it.</source>
+        <translation>Вы владелец организации: прежде чем покинуть её, передайте владение другому участнику.</translation>
+    </message>
+    <message>
+        <source>To leave the organization yourself, open its page &quot;General&quot; and choose &quot;Leave organization&quot;.</source>
+        <translation>Чтобы покинуть организацию самостоятельно, откройте её страницу «Общее» и выберите «Покинуть организацию».</translation>
+    </message>
+    <message>
+        <source>Exclude %1 members from this organization?</source>
+        <translation>Исключить участников из этой организации (%1)?</translation>
+    </message>
+    <message>
+        <source>Exclude the selected members and revoke the selected invitations (%1)?</source>
+        <translation>Исключить выбранных участников и отозвать выбранные приглашения (%1)?</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 и ещё %2</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to leave this organization? You lose access to its documents at once and come back only with a new invitation.</source>
+        <translation>Вы уверены, что хотите покинуть эту организацию? Вы сразу потеряете доступ к её документам и сможете вернуться только по новому приглашению.</translation>
+    </message>
+    <message>
+        <source>Already members or invited: %1</source>
+        <translation>Уже участвуют или приглашены: %1</translation>
     </message>
 </context>
 <context>
@@ -25793,6 +25972,10 @@ ID входных данных: </translation>
         <source>Open a row with Edit and fill in the missing values.</source>
         <translation>Откройте строку через «Изменить» и заполните недостающие значения.</translation>
     </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 элемент</translation>
+    </message>
 </context>
 <context>
     <name>TreeViewElementView</name>
@@ -26259,6 +26442,14 @@ ID входных данных: </translation>
         <source>Roles</source>
         <translation>Роли</translation>
     </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Исправьте выделенные поля перед сохранением</translation>
+    </message>
+    <message>
+        <source>Please enter the group name</source>
+        <translation>Введите название группы</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -26395,6 +26586,22 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
         <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
         <translation>Организация «%1» создана неактивной. Активируйте её, чтобы работать в ней.</translation>
+    </message>
+    <message>
+        <source>There are documents with unsaved changes. Log out and lose these changes?</source>
+        <translation>Есть документы с несохранёнными изменениями. Выйти и потерять эти изменения?</translation>
+    </message>
+    <message>
+        <source>Activate organization</source>
+        <translation>Активация организации</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is inactive. Activate it and switch to it?</source>
+        <translation>Организация «%1» неактивна. Активировать её и переключиться на неё?</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Неактивна</translation>
     </message>
 </context>
 <context>
@@ -29322,6 +29529,10 @@ ID входных данных: </translation>
         <source>What you propose</source>
         <translation>Что вы предлагаете</translation>
     </message>
+    <message>
+        <source>Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Пользователи, созданные организацией, и пользователи, подключённые к ней по запросу или приглашению. Их можно добавлять в ваши контракты с людьми; подключение не даёт доступа к их данным.</translation>
+    </message>
 </context>
 <context>
     <name>WorkspaceSwitcher</name>
@@ -29605,6 +29816,22 @@ boris</translation>
         <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
         <translation>В список будут добавлены все пользователи, созданные вашей организацией. Те, кто уже есть в списке, останутся без изменений.</translation>
     </message>
+    <message>
+        <source>Not needed</source>
+        <translation>Не требуется</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Напомнить</translation>
+    </message>
+    <message>
+        <source>The users who must accept the terms and have not answered are reminded</source>
+        <translation>Напоминание получат пользователи, которые должны принять условия и ещё не ответили</translation>
+    </message>
+    <message>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization, the users it created and the users connected to it are added.</source>
+        <translation>Логины или адреса e-mail пользователей: по одному в строке либо через запятую или точку с запятой. Добавляются только участники организации, созданные ею и подключённые к ней пользователи.</translation>
+    </message>
 </context>
 <context>
     <name>PersonalSpaceDialog</name>
@@ -29639,6 +29866,17 @@ boris</translation>
         <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
         <source>All contracts</source>
         <translation>Все контракты</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDetailsDialog</name>
+    <message>
+        <source>Permissions given</source>
+        <translation>Права выданы</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
     </message>
 </context>
 </TS>
