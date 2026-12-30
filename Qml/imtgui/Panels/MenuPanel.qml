@@ -628,6 +628,9 @@ Rectangle {
 		// the focus here, which left the hint up beside the rail until the next click.
 		readonly property bool brandHovered: menuPanel.collapsed && brandArea.containsMouse;
 
+		// Without a product mark the folded rail would show nothing to unfold it with.
+		readonly property bool expandIconVisible: header.brandHovered || (menuPanel.collapsed && brandIcon.status === Image.Error);
+
 		// Held back until the rail is most of the way open - drawn any earlier the
 		// name is squeezed against the mark and reads as crawling out from under it.
 		readonly property int brandNameRevealWidth: menuPanel.collapsedWidth
@@ -658,9 +661,27 @@ Rectangle {
 			sourceSize.width: width;
 			sourceSize.height: height;
 
-			source: header.brandHovered ? "qrc:/" + Style.getIconPath("Icons/SidebarExpand", Icon.State.On, Icon.Mode.Normal)
-				: typeof context !== "undefined" && context && context.appIcon && context.appIcon !== "" ? context.appIcon
+			visible: !header.expandIconVisible;
+
+			source: typeof context !== "undefined" && context && context.appIcon && context.appIcon !== "" ? context.appIcon
 				: "qrc:/" + Style.getLogoIconPath(Icon.State.On, Icon.Mode.Normal);
+		}
+
+		Image {
+			id: expandIcon;
+
+			anchors.centerIn: brandTarget;
+
+			width: menuPanel.iconSize;
+			height: width;
+
+			fillMode: Image.PreserveAspectFit;
+			sourceSize.width: width;
+			sourceSize.height: height;
+
+			visible: header.expandIconVisible;
+
+			source: "qrc:/" + Style.getIconPath("Icons/SidebarExpand", Icon.State.On, Icon.Mode.Normal);
 		}
 
 		MouseArea {
