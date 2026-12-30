@@ -51,6 +51,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
 		add_tests(LABEL unit TARGETS ImtCoreObjectCollectionTest)
 
+		add_subdirectory("${INCLUDE_DIR}/imtlog/Test/CMake" "${AUX_INCLUDE_DIR}/imtlog/Test")
+		add_dependencies(imtlogTest imtlog imtbase)
+		imt_chain_windeploy_target(imtlogTest)
+		add_tests(LABEL unit TARGETS imtlogTest)
+
 		add_subdirectory("${INCLUDE_DIR}/imthttp/Test/CMake" "${AUX_INCLUDE_DIR}/imthttp/Test")
 		add_dependencies(imthttpTest imthttp)
 		imt_chain_windeploy_target(imthttpTest)

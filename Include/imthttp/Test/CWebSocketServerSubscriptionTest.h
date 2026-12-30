@@ -27,6 +27,7 @@ private slots:
 	void StoppedSubscriptionIsReleasedTest_data();
 	void StoppedSubscriptionIsReleasedTest();
 	void SubscribeAgainWithSameIdTest();
+	void ClientsLeaveWhileMessagesAreProcessedTest();
 };
 
 
