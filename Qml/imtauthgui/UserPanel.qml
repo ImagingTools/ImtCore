@@ -66,7 +66,7 @@ Item {
 	property string permissionPath: ""
 	// Only the rail row is as wide as the navigation panel; in the classic top
 	// panel the row keeps its legacy button-sized geometry.
-	width: userPanel.menuPanelRef ? Style.sizeHintXXS : 50;
+	width: userPanel.menuPanelRef ? Style.sizeHintXXS : Style.itemSizeL;
 	height: userPanel.menuPanelRef ? Style.controlHeightL : Style.controlHeightM;
 	
 	property bool enabled: false;
@@ -1380,7 +1380,7 @@ Item {
 						anchors.top: organizationsView.top;
 						anchors.bottom: organizationsView.bottom;
 
-						secondSize: 8;
+						secondSize: Style.marginS;
 						targetItem: organizationsView;
 					}
 
@@ -1778,15 +1778,15 @@ Item {
 			// The page of the profile shown first, e.g. "Contracts"
 			property string initialPageId: "";
 			// A settings-sized window rather than a near full-screen one; it shrinks with a small window.
-			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, 960);
-			height: Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXL, 680);
+			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.contentWidthMax);
+			height: Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXL, Style.sizeHintXXL);
 			title: qsTr("Profile");
 			canMove: false;
 			backgroundColor: Style.baseColor;
 			contentComp: Component {
 				ProfileView {
 					width: dialog.width;
-					height: dialog.height - 40;
+					height: dialog.height - Style.controlHeightL;
 					apiClient: userPanel.profileApiClient;
 					initialPageId: dialog.initialPageId;
 				}

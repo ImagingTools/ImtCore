@@ -19,7 +19,7 @@ import imtauthgui 1.0
 Dialog {
 	id: referenceDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 
 	// ContractsApiClient
 	property var contractsApiClient: null

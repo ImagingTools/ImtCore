@@ -31,7 +31,7 @@ Dialog {
 	// The answer to the revision of the terms read; a refusal gives its reason
 	signal answerChosen(string contractId, int revision, bool isAccepted, string comment)
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 	title: answerDialog.contract ? (answerDialog.contract.name || qsTr("Contract")) : qsTr("Contract")
 
 	// A contract in force: the user accepts what asks for the acceptance, or what it refused before

@@ -89,7 +89,7 @@ TextInputElementView {
         x: root.controlItem ? root.width - root.controlItem.width : 0;
         z: root.z + 1;
         width: errorText.width + 2*Style.marginM;
-        height: 30;
+        height: Style.controlHeightM;
         noMouseArea: true;
         forceFocus: false;
         visible: !root.acceptableInput && root.popupError;

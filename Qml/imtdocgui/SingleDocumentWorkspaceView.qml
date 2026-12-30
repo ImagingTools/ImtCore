@@ -136,7 +136,7 @@ Rectangle {
 
 			ModalDialogManager.showConfirmationDialog(
 						qsTr("Save document"),
-						qsTr("Save all changes ?"),
+						qsTr("Save all changes?"),
 						dialogCallback)
 		}
 	}

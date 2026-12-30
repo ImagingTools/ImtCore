@@ -9818,13 +9818,13 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Restore all items with the current filter ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Restore all items with the current filter?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Restore all data from this collection ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Restore all data from this collection?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -9884,8 +9884,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Restore the selected objects ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Restore the selected objects?</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -9997,8 +9997,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -12405,16 +12405,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Database restore was successful</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Error when trying to restore the database</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Error when trying to create a database backup</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation type="unfinished"></translation>
@@ -12817,7 +12807,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
+        <source>Restore the document to the selected revision?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12855,11 +12845,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+58"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Unable to get a model for document. Error: Document data controller is invalid</translation>
     </message>
     <message>
         <location line="+427"/>
@@ -14354,12 +14339,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+208"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location line="+108"/>
         <source>Loading more...</source>
         <translation type="unfinished"></translation>
@@ -15147,8 +15126,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+150"/>
@@ -15180,8 +15159,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+222"/>
@@ -18942,8 +18921,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation type="unfinished">Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation type="unfinished">Save all changes?</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -18970,8 +18949,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation type="unfinished">Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation type="unfinished">Save all changes?</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -19008,8 +18987,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
 </context>
 <context>
@@ -19323,8 +19302,8 @@ Input-ID: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Reset header settings to default ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Reset header settings to default?</translation>
     </message>
 </context>
 <context>

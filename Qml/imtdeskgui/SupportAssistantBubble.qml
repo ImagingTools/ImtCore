@@ -15,7 +15,7 @@ Item {
 	property string text: ""
 	property bool assistant: true
 
-	readonly property int avatarSize: 24
+	readonly property int avatarSize: Style.controlHeightS
 	readonly property int maxBubbleWidth: Math.round(root.width * 0.85)
 
 	height: root.assistant ? Math.max(avatar.height, assistantText.height) : bubble.height
@@ -33,8 +33,8 @@ Item {
 		SupportAssistantGlyph {
 			anchors.centerIn: parent
 			anchors.verticalCenterOffset: 1
-			width: 14
-			height: 14
+			width: Style.iconSizeS
+			height: Style.iconSizeS
 			color: Style.highlightedTextColor
 			dotColor: Style.imagingToolsAccentColor
 		}

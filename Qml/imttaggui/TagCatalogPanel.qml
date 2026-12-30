@@ -146,7 +146,7 @@ Item {
 					text: "(" + tagSelectDataProvider.items.length + ")"
 					font.pixelSize: Style.fontSizeXL
 					font.family: Style.fontFamilyBold
-					color: Style.imaginToolsAccentColor
+					color: Style.imagingToolsAccentColor
 				}
 			}
 
@@ -178,8 +178,8 @@ Item {
 					tooltipText: qsTr("New tag (Alt+N)")
 					decorator: Component {
 						ButtonDecorator {
-							color: Style.imaginToolsAccentColor
-							textColor: "white"
+							color: Style.imagingToolsAccentColor
+							textColor: Style.highlightedTextColor
 							opacity: newTagButton.hovered ? 0.85 : 1
 						}
 					}

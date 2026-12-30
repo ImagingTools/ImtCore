@@ -203,7 +203,7 @@ Item {
 		let name = workspaceView.documentManager.getDocumentName(documentId)
 		ModalDialogManager.showConfirmationDialog(
 					qsTr("Save document"),
-					name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes ?"),
+					name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes?"),
 					dialogCallback)
 	}
 

@@ -3,6 +3,11 @@
 #include "TSimModelComponentPtr.h"
 
 
+// STL includes
+#include <algorithm>
+#include <memory>
+#include <vector>
+
 // Qt includes
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -399,6 +404,42 @@ void CWebSocketServerSubscriptionTest::SubscribeAgainWithSameIdTest()
 	QTRY_VERIFY_WITH_TIMEOUT(server.servlet->GetSubscriptionCount() == 1 && server.servlet->GetRequestId(0) != firstRequestId, 5000);
 
 	QVERIFY(!server.HasRoute(firstRequestId));
+	QVERIFY(server.Publish(0, "data"));
+	QTRY_COMPARE_WITH_TIMEOUT(client.payloads, QStringList{"data"}, 5000);
+}
+
+
+// The threads of the connections still have messages to process when the server deletes the sockets
+void CWebSocketServerSubscriptionTest::ClientsLeaveWhileMessagesAreProcessedTest()
+{
+	SServer server;
+
+	for (int round = 0; round < 15; ++round){
+		std::vector<std::unique_ptr<SClient>> clients;
+		for (int index = 0; index < 8; ++index){
+			clients.push_back(std::make_unique<SClient>(server));
+		}
+		QTRY_VERIFY_WITH_TIMEOUT(std::all_of(clients.begin(), clients.end(), [](const auto& clientPtr){ return clientPtr->IsConnected(); }), 5000);
+
+		for (const auto& clientPtr : clients){
+			for (int message = 0; message < 200; ++message){
+				clientPtr->Subscribe(QString::number(message));
+			}
+			clientPtr->socket.flush();
+		}
+		QTRY_VERIFY_WITH_TIMEOUT(server.servlet->GetSubscriptionCount() > 0, 5000);
+
+		for (const auto& clientPtr : clients){
+			clientPtr->socket.abort();
+		}
+		QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 0, 5000);
+	}
+
+	// The threads are used again, the server serves the next client
+	SClient client(server);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), 5000);
+	client.Subscribe("last");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 1, 5000);
 	QVERIFY(server.Publish(0, "data"));
 	QTRY_COMPARE_WITH_TIMEOUT(client.payloads, QStringList{"data"}, 5000);
 }

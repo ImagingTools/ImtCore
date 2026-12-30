@@ -15,7 +15,7 @@ import imtauthgui 1.0
 Dialog {
 	id: profileDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintL))
 
 	// The row of the directory: tenantName, industry, country, offeredRoles, description, website, acceptsInvitationsFromUnknown
 	property var profile: null

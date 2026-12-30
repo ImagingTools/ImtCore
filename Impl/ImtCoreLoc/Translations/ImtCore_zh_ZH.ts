@@ -5886,12 +5886,12 @@
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
+        <source>Restore all items with the current filter?</source>
         <translation>恢复当前过滤条件下的所有项？</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
+        <source>Restore all data from this collection?</source>
         <translation>恢复此集合中的所有数据？</translation>
     </message>
     <message>
@@ -5931,7 +5931,7 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
+        <source>Restore the selected objects?</source>
         <translation>恢复选定的对象？</translation>
     </message>
     <message>
@@ -6026,7 +6026,7 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>保存所有更改？</translation>
     </message>
     <message>
@@ -6194,16 +6194,6 @@
         <location line="+0"/>
         <source>Database restore was successful</source>
         <translation>数据库恢复成功</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to restore the database</source>
-        <translation>尝试恢复数据库时出错</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>尝试创建数据库备份时出错</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -6447,11 +6437,6 @@
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+9"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;无名称&gt;</translation>
-    </message>
-    <message>
-        <location line="+286"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>无法获取文档的模型。错误：文档数据控制器无效</translation>
     </message>
     <message>
         <location line="+363"/>
@@ -7058,7 +7043,7 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>保存所有更改？</translation>
     </message>
     <message>
@@ -7091,7 +7076,7 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>保存所有更改？</translation>
     </message>
     <message>
@@ -8822,7 +8807,7 @@ Errors: 0</source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>保存所有更改？</translation>
     </message>
 </context>
@@ -8947,7 +8932,7 @@ Input-ID: </source>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
+        <source>Reset header settings to default?</source>
         <translation>将表头设置重置为默认值？</translation>
     </message>
 </context>

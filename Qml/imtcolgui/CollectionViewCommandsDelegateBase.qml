@@ -371,10 +371,10 @@ ViewCommandsDelegateBase {
 
 		let message = ""
 		if (collectionView.hasActiveFilter()){
-			message = qsTr("Restore all items with the current filter ?")
+			message = qsTr("Restore all items with the current filter?")
 		}
 		else{
-			message = qsTr("Restore all data from this collection ?")
+			message = qsTr("Restore all data from this collection?")
 		}
 
 		ModalDialogManager.openDialog(restoreAllDialogComp, {message: message});
@@ -743,7 +743,7 @@ ViewCommandsDelegateBase {
 		ImtControls.MessageDialog {
 			width: Style.sizeHintM;
 			title: qsTr("Restoring an objects")
-			message: qsTr("Restore the selected objects ?")
+			message: qsTr("Restore the selected objects?")
 			onFinished: {
 				if (!collectionViewCommandsDelegate.collectionView){
 					return
@@ -786,7 +786,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: duplicateNameDialog
 		ImtControls.InputDialog {
-			width: 300;
+			width: Style.sizeHintXS;
 			title: qsTr("Duplicate Name");
 			placeHolderText: qsTr("Enter the duplicate name")
 			selectTextOnStart: true
@@ -807,7 +807,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: renameDialog;
 		ImtControls.InputDialog {
-			width: 300;
+			width: Style.sizeHintXS;
 			title: qsTr("Rename document");
 			placeHolderText: qsTr("Enter the name")
 			selectTextOnStart: true
@@ -851,7 +851,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: removeAllDialogComp
 		ImtControls.MessageDialog {
-			width: 400;
+			width: Style.sizeHintM;
 			destructive: true;
 			title: qsTr("Deleting elements");
 			onFinished: {
@@ -879,7 +879,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: restoreAllDialogComp
 		ImtControls.MessageDialog {
-			width: 400;
+			width: Style.sizeHintM;
 			title: qsTr("Restoring elements");
 			onFinished: {
 				let collectionView = collectionViewCommandsDelegate.collectionView

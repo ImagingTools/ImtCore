@@ -22,10 +22,10 @@ import imtcolgui 1.0
 FilterableSelectPopup {
 	id: tagSelectPopup
 
-	itemWidth: 320
+	itemWidth: Style.sizeHintXS
 
 	// Room kept free at the right of a row for the list scrollbar.
-	readonly property int scrollbarReserve: 8 + Style.marginXS
+	readonly property int scrollbarReserve: Style.marginS + Style.marginXS
 	showCheckBox: true
 	filterPlaceholder: qsTr("Filter tags...")
 	filterRadius: Style.radiusM

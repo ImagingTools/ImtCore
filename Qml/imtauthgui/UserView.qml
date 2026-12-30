@@ -348,7 +348,7 @@ DocumentViewBase {
 				anchors.top: flickable.top;
 				anchors.bottom: flickable.bottom;
 				
-				secondSize: 10;
+				secondSize: Style.marginM;
 				targetItem: flickable;
 			}
 			

@@ -26,7 +26,7 @@ Item {
         anchors.left: parent.left;
 		anchors.leftMargin: Style.marginM;
 
-        width: 8;
+        width: Style.iconSizeXXXS;
         height: width;
 
 		radius: width;

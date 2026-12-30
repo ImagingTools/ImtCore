@@ -23,7 +23,7 @@ FilterableSelectPopup {
 	signal saveRequested(var groupIds)
 	signal inheritRequested()
 
-	itemWidth: 340
+	itemWidth: Style.sizeHintS
 	showCheckBox: true
 	// Only the ids of the chosen groups are known: they are ticked in the one list
 	showSelectedGroup: false

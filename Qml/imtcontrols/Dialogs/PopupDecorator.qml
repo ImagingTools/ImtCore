@@ -125,7 +125,7 @@ DecoratorBase {
 
 		z: itemBody.z-1
 		horizontalOffset: 0;
-		verticalOffset: root.isUpwards ? -2 : 2;
+		verticalOffset: root.isUpwards ? -Style.spacingXXS : Style.spacingXXS;
 
 		visible: !root.baseElement ? false: root.baseElement.hasShadow;
 

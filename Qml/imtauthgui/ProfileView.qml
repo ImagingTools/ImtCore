@@ -173,8 +173,8 @@ ViewBase {
 			spacing: Style.marginM
 
 			Rectangle {
-				width: 44
-				height: 44
+				width: Style.controlHeightL
+				height: Style.controlHeightL
 				radius: width / 2
 				color: Style.imagingToolsAccentColor
 				anchors.verticalCenter: parent.verticalCenter

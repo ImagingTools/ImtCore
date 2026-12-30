@@ -100,7 +100,7 @@ Item {
 						anchors.left: parent.left;
 						anchors.verticalCenter: parent.verticalCenter;
 						
-						width: 3;
+						width: Style.spacingXS;
 						height: parent.height - 2 * Style.marginS;
 						
 						radius: 1;

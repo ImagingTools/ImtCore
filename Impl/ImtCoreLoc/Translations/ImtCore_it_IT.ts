@@ -5886,12 +5886,12 @@
     </message>
     <message>
         <location line="+71" />
-        <source>Restore all items with the current filter ?</source>
+        <source>Restore all items with the current filter?</source>
         <translation>Ripristinare tutti gli elementi con il filtro corrente?</translation>
     </message>
     <message>
         <location line="+3" />
-        <source>Restore all data from this collection ?</source>
+        <source>Restore all data from this collection?</source>
         <translation>Ripristinare tutti i dati di questa raccolta?</translation>
     </message>
     <message>
@@ -5931,7 +5931,7 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Restore the selected objects ?</source>
+        <source>Restore the selected objects?</source>
         <translation>Ripristinare gli oggetti selezionati?</translation>
     </message>
     <message>
@@ -6026,7 +6026,7 @@
     </message>
     <message>
         <location line="+9" />
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Salvare tutte le modifiche?</translation>
     </message>
     <message>
@@ -6194,16 +6194,6 @@
         <location line="+0" />
         <source>Database restore was successful</source>
         <translation>Ripristino del database riuscito</translation>
-    </message>
-    <message>
-        <location line="+4" />
-        <source>Error when trying to restore the database</source>
-        <translation>Errore durante il ripristino del database</translation>
-    </message>
-    <message>
-        <location line="+4" />
-        <source>Error when trying to create a database backup</source>
-        <translation>Errore durante la creazione del backup del database</translation>
     </message>
     <message>
         <location line="+21" />
@@ -6447,11 +6437,6 @@
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+9" />
         <source>&lt;no name&gt;</source>
         <translation>&lt;senza nome&gt;</translation>
-    </message>
-    <message>
-        <location line="+286" />
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Impossibile ottenere un modello per il documento. Errore: il controller dei dati del documento non è valido</translation>
     </message>
     <message>
         <location line="+363" />
@@ -7058,7 +7043,7 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Salvare tutte le modifiche?</translation>
     </message>
     <message>
@@ -7091,7 +7076,7 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Salvare tutte le modifiche?</translation>
     </message>
     <message>
@@ -8821,7 +8806,7 @@ Errori: 0</translation>
     </message>
     <message>
         <location line="+1" />
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Salvare tutte le modifiche?</translation>
     </message>
 </context>
@@ -8946,7 +8931,7 @@ ID input: </translation>
     </message>
     <message>
         <location line="+1" />
-        <source>Reset header settings to default ?</source>
+        <source>Reset header settings to default?</source>
         <translation>Reimpostare le impostazioni dell'intestazione ai valori predefiniti?</translation>
     </message>
 </context>

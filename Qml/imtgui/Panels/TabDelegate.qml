@@ -18,9 +18,14 @@ ControlBase {
 	property bool autoWidth: true;
 	property bool isCloseEnable: true;
 
+	property string tabId: model.id ? model.id : "";
 	property string text: model.name ? model.name: "";
 	property string description: model.description ? model.description : "";
 	property string icon: model.icon ? model.icon : "";
+	// Optional content of the tab in place of its icon and title. The background, the close button, the pin and the
+	// loading state stay those of the decorator. The content sets its own width and gets this tab in its property
+	// "tabItem", if it has one.
+	property Component contentComp: model.contentComp ? model.contentComp : null;
 	property int index: model.index;
 	property int selectedIndex:  tabPanel ? tabPanel.selectedIndex : -1;
 

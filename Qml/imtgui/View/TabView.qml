@@ -41,15 +41,19 @@ Item {
 		tabModel.clear();
 	}
 
-	function addTab(tabId, tabName, tabComp, icon, description, waitName, pinned){
+	// contentComp (optional) replaces the icon and the title of the tab, see TabDelegate.contentComp
+	function addTab(tabId, tabName, tabComp, icon, description, waitName, pinned, contentComp){
 		if (!waitName){
 			waitName = false;
 		}
 		if (!pinned){
 			pinned = false;
 		}
+		if (!contentComp){
+			contentComp = null;
+		}
 
-		tabModel.append({id: tabId, name: tabName, sourceComponent: tabComp, icon: icon, description: description, waitName: waitName, pinned: pinned, loading: false, dirty: false})
+		tabModel.append({id: tabId, name: tabName, sourceComponent: tabComp, icon: icon, description: description, waitName: waitName, pinned: pinned, loading: false, dirty: false, contentComp: contentComp})
 	}
 
 	// Unsaved changes: the tab shows a dot in place of its close button, as in VS Code.

@@ -77,7 +77,7 @@ ElementView {
 		id: datePickerComp;
 		
 		DateInput {
-			width: expirationEditor.contentWidth > 0 ? Math.min(200, expirationEditor.contentWidth) : 200;
+			width: expirationEditor.contentWidth > 0 ? Math.min(Style.sizeHintXXS, expirationEditor.contentWidth) : Style.sizeHintXXS;
 			hasTitle: false
 			readOnly: expirationEditor.readOnly
 			canShowCurrentDate: expirationEditor.canShowCurrentDate

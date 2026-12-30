@@ -7440,6 +7440,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
         <translation>Din organisation loggar in med %1. Använd knappen ”%1” nedan.</translation>
     </message>
+    <message>
+        <source>A new code is on its way to your e-mail</source>
+        <translation>En ny kod är på väg till din e-postadress</translation>
+    </message>
 </context>
 <context>
     <name>BasicTreeView</name>
@@ -9770,6 +9774,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Change Password</source>
         <translation>Ändra lösenord</translation>
     </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Det gick inte att ändra lösenordet.</translation>
+    </message>
+    <message>
+        <source>This server may not reset the password. Reset it on the server that manages the accounts.</source>
+        <translation>Den här servern får inte återställa lösenordet. Återställ det på servern som hanterar kontona.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -10133,13 +10145,13 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Återställa alla objekt med det aktuella filtret ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Återställa alla objekt med det aktuella filtret?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Återställa alla data från den här samlingen ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Återställa alla data från den här samlingen?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -10199,8 +10211,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Återställa de valda objekten ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Återställa de valda objekten?</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -10241,6 +10253,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="-116"/>
         <source>Set description</source>
         <translation>Ange beskrivning</translation>
+    </message>
+    <message>
+        <source>This type of file cannot be imported. Choose one of: %1</source>
+        <translation>Den här filtypen kan inte importeras. Välj en av: %1</translation>
     </message>
 </context>
 <context>
@@ -10312,8 +10328,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -11810,6 +11826,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>If you decline, you may tell the user why:</source>
         <translation>Om du avböjer kan du tala om för användaren varför:</translation>
     </message>
+    <message>
+        <source>Waiting for your answer</source>
+        <translation>Väntar på ditt svar</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11966,6 +11986,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>0: any number</source>
         <translation>0: valfritt antal</translation>
+    </message>
+    <message>
+        <source>Cannot be less than &quot;At least&quot;; 0: any number</source>
+        <translation>Får inte vara mindre än ”Minst”; 0: valfritt antal</translation>
     </message>
 </context>
 <context>
@@ -13687,16 +13711,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Databasåterställningen lyckades</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Fel vid försök att återställa databasen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Fel vid försök att skapa en säkerhetskopia av databasen</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation>Databassäkerhetskopia skapad</translation>
@@ -13737,6 +13751,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+35"/>
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Säkerhetskopian skapas på den här datorn med PostgreSQL-verktygen (pg_dump)</translation>
+    </message>
+    <message>
+        <source>The backup of the database could not be created.</source>
+        <translation>Säkerhetskopian av databasen kunde inte skapas.</translation>
+    </message>
+    <message>
+        <source>The database could not be restored.</source>
+        <translation>Databasen kunde inte återställas.</translation>
     </message>
 </context>
 <context>
@@ -14117,7 +14139,7 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
+        <source>Restore the document to the selected revision?</source>
         <translation>Återställa dokumentet till den valda revisionen?</translation>
     </message>
     <message>
@@ -14161,16 +14183,15 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
     </message>
     <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Det gick inte att hämta en modell för dokumentet. Fel: Dokumentets datastyrenhet är ogiltig</translation>
-    </message>
-    <message>
         <location line="+427"/>
         <location line="+72"/>
         <location line="+4"/>
         <source>Internal error</source>
         <translation>Internt fel</translation>
+    </message>
+    <message>
+        <source>The document could not be opened. Close its tab and open it again.</source>
+        <translation>Dokumentet kunde inte öppnas. Stäng fliken och öppna det igen.</translation>
     </message>
 </context>
 <context>
@@ -14380,6 +14401,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+9"/>
         <source>Failed to create the ticket. Please try again.</source>
         <translation>Det gick inte att skapa ärendet. Försök igen.</translation>
+    </message>
+    <message>
+        <source>No tickets match the filter</source>
+        <translation>Inga ärenden matchar filtret</translation>
     </message>
 </context>
 <context>
@@ -15268,6 +15293,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Optional</source>
         <translation>Valfri</translation>
     </message>
+    <message>
+        <source>Name and Feature ID of every sub-feature</source>
+        <translation>Namn och funktions-ID för varje underfunktion</translation>
+    </message>
 </context>
 <context>
     <name>FeaturesDialog</name>
@@ -15680,12 +15709,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+10"/>
         <source>Clear all</source>
         <translation>Rensa alla</translation>
-    </message>
-    <message>
-        <location line="+208"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation>Fel vid inläsning av objekt</translation>
     </message>
     <message>
         <location line="+108"/>
@@ -16279,6 +16302,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Features</source>
         <translation>Funktioner</translation>
     </message>
+    <message>
+        <source>from 1 license</source>
+        <translation>från 1 licens</translation>
+    </message>
+    <message>
+        <source>Tick the features this license grants</source>
+        <translation>Markera funktionerna som den här licensen beviljar</translation>
+    </message>
 </context>
 <context>
     <name>Line2dParamsEditor</name>
@@ -16537,6 +16568,30 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
         <translation>Tvåfaktorsautentiseringen är konfigurerad. Förvara dessa återställningskoder på ett säkert ställe: var och en loggar in dig en gång om du förlorar telefonen. De visas inte igen.</translation>
     </message>
+    <message>
+        <source>Continue to sign in</source>
+        <translation>Fortsätt till inloggningen</translation>
+    </message>
+    <message>
+        <source>Copy the key</source>
+        <translation>Kopiera nyckeln</translation>
+    </message>
+    <message>
+        <source>Copy the link</source>
+        <translation>Kopiera länken</translation>
+    </message>
+    <message>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again. To sign in now, wait for the next code of the app.</source>
+        <translation>Tvåfaktorsautentiseringen är konfigurerad. Förvara dessa återställningskoder på ett säkert ställe: var och en loggar in dig en gång om du förlorar telefonen. De visas inte igen. Vänta på nästa kod i appen för att logga in nu.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Kopierat</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
 </context>
 <context>
     <name>ModalDialogManager</name>
@@ -16570,8 +16625,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+150"/>
@@ -16582,6 +16637,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Stäng alla dokument</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Spara ändringarna i ”%1”?</translation>
     </message>
 </context>
 <context>
@@ -16603,8 +16662,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+222"/>
@@ -16620,6 +16679,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Stäng alla dokument</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Spara ändringarna i ”%1”?</translation>
     </message>
 </context>
 <context>
@@ -18172,6 +18235,10 @@ Välj en fil och importera?</translation>
         <source>Tick the optional parts on the right; the rest always comes with the feature</source>
         <translation>Markera de valfria delarna till höger; resten följer alltid med funktionen</translation>
     </message>
+    <message>
+        <source>Select a feature to pick its parts</source>
+        <translation>Välj en funktion för att välja dess delar</translation>
+    </message>
 </context>
 <context>
     <name>ProfileAccessPage</name>
@@ -18669,6 +18736,74 @@ Välj en fil och importera?</translation>
         <location line="+52"/>
         <source>No permissions available to assign to this token.</source>
         <translation>Inga behörigheter finns att tilldela den här token.</translation>
+    </message>
+    <message>
+        <source>The token was deleted</source>
+        <translation>Token har tagits bort</translation>
+    </message>
+    <message>
+        <source>The token was revoked</source>
+        <translation>Token har återkallats</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>Utgånget</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Aldrig</translation>
+    </message>
+    <message>
+        <source>Revoke the token?</source>
+        <translation>Återkalla token?</translation>
+    </message>
+    <message>
+        <source>Scripts and integrations that use &quot;%1&quot; lose the access at once. This cannot be undone.</source>
+        <translation>Skript och integrationer som använder ”%1” förlorar åtkomsten direkt. Detta kan inte ångras.</translation>
+    </message>
+    <message>
+        <source>Delete the token?</source>
+        <translation>Ta bort token?</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is removed from the list. Scripts and integrations that still use it lose the access at once. This cannot be undone.</source>
+        <translation>”%1” tas bort från listan. Skript och integrationer som fortfarande använder den förlorar åtkomsten direkt. Detta kan inte ångras.</translation>
+    </message>
+    <message>
+        <source>Revoke</source>
+        <translation>Återkalla</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ta bort</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beskrivning</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>Upphör</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Senast använd</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Copy the token now and keep it in a safe place. It is not shown again.</source>
+        <translation>Kopiera token nu och förvara den på ett säkert ställe. Den visas inte igen.</translation>
     </message>
 </context>
 <context>
@@ -20737,8 +20872,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -20765,8 +20900,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -20803,8 +20938,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
 </context>
 <context>
@@ -21564,8 +21699,8 @@ Indata-ID: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Återställa rubrikinställningarna till standard ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Återställa rubrikinställningarna till standard?</translation>
     </message>
 </context>
 <context>
@@ -21662,6 +21797,10 @@ Indata-ID: </translation>
         <location line="+33"/>
         <source>Delete tag</source>
         <translation>Ta bort tagg</translation>
+    </message>
+    <message>
+        <source>No tags match the filter</source>
+        <translation>Inga taggar matchar filtret</translation>
     </message>
 </context>
 <context>
@@ -23518,6 +23657,46 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
         <source>Not a member</source>
         <translation>Inte medlem</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. As the creator you can still manage the organization, but its documents open to you only with a role.</source>
+        <translation>Endast den nya ägaren kan ge tillbaka ägarskapet. Som skapare kan du fortfarande hantera organisationen, men du kommer åt dess dokument endast med en roll.</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. You stay a member with the roles and permissions given to you.</source>
+        <translation>Endast den nya ägaren kan ge tillbaka ägarskapet. Du förblir medlem med de roller och behörigheter som du har fått.</translation>
+    </message>
+    <message>
+        <source>Access to the documents of the organization ends at once and comes back only with a new invitation. The documents stay in the organization.</source>
+        <translation>Åtkomsten till organisationens dokument upphör direkt och återfås endast med en ny inbjudan. Dokumenten stannar i organisationen.</translation>
+    </message>
+    <message>
+        <source>You are the owner of the organization: transfer the ownership to another member before you leave it.</source>
+        <translation>Du är ägare till organisationen: överför ägarskapet till en annan medlem innan du lämnar den.</translation>
+    </message>
+    <message>
+        <source>To leave the organization yourself, open its page &quot;General&quot; and choose &quot;Leave organization&quot;.</source>
+        <translation>Om du själv vill lämna organisationen öppnar du dess sida ”Allmänt” och väljer ”Lämna organisationen”.</translation>
+    </message>
+    <message>
+        <source>Exclude %1 members from this organization?</source>
+        <translation>Utesluta %1 medlemmar från den här organisationen?</translation>
+    </message>
+    <message>
+        <source>Exclude the selected members and revoke the selected invitations (%1)?</source>
+        <translation>Utesluta de valda medlemmarna och återkalla de valda inbjudningarna (%1)?</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 och %2 till</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to leave this organization? You lose access to its documents at once and come back only with a new invitation.</source>
+        <translation>Vill du verkligen lämna den här organisationen? Du förlorar åtkomsten till dess dokument direkt och kan komma tillbaka endast med en ny inbjudan.</translation>
+    </message>
+    <message>
+        <source>Already members or invited: %1</source>
+        <translation>Redan medlemmar eller inbjudna: %1</translation>
     </message>
 </context>
 <context>
@@ -25520,6 +25699,10 @@ Indata-ID: </translation>
         <source>Open a row with Edit and fill in the missing values.</source>
         <translation>Öppna en rad med Redigera och fyll i de saknade värdena.</translation>
     </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 objekt</translation>
+    </message>
 </context>
 <context>
     <name>TreeViewElementView</name>
@@ -26041,6 +26224,10 @@ Indata-ID: </translation>
         <source>What you propose</source>
         <translation>Vad du föreslår</translation>
     </message>
+    <message>
+        <source>Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Användare som organisationen har skapat och användare som är anslutna till den genom en begäran eller en inbjudan. Du kan lägga till dem i dina avtal med personer; en anslutning ger ingen åtkomst till deras data.</translation>
+    </message>
 </context>
 <context>
     <name>UserGeneralEditor</name>
@@ -26338,6 +26525,14 @@ Indata-ID: </translation>
         <location line="+58"/>
         <source>Roles</source>
         <translation>Roller</translation>
+    </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Rätta de markerade fälten innan du sparar</translation>
+    </message>
+    <message>
+        <source>Please enter the group name</source>
+        <translation>Ange gruppnamnet</translation>
     </message>
 </context>
 <context>
@@ -28963,6 +29158,22 @@ Indata-ID: </translation>
         <source>You will choose the organization on your next sign-in</source>
         <translation>Du väljer organisation vid nästa inloggning</translation>
     </message>
+    <message>
+        <source>There are documents with unsaved changes. Log out and lose these changes?</source>
+        <translation>Det finns dokument med osparade ändringar. Logga ut och förlora dessa ändringar?</translation>
+    </message>
+    <message>
+        <source>Activate organization</source>
+        <translation>Aktivera organisationen</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is inactive. Activate it and switch to it?</source>
+        <translation>”%1” är inaktiv. Aktivera den och växla till den?</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Inaktiv</translation>
+    </message>
 </context>
 <context>
     <name>MultiPageView</name>
@@ -29252,6 +29463,22 @@ boris</translation>
         <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
         <translation>Alla användare som din organisation har skapat läggs till i listan. Användare som redan finns i listan förblir oförändrade.</translation>
     </message>
+    <message>
+        <source>Not needed</source>
+        <translation>Behövs inte</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Påminn</translation>
+    </message>
+    <message>
+        <source>The users who must accept the terms and have not answered are reminded</source>
+        <translation>Användare som måste godkänna villkoren och inte har svarat får en påminnelse</translation>
+    </message>
+    <message>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization, the users it created and the users connected to it are added.</source>
+        <translation>Användarnas inloggningsnamn eller e-postadresser, en per rad eller avgränsade med komma eller semikolon. Endast organisationens medlemmar, användare som den har skapat och användare som är anslutna till den läggs till.</translation>
+    </message>
 </context>
 <context>
     <name>PersonalSpaceDialog</name>
@@ -29286,6 +29513,152 @@ boris</translation>
         <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
         <source>All contracts</source>
         <translation>Alla avtal</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDetailsDialog</name>
+    <message>
+        <source>Permissions given</source>
+        <translation>Behörigheter givna</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+</context>
+<context>
+    <name>SupportAssistant</name>
+    <message>
+        <source>This application</source>
+        <translation>Det här programmet</translation>
+    </message>
+    <message>
+        <source>Page: %1</source>
+        <translation>Sida: %1</translation>
+    </message>
+    <message>
+        <source>on page %1</source>
+        <translation>på sidan %1</translation>
+    </message>
+    <message>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Tack! Det här får supporten. Kontrollera det och tryck på ”Skicka till supporten”.</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Sida</translation>
+    </message>
+    <message>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Klart! Din förfrågan #%1 är nu hos supporten. Du får ett meddelande när den har besvarats.</translation>
+    </message>
+    <message>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Klart! Din förfrågan är nu hos supporten. Du får ett meddelande när den har besvarats.</translation>
+    </message>
+    <message>
+        <source>Something wrong? Ask support</source>
+        <translation>Är något fel? Fråga supporten</translation>
+    </message>
+    <message>
+        <source>Support</source>
+        <translation>Support</translation>
+    </message>
+    <message>
+        <source>Tell us what went wrong</source>
+        <translation>Berätta vad som gick fel</translation>
+    </message>
+    <message>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Hej! Beskriv problemet med egna ord, så som du skulle berätta det för en kollega.</translation>
+    </message>
+    <message>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Jag bifogar det du tittar på, så att supporten ser exakt var det hände.</translation>
+    </message>
+    <message>
+        <source>Something does not work</source>
+        <translation>Något fungerar inte</translation>
+    </message>
+    <message>
+        <source>When I </source>
+        <translation>När jag </translation>
+    </message>
+    <message>
+        <source>I have a question</source>
+        <translation>Jag har en fråga</translation>
+    </message>
+    <message>
+        <source>How can I </source>
+        <translation>Hur kan jag </translation>
+    </message>
+    <message>
+        <source>I have an idea</source>
+        <translation>Jag har en idé</translation>
+    </message>
+    <message>
+        <source>It would help if </source>
+        <translation>Det skulle hjälpa om </translation>
+    </message>
+    <message>
+        <source>Your request to support</source>
+        <translation>Din förfrågan till supporten</translation>
+    </message>
+    <message>
+        <source>Problem</source>
+        <translation>Problem</translation>
+    </message>
+    <message>
+        <source>Question</source>
+        <translation>Fråga</translation>
+    </message>
+    <message>
+        <source>Idea</source>
+        <translation>Idé</translation>
+    </message>
+    <message>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Förfrågan kunde inte skickas. Kontrollera anslutningen och försök igen.</translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation>Skickar…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Försök igen</translation>
+    </message>
+    <message>
+        <source>Send to support</source>
+        <translation>Skicka till supporten</translation>
+    </message>
+    <message>
+        <source>Change text</source>
+        <translation>Ändra texten</translation>
+    </message>
+    <message>
+        <source>Request #%1 created</source>
+        <translation>Förfrågan #%1 har skapats</translation>
+    </message>
+    <message>
+        <source>Request created</source>
+        <translation>Förfrågan har skapats</translation>
+    </message>
+    <message>
+        <source>Open ticket</source>
+        <translation>Öppna ärendet</translation>
+    </message>
+    <message>
+        <source>New request</source>
+        <translation>Ny förfrågan</translation>
+    </message>
+    <message>
+        <source>Describe the problem…</source>
+        <translation>Beskriv problemet…</translation>
+    </message>
+    <message>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter för att skicka · Skift+Enter för ny rad</translation>
     </message>
 </context>
 </TS>

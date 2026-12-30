@@ -220,7 +220,7 @@ Rectangle {
 		id: drawingContainer_;
 		z: topPanelLoader_.z + 1;
 		anchors.bottom: parent.bottom;
-		anchors.bottomMargin: 50;
+		anchors.bottomMargin: Style.sizePanelsHeight;
 		edge: Qt.RightEdge;
 	}
 	
@@ -236,7 +236,7 @@ Rectangle {
 		anchors.topMargin: thumbnailDecoratorContainer.mainMargin;
 		
 		width: parent.width;
-		height: !active ? 0 : Style.sizePanelsHeight !== undefined ? Style.sizePanelsHeight : 60;
+		height: active ? Style.sizePanelsHeight : 0;
 		
 		active: thumbnailDecoratorContainer.topPanelVisible;
 		sourceComponent: thumbnailDecoratorContainer.topPanelComp;

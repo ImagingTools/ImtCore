@@ -36,6 +36,7 @@ DecoratorBase {
 	property bool signalLoading: false;
 	property bool isLoading: tabPanelDecorator.signalLoading || (tabPanelDecorator.baseElement ? tabPanelDecorator.baseElement.contentLoading : false);
 	property bool skeletonDelayElapsed: false;
+	property bool showCustomContent: customContent.item !== null && !tabPanelDecorator.isLoading;
 
 	onIsLoadingChanged: {
 		if (!tabPanelDecorator.isLoading){
@@ -161,7 +162,7 @@ DecoratorBase {
 			// The place is held while the icon loads - on the web it arrives a moment
 			// after the tab, and again on every switch between Normal and Active - so
 			// the tab does not widen under it. Only an icon that failed gives it up.
-			visible: firsElementImage.source != "" && firsElementImage.status !== Image.Error;
+			visible: !tabPanelDecorator.showCustomContent && firsElementImage.source != "" && firsElementImage.status !== Image.Error;
 
 			Image {
 				id: firsElementImage;
@@ -184,6 +185,7 @@ DecoratorBase {
 																												tabPanelDecorator.baseElement && textHelper.width > tabPanelDecorator.baseElement.maxWidth ? tabPanelDecorator.baseElement.maxWidth : textHelper.width + 2;
 
 			height: parent.height;
+			visible: !tabPanelDecorator.showCustomContent;
 
 			clip: true;
 
@@ -225,6 +227,21 @@ DecoratorBase {
 				height: Style.iconSizeXXS;
 				visible: tabPanelDecorator.isLoading && tabPanelDecorator.skeletonDelayElapsed;
 				animated: visible;
+			}
+		}
+
+		Loader {
+			id: customContent;
+			objectName: "CustomContent"
+
+			anchors.verticalCenter: parent.verticalCenter;
+			visible: tabPanelDecorator.showCustomContent;
+			sourceComponent: tabPanelDecorator.baseElement ? tabPanelDecorator.baseElement.contentComp : null;
+
+			onLoaded: {
+				if (customContent.item.tabItem !== undefined){
+					customContent.item.tabItem = tabPanelDecorator.baseElement;
+				}
 			}
 		}
 
@@ -273,7 +290,7 @@ DecoratorBase {
 				decorator: Component {
 					ToolButtonDecorator {
 						radius: Style.radiusS;
-						icon.width: 10;
+						icon.width: Style.iconSizeXXS;
 					}
 				}
 

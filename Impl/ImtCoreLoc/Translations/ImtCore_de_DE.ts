@@ -7432,6 +7432,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
         <translation>Ihre Organisation meldet sich über %1 an. Verwenden Sie die Schaltfläche „%1“ unten.</translation>
     </message>
+    <message>
+        <source>A new code is on its way to your e-mail</source>
+        <translation>Ein neuer Code ist an Ihre E-Mail-Adresse unterwegs</translation>
+    </message>
 </context>
 <context>
     <name>BasicTreeView</name>
@@ -9792,6 +9796,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Change Password</source>
         <translation>Passwort ändern</translation>
     </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Das Passwort konnte nicht geändert werden.</translation>
+    </message>
+    <message>
+        <source>This server may not reset the password. Reset it on the server that manages the accounts.</source>
+        <translation>Dieser Server darf das Passwort nicht zurücksetzen. Setzen Sie es auf dem Server zurück, der die Konten verwaltet.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -10155,12 +10167,12 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
+        <source>Restore all items with the current filter?</source>
         <translation>Alle Elemente mit dem aktuellen Filter wiederherstellen?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
+        <source>Restore all data from this collection?</source>
         <translation>Alle Daten dieser Sammlung wiederherstellen?</translation>
     </message>
     <message>
@@ -10205,7 +10217,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
+        <source>Restore the selected objects?</source>
         <translation>Ausgewählte Objekte wiederherstellen?</translation>
     </message>
     <message>
@@ -10263,6 +10275,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+8"/>
         <source>Delete &quot;%1&quot;?</source>
         <translation>„%1“ löschen?</translation>
+    </message>
+    <message>
+        <source>This type of file cannot be imported. Choose one of: %1</source>
+        <translation>Dieser Dateityp kann nicht importiert werden. Wählen Sie einen der folgenden: %1</translation>
     </message>
 </context>
 <context>
@@ -10334,7 +10350,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
@@ -11832,6 +11848,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>If you decline, you may tell the user why:</source>
         <translation>Wenn Sie ablehnen, können Sie dem Benutzer den Grund mitteilen:</translation>
     </message>
+    <message>
+        <source>Waiting for your answer</source>
+        <translation>Wartet auf Ihre Antwort</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11988,6 +12008,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>0: any number</source>
         <translation>0: beliebig viele</translation>
+    </message>
+    <message>
+        <source>Cannot be less than &quot;At least&quot;; 0: any number</source>
+        <translation>Darf nicht kleiner als „Mindestens“ sein; 0: beliebig viele</translation>
     </message>
 </context>
 <context>
@@ -13709,16 +13733,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Datenbankwiederherstellung war erfoglreich</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Fehler bei der Datenbankwiederherstellung</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Fehler beim Sichern der Datenbank</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation>Datenbank-Backup wurde erstellt</translation>
@@ -13759,6 +13773,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+35"/>
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Das Backup wird auf diesem Computer mit den PostgreSQL-Werkzeugen (pg_dump) erstellt</translation>
+    </message>
+    <message>
+        <source>The backup of the database could not be created.</source>
+        <translation>Die Sicherung der Datenbank konnte nicht erstellt werden.</translation>
+    </message>
+    <message>
+        <source>The database could not be restored.</source>
+        <translation>Die Datenbank konnte nicht wiederhergestellt werden.</translation>
     </message>
 </context>
 <context>
@@ -14139,7 +14161,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
+        <source>Restore the document to the selected revision?</source>
         <translation>Dokument auf die ausgewählte Revision zurücksetzen?</translation>
     </message>
     <message>
@@ -14183,16 +14205,15 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Dies ist ein Systemdokument. Nur der Superuser kann es ändern.</translation>
     </message>
     <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Modell für Dokument konnte nicht abgerufen werden. Fehler: Dokumentdaten-Controller ist ungültig</translation>
-    </message>
-    <message>
         <location line="+427"/>
         <location line="+72"/>
         <location line="+4"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
+    </message>
+    <message>
+        <source>The document could not be opened. Close its tab and open it again.</source>
+        <translation>Das Dokument konnte nicht geöffnet werden. Schließen Sie den Tab und öffnen Sie es erneut.</translation>
     </message>
 </context>
 <context>
@@ -14402,6 +14423,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+9"/>
         <source>Failed to create the ticket. Please try again.</source>
         <translation>Das Ticket konnte nicht erstellt werden. Bitte versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>No tickets match the filter</source>
+        <translation>Keine Tickets entsprechen dem Filter</translation>
     </message>
 </context>
 <context>
@@ -15290,6 +15315,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Optional</source>
         <translation>Optional</translation>
     </message>
+    <message>
+        <source>Name and Feature ID of every sub-feature</source>
+        <translation>Name und Feature-ID jedes Unter-Features</translation>
+    </message>
 </context>
 <context>
     <name>FeaturesDialog</name>
@@ -15702,12 +15731,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+10"/>
         <source>Clear all</source>
         <translation>Alle entfernen</translation>
-    </message>
-    <message>
-        <location line="+208"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation>Fehler beim Laden der Elemente</translation>
     </message>
     <message>
         <location line="+108"/>
@@ -16301,6 +16324,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Features</source>
         <translation>Features</translation>
     </message>
+    <message>
+        <source>from 1 license</source>
+        <translation>aus 1 Lizenz</translation>
+    </message>
+    <message>
+        <source>Tick the features this license grants</source>
+        <translation>Haken Sie die Features an, die diese Lizenz gewährt</translation>
+    </message>
 </context>
 <context>
     <name>Line2dParamsEditor</name>
@@ -16559,6 +16590,30 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
         <translation>Die Zwei-Faktor-Authentifizierung ist eingerichtet. Bewahren Sie diese Wiederherstellungscodes sicher auf: Mit jedem können Sie sich einmal anmelden, wenn Sie Ihr Telefon verlieren. Sie werden nicht erneut angezeigt.</translation>
     </message>
+    <message>
+        <source>Continue to sign in</source>
+        <translation>Weiter zur Anmeldung</translation>
+    </message>
+    <message>
+        <source>Copy the key</source>
+        <translation>Schlüssel kopieren</translation>
+    </message>
+    <message>
+        <source>Copy the link</source>
+        <translation>Link kopieren</translation>
+    </message>
+    <message>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again. To sign in now, wait for the next code of the app.</source>
+        <translation>Die Zwei-Faktor-Authentifizierung ist eingerichtet. Bewahren Sie diese Wiederherstellungscodes sicher auf: Mit jedem können Sie sich einmal anmelden, wenn Sie Ihr Telefon verlieren. Sie werden nicht erneut angezeigt. Um sich jetzt anzumelden, warten Sie auf den nächsten Code der App.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Kopiert</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
 </context>
 <context>
     <name>ModalDialogManager</name>
@@ -16592,7 +16647,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
@@ -16604,6 +16659,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Alle Dokumente schließen</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Änderungen an „%1“ speichern?</translation>
     </message>
 </context>
 <context>
@@ -16625,7 +16684,7 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
@@ -16642,6 +16701,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Alle Dokumente schließen</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Änderungen an „%1“ speichern?</translation>
     </message>
 </context>
 <context>
@@ -18194,6 +18257,10 @@ Datei auswählen und importieren?</translation>
         <source>Tick the optional parts on the right; the rest always comes with the feature</source>
         <translation>Haken Sie rechts die optionalen Teile an; der Rest ist immer im Feature enthalten</translation>
     </message>
+    <message>
+        <source>Select a feature to pick its parts</source>
+        <translation>Wählen Sie ein Feature aus, um seine Teile festzulegen</translation>
+    </message>
 </context>
 <context>
     <name>ProfileAccessPage</name>
@@ -18691,6 +18758,74 @@ Datei auswählen und importieren?</translation>
         <location line="+52"/>
         <source>No permissions available to assign to this token.</source>
         <translation>Für diesen Token sind keine zuweisbaren Berechtigungen verfügbar.</translation>
+    </message>
+    <message>
+        <source>The token was deleted</source>
+        <translation>Der Token wurde gelöscht</translation>
+    </message>
+    <message>
+        <source>The token was revoked</source>
+        <translation>Der Token wurde widerrufen</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>Abgelaufen</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <source>Revoke the token?</source>
+        <translation>Token widerrufen?</translation>
+    </message>
+    <message>
+        <source>Scripts and integrations that use &quot;%1&quot; lose the access at once. This cannot be undone.</source>
+        <translation>Skripte und Integrationen, die „%1“ verwenden, verlieren sofort den Zugriff. Dies kann nicht rückgängig gemacht werden.</translation>
+    </message>
+    <message>
+        <source>Delete the token?</source>
+        <translation>Token löschen?</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is removed from the list. Scripts and integrations that still use it lose the access at once. This cannot be undone.</source>
+        <translation>„%1“ wird aus der Liste entfernt. Skripte und Integrationen, die ihn noch verwenden, verlieren sofort den Zugriff. Dies kann nicht rückgängig gemacht werden.</translation>
+    </message>
+    <message>
+        <source>Revoke</source>
+        <translation>Widerrufen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>Läuft ab</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Copy the token now and keep it in a safe place. It is not shown again.</source>
+        <translation>Kopieren Sie den Token jetzt und bewahren Sie ihn sicher auf. Er wird nicht erneut angezeigt.</translation>
     </message>
 </context>
 <context>
@@ -20759,7 +20894,7 @@ Fehler: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
@@ -20787,7 +20922,7 @@ Fehler: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
@@ -20825,7 +20960,7 @@ Fehler: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>Alle Änderungen speichern?</translation>
     </message>
 </context>
@@ -21759,7 +21894,7 @@ Eingabe-ID: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
+        <source>Reset header settings to default?</source>
         <translation>Möchten Sie die Konfiguration der Tabelle auf die Originalwerte zurücksetzen?</translation>
     </message>
 </context>
@@ -21857,6 +21992,10 @@ Eingabe-ID: </translation>
         <location line="+33"/>
         <source>Delete tag</source>
         <translation>Tag löschen</translation>
+    </message>
+    <message>
+        <source>No tags match the filter</source>
+        <translation>Keine Tags entsprechen dem Filter</translation>
     </message>
 </context>
 <context>
@@ -23713,6 +23852,46 @@ Eingabe-ID: </translation>
         <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
         <source>Not a member</source>
         <translation>Kein Mitglied</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. As the creator you can still manage the organization, but its documents open to you only with a role.</source>
+        <translation>Nur der neue Eigentümer kann die Eigentümerschaft zurückgeben. Als Ersteller können Sie die Organisation weiterhin verwalten, ihre Dokumente sind für Sie aber nur mit einer Rolle zugänglich.</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. You stay a member with the roles and permissions given to you.</source>
+        <translation>Nur der neue Eigentümer kann die Eigentümerschaft zurückgeben. Sie bleiben Mitglied mit den Ihnen erteilten Rollen und Berechtigungen.</translation>
+    </message>
+    <message>
+        <source>Access to the documents of the organization ends at once and comes back only with a new invitation. The documents stay in the organization.</source>
+        <translation>Der Zugriff auf die Dokumente der Organisation endet sofort und ist erst mit einer neuen Einladung wieder möglich. Die Dokumente bleiben in der Organisation.</translation>
+    </message>
+    <message>
+        <source>You are the owner of the organization: transfer the ownership to another member before you leave it.</source>
+        <translation>Sie sind der Eigentümer der Organisation: Übertragen Sie die Eigentümerschaft an ein anderes Mitglied, bevor Sie sie verlassen.</translation>
+    </message>
+    <message>
+        <source>To leave the organization yourself, open its page &quot;General&quot; and choose &quot;Leave organization&quot;.</source>
+        <translation>Um die Organisation selbst zu verlassen, öffnen Sie ihre Seite „Allgemein“ und wählen Sie „Organisation verlassen“.</translation>
+    </message>
+    <message>
+        <source>Exclude %1 members from this organization?</source>
+        <translation>%1 Mitglieder aus dieser Organisation ausschließen?</translation>
+    </message>
+    <message>
+        <source>Exclude the selected members and revoke the selected invitations (%1)?</source>
+        <translation>Die ausgewählten Mitglieder ausschließen und die ausgewählten Einladungen widerrufen (%1)?</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 und %2 weitere</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to leave this organization? You lose access to its documents at once and come back only with a new invitation.</source>
+        <translation>Möchten Sie diese Organisation wirklich verlassen? Sie verlieren sofort den Zugriff auf ihre Dokumente und können nur mit einer neuen Einladung zurückkehren.</translation>
+    </message>
+    <message>
+        <source>Already members or invited: %1</source>
+        <translation>Bereits Mitglieder oder eingeladen: %1</translation>
     </message>
 </context>
 <context>
@@ -25715,6 +25894,10 @@ Eingabe-ID: </translation>
         <source>Open a row with Edit and fill in the missing values.</source>
         <translation>Öffnen Sie eine Zeile mit Bearbeiten und füllen Sie die fehlenden Werte aus.</translation>
     </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 Element</translation>
+    </message>
 </context>
 <context>
     <name>TreeViewElementView</name>
@@ -26236,6 +26419,10 @@ Eingabe-ID: </translation>
         <source>What you propose</source>
         <translation>Was Sie vorschlagen</translation>
     </message>
+    <message>
+        <source>Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Von der Organisation erstellte Benutzer und Benutzer, die durch eine Anfrage oder Einladung mit ihr verbunden sind. Sie können sie zu Ihren Verträgen mit Personen hinzufügen; eine Verbindung gewährt keinen Zugriff auf ihre Daten.</translation>
+    </message>
 </context>
 <context>
     <name>UserGeneralEditor</name>
@@ -26533,6 +26720,14 @@ Eingabe-ID: </translation>
         <location line="+58"/>
         <source>Roles</source>
         <translation>Rollen</translation>
+    </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Korrigieren Sie vor dem Speichern die markierten Felder</translation>
+    </message>
+    <message>
+        <source>Please enter the group name</source>
+        <translation>Bitte geben Sie den Gruppennamen ein</translation>
     </message>
 </context>
 <context>
@@ -29211,6 +29406,22 @@ Eingabe-ID: </translation>
         <source>You will choose the organization on your next sign-in</source>
         <translation>Sie wählen die Organisation bei der nächsten Anmeldung</translation>
     </message>
+    <message>
+        <source>There are documents with unsaved changes. Log out and lose these changes?</source>
+        <translation>Es gibt Dokumente mit nicht gespeicherten Änderungen. Abmelden und diese Änderungen verlieren?</translation>
+    </message>
+    <message>
+        <source>Activate organization</source>
+        <translation>Organisation aktivieren</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is inactive. Activate it and switch to it?</source>
+        <translation>„%1“ ist inaktiv. Aktivieren und zu ihr wechseln?</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Inaktiv</translation>
+    </message>
 </context>
 <context>
     <name>MultiPageView</name>
@@ -29500,6 +29711,22 @@ boris</translation>
         <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
         <translation>Alle Benutzer, die Ihre Organisation erstellt hat, werden zur Liste hinzugefügt. Benutzer, die bereits in der Liste stehen, bleiben unverändert.</translation>
     </message>
+    <message>
+        <source>Not needed</source>
+        <translation>Nicht nötig</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Erinnern</translation>
+    </message>
+    <message>
+        <source>The users who must accept the terms and have not answered are reminded</source>
+        <translation>Benutzer, die die Bedingungen annehmen müssen und noch nicht geantwortet haben, werden erinnert</translation>
+    </message>
+    <message>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization, the users it created and the users connected to it are added.</source>
+        <translation>Die Anmeldenamen oder E-Mail-Adressen der Benutzer, je Zeile einer oder durch Kommas oder Semikolons getrennt. Hinzugefügt werden nur die Mitglieder der Organisation, die von ihr erstellten und die mit ihr verbundenen Benutzer.</translation>
+    </message>
 </context>
 <context>
     <name>PersonalSpaceDialog</name>
@@ -29534,6 +29761,17 @@ boris</translation>
         <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
         <source>All contracts</source>
         <translation>Alle Verträge</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDetailsDialog</name>
+    <message>
+        <source>Permissions given</source>
+        <translation>Berechtigungen erteilt</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
     </message>
 </context>
 </TS>

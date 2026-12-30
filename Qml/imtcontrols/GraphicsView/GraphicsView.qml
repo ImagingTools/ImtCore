@@ -2154,7 +2154,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 			id: cursorPositionText
 
 			anchors.centerIn: parent
-			font.pixelSize: Style.fontSizeXSmall
+			font.pixelSize: Style.fontSizeXS
 			color: Style.textColor
 			text: graphicsView.cursorPositionText
 		}

@@ -11,7 +11,7 @@ Dialog {
 	
 	notClosingButtons: Enums.save;
 
-	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXL));
+	width: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXL));
 
 	property bool currentPasswordInputVisible: true;
 	property string login: "";

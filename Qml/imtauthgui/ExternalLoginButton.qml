@@ -65,12 +65,12 @@ Rectangle {
 		anchors.rightMargin: Style.marginL;
 		anchors.verticalCenter: parent.verticalCenter;
 
-		width: 18;
-		height: 18;
+		width: Style.iconSizeM;
+		height: Style.iconSizeM;
 		visible: root.loading;
 		color: "transparent";
 		background.color: "transparent";
-		indicatorSize: 14;
+		indicatorSize: Style.iconSizeS;
 	}
 
 	ClickArea {

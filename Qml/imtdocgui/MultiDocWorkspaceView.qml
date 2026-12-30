@@ -260,7 +260,7 @@ Item {
 			let name = workspaceView.documentManager.getDocumentName(documentId)
 			ModalDialogManager.showConfirmationDialog(
 						qsTr("Save document"),
-						name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes ?"),
+						name ? qsTr("Save changes to \"%1\"?").arg(name) : qsTr("Save all changes?"),
 						dialogCallback)
 		}
 	}
@@ -292,7 +292,8 @@ Item {
 		tabView.setTabIcon(tabId, icon)
 	}
 
-	function addFixedView(viewComp, name, id, forceFocus, pinned, icon){
+	// tabContentComp (optional) replaces the icon and the name in the tab, see TabDelegate.contentComp
+	function addFixedView(viewComp, name, id, forceFocus, pinned, icon, tabContentComp){
 		if (!forceFocus){
 			forceFocus = false
 		}
@@ -313,7 +314,7 @@ Item {
 			return
 		}
 
-		tabView.addTab(id, name, viewComp, icon, "", true, pinned)
+		tabView.addTab(id, name, viewComp, icon, "", true, pinned, tabContentComp)
 
 		if (forceFocus){
 			tabView.currentIndex = tabView.tabModel.count - 1

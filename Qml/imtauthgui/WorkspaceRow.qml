@@ -22,8 +22,8 @@ Item {
 
 	readonly property bool personal: workspaceRow.tenantId === ""
 	readonly property int colorIndex: workspaceRow.organizationColorIndex(workspaceRow.tenantId)
-	readonly property var foregrounds: ["#155bb1", "#7441a6", "#905012", "#266478", "#ad4070"]
-	readonly property var backgrounds: ["#e6effe", "#f1eafd", "#fff0d9", "#e4f1f6", "#fce9f2"]
+	readonly property var foregrounds: [Style.linkColor, Style.doneColor, Style.attentionColor, Style.successColor, Style.textColor]
+	readonly property var backgrounds: [Style.popupInfoBackgroundColor, Style.doneSubtleColor, Style.attentionSubtleColor, Style.successSubtleColor, Style.neutralSubtleColor]
 
 	// A rename or a different sort order must not change the mark.
 	function organizationColorIndex(tenantId){
@@ -54,15 +54,18 @@ Item {
 	Rectangle {
 		id: mark
 
-		anchors.left: workspaceRow.collapsed ? undefined : parent.left
-		anchors.leftMargin: workspaceRow.expandable ? Style.marginS : Style.marginL
+		// Centered by the margin: switching between the left and the horizontalCenter anchors
+		// has both of them set for a moment, which stretches the mark to the width of the row.
+		readonly property real expandedMargin: workspaceRow.expandable ? Style.marginS : Style.marginL
+
+		anchors.left: parent.left
+		anchors.leftMargin: workspaceRow.collapsed ? (workspaceRow.width - mark.width) / 2 : mark.expandedMargin
 		anchors.verticalCenter: parent.verticalCenter
-		anchors.horizontalCenter: workspaceRow.collapsed ? parent.horizontalCenter : undefined
 
 		width: workspaceRow.expandable ? Style.iconSizeL : Style.iconSizeL + Style.marginXXS
 		height: mark.width
 		radius: workspaceRow.personal ? mark.width / 2 : Style.marginM
-		color: workspaceRow.personal ? "#e2f5ef" : workspaceRow.backgrounds[workspaceRow.colorIndex]
+		color: workspaceRow.personal ? Style.successSubtleColor : workspaceRow.backgrounds[workspaceRow.colorIndex]
 
 		Image {
 			anchors.centerIn: parent

@@ -15,7 +15,7 @@ Rectangle{
            : (scrollContainerMA.pressed || scrollMA.pressed) ? scrollContainer.highlightColor
            : (scrollContainerMA.containsMouse || scrollMA.containsMouse) ? scrollContainer.backgroundColor
            : "transparent";
-	radius: Style.radiusXS;
+	radius: Style.radiusS;
 
     // Cross-axis size: use decorator's implicit size (not its actual size
     // which would loop through parent binding). Falls back to secondSize.
