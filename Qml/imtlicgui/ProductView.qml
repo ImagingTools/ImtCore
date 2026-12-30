@@ -1355,7 +1355,7 @@ ViewBase {
 			property Component subfeatureRowActionComp: Component {
 				Item {
 					id: subfeatureActionItem
-					width: 36
+					width: Style.controlHeightM + Style.spacingXS
 					height: Style.controlHeightM
 
 					property var node: parent ? parent.node : null
@@ -1476,7 +1476,7 @@ ViewBase {
 				rowContentComponent: featuresPage.productFeatureRowComp
 				columnLayout: featureColumns
 				rowActionExtensionComponent: featuresPage.subfeatureRowActionComp
-				rowActionExtensionWidth: 44
+				rowActionExtensionWidth: Style.controlHeightL + Style.spacingXS
 				sidePanelComponent: featuresPage.featureContentPanelComp
 				textProvider: function(node) { return node && node.data ? node.data.featureName || qsTr("Untitled feature") : "" }
 				descriptionProvider: function(node) { return node && node.data ? node.data.description || "" : "" }

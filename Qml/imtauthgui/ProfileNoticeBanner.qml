@@ -58,15 +58,15 @@ Rectangle {
 		spacing: Style.marginS
 
 		Rectangle {
-			width: 8
-			height: 8
-			radius: 4
+			width: Style.iconSizeXXXS
+			height: Style.iconSizeXXXS
+			radius: width / 2
 			anchors.verticalCenter: parent.verticalCenter
 			color: banner.isError ? Style.negativeAccentColor : Style.positiveAccentColor
 		}
 
 		Text {
-			width: contentRow.width - 8 - contentRow.spacing
+			width: contentRow.width - Style.iconSizeXXXS - contentRow.spacing
 			text: banner.message
 			color: Style.textColor
 			font.family: Style.fontFamily

@@ -199,11 +199,9 @@ Item {
 						source: "../../../" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 					}
 
-					MouseArea {
+					ClickArea {
 						id: closeMouseArea
 						anchors.fill: parent
-						hoverEnabled: true
-						cursorShape: Qt.PointingHandCursor
 						onClicked: {
 							if (defaultDelegateRoot.popupContainer){
 								defaultDelegateRoot.popupContainer.removeMessageById(defaultDelegateRoot.messageId)

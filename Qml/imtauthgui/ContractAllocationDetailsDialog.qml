@@ -15,7 +15,7 @@ Dialog {
 	id: detailsDialog
 
 	title: qsTr("Permissions given")
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXL))
 
 	// Who gives the permissions to whom, until when and the comment, as shown in the table
 	property string description: ""

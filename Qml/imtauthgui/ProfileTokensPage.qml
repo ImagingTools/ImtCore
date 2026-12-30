@@ -369,8 +369,8 @@ ViewBase {
 		Dialog {
 			id: addDialog
 			title: qsTr("New Personal Access Token")
-			width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, 780))
-			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, 900))
+			width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXL + Style.sizeHintBXS))
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXXL, Style.sizeHintXXXL))
 			backgroundColor: Style.baseColor
 			// Open until the server has created the token: a refusal does not cost the typed data
 			notClosingButtons: Enums.apply
@@ -417,7 +417,7 @@ ViewBase {
 				Item {
 					id: contentItem
 					width: addDialog.width
-					height: addDialog.height - 120
+					height: addDialog.height - Style.controlHeightL - Style.controlHeightM - 2 * Style.marginL
 
 					function checkAddButtonEnabled() {
 						var hasName = nameInputElementView.text.trim() !== ""
@@ -683,9 +683,9 @@ ViewBase {
 
 							Loading {
 								anchors.centerIn: parent
-								width: 48
-								height: 48
-								indicatorSize: 40
+								width: Style.itemSizeL
+								height: Style.itemSizeL
+								indicatorSize: Style.iconSizeXL
 								color: "transparent"
 								background.color: "transparent"
 								visible: contentItem.scopesLoading

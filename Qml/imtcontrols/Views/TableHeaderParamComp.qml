@@ -675,7 +675,7 @@ Dialog {
 		MessageDialog {
 			width: Style.sizeHintM;
 			title: qsTr("Confirm reset headers");
-			message: qsTr("Reset header settings to default ?");
+			message: qsTr("Reset header settings to default?");
 
 			onFinished: {
 				if (buttonId === Enums.yes){

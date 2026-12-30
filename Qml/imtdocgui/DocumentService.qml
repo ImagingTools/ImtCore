@@ -386,7 +386,7 @@ QtObject {
 			documentData.documentDataController.updateDocumentModel();
 		}
 		else{
-			documentOpeningFailed(documentId, qsTr("Unable to get a model for document. Error: Document data controller is invalid"))
+			documentOpeningFailed(documentId, qsTr("The document could not be opened. Close its tab and open it again."))
 		}
 
 		return true;

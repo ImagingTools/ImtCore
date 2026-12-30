@@ -719,7 +719,7 @@ Item {
 		Dialog {
 			id: connectDialog
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Connect to an organization")
 
 			onStarted: {
@@ -798,7 +798,7 @@ Item {
 		Dialog {
 			id: inviteDialog
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Invite a user")
 
 			onStarted: {
@@ -880,7 +880,7 @@ Item {
 			property string tenantId: ""
 			property string organizationName: ""
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Propose a contract to \"%1\"").arg(proposeDialog.organizationName)
 
 			onStarted: {

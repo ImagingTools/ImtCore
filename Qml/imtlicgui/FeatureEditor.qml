@@ -1325,7 +1325,9 @@ ViewBase {
 						width: parent.width
 
 						property bool idCustomized: false
-						property string idValidationMessage: {
+						readonly property string idValidationMessage: rootFeatureGroup.validateId()
+
+						function validateId(){
 							if (featureIdInput.text === "")
 								return qsTr("Required. Filled in from the name if you leave it empty.")
 							if (!featureEditor.isValidId(featureIdInput.text))
@@ -1367,7 +1369,7 @@ ViewBase {
 							name: qsTr("Feature ID")
 							isRequired: true
 							description: rootFeatureGroup.idValidationMessage
-							descriptionColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : Style.descriptionColor
+							descriptionColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : Style.subtitleColor
 							borderColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : ""
 							placeHolderText: qsTr("Enter the feature ID")
 							readOnly: !featureEditor.canEdit
@@ -2021,7 +2023,7 @@ ViewBase {
 			property Component subfeatureRowActionComp: Component {
 				Item {
 					id: subfeatureActionItem
-					width: 36
+					width: Style.controlHeightM + Style.spacingXS
 					height: Style.controlHeightM
 
 					property var node: parent ? parent.node : null
@@ -2129,13 +2131,8 @@ ViewBase {
 
 					property var selectedEntries: featureEditor.subfeatureRequirementEntries
 					property bool hasSelectedSubfeature: featureEditor.selectedFeature !== null && treeExplorer.checkedNodes.length < 2
-					property string subtitleText: {
-						if (treeExplorer.checkedNodes.length > 1)
-							return ""
-						if (featureEditor.selectedFeature)
-							return featureEditor.selectedFeature.m_featureName || ""
-						return ""
-					}
+					readonly property bool hasSubtitle: treeExplorer.checkedNodes.length <= 1 && featureEditor.selectedFeature !== null
+					readonly property string subtitleText: requirementsPanel.hasSubtitle ? featureEditor.selectedFeature.m_featureName || "" : ""
 
 					Item {
 						id: panelHeader
@@ -2465,7 +2462,7 @@ ViewBase {
 				moveVisible: false
 				rowIconVisible: false
 				rowActionExtensionComponent: subfeaturesPage.subfeatureRowActionComp
-				rowActionExtensionWidth: 44
+				rowActionExtensionWidth: Style.controlHeightL + Style.spacingXS
 				headerContentComponent: subfeaturesPage.subfeaturesHeaderComp
 				rowContentComponent: subfeaturesPage.subfeatureRowComp
 				columnLayout: subfeatureColumns
@@ -2495,8 +2492,8 @@ ViewBase {
 				anchors.fill: previewPopup
 				z: previewPopup.z - 1
 				visible: previewPopup.visible
-				horizontalOffset: 3
-				verticalOffset: 3
+				horizontalOffset: Style.spacingXS
+				verticalOffset: Style.spacingXS
 				radius: Style.radiusL
 				samples: 17
 				spread: 0

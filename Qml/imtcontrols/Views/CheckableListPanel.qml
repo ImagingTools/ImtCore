@@ -441,7 +441,7 @@ FocusScope {
 								anchors.verticalCenter: parent.verticalCenter
 								// implicitWidth: contentWidth is that of the elided text, which depends on this width
 								width: badgeText.text === "" ? 0 : Math.min(parent.width * 0.4, badgeText.implicitWidth + 2 * Style.marginS)
-								height: Style.fontSizeM + 4
+								height: Style.fontSizeM + Style.spacingXS
 								radius: height / 2
 								visible: badgeText.text !== ""
 								color: badgeChip.tone === "warning" ? Style.popupWarningBackgroundColor

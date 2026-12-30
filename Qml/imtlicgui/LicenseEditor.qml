@@ -954,7 +954,7 @@ ViewBase {
 			property Component subfeatureRowActionComp: Component {
 				Item {
 					id: subfeatureActionItem
-					width: 36
+					width: Style.controlHeightM + Style.spacingXS
 					height: Style.controlHeightM
 
 					property var node: parent ? parent.node : null
@@ -1063,7 +1063,7 @@ ViewBase {
 				rowContentComponent: featuresPage.featureRowComp
 				columnLayout: featureColumns
 				rowActionExtensionComponent: featuresPage.subfeatureRowActionComp
-				rowActionExtensionWidth: 44
+				rowActionExtensionWidth: Style.controlHeightL + Style.spacingXS
 				sidePanelComponent: featuresPage.inheritedFeaturesPanelComp
 				// Only a granted feature can be opened - there is nothing to
 				// decide inside one that is not granted at all.

@@ -5,8 +5,7 @@ import com.imtcore.imtqml 1.0
 Rectangle {
     id: inputDialogBodyContainer;
 
-	height: Style.buttonHeight == undefined ? columnBody.height + 2*Style.marginL :
-													  Math.max(Style.buttonHeight, columnBody.height + 2*Style.marginL);
+	height: Math.max(Style.buttonHeightM, columnBody.height + 2 * Style.marginL);
     color: "transparent";
 
     property string message;

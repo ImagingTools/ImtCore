@@ -90,9 +90,9 @@ DecoratorBase {
         anchors.fill: background;
 
         horizontalOffset: 0;
-        verticalOffset: 4;
+        verticalOffset: Style.spacingXS;
 
-        radius: 16;
+        radius: Style.marginL;
         color: Style.shadowColor;
 
         source: background;

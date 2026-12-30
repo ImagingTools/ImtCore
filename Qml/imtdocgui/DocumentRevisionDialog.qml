@@ -17,8 +17,8 @@ Dialog {
 	// Set on the dialog itself (not on the content item) and mirrored by the
 	// content below - matching ProfileTokensPage's addDialog, which is what
 	// actually keeps this reactive to live window resizes.
-	width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXXL));
-	height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXL));
+	width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXXL));
+	height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXXL, Style.sizeHintXXL));
 
 	notClosingButtons: Enums.no | Enums.save;
 
@@ -128,7 +128,7 @@ Dialog {
 		MessageDialog {
 			width: Style.sizeHintM;
 			title: qsTr("Set revision");
-			message: qsTr("Restore the document to the selected revision ?");
+			message: qsTr("Restore the document to the selected revision?");
 			onFinished: {
 				if (buttonId == Enums.yes){
 					setRevisionRequest.send()
@@ -161,7 +161,7 @@ Dialog {
 			// content must be shorter than the dialog by that much - otherwise the
 			// whole popup grows past what was computed as "fits the screen" and
 			// the button row is pushed off it.
-			height: documentRevisionDialog.height - 120;
+			height: documentRevisionDialog.height - Style.controlHeightL - Style.controlHeightM - 2 * Style.marginL;
 
 			property alias revisionsCount: historyView.revisionsCount;
 

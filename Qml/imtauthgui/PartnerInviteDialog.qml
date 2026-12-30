@@ -17,7 +17,7 @@ import imtcontrols 1.0
 Dialog {
 	id: inviteDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 
 	// Empty: the partner is reached by its code
 	property string targetTenantName: ""

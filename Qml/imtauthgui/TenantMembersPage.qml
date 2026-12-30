@@ -217,8 +217,8 @@ SimpleCollectionPage {
 		Dialog {
 			id: permissionsDialog
 			title: qsTr("Organization Permissions") + " - " + (membersPage.__permissionsMember.name || membersPage.__permissionsMember.id || "")
-			width: Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXXL)
-			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXXL))
+			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXXL)
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXXL, Style.sizeHintXXXL))
 			backgroundColor: Style.baseColor
 			// Open until the server has stored the permissions: a refusal does not cost the choice
 			notClosingButtons: Enums.apply
@@ -241,7 +241,7 @@ SimpleCollectionPage {
 				Item {
 					id: permissionsContent
 					width: permissionsDialog.width
-					height: permissionsDialog.height - 120
+					height: permissionsDialog.height - Style.controlHeightL - Style.controlHeightM - 2 * Style.marginL
 
 					property bool isLoading: true
 					property int checkedCount: 0
@@ -993,7 +993,7 @@ SimpleCollectionPage {
 			id: invitePopup
 			dataProvider: membersPage.apiClient ? membersPage.apiClient.invitableUsersListDataProvider : null
 
-			itemWidth: 280
+			itemWidth: Style.sizeHintXS
 			showCheckBox: true
 			showSelectedGroup: true
 			filterPlaceholder: qsTr("Type or choose a user to invite")

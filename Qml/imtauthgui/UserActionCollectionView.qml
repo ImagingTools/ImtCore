@@ -93,9 +93,9 @@ RemoteCollectionView {
 
 				anchors.verticalCenter: parent.verticalCenter;
 				anchors.left: parent.left;
-				anchors.leftMargin: 5;
+				anchors.leftMargin: Style.marginXS;
 
-				width: 20;
+				width: Style.iconSizeM;
 				height: width;
 
 				sourceSize.width: width;

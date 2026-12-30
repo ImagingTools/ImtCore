@@ -34,8 +34,8 @@ Item {
 	property bool  isMonthError: false;
 	property bool  isDayError: false;
 
-	property int calendarWidth: 350;
-	property int calendarHeight: 350;
+	property int calendarWidth: Style.sizeHintS;
+	property int calendarHeight: Style.sizeHintS;
 
 	property Item tabKeyItem: null;
 	property Item calendarItem: null;

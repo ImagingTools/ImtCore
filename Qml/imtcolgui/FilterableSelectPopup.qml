@@ -106,6 +106,17 @@ PopupView {
 		return "transparent"
 	}
 
+	// The rows of the selected group have a keyboard focus of their own.
+	function __selectedRowBackgroundColor(index, hovered){
+		if (hovered || root.__internal.selectedFocusedIndex === index){
+			return root.hoverColor
+		}
+		if (root.enableAlternating && (index % 2 === 1)){
+			return root.alternatingColor
+		}
+		return "transparent"
+	}
+
 	// --- Filter field placeholder ---
 	property string filterPlaceholder: qsTr("Filter...")
 	property string emptyText: qsTr("No items found")
@@ -771,7 +782,7 @@ PopupView {
 					anchors.rightMargin: Style.marginXS
 
 					width: height
-					height: 12
+					height: Style.iconSizeXS
 					z: filterField.z + 1
 
 					decorator: Component { IconButtonDecorator {} }
@@ -868,16 +879,7 @@ PopupView {
 							// the zebra stripe.
 							Rectangle {
 								anchors.fill: parent
-								color: {
-									if (selectedRowMouseArea.containsMouse
-											|| root.__internal.selectedFocusedIndex === model.index){
-										return root.hoverColor
-									}
-									if (root.enableAlternating && (model.index % 2 === 1)){
-										return root.alternatingColor
-									}
-									return "transparent"
-								}
+								color: root.__selectedRowBackgroundColor(model.index, selectedRowMouseArea.containsMouse)
 							}
 
 							MouseArea {
@@ -917,10 +919,7 @@ PopupView {
 									anchors.verticalCenter: parent.verticalCenter
 									font.pixelSize: root.textSize
 									color: root.fontColor
-									text: {
-										var si = parent.parent.__selItem
-										return si ? String(si[root.textRole] || "") : ""
-									}
+									text: parent.parent.__selItem ? String(parent.parent.__selItem[root.textRole] || "") : ""
 									elide: Text.ElideRight
 									width: parent.width - parent.spacing - (root.showCheckBox ? Style.itemSizeS + parent.spacing : 0)
 								}
@@ -967,7 +966,7 @@ PopupView {
 						anchors.right: parent.right
 						anchors.bottom: parent.bottom
 
-						secondSize: 8
+						secondSize: Style.marginS
 						targetItem: selectedListView
 						visible: root.__internal.selectedItemsCount > root.__selectedGroupRows
 					}
@@ -1032,8 +1031,8 @@ PopupView {
 						font.pixelSize: root.textSize
 						color: Style.errorColor
 						text: root.dataProvider && root.dataProvider.error
-							? (root.dataProvider.error.message || qsTr("Error loading items"))
-							: qsTr("Error loading items")
+							? (root.dataProvider.error.message || qsTr("Loading failed. Click to retry"))
+							: qsTr("Loading failed. Click to retry")
 					}
 
 					MouseArea {
@@ -1064,7 +1063,7 @@ PopupView {
 					anchors.right: parent.right
 					anchors.bottom: parent.bottom
 
-					secondSize: 8
+					secondSize: Style.marginS
 					targetItem: popupListView
 					visible: popupListView.itemCount > 0 && popupListView.contentHeight > popupListView.height
 				}
@@ -1208,8 +1207,8 @@ PopupView {
 		z: background.z - 1
 		visible: !root.embedded
 
-		horizontalOffset: 3
-		verticalOffset: 3
+		horizontalOffset: Style.spacingXS
+		verticalOffset: Style.spacingXS
 		radius: Style.radiusM
 		color: Style.shadowColor
 		source: background

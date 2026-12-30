@@ -303,7 +303,7 @@ Rectangle {
 				id: headerRec;
 
 				width: loginContainer.width;
-				height: Math.max(80, welcomeText.implicitHeight + 56);
+				height: welcomeText.implicitHeight + Style.marginXXL + Style.marginXL;
 
 				// The card paints the background; an opaque header hid the card border along its sides.
 				color: "transparent";
@@ -312,7 +312,7 @@ Rectangle {
 					id: welcomeText;
 
 					anchors.top: parent.top;
-					anchors.topMargin: 30;
+					anchors.topMargin: Style.marginXXL;
 					anchors.left: parent.left;
 					anchors.right: parent.right;
 					anchors.leftMargin: Style.marginXL;
@@ -336,7 +336,7 @@ Rectangle {
 			id: headerItem;
 
 			width: parent.width;
-			height: headerLoader.item ? headerLoader.item.height : 70;
+			height: headerLoader.item ? headerLoader.item.height : Style.itemSizeXL;
 
 			Loader{
 				id: headerLoader;
@@ -690,13 +690,13 @@ Rectangle {
 							id: loginLoadingIndicator;
 							visible: authPageContainer.isAuthenticating;
 							anchors.right: parent.right;
-							anchors.rightMargin: 8;
+							anchors.rightMargin: Style.marginS;
 							anchors.verticalCenter: parent.verticalCenter;
-							width: 18;
-							height: 18;
+							width: Style.iconSizeM;
+							height: Style.iconSizeM;
 							color: "transparent";
 							background.color: "transparent";
-							indicatorSize: 14;
+							indicatorSize: Style.iconSizeS;
 							z: 20;
 						}
 					}
@@ -1012,7 +1012,7 @@ Rectangle {
 						anchors.top: flickable.top;
 						anchors.bottom: flickable.bottom;
 
-						secondSize: 10;
+						secondSize: Style.marginM;
 						targetItem: flickable;
 
 						radius: 2;

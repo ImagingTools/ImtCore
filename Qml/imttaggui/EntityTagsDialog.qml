@@ -34,7 +34,7 @@ Dialog {
 	signal tagsChanged()
 
 	title: entityTagsDialog.entityIds.length > 1 ? qsTr("Tags of %1 objects").arg(entityTagsDialog.entityIds.length) : qsTr("Tags")
-	width: 380
+	width: Style.sizeHintM
 	notClosingButtons: Enums.apply
 
 	Component.onCompleted: {

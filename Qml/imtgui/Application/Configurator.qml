@@ -117,7 +117,7 @@ Rectangle {
 			}
 			else if (buttonId == Enums.close){
 				if (window.modelIsDirty){
-					ModalDialogManager.openDialog(saveDialog, {"message": qsTr("Save all changes ?")});
+					ModalDialogManager.openDialog(saveDialog, {"message": qsTr("Save all changes?")});
 				}
 				else{
 					Qt.quit();
