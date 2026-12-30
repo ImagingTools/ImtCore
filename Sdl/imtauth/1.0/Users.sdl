@@ -98,6 +98,9 @@ input ChangePasswordInput {
 	oldPassword: String
 	newPassword: String
 	verificationCode: String
+	# Code of the authenticator app or a recovery code: needed with the old password outside of an own session if the
+	# user has a second factor.
+	mfaCode: String
 }
 
 input ChangePasswordPayload {

@@ -7200,6 +7200,18 @@
         <source>Confirm password</source>
         <translation>确认密码</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>身份验证器应用中的代码或恢复代码</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6 位代码</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>安全代码</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -7290,6 +7302,18 @@
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>您的临时密码已过期。请向管理员申请新密码。</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>请输入身份验证器应用中的代码或恢复代码。</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>代码错误或已被使用。</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>目前无法验证第二因素。请稍后重试。</translation>
     </message>
 </context>
 <context>

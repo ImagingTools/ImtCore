@@ -39,6 +39,27 @@ Clients that ask for the code:
 A client that only knows `iauth::ILogin::Login(user, password)` gets no token for an
 account with a second factor.
 
+### Password change
+
+`ChangePassword` with the old password asks for the second factor too (`mfaCode`, a code of the app or a recovery code):
+
+| Answer (`violatedRules`) | Meaning |
+| --- | --- |
+| `SecondFactorRequired` | the user has a second factor and no code was given; the client asks for it and repeats the request |
+| `SecondFactorInvalid` | wrong or used code; counts as a failed attempt of the account lockout |
+| `SecondFactorUnavailable` | the second factor cannot be read, nothing is changed |
+
+The code is checked last, so a refused new password uses up none. No code is needed in a session of the user (a personal
+access token is no session), for a reset by an administrator and for the recovery with an e-mail code; the next sign-in asks
+for the second factor anyway.
+
+A password that has expired or must be changed gives no session, so the sign-in reports `passwordExpired` before it asks for a
+code: the code is entered once, at the password change. The new sign-in then needs the next code of the app.
+
+`UserController` needs the same `MfaManager` as `AuthorizationController` (`UsersPage` exports the reference). Without it no
+code is asked for. Clients in C++ that change a password with the old one outside of a session (`IUserManager`) cannot give a
+code; the change is refused for a user with a second factor.
+
 ## Setup
 
 The setup needs login and password, so an administrator who must use a second factor can

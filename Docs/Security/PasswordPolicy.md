@@ -102,7 +102,8 @@ behavior.
    (`MinLength`, `MaxLength`, `LowercaseRequired`, `UppercaseRequired`, `DigitRequired`,
    `SpecialCharRequired`, `LoginAsPassword`, `BlocklistedPassword`).
    Before that, the old password is checked like the password of a sign-in: a wrong one counts for the lockout, and a
-   locked account is refused with `violatedRules = [AccountLocked]` (see [AccountLockout.md](AccountLockout.md)).
+   locked account is refused with `violatedRules = [AccountLocked]` (see [AccountLockout.md](AccountLockout.md)). A user with a
+   second factor also gives its code (see [MultiFactorAuthentication.md](MultiFactorAuthentication.md#password-change)).
 2. The minimum password age is enforced (`violatedRules = [MinPasswordAge]`), except for
    administrator-initiated changes and required changes (expired/reset passwords).
 3. Reuse of any of the last `PasswordHistoryDepth` passwords (including the current one) is

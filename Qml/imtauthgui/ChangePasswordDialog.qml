@@ -28,7 +28,13 @@ Dialog {
 	function showRefusal(violatedRules){
 		let fallback = qsTr("Unable to change the password.");
 		let reason = rootDialog.policy ? rootDialog.policy.describeFailure(violatedRules, fallback) : fallback;
-		if (rootDialog.currentPasswordInputVisible && violatedRules && violatedRules.indexOf("AccountLocked") >= 0){
+		if (violatedRules && violatedRules.indexOf("SecondFactorRequired") >= 0){
+			rootDialog.contentItem.input.askForMfaCode("");
+		}
+		else if (violatedRules && violatedRules.indexOf("SecondFactorInvalid") >= 0){
+			rootDialog.contentItem.input.askForMfaCode(reason);
+		}
+		else if (rootDialog.currentPasswordInputVisible && violatedRules && violatedRules.indexOf("AccountLocked") >= 0){
 			rootDialog.contentItem.input.refuseCurrentPassword(reason);
 		}
 		else if (!violatedRules || violatedRules.indexOf("InvalidCredentials") < 0){
@@ -54,7 +60,8 @@ Dialog {
 		AuthorizationController.changePassword(
 					rootDialog.login,
 					rootDialog.currentPasswordInputVisible ? rootDialog.contentItem.oldPassword : rootDialog.knownPassword,
-					rootDialog.contentItem.newPassword);
+					rootDialog.contentItem.newPassword,
+					rootDialog.contentItem.mfaCode);
 	}
 
 	Connections {
@@ -92,6 +99,7 @@ Dialog {
 			
 			property alias oldPassword: column.oldPassword;
 			property alias newPassword: column.newPassword;
+			property alias mfaCode: column.mfaCode;
 			property alias input: column;
 			
 			PasswordInput {

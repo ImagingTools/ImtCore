@@ -7200,6 +7200,18 @@
         <source>Confirm password</source>
         <translation>Confirmer le mot de passe</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Code de votre application d&apos;authentification ou code de récupération</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>Code à 6 chiffres</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>Code de sécurité</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -7290,6 +7302,18 @@
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>Votre mot de passe temporaire a expiré. Demandez-en un nouveau à votre administrateur.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>Saisissez le code de votre application d&apos;authentification ou un code de récupération.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>Le code est incorrect ou a déjà été utilisé.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>Le second facteur ne peut pas être vérifié pour le moment. Veuillez réessayer plus tard.</translation>
     </message>
 </context>
 <context>

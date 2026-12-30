@@ -151,11 +151,24 @@ protected:
 				const QByteArray& systemId,
 				const QByteArray& productId,
 				QString& errorMessage) const;
-	sdl::V1_0::imtauth::CAuthorizationPayload CreateAuthorizationResponseWithLifetimeCheck(
-				imtauth::CUserInfo& userInfo,
+	/**
+		Lifetime of the password of a sign-in; an account of an external system is left to that system.
+		\param expiresInDays	Days until the password expires if the user is to be warned, otherwise -1.
+		\return False if the password only opens the password change (\a payload) or nothing any more (\a errorMessage).
+	*/
+	bool CheckPasswordLifetime(
+				const imtauth::IUserInfo& userInfo,
 				const QByteArray& systemId,
 				const QByteArray& productId,
 				const QByteArray& languageId,
+				int& expiresInDays,
+				sdl::V1_0::imtauth::CAuthorizationPayload& payload,
+				QString& errorMessage) const;
+	sdl::V1_0::imtauth::CAuthorizationPayload CreatePasswordSignInResponse(
+				imtauth::CUserInfo& userInfo,
+				const QByteArray& systemId,
+				const QByteArray& productId,
+				int expiresInDays,
 				QString& errorMessage) const;
 
 	/**

@@ -1832,7 +1832,9 @@ QtObject {
 		return ApplicationInfoProvider.userMode === "NO_USER_MANAGEMENT" || ApplicationInfoProvider.userMode === "OPTIONAL_USER_MANAGEMENT";
 	}
 	
-	function changePassword(userId, oldPassword, newPassword){
+	// mfaCode is needed only when the server refused the change with "SecondFactorRequired"
+	function changePassword(userId, oldPassword, newPassword, mfaCode){
+		changePasswordInput.m_mfaCode = mfaCode ? mfaCode : "";
 		changePasswordInput.m_login = userId;
 		changePasswordInput.m_oldPassword = oldPassword;
 		changePasswordInput.m_newPassword = newPassword;

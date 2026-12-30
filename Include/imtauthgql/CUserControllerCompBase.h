@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
+#include <imtauth/IMfaManager.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users_fwd.h>
 
@@ -26,6 +27,7 @@ public:
 		I_ASSIGN(m_registrationCodeSenderCompPtr, "RegistrationCodeSender", "Sends the code that confirms the e-mail of a self-registered account", false, "RegistrationCodeSender");
 		I_ASSIGN(m_registrationNoticeSenderCompPtr, "RegistrationNoticeSender", "Tells the owner of an e-mail in use that somebody tried to register an account with it", false, "RegistrationNoticeSender");
 		I_ASSIGN(m_isRegistrationConfirmationRequiredAttrPtr, "RequireRegistrationConfirmation", "A self-registered account is created only after the code sent to its e-mail is confirmed", false, true);
+		I_ASSIGN(m_mfaManagerCompPtr, "MfaManager", "Second factor of the users: a password change with the old password asks for the code outside of an own session", false, "MfaManager");
 	I_END_COMPONENT;
 
 protected:
@@ -33,6 +35,7 @@ protected:
 	I_REF(imtauth::IUserVerificationCodeSender, m_registrationCodeSenderCompPtr);
 	I_REF(imtauth::IUserVerificationCodeSender, m_registrationNoticeSenderCompPtr);
 	I_ATTR(bool, m_isRegistrationConfirmationRequiredAttrPtr);
+	I_REF(imtauth::IMfaManager, m_mfaManagerCompPtr);
 };
 
 

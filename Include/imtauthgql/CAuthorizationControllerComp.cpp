@@ -591,13 +591,17 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 }
 
 
-sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAuthorizationResponseWithLifetimeCheck(
-			imtauth::CUserInfo& userInfo,
+bool CAuthorizationControllerComp::CheckPasswordLifetime(
+			const imtauth::IUserInfo& userInfo,
 			const QByteArray& systemId,
 			const QByteArray& productId,
 			const QByteArray& languageId,
+			int& expiresInDays,
+			sdl::V1_0::imtauth::CAuthorizationPayload& payload,
 			QString& errorMessage) const
 {
+	expiresInDays = -1;
+
 	int daysUntilExpiration = -1;
 	imtauth::IPasswordPolicy::LifetimeStatus lifetimeStatus = imtauth::IPasswordPolicy::LS_OK;
 
@@ -622,7 +626,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 					QStringLiteral("Temporary password expired"),
 					productId);
 
-		return sdl::V1_0::imtauth::CAuthorizationPayload();
+		return false;
 	}
 
 	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRED || lifetimeStatus == imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED){
@@ -640,12 +644,26 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 					QStringLiteral("Password expired or must be changed"),
 					productId);
 
-		sdl::V1_0::imtauth::CAuthorizationPayload payload;
 		payload.passwordExpired = true;
 
-		return payload;
+		return false;
 	}
 
+	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRES_SOON){
+		expiresInDays = daysUntilExpiration;
+	}
+
+	return true;
+}
+
+
+sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreatePasswordSignInResponse(
+			imtauth::CUserInfo& userInfo,
+			const QByteArray& systemId,
+			const QByteArray& productId,
+			int expiresInDays,
+			QString& errorMessage) const
+{
 	sdl::V1_0::imtauth::CAuthorizationPayload payload = CreateAuthorizationSuccessfulResponse(userInfo, systemId, productId, errorMessage);
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
@@ -656,9 +674,9 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 				errorMessage.isEmpty() ? (systemId.isEmpty() ? QStringLiteral("Password") : QStringLiteral("External system '%1'").arg(QString::fromUtf8(systemId))) : errorMessage,
 				productId);
 
-	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRES_SOON){
+	if (expiresInDays >= 0){
 		payload.passwordExpired = false;
-		payload.passwordExpiresInDays = daysUntilExpiration;
+		payload.passwordExpiresInDays = expiresInDays;
 	}
 
 	return payload;
@@ -1019,6 +1037,14 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 		}
 	}
 
+	// A password that must be changed gives no session, so no code is asked for and used up here: the password change
+	// needs it. The attempt does not count as successful, because the second factor is not checked.
+	int expiresInDays = -1;
+	sdl::V1_0::imtauth::CAuthorizationPayload lifetimePayload;
+	if (!CheckPasswordLifetime(*userInfoPtr, activeSystemId, productId, languageId, expiresInDays, lifetimePayload, errorMessage)){
+		return lifetimePayload;
+	}
+
 	// The second factor comes before the attempt counts as successful: a wrong code is a failed attempt
 	QByteArray mfaCode;
 	if (inputArgument->mfaCode){
@@ -1032,7 +1058,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 
 	RegisterAccessAttempt(login, true);
 
-	return CreateAuthorizationResponseWithLifetimeCheck(*userInfoPtr, activeSystemId, productId, languageId, errorMessage);
+	return CreatePasswordSignInResponse(*userInfoPtr, activeSystemId, productId, expiresInDays, errorMessage);
 }
 
 

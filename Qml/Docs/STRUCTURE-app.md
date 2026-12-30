@@ -1056,7 +1056,7 @@
 - `selectTenant(tenantId)`
 - `isStrongUserManagement()`
 - `isSimpleUserManagement()`
-- `changePassword(userId, oldPassword, newPassword)`
+- `changePassword(userId, oldPassword, newPassword, mfaCode)`
 - `registerUser(userData)`
 - `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)`
 

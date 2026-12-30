@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include "CAuthorizationControllerTest.h"
+#include "CTestMfaManagerComp.h"
 
 
 // ACF includes
@@ -64,6 +65,7 @@ public:
 
 	virtual void RegisterSuccessfulAttempt(const QByteArray& /*login*/) override
 	{
+		++m_successfulAttemptCount;
 	}
 
 	virtual bool UnlockAccount(const QByteArray& /*login*/) override
@@ -72,6 +74,7 @@ public:
 	}
 
 	int m_failedAttemptCount = 0;
+	int m_successfulAttemptCount = 0;
 };
 
 
@@ -236,81 +239,6 @@ public:
 	LoginResult m_result;
 	mutable QMap<QByteArray, LoginResult> m_returnedResults;
 	mutable QByteArrayList m_registeredSessionIds;
-};
-
-
-/**
-	Second factor of the users in m_enrolledUserIds, the code "123456" is right; m_isRequired requires one for everybody.
-*/
-class CTestMfaManagerComp:
-			public icomp::CComponentBase,
-			virtual public imtauth::IMfaManager
-{
-public:
-	typedef icomp::CComponentBase BaseClass;
-
-	I_BEGIN_COMPONENT(CTestMfaManagerComp);
-		I_REGISTER_INTERFACE(imtauth::IMfaManager);
-	I_END_COMPONENT;
-
-	// reimplemented (imtauth::IMfaManager)
-	virtual Status GetStatus(const QByteArray& userObjectId, const imtauth::IUserInfo& userInfo) const override
-	{
-		Status status;
-		status.isEnrolled = IsEnrolled(userObjectId);
-		status.isRequired = IsRequired(userInfo);
-
-		return status;
-	}
-
-	virtual bool IsEnrolled(const QByteArray& userObjectId, bool* isReadPtr = nullptr) const override
-	{
-		if (isReadPtr != nullptr){
-			*isReadPtr = true;
-		}
-
-		return m_enrolledUserIds.contains(userObjectId);
-	}
-
-	virtual bool IsRequired(const imtauth::IUserInfo& /*userInfo*/) const override
-	{
-		return m_isRequired;
-	}
-
-	virtual bool BeginEnrollment(const QByteArray& /*userObjectId*/, const QString& /*accountName*/, QByteArray& /*secretBase32*/, QString& /*otpAuthUri*/, QString& /*errorMessage*/) override
-	{
-		return false;
-	}
-
-	virtual EnrollmentResult CompleteEnrollment(const QByteArray& /*userObjectId*/, const QByteArray& /*code*/, QByteArrayList& /*recoveryCodes*/, QString& /*errorMessage*/) override
-	{
-		return ER_FAILED;
-	}
-
-	virtual VerificationResult VerifyCode(const QByteArray& userObjectId, const QByteArray& code) override
-	{
-		++m_verifyCount;
-
-		if (!m_enrolledUserIds.contains(userObjectId)){
-			return VR_NOT_ENROLLED;
-		}
-
-		return code == QByteArrayLiteral("123456") ? VR_ACCEPTED : VR_REJECTED;
-	}
-
-	virtual bool RegenerateRecoveryCodes(const QByteArray& /*userObjectId*/, QByteArrayList& /*recoveryCodes*/, QString& /*errorMessage*/) override
-	{
-		return false;
-	}
-
-	virtual bool RemoveEnrollment(const QByteArray& /*userObjectId*/, QString& /*errorMessage*/) override
-	{
-		return false;
-	}
-
-	QByteArrayList m_enrolledUserIds;
-	bool m_isRequired = false;
-	int m_verifyCount = 0;
 };
 
 
@@ -1034,6 +962,29 @@ void CAuthorizationControllerTest::testAuthorization_TemporaryPassword()
 	// Told only to whoever knows the password
 	fixture.SignIn(QStringLiteral("late"), QStringLiteral("Wrong_Pass_1"), errorMessage);
 	QVERIFY2(errorMessage.startsWith(QStringLiteral("Invalid login or password")), qPrintable(errorMessage));
+}
+
+
+void CAuthorizationControllerTest::testAuthorization_PasswordToChangeUsesUpNoCode()
+{
+	CExternalSignInFixture fixture(true);
+	fixture.AddPasswordUser("fresh", QStringLiteral("fresh@other.example"), 1);
+	fixture.AddPasswordUser("ordinary", QStringLiteral("ordinary@other.example"));
+	fixture.mfa->m_enrolledUserIds << "fresh" << "ordinary";
+
+	QString errorMessage;
+	const sdl::V1_0::imtauth::CAuthorizationPayload toChange = fixture.SignIn(QStringLiteral("fresh"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY(toChange.passwordExpired.HasValue() && *toChange.passwordExpired);
+	QVERIFY(!toChange.mfaRequired.HasValue());
+	QVERIFY(!toChange.token.HasValue());
+	QCOMPARE(fixture.mfa->m_verifyCount, 0);
+	// The second factor is not checked yet, so the counter of the lockout is not reset
+	QCOMPARE(fixture.lockout->m_successfulAttemptCount, 0);
+
+	// An ordinary password still asks for the code
+	const sdl::V1_0::imtauth::CAuthorizationPayload ordinary = fixture.SignIn(QStringLiteral("ordinary"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY(ordinary.mfaRequired.HasValue() && *ordinary.mfaRequired);
+	QVERIFY(!ordinary.token.HasValue());
 }
 
 

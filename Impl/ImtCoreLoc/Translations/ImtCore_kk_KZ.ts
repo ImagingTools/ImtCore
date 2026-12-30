@@ -12898,6 +12898,18 @@ boris</translation>
         <source>Confirm password</source>
         <translation>Құпия сөзді растаңыз</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Аутентификатор қолданбасындағы код немесе қалпына келтіру коды</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6 таңбалы код</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>Растау коды</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -12988,6 +13000,18 @@ boris</translation>
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>Уақытша құпия сөзіңіздің мерзімі аяқталды. Әкімшіден жаңасын сұраңыз.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>Аутентификатор қолданбасындағы кодты немесе қалпына келтіру кодын енгізіңіз.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>Код қате немесе бұрын пайдаланылған.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>Екінші факторды қазір тексеру мүмкін емес. Кейінірек қайталап көріңіз.</translation>
     </message>
 </context>
 <context>

@@ -25,6 +25,7 @@ private slots:
 	void testAuthorization_RefusedWithoutAcceptanceBeforeCredentials();
 	void testAuthorization_AcceptedGoesOnToCredentials();
 	void testAuthorization_TemporaryPassword();
+	void testAuthorization_PasswordToChangeUsesUpNoCode();
 	void testAuthorization_NoAcceptanceNeededWithoutAcknowledgment();
 	void testUserToken_RefusedWithoutAcceptanceBeforeCredentials();
 

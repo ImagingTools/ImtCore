@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include "CUserControllerTest.h"
+#include "CTestMfaManagerComp.h"
 
 
 // STL includes
@@ -724,7 +725,7 @@ public:
 		\param withSharedPendingStore	Give the controllers one store of the registrations that wait for their code, as a server
 									does for its workers; without it each controller keeps its own.
 		\param withSetupToken		Require the setup token to create the superuser.
-		\param withLockoutAndPolicy	Limit the attempts (3) and make assigned passwords temporary (7 days).
+		\param withLockoutAndPolicy	Limit the attempts (3), make assigned passwords temporary (7 days), offer a second factor.
 	*/
 	explicit CFixture(
 				bool withPasswordHasher = false,
@@ -765,6 +766,7 @@ public:
 		registrationCodeSender->InitComponent();
 		noticeSender->InitComponent();
 		audit->InitComponent();
+		mfa->InitComponent();
 		lockout->SetIntAttr("MaxFailedAttempts", 3);
 		lockout->SetIntAttr("FailedAttemptsPeriod", 300);
 		lockout->SetIntAttr("LockoutDuration", 900);
@@ -871,10 +873,14 @@ public:
 				const QString& newPassword,
 				const QString& verificationCode = QString(),
 				const imtauth::IUserInfo* requestUserPtr = nullptr,
-				const QByteArray& verifiedUserId = QByteArray())
+				const QByteArray& verifiedUserId = QByteArray(),
+				const QString& mfaCode = QString())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("login", QVariant(login));
+		if (!mfaCode.isEmpty()){
+			input.InsertParam("mfaCode", QVariant(mfaCode));
+		}
 		if (!oldPassword.isEmpty()){
 			input.InsertParam("oldPassword", QVariant(oldPassword));
 		}
@@ -1066,6 +1072,7 @@ public:
 		if (isLockoutAndPolicySet){
 			target->SetRef("AccountLockoutController", lockout);
 			target->SetRef("PasswordPolicy", policy);
+			target->SetRef("MfaManager", mfa);
 		}
 
 		target->InitComponent();
@@ -1094,6 +1101,7 @@ public:
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
 	icomp::TSimSharedComponentPtr<imtauth::CAccountLockoutControllerComp> lockout;
 	icomp::TSimSharedComponentPtr<imtauth::CPasswordPolicyControllerComp> policy;
+	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> mfa;
 	QTemporaryDir setupDirectory;
 	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
 
@@ -1426,6 +1434,75 @@ void CUserControllerTest::testExpiredTemporaryPassword_IsRefusedButRecovered()
 	fixture.SendEmailCode("alice");
 	const ChangeResult recovered = fixture.ChangePassword("alice", QString(), "Own_Pass_1", fixture.SentCode("alice"));
 	QVERIFY2(recovered.success, qPrintable(recovered.message));
+}
+
+
+void CUserControllerTest::testSecondFactor_IsNeededWithTheOldPassword()
+{
+	CFixture fixture(false, true, false, false, true);
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	fixture.mfa->m_enrolledUserIds << aliceId;
+
+	// Told only to whoever knows the password
+	QCOMPARE(fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2").violatedRules, QStringList("InvalidCredentials"));
+	QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2").violatedRules, QStringList("SecondFactorRequired"));
+
+	// A refused new password uses up no code
+	QVERIFY(!fixture.ChangePassword("alice", "Old_Pass_1", "short", QString(), nullptr, QByteArray(), "123456").success);
+	QCOMPARE(fixture.mfa->m_verifyCount, 0);
+
+	// A context of the user without a session token, e.g. of a personal access token, proves no second factor
+	imtauth::CUserInfo alice;
+	alice.SetId("alice");
+	QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2", QString(), &alice, aliceId).violatedRules, QStringList("SecondFactorRequired"));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+
+	QVERIFY(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2", QString(), nullptr, QByteArray(), "123456").success);
+	QVERIFY(fixture.HasPassword("alice", "New_Pass_2"));
+}
+
+
+void CUserControllerTest::testSecondFactor_WrongCodesLockTheAccount()
+{
+	CFixture fixture(false, true, false, false, true);
+	fixture.mfa->m_enrolledUserIds << fixture.AddUser("alice", "Old_Pass_1");
+
+	for (int i = 0; i < 3; ++i){
+		QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2", QString(), nullptr, QByteArray(), "000000").violatedRules, QStringList("SecondFactorInvalid"));
+	}
+
+	QCOMPARE(fixture.audit->EventsOf(imtauth::SecurityAuditEvents::s_secondFactorVerification).size(), 3);
+	QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2", QString(), nullptr, QByteArray(), "123456").violatedRules, QStringList("AccountLocked"));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
+void CUserControllerTest::testSecondFactor_NotNeededForAdminAndRecovery()
+{
+	CFixture fixture(false, true, false, false, true);
+	fixture.mfa->m_enrolledUserIds << fixture.AddUser("alice", "Old_Pass_1");
+	fixture.AddUser("bob", "Old_Pass_1");
+
+	QVERIFY(fixture.ChangePassword("bob", "Old_Pass_1", "New_Pass_2").success);
+
+	CAdminUserInfo admin;
+	admin.SetId("su");
+	QVERIFY(fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin).success);
+
+	fixture.SendEmailCode("alice");
+	QVERIFY(fixture.ChangePassword("alice", QString(), "Recovered_1", fixture.SentCode("alice")).success);
+	QCOMPARE(fixture.mfa->m_verifyCount, 0);
+}
+
+
+void CUserControllerTest::testSecondFactor_UnreadableIsRefused()
+{
+	CFixture fixture(false, true, false, false, true);
+	fixture.AddUser("alice", "Old_Pass_1");
+	fixture.mfa->m_isReadFailing = true;
+
+	QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2").violatedRules, QStringList("SecondFactorUnavailable"));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
 }
 
 

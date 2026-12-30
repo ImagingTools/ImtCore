@@ -5161,6 +5161,18 @@
         <source>Confirm password</source>
         <translation>تأكيد كلمة المرور</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>رمز من تطبيق المصادقة أو رمز استرداد</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>رمز من 6 أرقام</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>رمز الأمان</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -5251,6 +5263,18 @@
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>انتهت صلاحية كلمة المرور المؤقتة. اطلب من المسؤول كلمة مرور جديدة.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>أدخل الرمز من تطبيق المصادقة أو رمز الاسترداد.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>الرمز خاطئ أو تم استخدامه من قبل.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>لا يمكن التحقق من العامل الثاني حاليًا. يرجى المحاولة لاحقًا.</translation>
     </message>
 </context>
 <context>

@@ -16,6 +16,10 @@ Column {
 	// The refusal of the server, shown at the field until it is edited
 	property string currentPasswordRefusal: "";
 	property string newPasswordRefusal: "";
+	property string mfaCodeRefusal: "";
+	// Code of the second factor, asked for once the server needs it
+	property bool mfaCodeInputVisible: false;
+	property alias mfaCode: mfaCodeInput.text;
 	// Told under the fields, e.g. that the password is only temporary
 	property string hint: "";
 
@@ -39,12 +43,22 @@ Column {
 		newPasswordInput1.forceActiveFocus();
 	}
 
+	// The first time without a reason: the user has made no mistake yet
+	function askForMfaCode(reason){
+		root.mfaCodeInputVisible = true;
+		mfaCodeInput.text = "";
+		root.mfaCodeRefusal = reason;
+		root.checkPassword();
+		mfaCodeInput.forceActiveFocus();
+	}
+
 	function checkPassword(){
 		let matching = newPasswordInput1.text !== "" && newPasswordInput1.text == newPasswordInput2.text;
 		let violatedRules = root.policy ? root.policy.validate(root.login, newPasswordInput1.text) : [];
 
 		root.accepted = matching && (!root.policy || root.policy.loaded) && (violatedRules.length === 0) &&
-					(!root.currentPasswordInputVisible || currentPasswordInput.text !== "");
+					(!root.currentPasswordInputVisible || currentPasswordInput.text !== "") &&
+					(!root.mfaCodeInputVisible || mfaCodeInput.text.trim() !== "");
 
 		if (!matching && newPasswordInput2.text !== ""){
 			root.errorText = qsTr("Passwords don't match");
@@ -53,8 +67,9 @@ Column {
 			root.errorText = "";
 		}
 
-		newPasswordInput1.acceptableInput = root.accepted;
-		newPasswordInput2.acceptableInput = root.accepted;
+		let passwordAccepted = root.accepted || (root.mfaCodeInputVisible && matching && violatedRules.length === 0);
+		newPasswordInput1.acceptableInput = passwordAccepted;
+		newPasswordInput2.acceptableInput = passwordAccepted;
 
 		newPasswordInput2.bottomComp = (root.errorText === "") ? null : errorComp;
 	}
@@ -149,6 +164,29 @@ Column {
 		policy: root.policy;
 		login: root.login;
 		password: newPasswordInput1.text;
+	}
+
+	GroupElementView {
+		width: parent.width;
+		visible: root.mfaCodeInputVisible;
+
+		TextInputElementView {
+			id: mfaCodeInput;
+			objectName: "MfaCodeInput";
+			visible: root.mfaCodeInputVisible;
+			refusalText: root.mfaCodeRefusal;
+			name: qsTr("Security code");
+			description: qsTr("Code from your authenticator app or a recovery code");
+			placeHolderText: qsTr("6-digit code");
+
+			onTextEdited: {
+				root.mfaCodeRefusal = "";
+			}
+
+			onTextChanged: {
+				root.checkPassword();
+			}
+		}
 	}
 
 	BaseText {

@@ -105,6 +105,11 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		verificationCode = inputArgument.verificationCode->toUtf8();
 	}
 
+	QByteArray mfaCode;
+	if (inputArgument.mfaCode){
+		mfaCode = inputArgument.mfaCode->trimmed().toUtf8();
+	}
+
 	// An empty password could never sign in, with or without a password policy
 	if (newPassword.isEmpty()){
 		return CreateChangePasswordFailure(
@@ -216,6 +221,18 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		}
 	}
 
+	// The e-mail code and an administrator prove the change otherwise; the sign-in asks for the second factor anyway
+	bool isSecondFactorNeeded = false;
+	if (!isAdminRequest && !isRecovery){
+		QString violatedRuleId;
+		isSecondFactorNeeded = IsSecondFactorNeeded(userId, mfaCode, gqlRequest, violatedRuleId);
+		if (!violatedRuleId.isEmpty()){
+			return CreateChangePasswordFailure(
+						QStringLiteral("Unable to change password for user '%1'. Error: A code of the second factor is needed (%2)").arg(QString::fromUtf8(requestedLogin), violatedRuleId),
+						QStringList() << violatedRuleId);
+		}
+	}
+
 	if (m_passwordPolicyCompPtr.IsValid()){
 		// An expired temporary password opens nothing any more; the e-mail code still proves the account
 		int daysUntilExpiration = -1;
@@ -244,6 +261,16 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 			return CreateChangePasswordFailure(
 						QStringLiteral("Unable to change password for user '%1'. Error: The password was already used and may not be reused").arg(login),
 						QStringList() << QStringLiteral("PasswordReused"));
+		}
+	}
+
+	// After the new password was accepted: a code is used up by its check
+	if (isSecondFactorNeeded){
+		const QString violatedRuleId = VerifySecondFactor(userId, login, mfaCode);
+		if (!violatedRuleId.isEmpty()){
+			return CreateChangePasswordFailure(
+						QStringLiteral("Unable to change password for user '%1'. Error: The code of the second factor was not accepted (%2)").arg(QString::fromUtf8(requestedLogin), violatedRuleId),
+						QStringList() << violatedRuleId);
 		}
 	}
 
@@ -1058,6 +1085,77 @@ void CUserControllerComp::RegisterWrongOldPassword(const QByteArray& login) cons
 	if (m_accountLockoutControllerCompPtr.IsValid()){
 		m_accountLockoutControllerCompPtr->RegisterFailedAttempt(login);
 	}
+}
+
+
+bool CUserControllerComp::IsSecondFactorNeeded(
+			const QByteArray& userId,
+			const QByteArray& mfaCode,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& violatedRuleId) const
+{
+	if (!m_mfaManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	// The session was opened with the second factor. A personal access token was not, it is no session
+	if (IsSessionTokenRequest(gqlRequest) && gqlRequest.GetRequestContext()->GetUserId() == userId){
+		return false;
+	}
+
+	bool isRead = true;
+	const bool isEnrolled = m_mfaManagerCompPtr->IsEnrolled(userId, &isRead);
+	if (!isRead){
+		// Unknown is not "not set up"
+		violatedRuleId = QStringLiteral("SecondFactorUnavailable");
+
+		return true;
+	}
+
+	if (isEnrolled && mfaCode.isEmpty()){
+		violatedRuleId = QStringLiteral("SecondFactorRequired");
+	}
+
+	return isEnrolled;
+}
+
+
+QString CUserControllerComp::VerifySecondFactor(const QByteArray& userId, const QByteArray& login, const QByteArray& mfaCode) const
+{
+	const imtauth::IMfaManager::VerificationResult result = m_mfaManagerCompPtr->VerifyCode(userId, mfaCode);
+	switch (result){
+	case imtauth::IMfaManager::VR_ACCEPTED:
+		return QString();
+
+	case imtauth::IMfaManager::VR_RECOVERY_CODE_ACCEPTED:
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_secondFactorVerification,
+					imtauth::ISecurityAuditLog::O_SUCCESS,
+					login,
+					login,
+					QStringLiteral("Recovery code used at a password change"));
+		return QString();
+
+	case imtauth::IMfaManager::VR_UNAVAILABLE:
+		return QStringLiteral("SecondFactorUnavailable");
+
+	default:
+		break;
+	}
+
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_secondFactorVerification,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Wrong or used code of the second factor at a password change"));
+	if (m_accountLockoutControllerCompPtr.IsValid()){
+		m_accountLockoutControllerCompPtr->RegisterFailedAttempt(login);
+	}
+
+	return QStringLiteral("SecondFactorInvalid");
 }
 
 

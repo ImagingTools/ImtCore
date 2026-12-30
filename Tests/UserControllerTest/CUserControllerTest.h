@@ -33,6 +33,10 @@ private slots:
 	void testLockedAccount_IsRecoveredAndResetAnyway();
 	void testAdminReset_IsTemporaryForAnotherUserOnly();
 	void testExpiredTemporaryPassword_IsRefusedButRecovered();
+	void testSecondFactor_IsNeededWithTheOldPassword();
+	void testSecondFactor_WrongCodesLockTheAccount();
+	void testSecondFactor_NotNeededForAdminAndRecovery();
+	void testSecondFactor_UnreadableIsRefused();
 	void testChangeToEmptyPassword_IsRefused();
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();

@@ -18,6 +18,12 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: policyComp
+
+		PasswordPolicyController {}
+	}
+
 	function createEditor(){
 		// TestCase itself is invisible, the editor needs a visible parent
 		let editor = createTemporaryObject(editorComp, testCase.parent)
@@ -48,6 +54,23 @@ TestCase {
 
 		compare(order, [editor.usernameInput.objectName, editor.nameInput.objectName, editor.mailInput.objectName,
 			editor.passwordInput.objectName, editor.confirmPasswordInput.objectName])
+	}
+
+	// Told only where an administrator sets the password of somebody else, not at a self-registration
+	function test_temporaryPasswordIsToldToTheAdministrator(){
+		let editor = createEditor()
+		let policy = createTemporaryObject(policyComp, testCase)
+		editor.passwordPolicy = policy
+		let hint = findChild(editor, "AssignedPasswordHint")
+		verify(hint !== null)
+		policy.applyPolicy({"minLength": 8, "maxLength": 0, "historyDepth": 0, "requireLowercase": false, "requireUppercase": false,
+				"requireDigit": false, "requireSpecialChar": false, "rejectLoginAsPassword": false, "blocklistUsed": false,
+				"assignedPasswordTemporary": true, "temporaryPasswordLifetime": 7})
+		verify(!hint.visible)
+
+		editor.isPasswordAssigned = true
+		verify(hint.visible)
+		verify(hint.text.indexOf("7") >= 0)
 	}
 
 	// The organization did not create the account: it changes the roles and groups, also of a user without an e-mail

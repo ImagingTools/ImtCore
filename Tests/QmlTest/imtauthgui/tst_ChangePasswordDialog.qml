@@ -62,6 +62,33 @@ Item {
 			verify(dialog.buttonIsEnabled(Enums.save))
 		}
 
+		function test_secondFactorIsAskedForWhenNeeded(){
+			let dialog = open(false)
+			fill(dialog)
+			let code = findChild(dialog, "MfaCodeInput")
+			verify(!code.visible)
+
+			// No mistake of the user: the field appears without an error, and nothing typed is lost
+			dialog.isWaiting = true
+			AuthorizationController.changePasswordFailed("", ["SecondFactorRequired"])
+			compare(ModalDialogManager.count, 1)
+			verify(code.visible)
+			verify(!code.errorShown)
+			tryVerify(function(){ return code.controlItem.activeFocus })
+			compare(findChild(dialog, "NewPasswordInput").text, "a new password")
+			verify(!dialog.buttonIsEnabled(Enums.save), "the code is missing")
+
+			code.text = "111111"
+			verify(dialog.buttonIsEnabled(Enums.save))
+			compare(dialog.contentItem.mfaCode, "111111")
+
+			dialog.isWaiting = true
+			AuthorizationController.changePasswordFailed("", ["SecondFactorInvalid"])
+			verify(code.errorShown)
+			compare(code.text, "")
+			compare(findChild(dialog, "NewPasswordInput").text, "a new password")
+		}
+
 		function test_temporaryPasswordIsTold_data(){
 			return [
 				{tag: "another user", assigned: true, policy: {assignedPasswordTemporary: true, temporaryPasswordLifetime: 7}, shown: true, days: true},

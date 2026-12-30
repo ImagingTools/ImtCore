@@ -110,6 +110,13 @@ private:
 				const QStringList& violatedRuleIds) const;
 	/// Counts a wrong old password like a refused sign-in and reports it
 	void RegisterWrongOldPassword(const QByteArray& login) const;
+	/**
+		Whether a password change with the right old password needs a code of the second factor.
+		\param violatedRuleId	Set if the change is refused: no code was given, or the second factor cannot be read.
+	*/
+	bool IsSecondFactorNeeded(const QByteArray& userId, const QByteArray& mfaCode, const imtgql::CGqlRequest& gqlRequest, QString& violatedRuleId) const;
+	/// Checks the code, which is used up; a wrong one counts like a refused sign-in. Returns the violated rule or an empty text
+	QString VerifySecondFactor(const QByteArray& userId, const QByteArray& login, const QByteArray& mfaCode) const;
 	bool SendUserCode(const QByteArray& userId, const imtauth::IUserInfo& userInfo) const;
 	imtauth::IUserInfoSharedPtr GetUserInfoByLogin(const QByteArray& login) const;
 	QByteArray GetUserIdByLogin(const QByteArray& login) const;

@@ -327,6 +327,9 @@
                     <AttributeInfo Id="RegistrationCodeSender" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RegistrationMail/RegistrationCodeSender"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MfaManager" Type="Reference" ExportId="MfaManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RegistrationNoticeSender" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RegistrationMail/RegistrationNoticeSender"/>
                     </AttributeInfo>

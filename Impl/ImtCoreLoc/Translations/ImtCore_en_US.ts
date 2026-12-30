@@ -15886,6 +15886,18 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Confirm password</source>
         <translation>Confirm password</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Code from your authenticator app or a recovery code</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6-digit code</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>Security code</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -15994,6 +16006,18 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>Your temporary password has expired. Ask your administrator for a new one.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>Enter the code from your authenticator app or a recovery code.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>The code is wrong or was already used.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>The second factor cannot be checked at the moment. Please try again later.</translation>
     </message>
 </context>
 <context>

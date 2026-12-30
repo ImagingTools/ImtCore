@@ -17478,6 +17478,18 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Confirm password</source>
         <translation>Passwort bestätigen</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Code aus Ihrer Authenticator-App oder ein Wiederherstellungscode</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6-stelliger Code</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>Sicherheitscode</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -17586,6 +17598,18 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>Ihr vorläufiges Passwort ist abgelaufen. Bitten Sie Ihren Administrator um ein neues.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>Geben Sie den Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode ein.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>Der Code ist falsch oder wurde bereits verwendet.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>Der zweite Faktor kann derzeit nicht geprüft werden. Bitte versuchen Sie es später erneut.</translation>
     </message>
 </context>
 <context>

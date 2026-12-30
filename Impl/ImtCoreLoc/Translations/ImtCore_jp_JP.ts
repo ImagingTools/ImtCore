@@ -7200,6 +7200,18 @@
         <source>Confirm password</source>
         <translation>パスワードの確認</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>認証アプリのコードまたはリカバリーコード</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6桁のコード</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>セキュリティコード</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -7290,6 +7302,18 @@
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>一時パスワードの有効期限が切れました。管理者に新しいパスワードを依頼してください。</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>認証アプリのコードまたはリカバリーコードを入力してください。</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>コードが間違っているか、すでに使用されています。</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>現在、第2要素を確認できません。後でもう一度お試しください。</translation>
     </message>
 </context>
 <context>

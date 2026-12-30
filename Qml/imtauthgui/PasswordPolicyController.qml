@@ -166,6 +166,9 @@ QtObject {
 			case "InvalidCredentials": return qsTr("The current password is not correct.");
 			case "AccountLocked": return qsTr("Too many invalid attempts. The account is locked, please try again later.");
 			case "TemporaryPasswordExpired": return qsTr("Your temporary password has expired. Ask your administrator for a new one.");
+			case "SecondFactorRequired": return qsTr("Enter the code from your authenticator app or a recovery code.");
+			case "SecondFactorInvalid": return qsTr("The code is wrong or was already used.");
+			case "SecondFactorUnavailable": return qsTr("The second factor cannot be checked at the moment. Please try again later.");
 			case "MinPasswordAge": return qsTr("The password was changed too recently and cannot be changed again yet.");
 			case "ExternalUser": return qsTr("This account is managed by an external system, its password cannot be changed here.");
 			case "UnknownUser": return qsTr("This account no longer exists.");

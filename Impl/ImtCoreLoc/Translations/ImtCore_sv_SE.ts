@@ -17456,6 +17456,18 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Confirm password</source>
         <translation>Bekräfta lösenord</translation>
     </message>
+    <message>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Kod från din autentiseringsapp eller en återställningskod</translation>
+    </message>
+    <message>
+        <source>6-digit code</source>
+        <translation>6-siffrig kod</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>Säkerhetskod</translation>
+    </message>
 </context>
 <context>
     <name>PasswordPolicyController</name>
@@ -17564,6 +17576,18 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     <message>
         <source>Your temporary password has expired. Ask your administrator for a new one.</source>
         <translation>Ditt tillfälliga lösenord har gått ut. Be administratören om ett nytt.</translation>
+    </message>
+    <message>
+        <source>Enter the code from your authenticator app or a recovery code.</source>
+        <translation>Ange koden från din autentiseringsapp eller en återställningskod.</translation>
+    </message>
+    <message>
+        <source>The code is wrong or was already used.</source>
+        <translation>Koden är fel eller har redan använts.</translation>
+    </message>
+    <message>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>Den andra faktorn kan inte kontrolleras just nu. Försök igen senare.</translation>
     </message>
 </context>
 <context>
