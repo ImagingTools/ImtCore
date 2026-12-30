@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imthttp/CHttpSender.h>
-#include <imtbeast/IConnection.h>
+#include <imtbeast/IHttpConnection.h>
 
 
 namespace imtbeast
@@ -12,11 +12,11 @@ namespace imtbeast
 
 
 /**
-	A request that waits for its answer. It keeps the connection alive: nothing is read or written meanwhile.
+	A request that waits for its answer. It keeps the connection alive.
 */
 struct WaitingRequest
 {
-	ConnectionPtr connectionPtr;
+	HttpConnectionPtr connectionPtr;
 	imthttp::CHttpSender::ResponseOptions options;
 };
 

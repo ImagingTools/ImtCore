@@ -13,6 +13,7 @@ file(MAKE_DIRECTORY "${AUX_INCLUDE_DIR}/${PROJECT_NAME}")
 include(${ACFDIR}/Config/CMake/CustomBuild.cmake)
 include(${ACFDIR}/Config/CMake/ApplicationConfig.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
+include(${IMTCOREDIR}/Config/CMake/OpenSSL.cmake)
 include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -23,7 +24,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	Qt${QT_VERSION_MAJOR}::Test
 )
 
-# For the test client with compression
+# For the test clients with compression and with TLS sessions
 target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE "${IMTCOREDIR}/3rdParty/boost/1.75.0/include")
 target_compile_definitions(${PROJECT_NAME} PRIVATE BOOST_ALL_NO_LIB)
 
@@ -33,7 +34,9 @@ endif()
 
 if(MSVC)
 	# See the CMakeLists.txt of imtbeast
-	set_source_files_properties("${IMTCOREDIR}/Include/imtbeast/Test/CompressingTestClient.cpp" PROPERTIES COMPILE_OPTIONS "/Zc:threadSafeInit;/bigobj")
+	foreach(ASIO_FILE CompressingTestClient TlsTestClient)
+		set_source_files_properties("${IMTCOREDIR}/Include/imtbeast/Test/${ASIO_FILE}.cpp" PROPERTIES COMPILE_OPTIONS "/Zc:threadSafeInit;/bigobj")
+	endforeach()
 endif()
 
 deploy_qt(TARGET ${PROJECT_NAME})

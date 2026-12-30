@@ -5,10 +5,6 @@
 // STL includes
 #include <memory>
 
-// ImtCore includes
-#include <imthttp/CHttpSender.h>
-#include <imthttp/IResponse.h>
-
 
 namespace imtbeast
 {
@@ -21,23 +17,6 @@ class IConnection
 {
 public:
 	virtual ~IConnection() = default;
-
-	virtual void Send(const QByteArray& /*message*/)
-	{
-	}
-
-	virtual void ResumeReading()
-	{
-	}
-
-	virtual void SendResponse(const imthttp::ConstResponsePtr& /*responsePtr*/, const imthttp::CHttpSender::ResponseOptions& /*options*/)
-	{
-	}
-
-	/** Answer that the request has failed and close. */
-	virtual void FailRequest()
-	{
-	}
 
 	/** End what is being done and close. */
 	virtual void Close() = 0;

@@ -114,6 +114,7 @@ private:
 	bool ApplyPort(CNetworkServer::PortRole role, const QHostAddress& address, int port, bool isForced);
 	void StopListening();
 	bool ApplyEncryption(bool& isSecure);
+	bool IsUnencryptedRemoteAllowed() const;
 	QHostAddress GetListenAddress(bool isSecure) const;
 	static bool CreateTlsSettings(const QSslConfiguration& configuration, TlsSettings& settings);
 

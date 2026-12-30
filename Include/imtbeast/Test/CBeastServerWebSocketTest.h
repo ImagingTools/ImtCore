@@ -24,6 +24,8 @@ private slots:
 	void SameSubscriptionIdOfTwoClientsTest();
 	void StoppedSubscriptionIsReleasedTest();
 	void QueryIsAnsweredOnceTest();
+	void FailedQueryIsAnsweredTest();
+	void ForwardedForTest();
 	void MessagesKeepTheirOrderTest();
 	void FailedServletKeepsConnectionTest();
 	void TooBigMessageClosesConnectionTest();
@@ -33,7 +35,11 @@ private slots:
 	void CompressionOffTest();
 	void TooBigCompressedMessageClosesConnectionTest();
 	void ClientThatDoesNotReadIsDisconnectedTest();
+	void BigMessagesOfReadingClientTest();
+	void MemoryOfWaitingMessagesTest_data();
+	void MemoryOfWaitingMessagesTest();
 	void ClientStatusTest();
+	void StatusOfManyClientsTest();
 	void ConnectionsLimitTest();
 	void ClientsLeaveWhileMessagesAreProcessedTest();
 	void ServerIsDestroyedWithBusyClientsTest();

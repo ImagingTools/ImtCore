@@ -10,13 +10,12 @@
 #include <memory>
 
 // Qt includes
-#include <QtCore/QDebug>
 #include <QtNetwork/QHostAddress>
 
 // ImtCore includes
 #include <imtbeast/CConnectionRegistration.h>
 #include <imtbeast/CNetworkContext.h>
-#include <imtbeast/IConnection.h>
+#include <imtbeast/IWebSocketConnection.h>
 
 
 namespace imtbeast
@@ -29,7 +28,7 @@ namespace imtbeast
 */
 template <class Stream>
 class TWebSocketConnection:
-			public IConnection,
+			public IWebSocketConnection,
 			public std::enable_shared_from_this<TWebSocketConnection<Stream>>
 {
 public:
@@ -64,7 +63,7 @@ public:
 	{
 		m_request = std::move(request);
 		m_handshake.target = ToByteArray(m_request.target());
-		m_handshake.forwardedFor = ToByteArray(m_request["X-Forwarded-For"]);
+		m_handshake.forwardedFor = GetForwardedFor();
 		m_handshake.subprotocol = SelectSubprotocol();
 
 		websocket::stream_base::timeout timeout;
@@ -88,7 +87,7 @@ public:
 		});
 	}
 
-	// reimplemented (IConnection)
+	// reimplemented (IWebSocketConnection)
 	void Send(const QByteArray& message) override
 	{
 		asio::post(m_executor, [self = this->shared_from_this(), message](){
@@ -106,6 +105,7 @@ public:
 		});
 	}
 
+	// reimplemented (IConnection)
 	void Close() override
 	{
 		asio::post(m_executor, [self = this->shared_from_this()](){
@@ -155,6 +155,22 @@ private:
 		options.server_no_context_takeover = true;
 		options.client_no_context_takeover = true;
 		m_stream.set_option(options);
+	}
+
+	/** All fields as one list, as imthttp::CHttpRequest makes it. A proxy can add its address in a field of its own, after that of the client. */
+	QByteArray GetForwardedFor() const
+	{
+		QByteArray retVal;
+		const auto range = m_request.equal_range("X-Forwarded-For");
+		for (auto iter = range.first; iter != range.second; ++iter){
+			const QByteArray value = ToByteArray(iter->value());
+			if (!retVal.isEmpty() && !value.isEmpty()){
+				retVal += ", ";
+			}
+			retVal += value;
+		}
+
+		return retVal;
 	}
 
 	QString SelectSubprotocol() const
@@ -236,8 +252,9 @@ private:
 			return;
 		}
 
-		if (!m_sendQueue.empty() && (m_queuedSize + message.size() > m_settings.sendQueueLimit)){
-			qWarning() << "WebSocket client" << m_handshake.remoteAddress.toString() << "does not read its data, it is disconnected";
+		// The message that is being sent is not counted: a client can read a big one for long
+		if ((m_waitingSize > 0) && (m_waitingSize + message.size() > m_settings.sendQueueLimit)){
+			m_handler.OnWarning(QStringLiteral("The WebSocket client %1 does not read its data, it is disconnected").arg(m_handshake.remoteAddress.toString()));
 
 			Finish();
 
@@ -245,7 +262,7 @@ private:
 		}
 
 		m_sendQueue.push_back(message);
-		m_queuedSize += message.size();
+		m_waitingSize += message.size();
 
 		if (!m_isWriting){
 			WriteNext();
@@ -257,6 +274,7 @@ private:
 		m_isWriting = true;
 
 		const QByteArray& message = m_sendQueue.front();
+		m_waitingSize -= message.size();
 		m_stream.async_write(asio::buffer(message.constData(), std::size_t(message.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
 			self->OnWritten(error);
 		});
@@ -272,7 +290,6 @@ private:
 			return;
 		}
 
-		m_queuedSize -= m_sendQueue.front().size();
 		m_sendQueue.pop_front();
 
 		if (!m_sendQueue.empty()){
@@ -365,8 +382,10 @@ private:
 	WebSocketHandshake m_handshake;
 	WebSocketSessionPtr m_sessionPtr;
 
+	/** The first one is being sent. */
 	std::deque<QByteArray> m_sendQueue;
-	qint64 m_queuedSize = 0;
+	/** Without the message that is being sent. */
+	qint64 m_waitingSize = 0;
 
 	bool m_isOpen = false;
 	bool m_isWriting = false;

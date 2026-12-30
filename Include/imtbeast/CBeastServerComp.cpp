@@ -136,6 +136,9 @@ void CBeastServerComp::OnComponentCreated()
 				this,
 				[this](const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status){ OnClientStatusChanged(clientId, status); },
 				Qt::DirectConnection);
+	// The log takes the messages of all threads
+	connect(m_connectionManagerPtr.get(), &CConnectionManager::WarningOccurred, this, [this](const QString& message){ SendWarningMessage(0, message); }, Qt::DirectConnection);
+	connect(m_connectionManagerPtr.get(), &CConnectionManager::DetailOccurred, this, [this](const QString& message){ SendVerboseMessage(message); }, Qt::DirectConnection);
 
 	if (m_sslConfigurationModelCompPtr.IsValid() && m_sslConfigurationManagerCompPtr.IsValid()){
 		BaseClass2::RegisterModel(m_sslConfigurationModelCompPtr.GetPtr(), MI_SSL_CONFIGURATION);
@@ -283,6 +286,11 @@ void CBeastServerComp::StopListening()
 		m_connectionManagerPtr->GetNetwork().StopListening(CNetworkServer::PR_MAIN);
 		m_connectionManagerPtr->GetNetwork().StopListening(CNetworkServer::PR_WEBSOCKET);
 	}
+
+	// The next settings are applied also if their ports are the same: the server can have been stopped for a missing certificate
+	for (RequestedPort& requestedPort : m_requestedPorts){
+		requestedPort = RequestedPort();
+	}
 }
 
 
@@ -312,6 +320,11 @@ bool CBeastServerComp::ApplyEncryption(bool& isSecure)
 		errorMessage = QStringLiteral("The certificate or the private key is missing");
 	}
 
+	if (m_isSecure && !isSecure && !IsUnencryptedRemoteAllowed()){
+		// Before the encryption is off: the port is open for other hosts, and stays so if the next one cannot be listened on
+		StopListening();
+	}
+
 	if (!errorMessage.isEmpty() || !m_connectionManagerPtr->GetNetwork().SetTls(isSecure ? &settings : nullptr, errorMessage)){
 		SendErrorMessage(0, QStringLiteral("Could not enable secure connection (SSL), the server for HTTP and WebSocket is not started. Error: %1").arg(errorMessage));
 		m_isEncryptionApplied = false;
@@ -327,10 +340,15 @@ bool CBeastServerComp::ApplyEncryption(bool& isSecure)
 }
 
 
+bool CBeastServerComp::IsUnencryptedRemoteAllowed() const
+{
+	return !m_allowUnencryptedRemoteConnectionsAttrPtr.IsValid() || *m_allowUnencryptedRemoteConnectionsAttrPtr;
+}
+
+
 QHostAddress CBeastServerComp::GetListenAddress(bool isSecure) const
 {
-	const bool allowUnencryptedRemote = !m_allowUnencryptedRemoteConnectionsAttrPtr.IsValid() || *m_allowUnencryptedRemoteConnectionsAttrPtr;
-	if (isSecure || allowUnencryptedRemote){
+	if (isSecure || IsUnencryptedRemoteAllowed()){
 		return QHostAddress(QHostAddress::Any);
 	}
 

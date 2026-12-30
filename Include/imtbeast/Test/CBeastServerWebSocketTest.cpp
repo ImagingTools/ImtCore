@@ -79,6 +79,8 @@ public:
 		return m_changes;
 	}
 
+	int updateMs = 0;
+
 protected:
 	// reimplemented (imod::CSingleModelObserverBase)
 	void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override
@@ -87,6 +89,8 @@ protected:
 		if (!changeSet.GetChangeInfo("ClientId").isValid()){
 			return;
 		}
+
+		QThread::msleep(updateMs);
 
 		QMutexLocker locker(&m_mutex);
 
@@ -224,6 +228,37 @@ void CBeastServerWebSocketTest::QueryIsAnsweredOnceTest()
 }
 
 
+void CBeastServerWebSocketTest::FailedQueryIsAnsweredTest()
+{
+	BeastTestServer server;
+	WebSocketTestClient client(server.port);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), s_timeoutMs);
+
+	client.socket.sendTextMessage(R"({"type":"query","id":"7","payload":{"data":"throw"}})");
+	QTRY_COMPARE_WITH_TIMEOUT(client.messages.size(), 1, s_timeoutMs);
+
+	const QJsonObject answer = QJsonDocument::fromJson(client.messages.first().toUtf8()).object();
+	QCOMPARE(answer.value("type").toString(), QString("query_data"));
+	QCOMPARE(answer.value("id").toString(), QString("7"));
+	QCOMPARE(answer.value("status").toInt(), 500);
+	QVERIFY(answer.value("payload").toObject().contains("errors"));
+}
+
+
+// A proxy adds its address in a field of its own: with the first field alone the client could choose its address
+void CBeastServerWebSocketTest::ForwardedForTest()
+{
+	BeastTestServer server;
+	QTcpSocket socket;
+	QVERIFY(Exchange(socket, server.port, CreateHandshake("X-Forwarded-For: 1.1.1.1\r\nx-forwarded-for: 2.2.2.2, 3.3.3.3\r\n")).startsWith("HTTP/1.1 101"));
+
+	const QByteArray query = R"({"type":"query","id":"1","headers":{"x-forwarded-for":"4.4.4.4"},"payload":{"data":"a"}})";
+	QVERIFY(query.size() < 126);
+	socket.write(QByteArray::fromHex("81") + char(0x80 | query.size()) + QByteArray(4, '\0') + query);
+	QTRY_COMPARE_WITH_TIMEOUT(server.webSocketServlet->GetForwardedFor(), QByteArray("1.1.1.1, 2.2.2.2, 3.3.3.3"), s_timeoutMs);
+}
+
+
 // The messages of a client are processed one at a time by many threads. More of them than the server keeps waiting: it stops reading meanwhile
 void CBeastServerWebSocketTest::MessagesKeepTheirOrderTest()
 {
@@ -297,7 +332,7 @@ void CBeastServerWebSocketTest::CompressionTest()
 	QFETCH(bool, isWindowLimitOffered);
 	QFETCH(QByteArray, extension);
 
-	BeastTestServer server;
+	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetBoolAttr("WebSocketCompression", true); });
 	CompressingTestClient client(server.port, isWindowLimitOffered);
 	QVERIFY(client.IsConnected());
 	QCOMPARE(client.GetExtension(), extension);
@@ -341,7 +376,7 @@ void CBeastServerWebSocketTest::CompressionTest()
 
 void CBeastServerWebSocketTest::MessagesAreCompressedTest()
 {
-	BeastTestServer server;
+	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetBoolAttr("WebSocketCompression", true); });
 
 	QTcpSocket socket;
 	QVERIFY(Exchange(socket, server.port, CreateHandshake("Sec-WebSocket-Extensions: permessage-deflate\r\n")).contains("permessage-deflate"));
@@ -360,9 +395,10 @@ void CBeastServerWebSocketTest::MessagesAreCompressedTest()
 }
 
 
+// The default until Boost is updated, see NetworkSettings::isCompressionEnabled
 void CBeastServerWebSocketTest::CompressionOffTest()
 {
-	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetBoolAttr("WebSocketCompression", false); });
+	BeastTestServer server;
 
 	QTcpSocket socket;
 	const QByteArray answer = Exchange(socket, server.port, CreateHandshake("Sec-WebSocket-Extensions: permessage-deflate\r\n"));
@@ -374,7 +410,10 @@ void CBeastServerWebSocketTest::CompressionOffTest()
 // The limit is that of the unpacked message: 5 MB of one letter are about 10 KB on the wire
 void CBeastServerWebSocketTest::TooBigCompressedMessageClosesConnectionTest()
 {
-	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetIntAttr("MaxMessageSize", 1000000); });
+	BeastTestServer server([](BeastTestServer& self){
+		self.GetServer().SetBoolAttr("WebSocketCompression", true);
+		self.GetServer().SetIntAttr("MaxMessageSize", 1000000);
+	});
 	CompressingTestClient client(server.port, true);
 	QVERIFY(client.IsConnected());
 
@@ -427,6 +466,73 @@ void CBeastServerWebSocketTest::ClientThatDoesNotReadIsDisconnectedTest()
 }
 
 
+// Two messages that are bigger than the limit together: the first one is on its way and does not count
+void CBeastServerWebSocketTest::BigMessagesOfReadingClientTest()
+{
+	BeastTestServer server;
+	WebSocketTestClient client(server.port);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), s_timeoutMs);
+	client.Send("start", "1");
+	QTRY_COMPARE_WITH_TIMEOUT(server.webSocketServlet->GetSubscriptionCount(), 1, s_timeoutMs);
+
+	const QByteArray data(9000000, 'x');
+	QCOMPARE(server.webSocketServlet->Publish(server.GetServer(), data), 1);
+	QCOMPARE(server.webSocketServlet->Publish(server.GetServer(), data), 1);
+	QTRY_COMPARE_WITH_TIMEOUT(client.payloads.size(), 2, 30000);
+	QVERIFY(client.IsConnected());
+}
+
+
+void CBeastServerWebSocketTest::MemoryOfWaitingMessagesTest_data()
+{
+	QTest::addColumn<bool>("isQuery");
+
+	QTest::newRow("messages") << false;
+	// They do not wait in the session but for a worker
+	QTest::newRow("queries") << true;
+}
+
+
+// The server stops reading before the messages of one client fill its memory, and goes on when they are processed
+void CBeastServerWebSocketTest::MemoryOfWaitingMessagesTest()
+{
+	QFETCH(bool, isQuery);
+
+	constexpr int messageCount = 40;
+	constexpr int messageSize = 900000;
+
+	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetIntAttr("MaxMessageSize", 1000000); });
+	server.webSocketServlet->areQueriesTaken = true;
+	server.webSocketServlet->processingMs = isQuery ? 0 : 1500;
+
+	WebSocketTestClient client(server.port);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), s_timeoutMs);
+	const QString text(messageSize, QLatin1Char('a'));
+	for (int index = 0; index < messageCount; ++index){
+		client.socket.sendTextMessage(isQuery
+					? QStringLiteral(R"({"type":"query","id":"%1","payload":{"data":"%2"}})").arg(index).arg(text)
+					: QStringLiteral(R"({"type":"stop","id":"%1"})").arg(text));
+	}
+
+	// Most of the data stay with the client. The system takes some of them, too
+	QTest::qWait(1000);
+	QVERIFY2(client.socket.bytesToWrite() > qint64(messageCount) * messageSize / 2, qPrintable(QString::number(client.socket.bytesToWrite())));
+
+	server.webSocketServlet->processingMs = 0;
+	if (isQuery){
+		QVERIFY2(server.webSocketServlet->GetTakenQueryCount() <= 2, qPrintable(QString::number(server.webSocketServlet->GetTakenQueryCount())));
+		for (int index = 0; index < messageCount; ++index){
+			QTRY_VERIFY_WITH_TIMEOUT(server.webSocketServlet->GetTakenQueryCount() > 0, s_timeoutMs);
+			QVERIFY(server.webSocketServlet->AnswerTakenQuery(server.GetServer()));
+		}
+		QTRY_COMPARE_WITH_TIMEOUT(client.messages.size(), messageCount, s_timeoutMs);
+	}
+	else{
+		QTRY_COMPARE_WITH_TIMEOUT(server.webSocketServlet->GetMessages().size(), messageCount, 30000);
+	}
+}
+
+
 void CBeastServerWebSocketTest::ClientStatusTest()
 {
 	CStatusObserver observer;
@@ -453,6 +559,42 @@ void CBeastServerWebSocketTest::ClientStatusTest()
 	second.socket.abort();
 	QTRY_COMPARE_WITH_TIMEOUT(observer.GetChanges(), QStringList({"Login agent", "Login agent", "Logout agent"}), s_timeoutMs);
 	QVERIFY(!server.SendToClient("agent", "request"));
+
+	server.GetServer().DetachObserver(&observer);
+}
+
+
+// The clients come and leave together and the observer is slow: a model joins the changes that overlap to one
+void CBeastServerWebSocketTest::StatusOfManyClientsTest()
+{
+	constexpr int clientCount = 30;
+
+	CStatusObserver observer;
+	observer.updateMs = 5;
+	BeastTestServer server;
+	QVERIFY(server.GetServer().AttachObserver(&observer));
+
+	std::vector<std::unique_ptr<WebSocketTestClient>> clients;
+	for (int index = 0; index < clientCount; ++index){
+		clients.push_back(std::make_unique<WebSocketTestClient>(server.port));
+	}
+	QTRY_VERIFY_WITH_TIMEOUT(std::all_of(clients.begin(), clients.end(), [](const auto& clientPtr){ return clientPtr->IsConnected(); }), s_timeoutMs);
+
+	for (int index = 0; index < clientCount; ++index){
+		clients[index]->Init(QString::number(index));
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(observer.GetChanges().size(), clientCount, s_timeoutMs);
+	for (const auto& clientPtr : clients){
+		clientPtr->socket.abort();
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(observer.GetChanges().size(), 2 * clientCount, s_timeoutMs);
+
+	const QStringList changes = observer.GetChanges();
+	for (int index = 0; index < clientCount; ++index){
+		const qsizetype login = changes.indexOf(QStringLiteral("Login %1").arg(index));
+		const qsizetype logout = changes.indexOf(QStringLiteral("Logout %1").arg(index));
+		QVERIFY2((login >= 0) && (login < logout), qPrintable(QString::number(index)));
+	}
 
 	server.GetServer().DetachObserver(&observer);
 }

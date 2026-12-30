@@ -18,9 +18,11 @@
 // Qt includes
 #include <QtCore/QHash>
 #include <QtCore/QThreadPool>
+#include <QtNetwork/QHostAddress>
 
 // ImtCore includes
 #include <imtbeast/imtbeast.h>
+#include <imtbeast/CWarningLimiter.h>
 #include <imtbeast/IConnection.h>
 #include <imtbeast/INetworkHandler.h>
 #include <imtbeast/NetworkSettings.h>
@@ -60,12 +62,21 @@ public:
 	void AddWaitingRequest(const QByteArray& requestId, const WaitingRequest& request);
 	bool TakeWaitingRequest(const QByteArray& requestId, WaitingRequest& request);
 
-	/** Do in a thread that may wait. */
+	/** Receive a part of a request in a thread that may wait. */
 	template <class Function>
-	void RunBlocking(Function function)
+	void RunReceiving(Function function)
 	{
-		m_httpPool.start(std::move(function));
+		Start(m_httpPool, std::move(function));
 	}
+
+	/** Read the body of a response in a thread that may wait. */
+	template <class Function>
+	void RunBodyReading(Function function)
+	{
+		Start(m_bodyPool, std::move(function));
+	}
+
+	void ReportFailedHandshake(const QHostAddress& remoteAddress, const error_code& error);
 
 	/**
 		Accept no connections from now on. The listeners are closed between this call and Stop().
@@ -80,6 +91,25 @@ public:
 
 private:
 	Q_DISABLE_COPY(CNetworkContext)
+
+	template <class Function>
+	void Start(QThreadPool& pool, Function function)
+	{
+		pool.start([this, function = std::move(function)]() mutable {
+			// An exception that leaves a thread ends the program
+			try{
+				function();
+			}
+			catch (const std::exception& error){
+				m_handler.OnWarning(QStringLiteral("Error in a thread of the HTTP connections: %1").arg(QString::fromLocal8Bit(error.what())));
+			}
+			catch (...){
+				m_handler.OnWarning(QStringLiteral("Unknown error in a thread of the HTTP connections"));
+			}
+		});
+	}
+
+	static void SetThreadCount(QThreadPool& pool, int threadCount);
 
 	void Run();
 	std::vector<ConnectionPtr> GetConnections() const;
@@ -101,7 +131,11 @@ private:
 	std::mutex m_tlsMutex;
 	std::shared_ptr<ssl::context> m_tlsContextPtr;
 
+	CWarningLimiter m_handshakeWarnings;
+	CWarningLimiter m_connectionsLimitWarnings;
+
 	QThreadPool m_httpPool;
+	QThreadPool m_bodyPool;
 
 	// Destroyed first: the operations that are not ended hold connections, which use the members above
 	asio::io_context m_ioContext;

@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imthttp/CWebSocketRequest.h>
 #include <imtbeast/imtbeast.h>
+#include <imtbeast/CMessageReservation.h>
 #include <imtbeast/IWebSocketSession.h>
 #include <imtbeast/WebSocketHandshake.h>
 
@@ -41,11 +42,20 @@ public:
 	virtual bool OnMessage(const QByteArray& message) override;
 	virtual void OnClosed() override;
 
+	/** Used by CMessageReservation in any thread. */
+	void OnReservationReleased(qint64 size);
+
 private:
+	struct WaitingMessage
+	{
+		QByteArray data;
+		MessageReservationPtr reservationPtr;
+	};
+
 	void StartProcessing();
 	void ProcessMessages();
-	void ProcessMessage(const QByteArray& message);
-	void ProcessQuery(const imthttp::CWebSocketRequest& request);
+	void ProcessMessage(const WaitingMessage& message);
+	void ProcessQuery(const imthttp::CWebSocketRequest& request, const MessageReservationPtr& reservationPtr);
 	void ReleaseSubscription(const QByteArray& subscriptionId);
 	void Release();
 
@@ -59,7 +69,9 @@ private:
 
 	// Protects the members of the queue
 	QMutex m_mutex;
-	QList<QByteArray> m_messages;
+	QList<WaitingMessage> m_messages;
+	/** The memory of the messages that wait or are processed, with the queries that are not answered. */
+	qint64 m_reservedSize = 0;
 	bool m_isProcessing = false;
 	bool m_isReadingPaused = false;
 	bool m_isClosed = false;

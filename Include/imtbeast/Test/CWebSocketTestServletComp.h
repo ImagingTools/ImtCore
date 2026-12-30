@@ -4,6 +4,7 @@
 
 // STL includes
 #include <atomic>
+#include <memory>
 #include <stdexcept>
 
 // Qt includes
@@ -16,6 +17,7 @@
 #include <icomp/CComponentBase.h>
 
 // ImtCore includes
+#include <imthttp/CHttpRequest.h>
 #include <imthttp/CWebSocketRequest.h>
 #include <imthttp/IRequestServlet.h>
 #include <imthttp/IResponseDispatcher.h>
@@ -37,6 +39,11 @@ public:
 		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 	I_END_COMPONENT;
 
+	~CWebSocketTestServletComp()
+	{
+		qDeleteAll(m_takenQueries);
+	}
+
 	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
@@ -48,6 +55,23 @@ public:
 		auto* requestPtr = const_cast<imthttp::CWebSocketRequest*>(dynamic_cast<const imthttp::CWebSocketRequest*>(&request));
 		if (requestPtr == nullptr){
 			// A query that came over WebSocket
+			if (request.GetBody() == "throw"){
+				throw std::runtime_error("test");
+			}
+
+			QMutexLocker locker(&m_mutex);
+
+			if (const auto* httpRequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(&request)){
+				m_forwardedFor = httpRequestPtr->GetHeaderValue("x-forwarded-for");
+			}
+
+			if (areQueriesTaken){
+				// As a worker manager does
+				m_takenQueries.append(&request);
+
+				return {};
+			}
+
 			return imthttp::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(
 						request, imthttp::IProtocolEngine::SC_OK, "{\"data\":\"" + request.GetBody() + "\"}", "application/json").PopInterfacePtr());
 		}
@@ -120,6 +144,40 @@ public:
 		return m_messages;
 	}
 
+	QByteArray GetForwardedFor() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return m_forwardedFor;
+	}
+
+	int GetTakenQueryCount() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return int(m_takenQueries.size());
+	}
+
+	/** Answer the first of the queries that were taken. */
+	bool AnswerTakenQuery(const imthttp::IResponseDispatcher& dispatcher)
+	{
+		std::unique_ptr<const imthttp::IRequest> requestPtr;
+		{
+			QMutexLocker locker(&m_mutex);
+
+			if (m_takenQueries.isEmpty()){
+				return false;
+			}
+
+			requestPtr.reset(m_takenQueries.takeFirst());
+		}
+
+		imthttp::ConstResponsePtr responsePtr(requestPtr->GetProtocolEngine().CreateResponse(
+					*requestPtr, imthttp::IProtocolEngine::SC_OK, "{}", "application/json").PopInterfacePtr());
+
+		return dispatcher.SendResponse(requestPtr->GetRequestId(), responsePtr);
+	}
+
 	int GetThreadCount() const
 	{
 		QMutexLocker locker(&m_mutex);
@@ -151,6 +209,7 @@ public:
 	}
 
 	std::atomic<int> processingMs{0};
+	std::atomic<bool> areQueriesTaken{false};
 
 private:
 	mutable QMutex m_mutex;
@@ -158,6 +217,8 @@ private:
 	mutable QByteArrayList m_clientIds;
 	mutable QByteArrayList m_messages;
 	mutable QSet<QThread*> m_threads;
+	mutable QByteArray m_forwardedFor;
+	mutable QList<const imthttp::IRequest*> m_takenQueries;
 };
 
 

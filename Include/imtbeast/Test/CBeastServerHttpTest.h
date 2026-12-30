@@ -28,14 +28,25 @@ private slots:
 	void HandlerIsCalledInMainThreadTest();
 	void RequestDuringCreationTest();
 	void SlowHandlerTest();
+	void AnswerAfterWatchingTest_data();
+	void AnswerAfterWatchingTest();
+	void ClientLeavesWhileItWaitsTest_data();
+	void ClientLeavesWhileItWaitsTest();
 	void FailedHandlerTest();
 	void StreamedBodyTest_data();
 	void StreamedBodyTest();
 	void BrokenStreamTest();
+	void FailedBodySourceTest_data();
+	void FailedBodySourceTest();
 	void PortChangeTest();
 	void TwoPortsTest();
 	void SecureConnectionTest();
+	void TooBigBodyOverTlsTest();
+	void ContinuedTlsSessionTest_data();
+	void ContinuedTlsSessionTest();
 	void MissingCertificateTest();
+	void RepairedCertificateTest();
+	void EncryptionIsSwitchedOffTest();
 };
 
 

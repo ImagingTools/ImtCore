@@ -79,7 +79,7 @@ public:
 
 	/**
 		Send a message to a WebSocket client.
-		\return	\c false if there is no such connection any more.
+		\return	\c false if there is no such WebSocket connection any more.
 	*/
 	bool Send(ConnectionId connectionId, const QByteArray& message) const;
 

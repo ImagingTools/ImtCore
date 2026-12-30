@@ -7,6 +7,7 @@
 
 // STL includes
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -15,7 +16,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QDebug>
 #include <QtNetwork/QHostAddress>
 
 // ImtCore includes
@@ -26,7 +26,7 @@
 #include <imthttp/IStreamingResponse.h>
 #include <imtbeast/CConnectionRegistration.h>
 #include <imtbeast/CNetworkContext.h>
-#include <imtbeast/IConnection.h>
+#include <imtbeast/IHttpConnection.h>
 #include <imtbeast/TWebSocketConnection.h>
 
 
@@ -40,7 +40,7 @@ namespace imtbeast
 */
 template <class Stream>
 class THttpConnection:
-			public IConnection,
+			public IHttpConnection,
 			public std::enable_shared_from_this<THttpConnection<Stream>>
 {
 public:
@@ -59,7 +59,8 @@ public:
 		m_remoteAddress(remoteAddress),
 		m_stream(std::forward<StreamArguments>(streamArguments)...),
 		m_executor(m_stream.get_executor()),
-		m_processingTimer(m_executor)
+		m_processingTimer(m_executor),
+		m_watchTimer(m_executor)
 	{
 	}
 
@@ -70,6 +71,9 @@ public:
 				self->GetSocketStream().expires_after(s_handshakeTimeout);
 				self->m_stream.async_handshake(ssl::stream_base::server, [self](error_code error){
 					if (error){
+						if (!self->m_isClosed){
+							self->m_networkContext.ReportFailedHandshake(self->m_remoteAddress, error);
+						}
 						self->Finish();
 					}
 					else{
@@ -83,7 +87,7 @@ public:
 		});
 	}
 
-	// reimplemented (IConnection)
+	// reimplemented (IHttpConnection)
 	void SendResponse(const imthttp::ConstResponsePtr& responsePtr, const imthttp::CHttpSender::ResponseOptions& options) override
 	{
 		if (dynamic_cast<const imthttp::IStreamingResponse*>(responsePtr.GetPtr()) != nullptr){
@@ -100,7 +104,7 @@ public:
 			data = responsePtr->GetData();
 		}
 		else if (!imthttp::CHttpSender::BuildResponseData(*responsePtr, data, options)){
-			qWarning() << "The response cannot be built, the status code is" << responsePtr->GetStatusCode();
+			m_networkContext.GetHandler().OnWarning(QStringLiteral("The response cannot be built, the status code is %1").arg(responsePtr->GetStatusCode()));
 
 			data = CreateServerError(options.isConnectionClosing);
 		}
@@ -117,6 +121,7 @@ public:
 		});
 	}
 
+	// reimplemented (IConnection)
 	void Close() override
 	{
 		asio::post(m_executor, [self = this->shared_from_this()](){
@@ -145,6 +150,20 @@ private:
 	static constexpr std::chrono::seconds s_handshakeTimeout{10};
 	static constexpr std::chrono::seconds s_lingeringCloseTimeout{5};
 
+	// Most requests are answered sooner and are not watched
+	static constexpr std::chrono::seconds s_watchDelay{1};
+	static constexpr std::size_t s_watchReadSize = 4096;
+
+	struct StreamedBody
+	{
+		QByteArray head;
+		imthttp::CHttpSender::BodyFraming framing = imthttp::CHttpSender::BF_NONE;
+		qint64 size = -1;
+
+		/** Not set if the response has no body, as the one to HEAD. */
+		std::shared_ptr<imthttp::IResponseBodySource> sourcePtr;
+	};
+
 	enum ParseResult
 	{
 		PR_INVALID,
@@ -163,7 +182,7 @@ private:
 		return beast::get_lowest_layer(m_stream);
 	}
 
-	// The methods below are called in the strand, except Parse()
+	// The methods below are called in the strand, except Parse(), CreateBody() and ReportError()
 
 	void SetTimeout(int timeoutMs)
 	{
@@ -279,7 +298,7 @@ private:
 	{
 		// The policy of the body can ask a disk or a database, the receiver of the body writes to a file
 		GetSocketStream().expires_never();
-		m_networkContext.RunBlocking([self = this->shared_from_this(), data](){
+		m_networkContext.RunReceiving([self = this->shared_from_this(), data](){
 			QByteArray message;
 			QByteArray rest;
 			ParseResult result = PR_INVALID;
@@ -287,13 +306,22 @@ private:
 				result = self->Parse(data, message, rest);
 			}
 			catch (const std::exception& error){
-				qWarning() << "The request cannot be parsed:" << error.what();
+				self->ReportError(QStringLiteral("The request cannot be parsed"), error.what());
+			}
+			catch (...){
+				self->ReportError(QStringLiteral("The request cannot be parsed"), "unknown error");
 			}
 
 			asio::post(self->m_executor, [self, result, message, rest](){
 				self->OnParsed(result, message, rest);
 			});
 		});
+	}
+
+	/** Called in any thread. */
+	void ReportError(const QString& text, const char* reason) const
+	{
+		m_networkContext.GetHandler().OnWarning(QStringLiteral("%1: %2").arg(text, QString::fromLocal8Bit(reason)));
 	}
 
 	/** Called in a thread that may wait. The strand does nothing with the request meanwhile. */
@@ -413,6 +441,8 @@ private:
 			});
 		}
 
+		StartWatching();
+
 		m_networkContext.GetHandler().ProcessHttpRequest(std::move(m_requestPtr));
 	}
 
@@ -424,11 +454,81 @@ private:
 		}
 	}
 
+	/**
+		Read while the server prepares its answer: otherwise nobody sees that the client has left, and a source of a body that has no data
+		any more holds the connection for ever. As in imthttp, the client that ends its side of the connection has left.
+	*/
+	void StartWatching()
+	{
+		m_isWatchRequested = true;
+		m_watchTimer.expires_after(s_watchDelay);
+		m_watchTimer.async_wait([self = this->shared_from_this()](error_code error){
+			if (!error){
+				self->Watch();
+			}
+		});
+	}
+
+	void Watch()
+	{
+		// The client can send its next requests meanwhile, they are kept for ReadHead()
+		if (!m_isWatchRequested || m_isWatching || m_isClosed || (m_readBuffer.size() >= std::size_t(s_readSize))){
+			return;
+		}
+
+		m_isWatching = true;
+		GetSocketStream().expires_never();
+		m_stream.async_read_some(m_readBuffer.prepare(s_watchReadSize), [self = this->shared_from_this()](error_code error, std::size_t size){
+			self->m_isWatching = false;
+			self->m_readBuffer.commit(size);
+			self->OnWatched(error);
+		});
+	}
+
+	void OnWatched(error_code error)
+	{
+		const std::function<void()> continuation = std::move(m_watchContinuation);
+		m_watchContinuation = nullptr;
+
+		if (m_isClosed || (error && (error != asio::error::operation_aborted))){
+			// The source of the body is not read now: that begins with the continuation
+			Finish();
+			AbortBodySource();
+
+			return;
+		}
+
+		if (continuation){
+			continuation();
+		}
+		else{
+			Watch();
+		}
+	}
+
+	/** End the watching and go on. Nothing else may read from the socket before that. */
+	void StopWatching(const std::function<void()>& continuation)
+	{
+		m_isWatchRequested = false;
+		m_watchTimer.cancel();
+
+		if (m_isWatching){
+			// It holds the connection until OnWatched() is called
+			m_watchContinuation = continuation;
+			GetSocketStream().cancel();
+		}
+		else{
+			continuation();
+		}
+	}
+
 	void WriteResponse(const QByteArray& data)
 	{
 		m_processingTimer.cancel();
 
-		Write(data, [](THttpConnection& self){ self.FinishResponse(); });
+		StopWatching([this, data](){
+			Write(data, [](THttpConnection& self){ self.FinishResponse(); });
+		});
 	}
 
 	void WriteAndClose(const QByteArray& data)
@@ -498,49 +598,68 @@ private:
 			return;
 		}
 
-		GetSocketStream().expires_never();
-		m_networkContext.RunBlocking([self = this->shared_from_this(), responsePtr, options](){
-			const auto* streamingResponsePtr = dynamic_cast<const imthttp::IStreamingResponse*>(responsePtr.GetPtr());
+		StopWatching([this, responsePtr, options](){ CreateBodyBlocking(responsePtr, options); });
+	}
 
-			QByteArray head;
-			const qint64 bodySize = streamingResponsePtr->GetBodySize();
-			imthttp::CHttpSender::BodyFraming framing = imthttp::CHttpSender::BF_NONE;
-			imthttp::IResponseBodySourcePtr sourcePtr;
-			bool isStarted = imthttp::CHttpSender::BuildStreamingResponseHead(*responsePtr, bodySize, options, head, framing);
-			if (isStarted && (framing != imthttp::CHttpSender::BF_NONE)){
-				sourcePtr = streamingResponsePtr->CreateBodySource();
-				isStarted = sourcePtr != nullptr;
+	void CreateBodyBlocking(const imthttp::ConstResponsePtr& responsePtr, const imthttp::CHttpSender::ResponseOptions& options)
+	{
+		GetSocketStream().expires_never();
+		m_networkContext.RunBodyReading([self = this->shared_from_this(), responsePtr, options](){
+			StreamedBody body;
+			bool isCreated = false;
+			try{
+				isCreated = CreateBody(*responsePtr, options, body);
+			}
+			catch (const std::exception& error){
+				self->ReportError(QStringLiteral("The body of the response cannot be created"), error.what());
+			}
+			catch (...){
+				self->ReportError(QStringLiteral("The body of the response cannot be created"), "unknown error");
 			}
 
-			asio::post(self->m_executor, [self, isStarted, head, framing, bodySize, sourcePtr = std::shared_ptr<imthttp::IResponseBodySource>(std::move(sourcePtr))](){
-				if (!isStarted){
-					self->WriteAndClose(CreateServerError(true));
-
-					return;
+			asio::post(self->m_executor, [self, isCreated, body](){
+				if (isCreated){
+					self->OnStreamingStarted(body);
 				}
-
-				self->OnStreamingStarted(head, framing, bodySize, sourcePtr);
+				else{
+					self->WriteAndClose(CreateServerError(true));
+				}
 			});
 		});
 	}
 
-	void OnStreamingStarted(
-				const QByteArray& head,
-				imthttp::CHttpSender::BodyFraming framing,
-				qint64 bodySize,
-				const std::shared_ptr<imthttp::IResponseBodySource>& sourcePtr)
+	/** Called in a thread that may wait. */
+	static bool CreateBody(const imthttp::IResponse& response, const imthttp::CHttpSender::ResponseOptions& options, StreamedBody& body)
 	{
-		if (!sourcePtr){
+		const auto& streamingResponse = dynamic_cast<const imthttp::IStreamingResponse&>(response);
+
+		body.size = streamingResponse.GetBodySize();
+		if (!imthttp::CHttpSender::BuildStreamingResponseHead(response, body.size, options, body.head, body.framing)){
+			return false;
+		}
+
+		if (body.framing == imthttp::CHttpSender::BF_NONE){
+			return true;
+		}
+
+		body.sourcePtr = std::shared_ptr<imthttp::IResponseBodySource>(streamingResponse.CreateBodySource());
+
+		return body.sourcePtr != nullptr;
+	}
+
+	void OnStreamingStarted(const StreamedBody& body)
+	{
+		if (!body.sourcePtr){
 			// HEAD, 304 and so on
-			WriteResponse(head);
+			WriteResponse(body.head);
 
 			return;
 		}
 
-		m_bodySourcePtr = sourcePtr;
-		m_bodyFraming = framing;
-		m_remainingBodySize = (framing == imthttp::CHttpSender::BF_CONTENT_LENGTH) ? bodySize : -1;
-		if (framing == imthttp::CHttpSender::BF_UNTIL_CLOSE){
+		m_bodySourcePtr = body.sourcePtr;
+		m_bodyFraming = body.framing;
+		m_remainingBodySize = (body.framing == imthttp::CHttpSender::BF_CONTENT_LENGTH) ? body.size : -1;
+		if (body.framing == imthttp::CHttpSender::BF_UNTIL_CLOSE){
 			m_isClosing = true;
 		}
 
@@ -550,7 +669,7 @@ private:
 				asio::post(self->m_executor, [self](){
 					if (self->m_waitingSelfPtr){
 						self->m_waitingSelfPtr.reset();
-						self->ReadBodySource();
+						self->StopWatching([connectionPtr = self.get()](){ connectionPtr->ReadBodySource(); });
 					}
 					else{
 						self->m_isBodyDataAnnounced = true;
@@ -559,7 +678,7 @@ private:
 			}
 		});
 
-		Write(head, [](THttpConnection& self){ self.ReadBodySource(); });
+		Write(body.head, [](THttpConnection& self){ self.ReadBodySource(); });
 	}
 
 	void ReadBodySource()
@@ -575,9 +694,18 @@ private:
 		m_isBodyDataAnnounced = false;
 
 		const qint64 maxSize = (m_remainingBodySize > 0) ? std::min<qint64>(s_writeSize, m_remainingBodySize) : qint64(s_writeSize);
-		m_networkContext.RunBlocking([self = this->shared_from_this(), sourcePtr = m_bodySourcePtr, maxSize](){
+		m_networkContext.RunBodyReading([self = this->shared_from_this(), sourcePtr = m_bodySourcePtr, maxSize](){
 			QByteArray data;
-			const imthttp::IResponseBodySource::ReadResult result = sourcePtr->Read(data, maxSize);
+			imthttp::IResponseBodySource::ReadResult result = imthttp::IResponseBodySource::RR_ERROR;
+			try{
+				result = sourcePtr->Read(data, maxSize);
+			}
+			catch (const std::exception& error){
+				self->ReportError(QStringLiteral("The body of the response cannot be read"), error.what());
+			}
+			catch (...){
+				self->ReportError(QStringLiteral("The body of the response cannot be read"), "unknown error");
+			}
 
 			asio::post(self->m_executor, [self, result, data](){
 				self->OnBodySourceRead(result, data);
@@ -617,6 +745,7 @@ private:
 			}
 			else{
 				m_waitingSelfPtr = this->shared_from_this();
+				StartWatching();
 			}
 			break;
 
@@ -654,7 +783,7 @@ private:
 	void AbortBodySource()
 	{
 		if (m_bodySourcePtr){
-			m_networkContext.RunBlocking([sourcePtr = std::move(m_bodySourcePtr)](){
+			m_networkContext.RunBodyReading([sourcePtr = std::move(m_bodySourcePtr)](){
 				sourcePtr->Abort();
 			});
 			m_bodySourcePtr.reset();
@@ -668,20 +797,31 @@ private:
 
 		if constexpr (s_isSecure){
 			m_stream.async_shutdown([self = this->shared_from_this()](error_code /*error*/){
-				self->Finish();
+				// The client is told already that nothing more comes. It can still be sending the body of a refused request
+				self->ShutdownSocket();
 			});
 		}
 		else{
-			error_code error;
-			GetSocketStream().socket().shutdown(tcp::socket::shutdown_send, error);
-			m_bodyBuffer.resize(4096);
-			Drain();
+			ShutdownSocket();
 		}
 	}
 
+	void ShutdownSocket()
+	{
+		if (m_isClosed){
+			return;
+		}
+
+		error_code error;
+		GetSocketStream().socket().shutdown(tcp::socket::shutdown_send, error);
+		m_bodyBuffer.resize(s_readSize);
+		Drain();
+	}
+
+	/** Without TLS: the data are not used. */
 	void Drain()
 	{
-		m_stream.async_read_some(asio::buffer(m_bodyBuffer.data(), std::size_t(m_bodyBuffer.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
+		GetSocketStream().async_read_some(asio::buffer(m_bodyBuffer.data(), std::size_t(m_bodyBuffer.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
 			if (error || self->m_isClosed){
 				self->Finish();
 			}
@@ -698,7 +838,9 @@ private:
 		}
 
 		m_isClosed = true;
+		m_isWatchRequested = false;
 		m_processingTimer.cancel();
+		m_watchTimer.cancel();
 		GetSocketStream().close();
 
 		WaitingRequest request;
@@ -737,6 +879,13 @@ private:
 	bool m_isBodyDataAnnounced = false;
 	// Set while the source of the body has no data: no operation holds the connection then
 	std::shared_ptr<THttpConnection> m_waitingSelfPtr;
+
+	asio::steady_timer m_watchTimer;
+	bool m_isWatchRequested = false;
+	/** A reading is in progress, it holds the connection. */
+	bool m_isWatching = false;
+	/** What comes after the reading is ended. */
+	std::function<void()> m_watchContinuation;
 
 	bool m_isIdle = false;
 	bool m_isClosing = false;

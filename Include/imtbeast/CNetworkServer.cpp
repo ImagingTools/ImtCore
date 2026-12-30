@@ -12,6 +12,7 @@
 // ImtCore includes
 #include <imtbeast/CConnectionListener.h>
 #include <imtbeast/CNetworkContext.h>
+#include <imtbeast/IWebSocketConnection.h>
 
 
 namespace imtbeast
@@ -156,6 +157,15 @@ bool CNetworkServer::SetTls(const TlsSettings* settingsPtr, QString& errorMessag
 			if (!error){
 				contextPtr->set_verify_mode(ssl::verify_peer | ssl::verify_fail_if_no_peer_cert, error);
 			}
+
+			// Without a name OpenSSL refuses the sessions that are continued if the clients are checked. The sessions of older settings are not
+			// taken: their tickets have the keys of another context
+			static constexpr unsigned char s_sessionContextId[] = "imtbeast";
+			if (!error && (SSL_CTX_set_session_id_context(contextPtr->native_handle(), s_sessionContextId, sizeof(s_sessionContextId) - 1) != 1)){
+				errorMessage = QStringLiteral("The ID of the TLS sessions cannot be set");
+
+				return false;
+			}
 		}
 
 		if (error){
@@ -184,7 +194,7 @@ void CNetworkServer::Stop()
 
 bool CNetworkServer::Send(ConnectionId connectionId, const QByteArray& message) const
 {
-	const ConnectionPtr connectionPtr = m_implPtr->networkContext.FindConnection(connectionId);
+	const auto connectionPtr = std::dynamic_pointer_cast<IWebSocketConnection>(m_implPtr->networkContext.FindConnection(connectionId));
 	if (!connectionPtr){
 		return false;
 	}
@@ -197,7 +207,7 @@ bool CNetworkServer::Send(ConnectionId connectionId, const QByteArray& message) 
 
 void CNetworkServer::ResumeReading(ConnectionId connectionId) const
 {
-	const ConnectionPtr connectionPtr = m_implPtr->networkContext.FindConnection(connectionId);
+	const auto connectionPtr = std::dynamic_pointer_cast<IWebSocketConnection>(m_implPtr->networkContext.FindConnection(connectionId));
 	if (connectionPtr){
 		connectionPtr->ResumeReading();
 	}

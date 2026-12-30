@@ -2,10 +2,14 @@
 #include "CBeastServerHttpTest.h"
 #include "BeastTestCertificate.h"
 #include "BeastTestServer.h"
+#include "TlsTestClient.h"
 #include "WebSocketTestClient.h"
 
 
 // STL includes
+#include <atomic>
+#include <memory>
+#include <stdexcept>
 #include <thread>
 
 // Qt includes
@@ -15,6 +19,7 @@
 
 // ACF includes
 #include <istd/CChangeGroup.h>
+#include <istd/CChangeNotifier.h>
 
 // ImtCore includes
 #include <imthttp/CHttpStreamingResponse.h>
@@ -158,11 +163,119 @@ public:
 			output.setLocalCertificateChain({QSslCertificate(BeastTestCertificate::s_certificatePem, QSsl::Pem)});
 			output.setPrivateKey(QSslKey(BeastTestCertificate::s_privateKeyPem, QSsl::Ec, QSsl::Pem, QSsl::PrivateKey));
 		}
+		if (areClientsChecked){
+			output.setPeerVerifyMode(QSslSocket::VerifyPeer);
+			output.setCaCertificates({QSslCertificate(BeastTestCertificate::s_certificatePem, QSsl::Pem)});
+		}
 
 		return true;
 	}
 
 	bool hasCertificate = true;
+	bool areClientsChecked = false;
+};
+
+
+/** The settings of the encryption, switched on. */
+struct TestEncryption
+{
+	TestEncryption()
+	{
+		sslParams->InitComponent();
+		sslParams->enableParam.SetEnabled(true);
+		sslManager->InitComponent();
+	}
+
+	BeastTestServer::Setup GetSetup() const
+	{
+		return [this](BeastTestServer& self){
+			self.GetServer().SetRef("SslConfiguration", sslParams);
+			self.GetServer().SetRef("SslConfigurationManager", sslManager);
+		};
+	}
+
+	icomp::TSimSharedComponentPtr<CTestSslParamsComp> sslParams;
+	icomp::TSimSharedComponentPtr<CBeastSslManagerComp> sslManager;
+};
+
+
+/** Connect with TLS if it is asked for. */
+std::unique_ptr<QTcpSocket> CreateConnection(int port, bool isSecure)
+{
+	if (!isSecure){
+		auto retVal = std::make_unique<QTcpSocket>();
+
+		return Connect(*retVal, port) ? std::move(retVal) : nullptr;
+	}
+
+	auto retVal = std::make_unique<QSslSocket>();
+	retVal->setPeerVerifyMode(QSslSocket::VerifyNone);
+	retVal->connectToHostEncrypted(QStringLiteral("127.0.0.1"), quint16(port));
+
+	return retVal->waitForEncrypted(s_timeoutMs) ? std::move(retVal) : nullptr;
+}
+
+
+bool IsPortClosed(int port)
+{
+	QTcpSocket socket;
+	socket.connectToHost(QHostAddress::LocalHost, quint16(port));
+
+	return !socket.waitForConnected(3000);
+}
+
+
+/** Let the server read its settings again, their values are the same. */
+void NotifySettings(BeastTestServer& server)
+{
+	istd::CChangeNotifier notifier(&server.connection.GetImpl());
+}
+
+
+/** Never has data. */
+class CSilentBodySource: virtual public imthttp::IResponseBodySource
+{
+public:
+	explicit CSilentBodySource(std::atomic<bool>& isAborted)
+		:m_isAborted(isAborted)
+	{
+	}
+
+	ReadResult Read(QByteArray& /*data*/, qint64 /*maxSize*/) override
+	{
+		return RR_WAIT;
+	}
+
+	void SetDataAvailableHandler(const DataAvailableHandler& /*handler*/) override
+	{
+	}
+
+	void Abort() override
+	{
+		m_isAborted = true;
+	}
+
+private:
+	std::atomic<bool>& m_isAborted;
+};
+
+
+/** Throws when it is read. */
+class CFailingBodySource: virtual public imthttp::IResponseBodySource
+{
+public:
+	ReadResult Read(QByteArray& /*data*/, qint64 /*maxSize*/) override
+	{
+		throw std::runtime_error("test");
+	}
+
+	void SetDataAvailableHandler(const DataAvailableHandler& /*handler*/) override
+	{
+	}
+
+	void Abort() override
+	{
+	}
 };
 
 
@@ -354,6 +467,101 @@ void CBeastServerHttpTest::SlowHandlerTest()
 }
 
 
+void CBeastServerHttpTest::AnswerAfterWatchingTest_data()
+{
+	QTest::addColumn<bool>("isSecure");
+
+	QTest::newRow("plain") << false;
+	QTest::newRow("TLS") << true;
+}
+
+
+// The server reads from the client while it waits for the answer: this ends in time, and the next requests are not lost
+void CBeastServerHttpTest::AnswerAfterWatchingTest()
+{
+	QFETCH(bool, isSecure);
+
+	TestEncryption encryption;
+	BeastTestServer server(isSecure ? encryption.GetSetup() : BeastTestServer::Setup());
+	const std::unique_ptr<QTcpSocket> socketPtr = CreateConnection(server.port, isSecure);
+	QVERIFY(socketPtr != nullptr);
+
+	for (int round = 0; round < 2; ++round){
+		// The second time the next request is sent while the first one is processed
+		const bool isNextSent = (round == 1);
+
+		socketPtr->write("GET /taken HTTP/1.1\r\nHost: a\r\n\r\n");
+		QTRY_COMPARE_WITH_TIMEOUT(server.httpServlet->GetTakenRequests().size(), round + 1, s_timeoutMs);
+		QTest::qWait(1300);
+		if (isNextSent){
+			socketPtr->write("POST /next HTTP/1.1\r\nHost: a\r\nContent-Length: 4\r\n\r\nbo");
+			QTest::qWait(200);
+		}
+
+		const imthttp::IRequest& request = *server.httpServlet->GetTakenRequests().last();
+		imthttp::ConstResponsePtr responsePtr = CHttpTestServletComp::CreateResponse(request, "late");
+		QVERIFY(server.GetServer().SendResponse(request.GetRequestId(), responsePtr));
+		const QByteArray answer = ReadUntil(*socketPtr, "late");
+		QVERIFY2(answer.endsWith("late"), answer.constData());
+
+		socketPtr->write(isNextSent ? "dy" : "POST /next HTTP/1.1\r\nHost: a\r\nContent-Length: 4\r\n\r\nbody");
+		const QByteArray nextAnswer = ReadUntil(*socketPtr, "/next|body");
+		QVERIFY2(nextAnswer.endsWith("/next|body"), nextAnswer.constData());
+	}
+}
+
+
+void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest_data()
+{
+	QTest::addColumn<bool>("isStreamed");
+	QTest::addColumn<bool>("isSecure");
+
+	QTest::newRow("handler") << false << false;
+	QTest::newRow("handler, TLS") << false << true;
+	QTest::newRow("body") << true << false;
+	QTest::newRow("body, TLS") << true << true;
+}
+
+
+// The place of a client that has left is free, also if its answer never comes
+void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest()
+{
+	QFETCH(bool, isStreamed);
+	QFETCH(bool, isSecure);
+
+	std::atomic<bool> isAborted{false};
+	TestEncryption encryption;
+	BeastTestServer server(isSecure ? encryption.GetSetup() : BeastTestServer::Setup());
+	server.httpServlet->handler = [&isAborted](const imthttp::CHttpRequest& request){
+		return imthttp::ConstResponsePtr(new imthttp::CHttpStreamingResponse(
+					imthttp::IProtocolEngine::SC_OK, "text/plain", request.GetProtocolEngine(), -1,
+					[&isAborted](){ return imthttp::IResponseBodySourcePtr(new CSilentBodySource(isAborted)); }));
+	};
+
+	std::unique_ptr<QTcpSocket> socketPtr = CreateConnection(server.port, isSecure);
+	QVERIFY(socketPtr != nullptr);
+	socketPtr->write(isStreamed ? "GET /stream HTTP/1.1\r\nHost: a\r\n\r\n" : "GET /taken HTTP/1.1\r\nHost: a\r\n\r\n");
+	if (isStreamed){
+		QVERIFY(ReadUntil(*socketPtr, "\r\n\r\n").startsWith("HTTP/1.1 200"));
+	}
+	else{
+		QTRY_COMPARE_WITH_TIMEOUT(server.httpServlet->GetTakenRequests().size(), 1, s_timeoutMs);
+	}
+	QCOMPARE(server.GetServer().GetConnectionCount(), 1);
+
+	socketPtr->disconnectFromHost();
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
+	if (isStreamed){
+		QTRY_VERIFY_WITH_TIMEOUT(isAborted, s_timeoutMs);
+	}
+	else{
+		const imthttp::IRequest& request = *server.httpServlet->GetTakenRequests().first();
+		imthttp::ConstResponsePtr responsePtr = CHttpTestServletComp::CreateResponse(request, "late");
+		QVERIFY(!server.GetServer().SendResponse(request.GetRequestId(), responsePtr));
+	}
+}
+
+
 void CBeastServerHttpTest::FailedHandlerTest()
 {
 	BeastTestServer server;
@@ -426,6 +634,42 @@ void CBeastServerHttpTest::BrokenStreamTest()
 	socket.write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
 	const QByteArray answer = ReadAll(socket);
 	QVERIFY2(answer.endsWith("part"), answer.constData());
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
+}
+
+
+void CBeastServerHttpTest::FailedBodySourceTest_data()
+{
+	QTest::addColumn<bool>("isCreated");
+
+	QTest::newRow("creation") << false;
+	QTest::newRow("reading") << true;
+}
+
+
+// An exception in a thread of a pool would end the program
+void CBeastServerHttpTest::FailedBodySourceTest()
+{
+	QFETCH(bool, isCreated);
+
+	BeastTestServer server;
+	server.httpServlet->handler = [isCreated](const imthttp::CHttpRequest& request){
+		return imthttp::ConstResponsePtr(new imthttp::CHttpStreamingResponse(
+					imthttp::IProtocolEngine::SC_OK, "text/plain", request.GetProtocolEngine(), 1000,
+					[isCreated]() -> imthttp::IResponseBodySourcePtr {
+						if (!isCreated){
+							throw std::runtime_error("test");
+						}
+
+						return imthttp::IResponseBodySourcePtr(new CFailingBodySource);
+					}));
+	};
+
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+	const QByteArray answer = ReadAll(socket);
+	QVERIFY2(answer.startsWith(isCreated ? "HTTP/1.1 200" : "HTTP/1.1 500"), answer.constData());
 	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
 }
 
@@ -558,6 +802,63 @@ void CBeastServerHttpTest::SecureConnectionTest()
 }
 
 
+// The client is still sending when it is refused: it has to see the answer, not a broken connection
+void CBeastServerHttpTest::TooBigBodyOverTlsTest()
+{
+	TestEncryption encryption;
+	BeastTestServer server([&encryption](BeastTestServer& self){
+		encryption.GetSetup()(self);
+		self.httpEngine->SetIntAttr("MaxBodySize", 1000);
+	});
+
+	for (int round = 0; round < 5; ++round){
+		const std::unique_ptr<QTcpSocket> socketPtr = CreateConnection(server.port, true);
+		QVERIFY(socketPtr != nullptr);
+		socketPtr->write("POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 20000000\r\n\r\n");
+		QByteArray answer;
+		for (int part = 0; part < 200; ++part){
+			socketPtr->write(QByteArray(100000, 'b'));
+			socketPtr->waitForBytesWritten(10);
+		}
+		answer = ReadAll(*socketPtr);
+		QVERIFY2(answer.startsWith("HTTP/1.1 413"), answer.left(300).constData());
+	}
+}
+
+
+void CBeastServerHttpTest::ContinuedTlsSessionTest_data()
+{
+	QTest::addColumn<bool>("isTls13");
+
+	QTest::newRow("TLS 1.2") << false;
+	QTest::newRow("TLS 1.3") << true;
+}
+
+
+// OpenSSL refuses the sessions that are continued if the clients are checked and the sessions have no context
+void CBeastServerHttpTest::ContinuedTlsSessionTest()
+{
+	QFETCH(bool, isTls13);
+
+	TestEncryption encryption;
+	encryption.sslManager->areClientsChecked = true;
+	BeastTestServer server(encryption.GetSetup());
+	QVERIFY(server.IsListening());
+
+	// It is answered without a servlet, which would need this thread
+	const QByteArray data = "something else\r\n\r\n";
+
+	TlsTestClient client(true, isTls13);
+	QVERIFY(client.Exchange(server.port, data).startsWith("HTTP/1.1 400"));
+	QVERIFY(!client.IsSessionContinued());
+	QVERIFY(client.Exchange(server.port, data).startsWith("HTTP/1.1 400"));
+	QVERIFY(client.IsSessionContinued());
+
+	TlsTestClient unknownClient(false, isTls13);
+	QVERIFY(unknownClient.Exchange(server.port, data).isEmpty());
+}
+
+
 // The server that is asked to be secure does not work without the encryption
 void CBeastServerHttpTest::MissingCertificateTest()
 {
@@ -573,6 +874,57 @@ void CBeastServerHttpTest::MissingCertificateTest()
 		self.GetServer().SetRef("SslConfigurationManager", sslManager);
 	});
 	QVERIFY(!server.IsListening());
+}
+
+
+// The ports are the same as before the failure
+void CBeastServerHttpTest::RepairedCertificateTest()
+{
+	TestEncryption encryption;
+	BeastTestServer server([&encryption](BeastTestServer& self){
+		encryption.GetSetup()(self);
+		self.webSocketPort = BeastTestServer::FindFreePort();
+	});
+	QVERIFY(server.IsListening());
+
+	encryption.sslManager->hasCertificate = false;
+	NotifySettings(server);
+	QVERIFY(!server.IsListening());
+	QVERIFY(IsPortClosed(server.port));
+
+	encryption.sslManager->hasCertificate = true;
+	NotifySettings(server);
+	QVERIFY(server.IsListening());
+	QVERIFY(CreateConnection(server.port, true) != nullptr);
+	QVERIFY(CreateConnection(server.webSocketPort, true) != nullptr);
+}
+
+
+// The secure server listens for all hosts. Without the encryption it must not, also if it cannot move
+void CBeastServerHttpTest::EncryptionIsSwitchedOffTest()
+{
+	TestEncryption encryption;
+	BeastTestServer server(encryption.GetSetup());
+	QVERIFY(server.IsListening());
+
+	QTcpServer busyPort;
+	QVERIFY(busyPort.listen(QHostAddress::LocalHost, 0));
+	encryption.sslParams->enableParam.SetEnabled(false);
+	{
+		istd::CChangeGroup changeGroup(&server.connection.GetImpl());
+		server.connection->SetPort(imtcom::IServerConnectionInterface::PT_HTTP, busyPort.serverPort());
+		server.connection->SetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET, busyPort.serverPort());
+	}
+	QVERIFY(!server.IsListening());
+	QVERIFY(IsPortClosed(server.port));
+
+	// The port is free again
+	busyPort.close();
+	QVERIFY(server.GetServer().StartServer());
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.connection->GetPort(imtcom::IServerConnectionInterface::PT_HTTP)));
+	socket.write("GET /plain HTTP/1.1\r\nHost: a\r\n\r\n");
+	QVERIFY(ReadUntil(socket, "/plain|").endsWith("/plain|"));
 }
 
 

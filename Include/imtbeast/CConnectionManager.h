@@ -16,6 +16,7 @@
 // ImtCore includes
 #include <imtcom/IConnectionStatusProvider.h>
 #include <imthttp/IRequestServlet.h>
+#include <imtbeast/CMessageReservation.h>
 #include <imtbeast/CNetworkServer.h>
 #include <imtbeast/INetworkHandler.h>
 #include <imtbeast/Servlets.h>
@@ -63,6 +64,9 @@ public:
 
 	const Servlets& GetServlets() const;
 
+	/** A client whose messages take this memory is not read until some of them are processed. */
+	qint64 GetReservationLimit() const;
+
 	/** Do in a thread that may wait. */
 	void RunBlocking(std::function<void()> function);
 
@@ -74,26 +78,35 @@ public:
 	*/
 	void PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr);
 
-	/** Let the answers with this key, the ID of a subscription request or of a client, go to the connection. */
-	void AddRoute(const QByteArray& key, ConnectionId connectionId);
-	/** A query is answered once, with the message "query_data" for its ID. */
-	void AddQuery(const QByteArray& requestId, ConnectionId connectionId, const QByteArray& queryId);
+	/** Let the messages with the ID of a subscription request go to the connection. */
+	void AddRoute(const QByteArray& requestId, ConnectionId connectionId);
+	/** A query is answered once, with the message "query_data" for its ID. Without an ID the client gets no answer. */
+	void AddQuery(const QByteArray& requestId, ConnectionId connectionId, const QByteArray& queryId, const MessageReservationPtr& reservationPtr);
 	void RemoveRoute(const QByteArray& key);
 	void RemoveRoutes(ConnectionId connectionId);
 
+	/** A client has signed in: the requests to it go to this connection from now on. */
 	void OnClientConnected(const QByteArray& clientId, ConnectionId connectionId);
+	/** Nothing is done if the client has signed in with another connection meanwhile. */
 	void OnClientDisconnected(const QByteArray& clientId, ConnectionId connectionId);
 
 	// reimplemented (INetworkHandler)
 	virtual WebSocketSessionPtr OpenWebSocket(ConnectionId connectionId, const WebSocketHandshake& handshake) override;
 	virtual imthttp::IRequestUniquePtr CreateHttpRequest() override;
 	virtual void ProcessHttpRequest(imthttp::IRequestUniquePtr&& requestPtr) override;
+	virtual void OnWarning(const QString& message) override;
 
 Q_SIGNALS:
 	/**
-		A client has signed in or has left. It is emitted by the thread of a pool, not after Stop().
+		A client has signed in or has left. It is emitted by one thread, one after another in the order of the changes, not after Stop().
 	*/
 	void ClientStatusChanged(const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status);
+
+	/**
+		Messages for the log, emitted by any thread.
+	*/
+	void WarningOccurred(const QString& message);
+	void DetailOccurred(const QString& message);
 
 private:
 	/**
@@ -103,19 +116,30 @@ private:
 	{
 		ConnectionId connectionId = 0;
 
-		/** Set for a query. */
+		/** Set for a query, which is answered once. */
+		bool isQuery = false;
 		QByteArray queryId;
+		MessageReservationPtr reservationPtr;
 	};
 
+	// These three need the lock of the routes for writing
 	void InsertRoute(const QByteArray& key, const Route& route);
+	/** \return	The removed route, its connection is 0 if there was none. */
+	Route TakeRoute(const QByteArray& key);
+	void PostClientStatus(const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status);
+
+	bool AnswerQuery(const QByteArray& requestId, const QByteArray& payload, int httpStatus, const QByteArray& statusText);
 	/** The handler owns the request, unless it returns the response at once. */
 	void ProcessRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr);
 
-	static QByteArray CreateQueryDataMessage(const QByteArray& queryId, const imthttp::IResponse& response);
+	/** \param	httpStatus	0 if it is not known. */
+	static QByteArray CreateQueryDataMessage(const QByteArray& queryId, QByteArray payload, int httpStatus, const QByteArray& statusText);
 
 private:
 	// Set before the first connection is accepted, not changed afterwards
 	Servlets m_servlets;
+
+	const qint64 m_reservationLimit;
 
 	std::atomic<bool> m_isStopping{false};
 
@@ -123,11 +147,12 @@ private:
 	QHash<QByteArray, Route> m_routes;
 	// The keys of the routes of a connection: its end does not search through the routes of all clients
 	QHash<ConnectionId, QSet<QByteArray>> m_connectionRoutes;
-	// The connection that has signed in with the ID of a client last
-	QHash<QByteArray, ConnectionId> m_clientConnections;
 
 	// Processes the messages of the WebSocket clients
 	QThreadPool m_messagePool;
+
+	// One thread: a model joins the changes that overlap to one, and a client that has left would stay connected for its observers
+	QThreadPool m_statusPool;
 
 	CNetworkServer m_network;
 };

@@ -3,7 +3,6 @@
 
 
 // Qt includes
-#include <QtCore/QDebug>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QUuid>
@@ -24,8 +23,14 @@ namespace
 // The client is not read while so many of its messages wait
 constexpr qsizetype s_waitingMessagesLimit = 64;
 
+// What a small message takes: a query waits for its worker as a request with its headers
+constexpr qint64 s_messageOverhead = 4096;
+
 // A busy client lets the others go on after so many messages
 constexpr int s_messagesInTurn = 16;
+
+// The client chooses the ID
+constexpr qsizetype s_loggedIdLength = 100;
 
 
 } // namespace
@@ -46,10 +51,17 @@ CWebSocketSession::CWebSocketSession(CConnectionManager& connectionManager, Conn
 
 bool CWebSocketSession::OnMessage(const QByteArray& message)
 {
+	const qint64 size = message.size() + s_messageOverhead;
+
+	WaitingMessage waitingMessage;
+	waitingMessage.data = message;
+	waitingMessage.reservationPtr = std::make_shared<CMessageReservation>(weak_from_this(), size);
+
 	QMutexLocker locker(&m_mutex);
 
-	m_messages.append(message);
-	m_isReadingPaused = m_messages.size() >= s_waitingMessagesLimit;
+	m_reservedSize += size;
+	m_messages.append(std::move(waitingMessage));
+	m_isReadingPaused = (m_messages.size() >= s_waitingMessagesLimit) || (m_reservedSize >= m_connectionManager.GetReservationLimit());
 
 	const bool isReadingContinued = !m_isReadingPaused;
 
@@ -64,16 +76,39 @@ bool CWebSocketSession::OnMessage(const QByteArray& message)
 
 void CWebSocketSession::OnClosed()
 {
+	// Nobody waits for the answers any more. Destroyed without the lock: the reservations need it
+	QList<WaitingMessage> messages;
+
 	QMutexLocker locker(&m_mutex);
 
 	m_isClosed = true;
-	// Nobody waits for the answers any more
-	m_messages.clear();
+	m_messages.swap(messages);
 
 	if (!m_isProcessing){
 		m_isProcessing = true;
 		StartProcessing();
 	}
+}
+
+
+void CWebSocketSession::OnReservationReleased(qint64 size)
+{
+	{
+		QMutexLocker locker(&m_mutex);
+
+		m_reservedSize -= size;
+
+		if (!m_isReadingPaused
+					|| m_isClosed
+					|| (m_messages.size() > s_waitingMessagesLimit / 2)
+					|| (m_reservedSize > m_connectionManager.GetReservationLimit() / 2)){
+			return;
+		}
+
+		m_isReadingPaused = false;
+	}
+
+	m_connectionManager.GetNetwork().ResumeReading(m_connectionId);
 }
 
 
@@ -90,8 +125,8 @@ void CWebSocketSession::StartProcessing()
 void CWebSocketSession::ProcessMessages()
 {
 	for (int count = 0; count < s_messagesInTurn; ++count){
-		QByteArray message;
-		bool isReadingResumed = false;
+		// Its reservation ends with this turn, or with the answer to a query
+		WaitingMessage message;
 
 		{
 			QMutexLocker locker(&m_mutex);
@@ -109,10 +144,6 @@ void CWebSocketSession::ProcessMessages()
 			}
 			else{
 				message = m_messages.takeFirst();
-				if (m_isReadingPaused && (m_messages.size() <= s_waitingMessagesLimit / 2)){
-					m_isReadingPaused = false;
-					isReadingResumed = true;
-				}
 			}
 
 			if (m_isReleased){
@@ -124,18 +155,14 @@ void CWebSocketSession::ProcessMessages()
 			}
 		}
 
-		if (isReadingResumed){
-			m_connectionManager.GetNetwork().ResumeReading(m_connectionId);
-		}
-
 		try{
 			ProcessMessage(message);
 		}
 		catch (const std::exception& error){
-			qWarning() << "The servlet failed on a WebSocket message:" << error.what();
+			m_connectionManager.OnWarning(QStringLiteral("The servlet failed on a WebSocket message: %1").arg(QString::fromLocal8Bit(error.what())));
 		}
 		catch (...){
-			qWarning() << "The servlet failed on a WebSocket message";
+			m_connectionManager.OnWarning(QStringLiteral("The servlet failed on a WebSocket message"));
 		}
 	}
 
@@ -143,12 +170,12 @@ void CWebSocketSession::ProcessMessages()
 }
 
 
-void CWebSocketSession::ProcessMessage(const QByteArray& message)
+void CWebSocketSession::ProcessMessage(const WaitingMessage& message)
 {
 	// The same steps as of imthttp::CWebSocketThread::ProcessTextMessage(), the servlets see no difference
 	const imthttp::IProtocolEngine* enginePtr = m_connectionManager.GetServlets().webSocketProtocolEnginePtr;
 	const imthttp::IRequestServlet* serverHandlerPtr = m_connectionManager.GetServlets().webSocketRequestHandlerPtr;
-	if (message.isEmpty() || (enginePtr == nullptr) || (serverHandlerPtr == nullptr)){
+	if (message.data.isEmpty() || (enginePtr == nullptr) || (serverHandlerPtr == nullptr)){
 		return;
 	}
 
@@ -159,10 +186,17 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 	}
 	newRequestPtr.PopInterfacePtr();
 
-	requestPtr->SetBody(message);
+	requestPtr->SetBody(message.data);
 	requestPtr->SetConnectionId(m_publicId);
 	requestPtr->SetRemoteAddress(m_handshake.remoteAddress);
 	requestPtr->SetSubprotocol(m_handshake.subprotocol);
+
+	// Without the text of the message: it can have tokens and data of the users
+	Q_EMIT m_connectionManager.DetailOccurred(QStringLiteral("WebSocket message from %1: type %2, ID '%3', %4 bytes")
+				.arg(m_handshake.remoteAddress.toString())
+				.arg(requestPtr->GetMethodType())
+				.arg(QString::fromUtf8(requestPtr->GetQueryId().left(s_loggedIdLength)))
+				.arg(message.data.size()));
 
 	imthttp::ConstResponsePtr responsePtr;
 
@@ -181,7 +215,7 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 		break;
 
 	case imthttp::CWebSocketRequest::MT_QUERY:
-		ProcessQuery(*requestPtr);
+		ProcessQuery(*requestPtr, message.reservationPtr);
 		return;
 
 	case imthttp::CWebSocketRequest::MT_START:
@@ -204,12 +238,8 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 	case imthttp::CWebSocketRequest::MT_CONNECTION_INIT:
 		{
 			const QByteArray clientId = requestPtr->GetClientId();
-			if (!clientId.isEmpty()){
-				m_connectionManager.AddRoute(clientId, m_connectionId);
-
-				if (!m_clientIds.contains(clientId)){
-					m_clientIds.append(clientId);
-				}
+			if (!clientId.isEmpty() && !m_clientIds.contains(clientId)){
+				m_clientIds.append(clientId);
 			}
 			m_connectionManager.OnClientConnected(clientId, m_connectionId);
 
@@ -228,7 +258,7 @@ void CWebSocketSession::ProcessMessage(const QByteArray& message)
 }
 
 
-void CWebSocketSession::ProcessQuery(const imthttp::CWebSocketRequest& request)
+void CWebSocketSession::ProcessQuery(const imthttp::CWebSocketRequest& request, const MessageReservationPtr& reservationPtr)
 {
 	const imthttp::IProtocolEngine* enginePtr = m_connectionManager.GetServlets().httpProtocolEnginePtr;
 	const imthttp::IRequestServlet* handlerPtr = m_connectionManager.GetServlets().webSocketRequestHandlerPtr;
@@ -261,10 +291,7 @@ void CWebSocketSession::ProcessQuery(const imthttp::CWebSocketRequest& request)
 	httpRequestPtr->SetMethodType(imthttp::CHttpRequest::MT_POST);
 	httpRequestPtr->SetCommandId("/" + m_connectionManager.GetServlets().productId + "/graphql");
 
-	const QByteArray requestId = httpRequestPtr->GetRequestId();
-	if (!request.GetQueryId().isEmpty()){
-		m_connectionManager.AddQuery(requestId, m_connectionId, request.GetQueryId());
-	}
+	m_connectionManager.AddQuery(httpRequestPtr->GetRequestId(), m_connectionId, request.GetQueryId(), reservationPtr);
 
 	m_connectionManager.PassRequest(*handlerPtr, std::move(requestPtr));
 }
@@ -294,11 +321,11 @@ void CWebSocketSession::Release()
 	// The destructors tell the publishers that the subscriptions are gone
 	m_subscriptions.clear();
 
-	m_connectionManager.RemoveRoutes(m_connectionId);
-
 	for (const QByteArray& clientId : std::as_const(m_clientIds)){
 		m_connectionManager.OnClientDisconnected(clientId, m_connectionId);
 	}
+
+	m_connectionManager.RemoveRoutes(m_connectionId);
 }
 
 

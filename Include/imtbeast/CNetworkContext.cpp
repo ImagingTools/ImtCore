@@ -54,9 +54,8 @@ CNetworkContext::CNetworkContext(INetworkHandler& handler, const NetworkSettings
 	:m_handler(handler),
 	m_settings(settings)
 {
-	// The threads are kept: the requests to other servers have objects for each thread (imtcom::CRequestSender)
-	m_httpPool.setMaxThreadCount(std::max(1, m_settings.httpThreads));
-	m_httpPool.setExpiryTimeout(-1);
+	SetThreadCount(m_httpPool, m_settings.httpThreads);
+	SetThreadCount(m_bodyPool, m_settings.bodyThreads);
 
 	m_workGuard.emplace(asio::make_work_guard(m_ioContext));
 	for (int index = 0; index < std::max(1, m_settings.networkThreads); ++index){
@@ -101,15 +100,29 @@ void CNetworkContext::OnAccepted(tcp::socket&& socket)
 {
 	const ConnectionId connectionId = ++m_lastConnectionId;
 
+	bool isLimitReached = false;
 	{
 		std::lock_guard<std::mutex> lock(m_connectionsMutex);
 
-		if (m_isStopping || (int(m_connections.size()) >= m_settings.connectionsLimit)){
+		if (m_isStopping){
 			// The socket is closed by its destructor
 			return;
 		}
 
-		m_connections[connectionId];
+		isLimitReached = (int(m_connections.size()) >= m_settings.connectionsLimit);
+		if (!isLimitReached){
+			m_connections[connectionId];
+		}
+	}
+
+	if (isLimitReached){
+		int skippedCount = 0;
+		if (m_connectionsLimitWarnings.Accept(skippedCount)){
+			m_handler.OnWarning(QStringLiteral("The limit of %1 connections is reached, new ones are closed (%2 more since the last message)")
+						.arg(m_settings.connectionsLimit).arg(skippedCount));
+		}
+
+		return;
 	}
 
 	ConnectionRegistrationPtr registrationPtr = std::make_unique<CConnectionRegistration>(*this, connectionId);
@@ -117,6 +130,8 @@ void CNetworkContext::OnAccepted(tcp::socket&& socket)
 
 	error_code error;
 	socket.set_option(tcp::no_delay(true), error);
+	// Finds the clients that have vanished without closing the connection while nothing is sent to them
+	socket.set_option(asio::socket_base::keep_alive(true), error);
 
 	std::shared_ptr<ssl::context> currentTlsContextPtr;
 	{
@@ -203,6 +218,16 @@ bool CNetworkContext::TakeWaitingRequest(const QByteArray& requestId, WaitingReq
 }
 
 
+void CNetworkContext::ReportFailedHandshake(const QHostAddress& remoteAddress, const error_code& error)
+{
+	int skippedCount = 0;
+	if (m_handshakeWarnings.Accept(skippedCount)){
+		m_handler.OnWarning(QStringLiteral("The TLS handshake with %1 has failed: %2 (%3 more since the last message)")
+					.arg(remoteAddress.toString(), QString::fromLocal8Bit(error.message().c_str())).arg(skippedCount));
+	}
+}
+
+
 void CNetworkContext::PrepareStop()
 {
 	// Under the lock no connection is added after the list is read
@@ -236,12 +261,13 @@ void CNetworkContext::Stop()
 		}
 
 		if (!WaitForConnections(s_forcedStopTimeout)){
-			qWarning() << "Connections are left at the end of the server:" << GetConnectionCount();
+			m_handler.OnWarning(QStringLiteral("%1 connections are left at the end of the server").arg(GetConnectionCount()));
 		}
 	}
 
 	// The handler is not called after this, the connections that are left are destroyed with the context
 	m_httpPool.waitForDone();
+	m_bodyPool.waitForDone();
 	m_workGuard.reset();
 	m_ioContext.stop();
 	for (std::thread& thread : m_threads){
@@ -252,6 +278,14 @@ void CNetworkContext::Stop()
 
 
 // private methods
+
+void CNetworkContext::SetThreadCount(QThreadPool& pool, int threadCount)
+{
+	// The threads are kept: the requests to other servers have objects for each thread (imtcom::CRequestSender)
+	pool.setMaxThreadCount(std::max(1, threadCount));
+	pool.setExpiryTimeout(-1);
+}
+
 
 void CNetworkContext::Run()
 {

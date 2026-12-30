@@ -36,6 +36,11 @@ public:
 		CNetworkServer::SendResponse() or CNetworkServer::FailRequest().
 	*/
 	virtual void ProcessHttpRequest(imthttp::IRequestUniquePtr&& requestPtr) = 0;
+
+	/**
+		Something for the log of the server. It is called by any thread and must not wait.
+	*/
+	virtual void OnWarning(const QString& message) = 0;
 };
 
 

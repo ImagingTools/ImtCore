@@ -97,7 +97,14 @@ void CConnectionListener::Accept()
 			return;
 		}
 
-		self->m_networkContext.OnAccepted(std::move(socket));
+		try{
+			self->m_networkContext.OnAccepted(std::move(socket));
+		}
+		catch (const std::exception& exception){
+			// Only this client is lost, the port goes on
+			self->m_networkContext.GetHandler().OnWarning(QStringLiteral("A connection could not be created: %1").arg(QString::fromLocal8Bit(exception.what())));
+		}
+
 		self->Accept();
 	});
 }

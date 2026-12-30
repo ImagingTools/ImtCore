@@ -13,6 +13,7 @@ NetworkSettings CNetworkSettingsCompBase::GetNetworkSettings() const
 	NetworkSettings settings;
 	settings.networkThreads = *m_networkThreadsAttrPtr;
 	settings.httpThreads = *m_httpThreadsAttrPtr;
+	settings.bodyThreads = *m_bodyThreadsAttrPtr;
 	settings.connectionsLimit = *m_connectionsLimitAttrPtr;
 	settings.maxMessageSize = *m_maxMessageSizeAttrPtr;
 	settings.sendQueueLimit = *m_sendQueueLimitAttrPtr;

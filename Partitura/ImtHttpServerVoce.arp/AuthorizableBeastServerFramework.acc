@@ -146,6 +146,9 @@
                     <AttributeInfo Id="AuthenticationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AuthenticationManager"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="BodyThreads" Type="Integer" ExportId="BodyThreads">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ConnectionsLimit" Type="Integer" ExportId="ConnectionsLimit">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -166,10 +169,25 @@
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="HttpThreads" Type="Integer" ExportId="HttpThreads">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="KeepAliveTimeoutMs" Type="Integer" ExportId="KeepAliveTimeoutMs">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MaxMessageSize" Type="Integer" ExportId="MaxMessageSize">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="MaxRequestBodySize" Type="Integer" ExportId="MaxRequestBodySize">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MessageThreads" Type="Integer" ExportId="MessageThreads">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="NetworkThreads" Type="Integer" ExportId="NetworkThreads">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="OrganizationModel" Type="Reference" ExportId="">
@@ -179,6 +197,12 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="RequestHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestInactivityTimeoutMs" Type="Integer" ExportId="RequestInactivityTimeoutMs">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestProcessingTimeoutMs" Type="Integer" ExportId="RequestProcessingTimeoutMs">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
@@ -194,6 +218,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SendQueueLimit" Type="Integer" ExportId="SendQueueLimit">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerInterface" Type="Reference" ExportId="ServerInterface">
