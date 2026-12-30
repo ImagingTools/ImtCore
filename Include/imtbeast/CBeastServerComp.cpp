@@ -129,7 +129,15 @@ void CBeastServerComp::OnComponentCreated()
 		}
 	}
 
-	m_connectionManagerPtr = std::make_unique<CConnectionManager>(settings, GetMessageThreads());
+	try{
+		m_connectionManagerPtr = std::make_unique<CConnectionManager>(settings, GetMessageThreads());
+	}
+	catch (const std::exception& error){
+		SendErrorMessage(0, QStringLiteral("Could not start the server threads: %1").arg(QString::fromLocal8Bit(error.what())));
+
+		return;
+	}
+
 	connect(
 				m_connectionManagerPtr.get(),
 				&CConnectionManager::ClientStatusChanged,
@@ -219,62 +227,40 @@ bool CBeastServerComp::ApplyConnectionSettings(bool isForced)
 	const QHostAddress address = GetListenAddress(isSecure);
 	const int mainPort = m_serverInterfaceCompPtr->GetPort(imtcom::IServerConnectionInterface::PT_HTTP);
 	const int webSocketPort = m_serverInterfaceCompPtr->GetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET);
-	const bool isWebSocketPortUsed = (webSocketPort > 0) && (webSocketPort != mainPort);
-	if (!isWebSocketPortUsed || (m_connectionManagerPtr->GetNetwork().GetPort(CNetworkServer::PR_WEBSOCKET) == mainPort)){
-		// First: the main port can take its number
-		m_connectionManagerPtr->GetNetwork().StopListening(CNetworkServer::PR_WEBSOCKET);
-		m_requestedPorts[CNetworkServer::PR_WEBSOCKET] = RequestedPort();
+	if ((m_requestedAddress == address) && (m_requestedMainPort == mainPort) && (m_requestedWebSocketPort == webSocketPort)
+			&& (m_arePortsApplied || !isForced)){
+		return m_arePortsApplied;
 	}
 
-	bool retVal = ApplyPort(CNetworkServer::PR_MAIN, address, mainPort, isForced);
-	if (isWebSocketPortUsed){
-		retVal = ApplyPort(CNetworkServer::PR_WEBSOCKET, address, webSocketPort, isForced) && retVal;
+	// Changing the bind address may require releasing the same ports before the new bind.
+	if (!m_requestedAddress.isNull() && (m_requestedAddress != address)){
+		StopListening();
 	}
 
-	return retVal;
-}
+	m_requestedAddress = address;
+	m_requestedMainPort = mainPort;
+	m_requestedWebSocketPort = webSocketPort;
+	m_arePortsApplied = false;
 
-
-bool CBeastServerComp::ApplyPort(CNetworkServer::PortRole role, const QHostAddress& address, int port, bool isForced)
-{
-	RequestedPort& requestedPort = m_requestedPorts[role];
-	const bool isSameRequested = (port == requestedPort.port) && (address == requestedPort.address);
-	// The port 0 is any free one
-	if (isSameRequested && m_connectionManagerPtr->GetNetwork().IsListening(role) && ((port == 0) || (m_connectionManagerPtr->GetNetwork().GetPort(role) == port))){
-		return true;
-	}
-
-	if (isSameRequested && !isForced){
-		// The settings are loaded again unchanged. A port that could not be listened on is tried again only when it is changed
-		return false;
-	}
-
-	if ((port < 0) || (port > 65535)){
-		SendErrorMessage(0, QStringLiteral("The server for HTTP and WebSocket has no valid port to listen on: %1").arg(port));
+	if ((mainPort < 0) || (mainPort > 65535) || (webSocketPort > 65535)){
+		SendErrorMessage(0, QStringLiteral("Invalid server ports %1 and %2").arg(mainPort).arg(webSocketPort));
 
 		return false;
 	}
-
-	const quint16 previousPort = m_connectionManagerPtr->GetNetwork().GetPort(role);
-	if (previousPort == port){
-		// The same port with another address
-		m_connectionManagerPtr->GetNetwork().StopListening(role);
-	}
-
-	requestedPort.port = port;
-	requestedPort.address = address;
 
 	QString errorMessage;
-	if (!m_connectionManagerPtr->GetNetwork().Listen(role, address, quint16(port), errorMessage)){
-		SendErrorMessage(0, QStringLiteral("The server for HTTP and WebSocket could not be started on port %1. Error: %2").arg(port).arg(errorMessage));
-		if (m_connectionManagerPtr->GetNetwork().IsListening(role)){
-			SendErrorMessage(0, QStringLiteral("The server for HTTP and WebSocket stays on port %1").arg(previousPort));
-		}
+	CNetworkServer& network = m_connectionManagerPtr->GetNetwork();
+	if (!network.Listen(address, quint16(mainPort), webSocketPort > 0 ? quint16(webSocketPort) : 0, errorMessage)){
+		SendErrorMessage(0, QStringLiteral("Cannot start HTTP and WebSocket on ports %1 and %2. %3").arg(mainPort).arg(webSocketPort).arg(errorMessage));
 
 		return false;
 	}
 
-	SendInfoMessage(0, QStringLiteral("The server for HTTP and WebSocket successfully started on port %1").arg(m_connectionManagerPtr->GetNetwork().GetPort(role)));
+	m_arePortsApplied = true;
+	SendInfoMessage(0, QStringLiteral("Listening on port %1").arg(network.GetPort(CNetworkServer::PR_MAIN)));
+	if (network.IsListening(CNetworkServer::PR_WEBSOCKET)){
+		SendInfoMessage(0, QStringLiteral("Listening on port %1").arg(network.GetPort(CNetworkServer::PR_WEBSOCKET)));
+	}
 
 	return true;
 }
@@ -287,10 +273,8 @@ void CBeastServerComp::StopListening()
 		m_connectionManagerPtr->GetNetwork().StopListening(CNetworkServer::PR_WEBSOCKET);
 	}
 
-	// The next settings are applied also if their ports are the same: the server can have been stopped for a missing certificate
-	for (RequestedPort& requestedPort : m_requestedPorts){
-		requestedPort = RequestedPort();
-	}
+	m_requestedAddress.clear();
+	m_arePortsApplied = false;
 }
 
 
@@ -387,7 +371,8 @@ bool CBeastServerComp::CreateTlsSettings(const QSslConfiguration& configuration,
 void CBeastServerComp::OnClientStatusChanged(const QByteArray& clientId, imtcom::IConnectionStatusProvider::ConnectionStatus status)
 {
 	const bool isConnected = (status == imtcom::IConnectionStatusProvider::CS_CONNECTED);
-	istd::IChangeable::ChangeSet changeSet(status, isConnected ? QStringLiteral("Login") : QStringLiteral("Logout"));
+	typedef imtcom::IConnectionStatusProvider Status;
+	istd::IChangeable::ChangeSet changeSet(isConnected ? Status::CF_CONNECTED : Status::CF_DISCONNECTED, isConnected ? QStringLiteral("Login") : QStringLiteral("Logout"));
 	changeSet.SetChangeInfo("ClientId", clientId);
 	istd::CChangeNotifier notifier(this, &changeSet);
 }

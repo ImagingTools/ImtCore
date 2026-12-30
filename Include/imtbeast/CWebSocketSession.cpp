@@ -238,10 +238,12 @@ void CWebSocketSession::ProcessMessage(const WaitingMessage& message)
 	case imthttp::CWebSocketRequest::MT_CONNECTION_INIT:
 		{
 			const QByteArray clientId = requestPtr->GetClientId();
-			if (!clientId.isEmpty() && !m_clientIds.contains(clientId)){
-				m_clientIds.append(clientId);
+			if (!clientId.isEmpty()){
+				if (!m_clientIds.contains(clientId)){
+					m_clientIds.append(clientId);
+				}
+				m_connectionManager.OnClientConnected(clientId, m_connectionId);
 			}
-			m_connectionManager.OnClientConnected(clientId, m_connectionId);
 
 			responsePtr = serverHandlerPtr->ProcessRequest(*requestPtr);
 		}

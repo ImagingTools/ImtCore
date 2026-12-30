@@ -7,6 +7,7 @@
 
 // STL includes
 #include <algorithm>
+#include <stdexcept>
 
 // Qt includes
 #include <QtCore/QDebug>
@@ -52,14 +53,24 @@ QHostAddress ToHostAddress(const tcp::socket& socket)
 
 CNetworkContext::CNetworkContext(INetworkHandler& handler, const NetworkSettings& settings)
 	:m_handler(handler),
-	m_settings(settings)
+	m_settings(settings),
+	m_httpPool(settings.httpThreads),
+	m_bodyPool(settings.bodyThreads)
 {
-	SetThreadCount(m_httpPool, m_settings.httpThreads);
-	SetThreadCount(m_bodyPool, m_settings.bodyThreads);
-
 	m_workGuard.emplace(asio::make_work_guard(m_ioContext));
-	for (int index = 0; index < std::max(1, m_settings.networkThreads); ++index){
-		m_threads.emplace_back([this](){ Run(); });
+	try{
+		for (int index = 0; index < std::max(1, m_settings.networkThreads); ++index){
+			m_threads.emplace_back([this](){ Run(); });
+		}
+	}
+	catch (...){
+		// The destructor of this context will not run on a failed construction.
+		m_workGuard.reset();
+		m_ioContext.stop();
+		for (std::thread& thread : m_threads){
+			thread.join();
+		}
+		throw;
 	}
 }
 
@@ -202,6 +213,14 @@ void CNetworkContext::AddWaitingRequest(const QByteArray& requestId, const Waiti
 }
 
 
+bool CNetworkContext::HasWaitingRequest(const QByteArray& requestId) const
+{
+	std::lock_guard<std::mutex> lock(m_waitingRequestsMutex);
+
+	return m_waitingRequests.contains(requestId);
+}
+
+
 bool CNetworkContext::TakeWaitingRequest(const QByteArray& requestId, WaitingRequest& request)
 {
 	std::lock_guard<std::mutex> lock(m_waitingRequestsMutex);
@@ -266,24 +285,86 @@ void CNetworkContext::Stop()
 	}
 
 	// The handler is not called after this, the connections that are left are destroyed with the context
-	m_httpPool.waitForDone();
-	m_bodyPool.waitForDone();
 	m_workGuard.reset();
 	m_ioContext.stop();
 	for (std::thread& thread : m_threads){
 		thread.join();
 	}
 	m_threads.clear();
+	// No strand can start another task. Finish tasks that may still post their result to the context.
+	m_httpPool.Drain();
+	m_bodyPool.Drain();
+}
+
+
+QObject& CNetworkContext::GetReceiver()
+{
+	return m_httpPool.Next();
+}
+
+
+QObject& CNetworkContext::GetBodyReader()
+{
+	return m_bodyPool.Next();
+}
+
+
+void CNetworkContext::RunOn(QObject& worker, std::function<void()> function)
+{
+	QMetaObject::invokeMethod(&worker, [this, function = std::move(function)](){
+		try{
+			function();
+		}
+		catch (const std::exception& error){
+			m_handler.OnWarning(QStringLiteral("Error in an HTTP worker: %1").arg(QString::fromLocal8Bit(error.what())));
+		}
+		catch (...){
+			m_handler.OnWarning(QStringLiteral("Unknown error in an HTTP worker"));
+		}
+	}, Qt::QueuedConnection);
 }
 
 
 // private methods
 
-void CNetworkContext::SetThreadCount(QThreadPool& pool, int threadCount)
+CNetworkContext::Worker::Worker()
 {
-	// The threads are kept: the requests to other servers have objects for each thread (imtcom::CRequestSender)
-	pool.setMaxThreadCount(std::max(1, threadCount));
-	pool.setExpiryTimeout(-1);
+	auto targetPtr = std::make_unique<QObject>();
+	thread.start();
+	if (!thread.isRunning()){
+		throw std::runtime_error("Cannot start an HTTP worker");
+	}
+
+	target = targetPtr.release();
+	target->moveToThread(&thread);
+	QObject::connect(&thread, &QThread::finished, target, &QObject::deleteLater);
+}
+
+
+CNetworkContext::Worker::~Worker()
+{
+	QMetaObject::invokeMethod(target, [](){ QThread::currentThread()->quit(); }, Qt::QueuedConnection);
+	thread.wait();
+}
+
+
+CNetworkContext::Workers::Workers(int count)
+	:m_workers(std::size_t(std::max(count, 1)))
+{
+}
+
+
+QObject& CNetworkContext::Workers::Next()
+{
+	return *m_workers[m_next++ % m_workers.size()].target;
+}
+
+
+void CNetworkContext::Workers::Drain()
+{
+	for (Worker& worker : m_workers){
+		QMetaObject::invokeMethod(worker.target, [](){}, Qt::BlockingQueuedConnection);
+	}
 }
 
 

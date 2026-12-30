@@ -6,6 +6,7 @@
 
 
 // STL includes
+#include <algorithm>
 #include <array>
 #include <mutex>
 
@@ -31,7 +32,8 @@ struct CNetworkServer::Impl
 	CNetworkContext networkContext;
 
 	std::mutex listenersMutex;
-	std::array<std::shared_ptr<CConnectionListener>, PR_COUNT> listeners;
+	typedef std::array<std::shared_ptr<CConnectionListener>, PR_COUNT> Listeners;
+	Listeners listeners;
 	bool isAccepting = false;
 };
 
@@ -50,26 +52,62 @@ CNetworkServer::~CNetworkServer()
 }
 
 
-bool CNetworkServer::Listen(PortRole role, const QHostAddress& address, quint16 port, QString& errorMessage)
+bool CNetworkServer::Listen(const QHostAddress& address, quint16 mainPort, quint16 webSocketPort, QString& errorMessage)
 {
-	if (m_implPtr->networkContext.IsStopping()){
-		errorMessage = QStringLiteral("The server is stopped");
+	Impl::Listeners previous;
+	{
+		std::lock_guard<std::mutex> lock(m_implPtr->listenersMutex);
+		if (m_implPtr->networkContext.IsStopping()){
+			errorMessage = QStringLiteral("The server is stopped");
 
-		return false;
+			return false;
+		}
+
+		// Both ports speak both protocols. Reuse a binding even if the roles have been exchanged.
+		Impl::Listeners next;
+		const auto prepare = [&](PortRole role, quint16 port){
+			for (const auto& listener : m_implPtr->listeners){
+				if (listener && listener->GetPort() == port){
+					next[role] = listener;
+
+					return true;
+				}
+			}
+
+			next[role] = std::make_shared<CConnectionListener>(m_implPtr->networkContext);
+
+			return next[role]->Open(address, port, errorMessage);
+		};
+
+		// Reserve the explicit port before the OS chooses a free main port.
+		if (webSocketPort && (webSocketPort != mainPort) && !prepare(PR_WEBSOCKET, webSocketPort)){
+			return false;
+		}
+		if (!prepare(PR_MAIN, mainPort)){
+			return false;
+		}
+
+		previous.swap(m_implPtr->listeners);
+		m_implPtr->listeners.swap(next);
+		for (const auto& listener : m_implPtr->listeners){
+			if (!listener){
+				continue;
+			}
+
+			auto found = std::find(previous.begin(), previous.end(), listener);
+			if (found != previous.end()){
+				found->reset();
+			}
+			else if (m_implPtr->isAccepting){
+				listener->Accept();
+			}
+		}
 	}
 
-	auto listenerPtr = std::make_shared<CConnectionListener>(m_implPtr->networkContext);
-	if (!listenerPtr->Open(address, port, errorMessage)){
-		return false;
-	}
-
-	StopListening(role);
-
-	std::lock_guard<std::mutex> lock(m_implPtr->listenersMutex);
-
-	m_implPtr->listeners[role] = listenerPtr;
-	if (m_implPtr->isAccepting){
-		listenerPtr->Accept();
+	for (const auto& listener : previous){
+		if (listener){
+			listener->Close();
+		}
 	}
 
 	return true;
@@ -241,6 +279,12 @@ bool CNetworkServer::FailRequest(const QByteArray& requestId) const
 	request.connectionPtr->FailRequest();
 
 	return true;
+}
+
+
+bool CNetworkServer::HasWaitingRequest(const QByteArray& requestId) const
+{
+	return m_implPtr->networkContext.HasWaitingRequest(requestId);
 }
 
 

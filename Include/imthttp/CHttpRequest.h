@@ -167,6 +167,10 @@ public:
 	*/
 	bool ExecuteHttpParser(const QByteArray& data, const QObject* socketObjectPtr);
 
+Q_SIGNALS:
+	/** An asynchronous handler has taken ownership. Emit synchronously before the request can be deleted or the handler can throw. */
+	void OwnershipTaken() const;
+
 private:
 	static bool ParseUrl(const char *at, size_t length, bool connect, QUrl& url);
 

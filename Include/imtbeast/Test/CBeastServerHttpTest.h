@@ -32,6 +32,15 @@ private slots:
 	void AnswerAfterWatchingTest();
 	void ClientLeavesWhileItWaitsTest_data();
 	void ClientLeavesWhileItWaitsTest();
+	void TimeoutBeforeDispatchTest();
+	void SinkThreadTest_data();
+	void SinkThreadTest();
+	void SourceThreadTest();
+	void InvalidBlockTest_data();
+	void InvalidBlockTest();
+	void BusyPortTest_data();
+	void BusyPortTest();
+	void FailedHandlerTest_data();
 	void FailedHandlerTest();
 	void StreamedBodyTest_data();
 	void StreamedBodyTest();

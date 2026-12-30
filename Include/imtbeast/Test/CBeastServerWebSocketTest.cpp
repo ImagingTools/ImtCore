@@ -19,6 +19,9 @@
 #include <imod/CSingleModelObserverBase.h>
 #include <iprm/COptionsManager.h>
 
+// ImtCore includes
+#include <imtbeast/CConnectionManager.h>
+
 
 namespace
 {
@@ -69,6 +72,31 @@ public:
 };
 
 
+// Send synchronously while OpenWebSocket still occupies the strand. No queued write can run yet.
+class CBurstManager: public imtbeast::CConnectionManager
+{
+public:
+	using CConnectionManager::CConnectionManager;
+
+	imtbeast::WebSocketSessionPtr OpenWebSocket(imtbeast::ConnectionId id, const imtbeast::WebSocketHandshake&) override
+	{
+		int retained = 0;
+		for (int index = 0; index < 100; ++index){
+			QByteArray message(512, char(index));
+			GetNetwork().Send(id, message);
+			if (!message.isDetached()){
+				++retained;
+			}
+		}
+		retainedCount = retained;
+
+		return {};
+	}
+
+	std::atomic<int> retainedCount{-1};
+};
+
+
 /** Remembers the changes of the status of the clients. */
 class CStatusObserver: public imod::CSingleModelObserverBase
 {
@@ -95,7 +123,17 @@ protected:
 
 		QMutexLocker locker(&m_mutex);
 
-		m_changes.append(changeSet.GetDescription() + QLatin1Char(' ') + changeSet.GetChangeInfo("ClientId").toString());
+		typedef imtcom::IConnectionStatusProvider Status;
+		const bool isLogin = changeSet.Contains(Status::CF_CONNECTED);
+		const bool isLogout = changeSet.Contains(Status::CF_DISCONNECTED);
+		const QString expected = isLogin ? QStringLiteral("Login") : QStringLiteral("Logout");
+		if ((isLogin == isLogout) || (changeSet.GetDescription() != expected)){
+			m_changes.append(QStringLiteral("Invalid connection flags"));
+
+			return;
+		}
+
+		m_changes.append(expected + QLatin1Char(' ') + changeSet.GetChangeInfo("ClientId").toString());
 	}
 
 private:
@@ -242,6 +280,7 @@ void CBeastServerWebSocketTest::FailedQueryIsAnsweredTest()
 	QCOMPARE(answer.value("type").toString(), QString("query_data"));
 	QCOMPARE(answer.value("id").toString(), QString("7"));
 	QCOMPARE(answer.value("status").toInt(), 500);
+	QVERIFY(server.webSocketServlet->failedQuery.isNull());
 	QVERIFY(answer.value("payload").toObject().contains("errors"));
 }
 
@@ -467,6 +506,23 @@ void CBeastServerWebSocketTest::ClientThatDoesNotReadIsDisconnectedTest()
 }
 
 
+void CBeastServerWebSocketTest::SendBeforeWriteTest()
+{
+	imtbeast::NetworkSettings settings;
+	settings.sendQueueLimit = 1024;
+	CBurstManager manager(settings, 1);
+	auto& network = manager.GetNetwork();
+	QString error;
+	QVERIFY2(network.Listen(QHostAddress::LocalHost, 0, 0, error), qPrintable(error));
+	manager.StartAccepting({});
+	QTcpSocket client;
+	Exchange(client, network.GetPort(imtbeast::CNetworkServer::PR_MAIN), CreateHandshake());
+	// One message is reserved for the writer, two fit behind it.
+	QTRY_COMPARE_WITH_TIMEOUT(manager.retainedCount.load(), 3, s_timeoutMs);
+	QTRY_COMPARE_WITH_TIMEOUT(network.GetConnectionCount(), 0, s_timeoutMs);
+}
+
+
 // Two messages that are bigger than the limit together: the first one is on its way and does not count
 void CBeastServerWebSocketTest::BigMessagesOfReadingClientTest()
 {
@@ -539,6 +595,14 @@ void CBeastServerWebSocketTest::ClientStatusTest()
 	CStatusObserver observer;
 	BeastTestServer server;
 	QVERIFY(server.GetServer().AttachObserver(&observer));
+
+	{
+		WebSocketTestClient anonymous(server.port);
+		QTRY_VERIFY_WITH_TIMEOUT(anonymous.IsConnected(), s_timeoutMs);
+		anonymous.socket.sendTextMessage(R"({"type":"connection_init"})");
+		QTRY_COMPARE_WITH_TIMEOUT(anonymous.payloads, QStringList{"ack"}, s_timeoutMs);
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
 
 	auto firstPtr = std::make_unique<WebSocketTestClient>(server.port);
 	QTRY_VERIFY_WITH_TIMEOUT(firstPtr->IsConnected(), s_timeoutMs);

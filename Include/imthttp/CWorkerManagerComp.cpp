@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
+#include <imthttp/CHttpRequest.h>
 
 
 namespace imthttp
@@ -60,6 +61,9 @@ ConstResponsePtr CWorkerManagerComp::ProcessRequest(const IRequest& request, con
 	ConstResponsePtr retVal;
 
 	m_requestList << &request;
+	if (const auto* httpRequestPtr = dynamic_cast<const CHttpRequest*>(&request)){
+		Q_EMIT httpRequestPtr->OwnershipTaken();
+	}
 
 	for (CWorkerThread* workerPtr: m_workerList){
 		if (workerPtr->GetStatus() == CWorkerThread::ST_CLOSE){

@@ -14,6 +14,8 @@
 #include <vector>
 
 // Qt includes
+#include <QtCore/QTimer>
+#include <QtCore/QPointer>
 #include <QtNetwork/QSslCertificate>
 #include <QtNetwork/QSslKey>
 #include <QtNetwork/QSslSocket>
@@ -24,6 +26,7 @@
 
 // ImtCore includes
 #include <imthttp/CHttpStreamingResponse.h>
+#include <imthttp/IHttpRequestBodySink.h>
 #include <imthttp/IResponseBodySource.h>
 #include <imthttp/Test/SslTestComponents.h>
 
@@ -231,6 +234,139 @@ void NotifySettings(BeastTestServer& server)
 {
 	istd::CChangeNotifier notifier(&server.connection.GetImpl());
 }
+
+
+struct BodyState
+{
+	std::atomic<bool> wrongThread{false};
+	std::atomic<bool> finished{false};
+	std::atomic<bool> aborted{false};
+	std::atomic<int> writes{0};
+};
+
+
+class CThreadBoundSink: public imthttp::IHttpRequestBodySink
+{
+public:
+	explicit CThreadBoundSink(BodyState& state)
+		:m_state(state)
+	{
+	}
+
+	bool Write(const char*, qint64) override
+	{
+		CheckThread();
+		++m_state.writes;
+
+		return true;
+	}
+
+	bool Finish() override
+	{
+		CheckThread();
+		m_state.finished = true;
+
+		return true;
+	}
+
+	void Abort() override
+	{
+		CheckThread();
+		m_state.aborted = true;
+	}
+
+private:
+	void CheckThread()
+	{
+		if (QThread::currentThread() != m_thread){
+			m_state.wrongThread = true;
+		}
+	}
+
+	QThread* const m_thread = QThread::currentThread();
+	BodyState& m_state;
+};
+
+
+class CStreamingPolicy: public icomp::CComponentBase, virtual public imthttp::IHttpRequestBodyPolicy
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CStreamingPolicy);
+		I_REGISTER_INTERFACE(imthttp::IHttpRequestBodyPolicy);
+	I_END_COMPONENT;
+
+	BodyDecision DecideBody(const imthttp::CHttpRequest&) const override
+	{
+		BodyDecision decision;
+		decision.mode = BM_STREAM;
+		decision.sinkPtr = std::make_shared<CThreadBoundSink>(state);
+
+		return decision;
+	}
+
+	mutable BodyState state;
+};
+
+
+// A timer needs the event loop of the thread that created it.
+class CTimerSource: public imthttp::IResponseBodySource
+{
+public:
+	explicit CTimerSource(BodyState& state)
+		:m_state(state)
+	{
+	}
+
+	~CTimerSource() override
+	{
+		CheckThread();
+		m_state.finished = true;
+	}
+
+	void SetDataAvailableHandler(const DataAvailableHandler& handler) override
+	{
+		CheckThread();
+		m_handler = handler;
+	}
+
+	ReadResult Read(QByteArray& data, qint64) override
+	{
+		CheckThread();
+		if (!m_ready){
+			QTimer::singleShot(10, &m_context, [this](){
+				m_ready = true;
+				m_handler();
+			});
+
+			return RR_WAIT;
+		}
+
+		data = "ok";
+
+		return RR_DATA;
+	}
+
+	void Abort() override
+	{
+		CheckThread();
+		m_state.aborted = true;
+	}
+
+private:
+	void CheckThread()
+	{
+		if (QThread::currentThread() != m_context.thread()){
+			m_state.wrongThread = true;
+		}
+	}
+
+	QObject m_context;
+	BodyState& m_state;
+	DataAvailableHandler m_handler;
+	bool m_ready = false;
+};
 
 
 /** Never has data. */
@@ -517,10 +653,14 @@ void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest_data()
 	QTest::addColumn<bool>("isStreamed");
 	QTest::addColumn<bool>("isSecure");
 
-	QTest::newRow("handler") << false << false;
-	QTest::newRow("handler, TLS") << false << true;
-	QTest::newRow("body") << true << false;
-	QTest::newRow("body, TLS") << true << true;
+	QTest::addColumn<bool>("isPipelined");
+
+	QTest::newRow("handler") << false << false << false;
+	QTest::newRow("handler, TLS") << false << true << false;
+	QTest::newRow("body") << true << false << false;
+	QTest::newRow("body, TLS") << true << true << false;
+	QTest::newRow("handler, full buffer") << false << false << true;
+	QTest::newRow("body, full buffer") << true << false << true;
 }
 
 
@@ -530,9 +670,17 @@ void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest()
 	QFETCH(bool, isStreamed);
 	QFETCH(bool, isSecure);
 
+	QFETCH(bool, isPipelined);
 	std::atomic<bool> isAborted{false};
 	TestEncryption encryption;
-	BeastTestServer server(isSecure ? encryption.GetSetup() : BeastTestServer::Setup());
+	BeastTestServer server([&](BeastTestServer& self){
+		if (isSecure){
+			encryption.GetSetup()(self);
+		}
+		if (isPipelined){
+			self.GetServer().SetIntAttr("RequestInactivityTimeoutMs", 500);
+		}
+	});
 	server.httpServlet->handler = [&isAborted](const imthttp::CHttpRequest& request){
 		return imthttp::ConstResponsePtr(new imthttp::CHttpStreamingResponse(
 					imthttp::IProtocolEngine::SC_OK, "text/plain", request.GetProtocolEngine(), -1,
@@ -550,6 +698,10 @@ void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest()
 	}
 	QCOMPARE(server.GetServer().GetConnectionCount(), 1);
 
+	if (isPipelined){
+		socketPtr->write("POST /next HTTP/1.1\r\nHost: a\r\nContent-Length: 80000\r\n\r\n" + QByteArray(80000, 'x'));
+		QTRY_COMPARE_WITH_TIMEOUT(socketPtr->bytesToWrite(), 0, s_timeoutMs);
+	}
 	socketPtr->disconnectFromHost();
 	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
 	if (isStreamed){
@@ -563,15 +715,111 @@ void CBeastServerHttpTest::ClientLeavesWhileItWaitsTest()
 }
 
 
+void CBeastServerHttpTest::TimeoutBeforeDispatchTest()
+{
+	BeastTestServer server([](BeastTestServer& self){ self.GetServer().SetIntAttr("RequestProcessingTimeoutMs", 150); });
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("POST /taken HTTP/1.1\r\nHost: a\r\nContent-Length: 1\r\n\r\nx");
+	// No event processing on the component thread until the network has answered.
+	QVERIFY(socket.waitForReadyRead(s_timeoutMs));
+	QVERIFY(socket.readAll().startsWith("HTTP/1.1 503"));
+	QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+	QVERIFY(server.httpServlet->GetTakenRequests().isEmpty());
+}
+
+
+void CBeastServerHttpTest::SinkThreadTest_data()
+{
+	QTest::addColumn<bool>("isComplete");
+
+	QTest::newRow("finish") << true;
+	QTest::newRow("abort") << false;
+}
+
+
+void CBeastServerHttpTest::SinkThreadTest()
+{
+	QFETCH(bool, isComplete);
+
+	icomp::TSimSharedComponentPtr<CStreamingPolicy> policy;
+	policy->InitComponent();
+	BeastTestServer server([&policy](BeastTestServer& self){ self.httpEngine->SetRef("BodyPolicy", policy); });
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("POST /file HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\na");
+	QTRY_VERIFY_WITH_TIMEOUT(policy->state.writes >= 1, s_timeoutMs);
+	socket.write("b");
+	QTRY_VERIFY_WITH_TIMEOUT(policy->state.writes >= 2, s_timeoutMs);
+	if (isComplete){
+		socket.write("c");
+		QVERIFY(ReadUntil(socket, "/file|").contains("/file|"));
+		QVERIFY(policy->state.finished);
+		QVERIFY(!policy->state.aborted);
+	}
+	else{
+		socket.abort();
+		QTRY_VERIFY_WITH_TIMEOUT(policy->state.aborted, s_timeoutMs);
+		QVERIFY(!policy->state.finished);
+	}
+	QVERIFY(!policy->state.wrongThread);
+}
+
+
+void CBeastServerHttpTest::SourceThreadTest()
+{
+	BodyState state;
+	BeastTestServer server;
+	server.httpServlet->handler = [&state](const imthttp::CHttpRequest& request){
+		return imthttp::ConstResponsePtr(new imthttp::CHttpStreamingResponse(
+					imthttp::IProtocolEngine::SC_OK, "text/plain", request.GetProtocolEngine(), 2,
+					[&state](){ return imthttp::IResponseBodySourcePtr(new CTimerSource(state)); }));
+	};
+
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("GET /file HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+	QVERIFY(ReadAll(socket).endsWith("ok"));
+	QTRY_VERIFY_WITH_TIMEOUT(state.finished, s_timeoutMs);
+	QVERIFY(!state.aborted);
+	QVERIFY(!state.wrongThread);
+}
+
+
+void CBeastServerHttpTest::FailedHandlerTest_data()
+{
+	QTest::addColumn<bool>("takesOwnership");
+	QTest::newRow("throw before transfer") << false;
+	QTest::newRow("throw after transfer") << true;
+}
+
+
 void CBeastServerHttpTest::FailedHandlerTest()
 {
 	BeastTestServer server;
-	server.httpServlet->handler = [](const imthttp::CHttpRequest&) -> imthttp::ConstResponsePtr { throw std::runtime_error("test"); };
+	QFETCH(bool, takesOwnership);
+
+	QPointer<const imthttp::CHttpRequest> observed;
+	bool called = false;
+	server.httpServlet->handler = [&](const imthttp::CHttpRequest& request) -> imthttp::ConstResponsePtr {
+		called = true;
+		observed = &request;
+		if (takesOwnership){
+			Q_EMIT request.OwnershipTaken();
+		}
+
+		throw std::runtime_error("test");
+	};
 	QTcpSocket socket;
 	QVERIFY(Connect(socket, server.port));
 	socket.write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
 	const QByteArray answer = ReadAll(socket);
 	QVERIFY2(answer.startsWith("HTTP/1.1 500"), answer.constData());
+	QVERIFY(called);
+	QCOMPARE(!observed.isNull(), takesOwnership);
+	if (takesOwnership){
+		delete observed.data();
+	}
 }
 
 
@@ -636,6 +884,31 @@ void CBeastServerHttpTest::BrokenStreamTest()
 	const QByteArray answer = ReadAll(socket);
 	QVERIFY2(answer.endsWith("part"), answer.constData());
 	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
+}
+
+
+void CBeastServerHttpTest::InvalidBlockTest_data()
+{
+	QTest::addColumn<int>("size");
+
+	QTest::newRow("empty") << 0;
+	QTest::newRow("larger than requested") << 300000;
+}
+
+
+void CBeastServerHttpTest::InvalidBlockTest()
+{
+	QFETCH(int, size);
+
+	BeastTestServer server;
+	server.httpServlet->handler = CreateStreamingHandler({QByteArray(size, 'x')}, -1);
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, server.port));
+	socket.write("GET /file HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+	const QByteArray answer = ReadAll(socket);
+	QVERIFY(answer.startsWith("HTTP/1.1 200"));
+	QVERIFY(answer.contains("chunked"));
+	QCOMPARE(answer.indexOf("\r\n\r\n") + 4, answer.size());
 }
 
 
@@ -769,6 +1042,51 @@ void CBeastServerHttpTest::PortChangesUnderLoadTest()
 
 
 // The clients that know two servers from their settings find both
+void CBeastServerHttpTest::BusyPortTest_data()
+{
+	QTest::addColumn<bool>("busyMain");
+
+	QTest::newRow("main") << true;
+	QTest::newRow("websocket") << false;
+}
+
+
+void CBeastServerHttpTest::BusyPortTest()
+{
+	QFETCH(bool, busyMain);
+
+	QTcpServer busy;
+	QVERIFY(busy.listen(QHostAddress::LocalHost, 0));
+	BeastTestServer server([&](BeastTestServer& self){
+		self.webSocketPort = busyMain ? self.port : busy.serverPort();
+		if (busyMain){
+			self.port = busy.serverPort();
+		}
+	});
+	QVERIFY(!server.IsListening());
+	QVERIFY(!server.GetServer().StartServer());
+	QVERIFY(IsPortClosed(busyMain ? server.webSocketPort : server.port));
+
+	busy.close();
+	QVERIFY(server.GetServer().StartServer());
+	QVERIFY(server.IsListening());
+
+	QVERIFY(busy.listen(QHostAddress::LocalHost, 0));
+	const int newPort = BeastTestServer::FindFreePort();
+	{
+		istd::CChangeGroup group(&server.connection.GetImpl());
+		server.connection->SetPort(imtcom::IServerConnectionInterface::PT_HTTP, busyMain ? busy.serverPort() : newPort);
+		server.connection->SetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET, busyMain ? newPort : busy.serverPort());
+	}
+	QVERIFY(!server.GetServer().StartServer());
+	QVERIFY(IsPortClosed(newPort));
+	QTcpSocket main;
+	QTcpSocket webSocket;
+	QVERIFY(Connect(main, server.port));
+	QVERIFY(Connect(webSocket, server.webSocketPort));
+}
+
+
 void CBeastServerHttpTest::TwoPortsTest()
 {
 	BeastTestServer server([](BeastTestServer& self){ self.webSocketPort = BeastTestServer::FindFreePort(); });

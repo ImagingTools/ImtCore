@@ -56,7 +56,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		imt_chain_windeploy_target(imthttpTest)
 		add_tests(LABEL unit TARGETS imthttpTest)
 
-		if(USE_BEAST)
+		if(USE_BEAST AND NOT ANDROID)
 			add_subdirectory("${INCLUDE_DIR}/imtbeast/Test/CMake" "${AUX_INCLUDE_DIR}/imtbeast/Test")
 			add_dependencies(imtbeastTest imtbeast ImtBeastPck ImtComPck ImtHttpPck ImtRestPck ImtServerGqlPck)
 			imt_chain_windeploy_target(imtbeastTest)

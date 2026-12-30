@@ -59,9 +59,16 @@ public:
 		m_remoteAddress(remoteAddress),
 		m_stream(std::forward<StreamArguments>(streamArguments)...),
 		m_executor(m_stream.get_executor()),
+		m_receiver(networkContext.GetReceiver()),
+		m_bodyReader(networkContext.GetBodyReader()),
 		m_processingTimer(m_executor),
 		m_watchTimer(m_executor)
 	{
+	}
+
+	~THttpConnection() override
+	{
+		DiscardRequest();
 	}
 
 	void Run()
@@ -298,7 +305,7 @@ private:
 	{
 		// The policy of the body can ask a disk or a database, the receiver of the body writes to a file
 		GetSocketStream().expires_never();
-		m_networkContext.RunReceiving([self = this->shared_from_this(), data](){
+		m_networkContext.RunOn(m_receiver, [self = this->shared_from_this(), data](){
 			QByteArray message;
 			QByteArray rest;
 			ParseResult result = PR_INVALID;
@@ -359,22 +366,31 @@ private:
 		return PR_COMPLETE;
 	}
 
+	void DiscardRequest()
+	{
+		if (m_requestPtr.IsValid()){
+			// The destructor aborts an unfinished sink. Run it on the thread that called DecideBody().
+			auto request = std::make_shared<imthttp::IRequestUniquePtr>(std::move(m_requestPtr));
+			QMetaObject::invokeMethod(&m_receiver, [request](){ request->Reset(); }, Qt::QueuedConnection);
+		}
+	}
+
 	void OnParsed(ParseResult result, const QByteArray& message, const QByteArray& rest)
 	{
 		if (m_isClosed){
-			m_requestPtr.Reset();
+			DiscardRequest();
 
 			return;
 		}
 
 		switch (result){
 		case PR_INVALID:
-			m_requestPtr.Reset();
+			DiscardRequest();
 			WriteAndClose(imthttp::CConnectionTimeoutBehavior::CreateHttpBadRequestResponse(QDateTime::currentDateTimeUtc()));
 			break;
 
 		case PR_REJECTED:
-			m_requestPtr.Reset();
+			DiscardRequest();
 			WriteAndClose(message);
 			break;
 
@@ -409,7 +425,7 @@ private:
 		SetTimeout(m_networkContext.GetSettings().requestInactivityMs);
 		m_stream.async_read_some(asio::buffer(m_bodyBuffer.data(), std::size_t(m_bodyBuffer.size())), [self = this->shared_from_this()](error_code error, std::size_t size){
 			if (error || self->m_isClosed){
-				self->m_requestPtr.Reset();
+				self->DiscardRequest();
 				self->Finish();
 
 				return;
@@ -473,7 +489,20 @@ private:
 	void Watch()
 	{
 		// The client can send its next requests meanwhile, they are kept for ReadHead()
-		if (!m_isWatchRequested || m_isWatching || m_isClosed || (m_readBuffer.size() >= std::size_t(s_readSize))){
+		if (!m_isWatchRequested || m_isWatching || m_isClosed){
+			return;
+		}
+
+		if (m_readBuffer.size() >= std::size_t(s_readSize)){
+			// No more room for pipelined data. Without a read we cannot observe EOF.
+			const int timeout = m_networkContext.GetSettings().requestInactivityMs;
+			m_watchTimer.expires_after(timeout > 0 ? std::chrono::milliseconds(timeout) : s_lingeringCloseTimeout);
+			m_watchTimer.async_wait([self = this->shared_from_this()](error_code error){
+				if (!error && self->m_isWatchRequested && !self->m_isWatching){
+					self->Finish();
+				}
+			});
+
 			return;
 		}
 
@@ -605,11 +634,11 @@ private:
 	void CreateBodyBlocking(const imthttp::ConstResponsePtr& responsePtr, const imthttp::CHttpSender::ResponseOptions& options)
 	{
 		GetSocketStream().expires_never();
-		m_networkContext.RunBodyReading([self = this->shared_from_this(), responsePtr, options](){
+		m_networkContext.RunOn(m_bodyReader, [self = this->shared_from_this(), responsePtr, options](){
 			StreamedBody body;
 			bool isCreated = false;
 			try{
-				isCreated = CreateBody(*responsePtr, options, body);
+				isCreated = self->CreateBody(*responsePtr, options, body);
 			}
 			catch (const std::exception& error){
 				self->ReportError(QStringLiteral("The body of the response cannot be created"), error.what());
@@ -630,7 +659,7 @@ private:
 	}
 
 	/** Called in a thread that may wait. */
-	static bool CreateBody(const imthttp::IResponse& response, const imthttp::CHttpSender::ResponseOptions& options, StreamedBody& body)
+	bool CreateBody(const imthttp::IResponse& response, const imthttp::CHttpSender::ResponseOptions& options, StreamedBody& body)
 	{
 		const auto& streamingResponse = dynamic_cast<const imthttp::IStreamingResponse&>(response);
 
@@ -643,9 +672,32 @@ private:
 			return true;
 		}
 
-		body.sourcePtr = std::shared_ptr<imthttp::IResponseBodySource>(streamingResponse.CreateBodySource());
+		auto sourcePtr = streamingResponse.CreateBodySource();
+		if (!sourcePtr){
+			return false;
+		}
 
-		return body.sourcePtr != nullptr;
+		// Even the last reference (e.g. a cancelled completion) may be released on the strand.
+		body.sourcePtr.reset(sourcePtr.release(), [reader = &m_bodyReader](imthttp::IResponseBodySource* source){
+			QMetaObject::invokeMethod(reader, [source](){ delete source; }, Qt::QueuedConnection);
+		});
+
+		std::weak_ptr<THttpConnection> connectionPtr = this->weak_from_this();
+		body.sourcePtr->SetDataAvailableHandler([connectionPtr](){
+			if (const std::shared_ptr<THttpConnection> self = connectionPtr.lock()){
+				asio::post(self->m_executor, [self](){
+					if (self->m_waitingSelfPtr){
+						self->m_waitingSelfPtr.reset();
+						self->StopWatching([connectionPtr = self.get()](){ connectionPtr->ReadBodySource(); });
+					}
+					else{
+						self->m_isBodyDataAnnounced = true;
+					}
+				});
+			}
+		});
+
+		return true;
 	}
 
 	void OnStreamingStarted(const StreamedBody& body)
@@ -664,21 +716,6 @@ private:
 			m_isClosing = true;
 		}
 
-		std::weak_ptr<THttpConnection> connectionPtr = this->weak_from_this();
-		m_bodySourcePtr->SetDataAvailableHandler([connectionPtr](){
-			if (const std::shared_ptr<THttpConnection> self = connectionPtr.lock()){
-				asio::post(self->m_executor, [self](){
-					if (self->m_waitingSelfPtr){
-						self->m_waitingSelfPtr.reset();
-						self->StopWatching([connectionPtr = self.get()](){ connectionPtr->ReadBodySource(); });
-					}
-					else{
-						self->m_isBodyDataAnnounced = true;
-					}
-				});
-			}
-		});
-
 		Write(body.head, [](THttpConnection& self){ self.ReadBodySource(); });
 	}
 
@@ -695,7 +732,7 @@ private:
 		m_isBodyDataAnnounced = false;
 
 		const qint64 maxSize = (m_remainingBodySize > 0) ? std::min<qint64>(s_writeSize, m_remainingBodySize) : qint64(s_writeSize);
-		m_networkContext.RunBodyReading([self = this->shared_from_this(), sourcePtr = m_bodySourcePtr, maxSize](){
+		m_networkContext.RunOn(m_bodyReader, [self = this->shared_from_this(), sourcePtr = m_bodySourcePtr, maxSize](){
 			QByteArray data;
 			imthttp::IResponseBodySource::ReadResult result = imthttp::IResponseBodySource::RR_ERROR;
 			try{
@@ -708,13 +745,13 @@ private:
 				self->ReportError(QStringLiteral("The body of the response cannot be read"), "unknown error");
 			}
 
-			asio::post(self->m_executor, [self, result, data](){
-				self->OnBodySourceRead(result, data);
+			asio::post(self->m_executor, [self, result, data, maxSize](){
+				self->OnBodySourceRead(result, data, maxSize);
 			});
 		});
 	}
 
-	void OnBodySourceRead(imthttp::IResponseBodySource::ReadResult result, const QByteArray& data)
+	void OnBodySourceRead(imthttp::IResponseBodySource::ReadResult result, const QByteArray& data, qint64 maxSize)
 	{
 		if (m_isClosed){
 			AbortBodySource();
@@ -724,7 +761,7 @@ private:
 
 		switch (result){
 		case imthttp::IResponseBodySource::RR_DATA:
-			if ((m_remainingBodySize >= 0) && (data.size() > m_remainingBodySize)){
+			if (data.isEmpty() || (data.size() > maxSize)){
 				EndStreaming(false);
 
 				return;
@@ -784,7 +821,7 @@ private:
 	void AbortBodySource()
 	{
 		if (m_bodySourcePtr){
-			m_networkContext.RunBodyReading([sourcePtr = std::move(m_bodySourcePtr)](){
+			m_networkContext.RunOn(m_bodyReader, [sourcePtr = std::move(m_bodySourcePtr)](){
 				sourcePtr->Abort();
 			});
 			m_bodySourcePtr.reset();
@@ -862,6 +899,8 @@ private:
 	Stream m_stream;
 	// Kept: the stream has none after it is moved to a WebSocket connection
 	const asio::any_io_executor m_executor;
+	QObject& m_receiver;
+	QObject& m_bodyReader;
 	asio::steady_timer m_processingTimer;
 	beast::flat_buffer m_readBuffer;
 	std::optional<http::request_parser<http::empty_body>> m_headParser;

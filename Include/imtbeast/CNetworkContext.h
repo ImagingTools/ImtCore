@@ -8,6 +8,7 @@
 // STL includes
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -17,7 +18,7 @@
 
 // Qt includes
 #include <QtCore/QHash>
-#include <QtCore/QThreadPool>
+#include <QtCore/QThread>
 #include <QtNetwork/QHostAddress>
 
 // ImtCore includes
@@ -60,21 +61,14 @@ public:
 	int GetConnectionCount() const;
 
 	void AddWaitingRequest(const QByteArray& requestId, const WaitingRequest& request);
+	bool HasWaitingRequest(const QByteArray& requestId) const;
 	bool TakeWaitingRequest(const QByteArray& requestId, WaitingRequest& request);
 
-	/** Receive a part of a request in a thread that may wait. */
-	template <class Function>
-	void RunReceiving(Function function)
-	{
-		Start(m_httpPool, std::move(function));
-	}
+	/** Keep all operations on one request or response on the same Qt event loop. */
+	QObject& GetReceiver();
+	QObject& GetBodyReader();
 
-	/** Read the body of a response in a thread that may wait. */
-	template <class Function>
-	void RunBodyReading(Function function)
-	{
-		Start(m_bodyPool, std::move(function));
-	}
+	void RunOn(QObject& worker, std::function<void()> function);
 
 	void ReportFailedHandshake(const QHostAddress& remoteAddress, const error_code& error);
 
@@ -92,24 +86,27 @@ public:
 private:
 	Q_DISABLE_COPY(CNetworkContext)
 
-	template <class Function>
-	void Start(QThreadPool& pool, Function function)
+	/** Each worker drains its queue before its event loop exits. */
+	struct Worker
 	{
-		pool.start([this, function = std::move(function)]() mutable {
-			// An exception that leaves a thread ends the program
-			try{
-				function();
-			}
-			catch (const std::exception& error){
-				m_handler.OnWarning(QStringLiteral("Error in a thread of the HTTP connections: %1").arg(QString::fromLocal8Bit(error.what())));
-			}
-			catch (...){
-				m_handler.OnWarning(QStringLiteral("Unknown error in a thread of the HTTP connections"));
-			}
-		});
-	}
+		Worker();
+		~Worker();
 
-	static void SetThreadCount(QThreadPool& pool, int threadCount);
+		QThread thread;
+		QObject* target = nullptr;
+	};
+
+	class Workers
+	{
+	public:
+		explicit Workers(int count);
+		QObject& Next();
+		void Drain();
+
+	private:
+		std::vector<Worker> m_workers;
+		std::atomic<std::size_t> m_next{0};
+	};
 
 	void Run();
 	std::vector<ConnectionPtr> GetConnections() const;
@@ -125,7 +122,7 @@ private:
 	std::atomic<ConnectionId> m_lastConnectionId{0};
 	std::atomic<bool> m_isStopping{false};
 
-	std::mutex m_waitingRequestsMutex;
+	mutable std::mutex m_waitingRequestsMutex;
 	QHash<QByteArray, WaitingRequest> m_waitingRequests;
 
 	std::mutex m_tlsMutex;
@@ -134,8 +131,8 @@ private:
 	CWarningLimiter m_handshakeWarnings;
 	CWarningLimiter m_connectionsLimitWarnings;
 
-	QThreadPool m_httpPool;
-	QThreadPool m_bodyPool;
+	Workers m_httpPool;
+	Workers m_bodyPool;
 
 	// Destroyed first: the operations that are not ended hold connections, which use the members above
 	asio::io_context m_ioContext;

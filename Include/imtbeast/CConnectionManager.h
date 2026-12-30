@@ -76,7 +76,7 @@ public:
 		The first requests let the worker manager create the servlets with all their components. In another thread that meets the main
 		thread creating the same compositions, and each waits for the lock of the other for ever.
 	*/
-	void PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr);
+	void PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr, bool isHttp = false);
 
 	/** Let the messages with the ID of a subscription request go to the connection. */
 	void AddRoute(const QByteArray& requestId, ConnectionId connectionId);

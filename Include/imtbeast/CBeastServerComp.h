@@ -111,7 +111,6 @@ private:
 		\param	isForced	Try also the port that could not be listened on the last time.
 	*/
 	bool ApplyConnectionSettings(bool isForced);
-	bool ApplyPort(CNetworkServer::PortRole role, const QHostAddress& address, int port, bool isForced);
 	void StopListening();
 	bool ApplyEncryption(bool& isSecure);
 	bool IsUnencryptedRemoteAllowed() const;
@@ -154,13 +153,10 @@ private:
 	bool m_isEncryptionApplied = false;
 	bool m_isSecure = false;
 	QSslConfiguration m_sslConfiguration;
-	/** What was asked for the last time. */
-	struct RequestedPort
-	{
-		QHostAddress address;
-		int port = -1;
-	};
-	RequestedPort m_requestedPorts[CNetworkServer::PR_COUNT];
+	QHostAddress m_requestedAddress;
+	int m_requestedMainPort = -1;
+	int m_requestedWebSocketPort = -1;
+	bool m_arePortsApplied = false;
 };
 
 

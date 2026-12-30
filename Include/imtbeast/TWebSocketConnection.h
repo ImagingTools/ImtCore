@@ -6,7 +6,9 @@
 #include <imtbeast/NetworkTypes.h>
 
 // STL includes
+#include <algorithm>
 #include <deque>
+#include <mutex>
 #include <memory>
 
 // Qt includes
@@ -90,9 +92,7 @@ public:
 	// reimplemented (IWebSocketConnection)
 	void Send(const QByteArray& message) override
 	{
-		asio::post(m_executor, [self = this->shared_from_this(), message](){
-			self->Enqueue(message);
-		});
+		Enqueue(message, false);
 	}
 
 	void ResumeReading() override
@@ -109,6 +109,10 @@ public:
 	void Close() override
 	{
 		asio::post(m_executor, [self = this->shared_from_this()](){
+			{
+				std::lock_guard<std::mutex> lock(self->m_sendMutex);
+				self->m_isQueueClosed = true;
+			}
 			self->m_isCloseRequested = true;
 			if (!self->m_isWriting){
 				self->SendClose();
@@ -246,36 +250,48 @@ private:
 		}
 	}
 
-	void Enqueue(const QByteArray& message)
+	// Called also by publishers. Only the first message schedules a write on the strand.
+	void Enqueue(const QByteArray& message, bool isPing)
 	{
-		if (!m_isOpen || m_isClosed || m_isCloseRequested){
+		std::lock_guard<std::mutex> lock(m_sendMutex);
+		if (m_isQueueClosed || (isPing && !m_sendQueue.empty())){
 			return;
 		}
 
-		// The message that is being sent is not counted: a client can read a big one for long
-		if ((m_waitingSize > 0) && (m_waitingSize + message.size() > m_settings.sendQueueLimit)){
-			m_handler.OnWarning(QStringLiteral("The WebSocket client %1 does not read its data, it is disconnected").arg(m_handshake.remoteAddress.toString()));
-
-			Finish();
+		// The front is reserved for the writer. Allow one large message behind it.
+		const qint64 size = std::max<qint64>(1, message.size());
+		if ((m_sendQueue.size() > 1) && (m_waitingSize + size > m_settings.sendQueueLimit)){
+			m_isQueueClosed = true;
+			asio::post(m_executor, [self = this->shared_from_this()](){
+				self->m_handler.OnWarning(QStringLiteral("The send queue for %1 is full, disconnecting").arg(self->m_handshake.remoteAddress.toString()));
+				self->Finish();
+			});
 
 			return;
 		}
 
 		m_sendQueue.push_back(message);
-		m_waitingSize += message.size();
-
-		if (!m_isWriting){
-			WriteNext();
+		if (m_sendQueue.size() == 1){
+			asio::post(m_executor, [self = this->shared_from_this()](){ self->WriteNext(); });
+		}
+		else{
+			m_waitingSize += size;
 		}
 	}
 
 	void WriteNext()
 	{
-		m_isWriting = true;
+		if (m_isClosed || m_isCloseSent || !m_isOpen){
+			return;
+		}
 
-		const QByteArray& message = m_sendQueue.front();
-		m_waitingSize -= message.size();
-		m_stream.async_write(asio::buffer(message.constData(), std::size_t(message.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
+		{
+			std::lock_guard<std::mutex> lock(m_sendMutex);
+			m_writeData = m_sendQueue.front();
+		}
+
+		m_isWriting = true;
+		m_stream.async_write(asio::buffer(m_writeData.constData(), std::size_t(m_writeData.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
 			self->OnWritten(error);
 		});
 	}
@@ -283,6 +299,7 @@ private:
 	void OnWritten(error_code error)
 	{
 		m_isWriting = false;
+		m_writeData.clear();
 
 		if (error || m_isClosed){
 			Finish();
@@ -290,9 +307,17 @@ private:
 			return;
 		}
 
-		m_sendQueue.pop_front();
+		bool hasNext;
+		{
+			std::lock_guard<std::mutex> lock(m_sendMutex);
+			m_sendQueue.pop_front();
+			hasNext = !m_sendQueue.empty();
+			if (hasNext){
+				m_waitingSize -= std::max<qint64>(1, m_sendQueue.front().size());
+			}
+		}
 
-		if (!m_sendQueue.empty()){
+		if (hasNext){
 			WriteNext();
 		}
 		else if (m_isCloseRequested){
@@ -330,12 +355,9 @@ private:
 				return;
 			}
 
-			// The client that does not read gets no more of them
-			if (self->m_sendQueue.empty()){
-				self->Enqueue((self->m_handshake.subprotocol == QLatin1String("graphql-transport-ws"))
-							? QByteArrayLiteral(R"({"type": "ping"})")
-							: QByteArrayLiteral(R"({"type": "ka"})"));
-			}
+			self->Enqueue((self->m_handshake.subprotocol == QLatin1String("graphql-transport-ws"))
+						? QByteArrayLiteral(R"({"type": "ping"})")
+						: QByteArrayLiteral(R"({"type": "ka"})"), true);
 
 			self->StartPing();
 		});
@@ -350,6 +372,11 @@ private:
 		m_isClosed = true;
 
 		m_pingTimer.cancel();
+		{
+			std::lock_guard<std::mutex> lock(m_sendMutex);
+			m_isQueueClosed = true;
+			m_sendQueue.clear();
+		}
 
 		// The operations in progress end with an error
 		beast::get_lowest_layer(m_stream).close();
@@ -382,7 +409,11 @@ private:
 	WebSocketHandshake m_handshake;
 	WebSocketSessionPtr m_sessionPtr;
 
-	/** The first one is being sent. */
+	QByteArray m_writeData;
+
+	// Shared with Send(), including before the first write runs.
+	std::mutex m_sendMutex;
+	bool m_isQueueClosed = false;
 	std::deque<QByteArray> m_sendQueue;
 	/** Without the message that is being sent. */
 	qint64 m_waitingSize = 0;

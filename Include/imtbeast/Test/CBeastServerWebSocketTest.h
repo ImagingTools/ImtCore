@@ -35,6 +35,7 @@ private slots:
 	void CompressionOffTest();
 	void TooBigCompressedMessageClosesConnectionTest();
 	void ClientThatDoesNotReadIsDisconnectedTest();
+	void SendBeforeWriteTest();
 	void BigMessagesOfReadingClientTest();
 	void MemoryOfWaitingMessagesTest_data();
 	void MemoryOfWaitingMessagesTest();

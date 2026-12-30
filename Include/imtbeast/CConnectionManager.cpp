@@ -9,6 +9,7 @@
 #include <QtCore/QJsonObject>
 
 // ImtCore includes
+#include <imthttp/CHttpRequest.h>
 #include <imtbeast/CWebSocketSession.h>
 
 
@@ -159,11 +160,16 @@ void CConnectionManager::RunBlocking(std::function<void()> function)
 }
 
 
-void CConnectionManager::PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr)
+void CConnectionManager::PassRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr, bool isHttp)
 {
 	// Shared, because the function of a queued call is copied. A request that is not processed any more is deleted with it
 	const auto passedRequestPtr = std::make_shared<imthttp::IRequestUniquePtr>(std::move(requestPtr));
-	QMetaObject::invokeMethod(this, [this, &handler, passedRequestPtr](){
+	QMetaObject::invokeMethod(this, [this, &handler, passedRequestPtr, isHttp](){
+		// Claim the start under the same lock used by timeout and disconnect. A running handler can still time out.
+		if (isHttp && !m_network.HasWaitingRequest((*passedRequestPtr)->GetRequestId())){
+			return;
+		}
+
 		ProcessRequest(handler, std::move(*passedRequestPtr));
 	}, Qt::QueuedConnection);
 }
@@ -264,7 +270,7 @@ imthttp::IRequestUniquePtr CConnectionManager::CreateHttpRequest()
 
 void CConnectionManager::ProcessHttpRequest(imthttp::IRequestUniquePtr&& requestPtr)
 {
-	PassRequest(*m_servlets.httpRequestHandlerPtr, std::move(requestPtr));
+	PassRequest(*m_servlets.httpRequestHandlerPtr, std::move(requestPtr), true);
 }
 
 
@@ -344,14 +350,20 @@ bool CConnectionManager::AnswerQuery(const QByteArray& requestId, const QByteArr
 void CConnectionManager::ProcessRequest(const imthttp::IRequestServlet& handler, imthttp::IRequestUniquePtr&& requestPtr)
 {
 	const QByteArray requestId = requestPtr->GetRequestId();
-	const imthttp::IRequest* handledRequestPtr = requestPtr.PopInterfacePtr();
+	std::unique_ptr<const imthttp::IRequest> owner(requestPtr.PopInterfacePtr());
+
+	// A worker may take (and even destroy) the request before returning from ProcessRequest.
+	// Limit the direct connection to this call, including exceptional returns.
+	QObject scope;
+	if (const auto* httpRequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(owner.get())){
+		connect(httpRequestPtr, &imthttp::CHttpRequest::OwnershipTaken, &scope, [&owner](){ owner.release(); }, Qt::DirectConnection);
+	}
 
 	imthttp::ConstResponsePtr responsePtr;
 	try{
-		responsePtr = handler.ProcessRequest(*handledRequestPtr);
+		responsePtr = handler.ProcessRequest(*owner);
 	}
 	catch (...){
-		// It is not known whether the handler has taken the request: a possible leak is better than deleting one that is used
 		OnWarning(QStringLiteral("The request handler failed"));
 
 		if (!m_network.FailRequest(requestId)){
@@ -363,8 +375,10 @@ void CConnectionManager::ProcessRequest(const imthttp::IRequestServlet& handler,
 
 	if (responsePtr.IsValid()){
 		SendResponse(requestId, responsePtr);
-
-		delete handledRequestPtr;
+	}
+	else{
+		// Existing asynchronous servlets also signal acceptance by returning an empty response.
+		owner.release();
 	}
 }
 

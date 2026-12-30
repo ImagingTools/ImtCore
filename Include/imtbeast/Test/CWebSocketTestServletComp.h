@@ -10,6 +10,7 @@
 // Qt includes
 #include <QtCore/QByteArrayList>
 #include <QtCore/QMutex>
+#include <QtCore/QPointer>
 #include <QtCore/QSet>
 #include <QtCore/QThread>
 
@@ -56,6 +57,7 @@ public:
 		if (requestPtr == nullptr){
 			// A query that came over WebSocket
 			if (request.GetBody() == "throw"){
+				failedQuery = dynamic_cast<const imthttp::CHttpRequest*>(&request);
 				throw std::runtime_error("test");
 			}
 
@@ -209,6 +211,7 @@ public:
 	}
 
 	std::atomic<int> processingMs{0};
+	mutable QPointer<const imthttp::CHttpRequest> failedQuery;
 	std::atomic<bool> areQueriesTaken{false};
 
 private:

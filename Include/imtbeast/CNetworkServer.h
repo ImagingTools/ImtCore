@@ -47,7 +47,7 @@ public:
 
 		The clients that connect before StartAccepting() wait for it.
 	*/
-	bool Listen(PortRole role, const QHostAddress& address, quint16 port, QString& errorMessage);
+	bool Listen(const QHostAddress& address, quint16 mainPort, quint16 webSocketPort, QString& errorMessage);
 
 	/**
 		Accept the connections. Called once, when their requests can be processed.
@@ -100,6 +100,7 @@ public:
 	*/
 	bool FailRequest(const QByteArray& requestId) const;
 
+	bool HasWaitingRequest(const QByteArray& requestId) const;
 	int GetConnectionCount() const;
 
 private:
