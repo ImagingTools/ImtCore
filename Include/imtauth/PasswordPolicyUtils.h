@@ -36,6 +36,21 @@ inline void StoreNewPasswordHash(IUserInfo& userInfo, const QByteArray& password
 
 
 /**
+	Store the hash of a password an administrator sets for another user. If the policy makes such passwords temporary,
+	the user must change it at the first sign-in.
+	A password the user sets for himself goes to StoreNewPasswordHash.
+*/
+inline void StoreAssignedPasswordHash(IUserInfo& userInfo, const QByteArray& passwordHash, const IPasswordPolicy* passwordPolicyPtr)
+{
+	StoreNewPasswordHash(userInfo, passwordHash, passwordPolicyPtr);
+
+	if (passwordPolicyPtr != nullptr && passwordPolicyPtr->IsAssignedPasswordTemporary()){
+		userInfo.SetMustChangePassword(true);
+	}
+}
+
+
+/**
 	Check a new password against the policy: strength and reuse.
 	The minimum password age is not checked here: it applies only to a change by the user.
 

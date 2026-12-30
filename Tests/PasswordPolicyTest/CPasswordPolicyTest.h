@@ -6,6 +6,7 @@
 #include <QtTest/QtTest>
 
 // ACF includes
+#include <iprm/IEnableableParam.h>
 #include <ipackage/CComponentAccessor.h>
 #include <istd/TDelPtr.h>
 
@@ -85,6 +86,12 @@ private slots:
 	void testSettings_InvalidValuesFallBackOrAreBounded();
 	void testSettings_PasswordAges();
 	void testSettings_ShortMaximumLength();
+	void testSettings_SpecialCharacter();
+
+	// Temporary passwords
+	void testTemporaryPassword_OnlyAnAssignedOneMustBeChanged();
+	void testTemporaryPassword_ExpiresAfterItsLifetime();
+	void testTemporaryPassword_CannotBeKeptWithoutAHistory();
 
 private:
 	QString m_imtCorePath;
@@ -102,4 +109,7 @@ private:
 	imeas::INumericValue* m_passwordHistoryDepthSettingPtr = nullptr;
 	imeas::INumericValue* m_minPasswordAgeSettingPtr = nullptr;
 	imeas::INumericValue* m_maxPasswordAgeSettingPtr = nullptr;
+	iprm::IEnableableParam* m_requireSpecialCharSettingPtr = nullptr;
+	iprm::IEnableableParam* m_temporaryAssignedPasswordsSettingPtr = nullptr;
+	imeas::INumericValue* m_temporaryPasswordLifetimeSettingPtr = nullptr;
 };

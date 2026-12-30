@@ -52,7 +52,9 @@ PasswordPolicyController {
                         "requireSpecialChar": m_requireSpecialChar,
                         "rejectLoginAsPassword": m_rejectLoginAsPassword,
                         "blocklistUsed": m_blocklistUsed,
-                        "historyDepth": m_historyDepth
+                        "historyDepth": m_historyDepth,
+                        "assignedPasswordTemporary": m_assignedPasswordTemporary,
+                        "temporaryPasswordLifetime": m_temporaryPasswordLifetime
                     })
                 }
             }

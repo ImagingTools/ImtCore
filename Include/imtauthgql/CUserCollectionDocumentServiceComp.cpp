@@ -376,13 +376,20 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 						imtauth::ReplacePasswordHashOfUser(*userPtr, oldPasswordHash, passwordHash);
 					}
 					else{
-						imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+						// Only a password set for somebody else is temporary
+						const bool isOwnAccount = !previousUsername.isEmpty() && GetUserId(gqlRequest) == previousUsername;
+						if (isOwnAccount){
+							imtauth::StoreNewPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+						}
+						else{
+							imtauth::StoreAssignedPasswordHash(*userPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+						}
 
 						// The sessions are closed when the document is saved; an administrator editing himself stays signed in
 						QByteArray keptSessionId;
 						imtauth::SessionTokenClaims claims;
 						const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-						if (GetUserId(gqlRequest) == previousUsername && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+						if (isOwnAccount && gqlContextPtr != nullptr && imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
 							keptSessionId = claims.sessionId;
 						}
 

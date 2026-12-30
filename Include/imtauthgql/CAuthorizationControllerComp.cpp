@@ -595,6 +595,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 			imtauth::CUserInfo& userInfo,
 			const QByteArray& systemId,
 			const QByteArray& productId,
+			const QByteArray& languageId,
 			QString& errorMessage) const
 {
 	int daysUntilExpiration = -1;
@@ -604,6 +605,24 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::CreateAu
 	// externally managed users (e.g. LDAP) are governed by their own system.
 	if (m_passwordPolicyCompPtr.IsValid() && systemId.isEmpty()){
 		lifetimeStatus = m_passwordPolicyCompPtr->GetPasswordLifetimeStatus(userInfo, daysUntilExpiration);
+	}
+
+	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_TEMPORARY_EXPIRED){
+		// The user cannot help himself: the expired password is refused by the password change too
+		errorMessage = Translate(QT_TRANSLATE_NOOP("CAuthorizationControllerComp", "Your temporary password has expired. Ask your administrator for a new one."), languageId);
+		SendErrorMessage(0,
+						QStringLiteral("The temporary password has expired. Login: '%1'").arg(QString::fromUtf8(userInfo.GetId())),
+						"imtgql::CAuthorizationControllerComp");
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_signInDenied,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					userInfo.GetId(),
+					userInfo.GetId(),
+					QStringLiteral("Temporary password expired"),
+					productId);
+
+		return sdl::V1_0::imtauth::CAuthorizationPayload();
 	}
 
 	if (lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRED || lifetimeStatus == imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED){
@@ -1013,7 +1032,7 @@ sdl::V1_0::imtauth::CAuthorizationPayload CAuthorizationControllerComp::Authoriz
 
 	RegisterAccessAttempt(login, true);
 
-	return CreateAuthorizationResponseWithLifetimeCheck(*userInfoPtr, activeSystemId, productId, errorMessage);
+	return CreateAuthorizationResponseWithLifetimeCheck(*userInfoPtr, activeSystemId, productId, languageId, errorMessage);
 }
 
 

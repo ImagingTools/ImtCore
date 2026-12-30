@@ -32,7 +32,9 @@
 // ImtCore includes
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtauth/CAccountLockoutControllerComp.h>
 #include <imtauth/CCredentialControllerComp.h>
+#include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
@@ -722,12 +724,14 @@ public:
 		\param withSharedPendingStore	Give the controllers one store of the registrations that wait for their code, as a server
 									does for its workers; without it each controller keeps its own.
 		\param withSetupToken		Require the setup token to create the superuser.
+		\param withLockoutAndPolicy	Limit the attempts (3) and make assigned passwords temporary (7 days).
 	*/
 	explicit CFixture(
 				bool withPasswordHasher = false,
 				bool withPasswordHashStore = true,
 				bool withSharedPendingStore = false,
-				bool withSetupToken = false)
+				bool withSetupToken = false,
+				bool withLockoutAndPolicy = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -761,6 +765,14 @@ public:
 		registrationCodeSender->InitComponent();
 		noticeSender->InitComponent();
 		audit->InitComponent();
+		lockout->SetIntAttr("MaxFailedAttempts", 3);
+		lockout->SetIntAttr("FailedAttemptsPeriod", 300);
+		lockout->SetIntAttr("LockoutDuration", 900);
+		lockout->InitComponent();
+		policy->SetBoolAttr("TemporaryAssignedPasswords", true);
+		policy->SetIntAttr("TemporaryPasswordLifetime", 7);
+		policy->SetRef("HashCalculator", hashCalculator);
+		policy->InitComponent();
 		if (withSetupToken){
 			setupToken->SetStringAttr("FilePath", setupDirectory.filePath("setup-token.txt"));
 			setupToken->InitComponent();
@@ -773,6 +785,7 @@ public:
 		isPendingStoreShared = withSharedPendingStore;
 		isPasswordHasherSet = withPasswordHasher;
 		isSetupTokenSet = withSetupToken;
+		isLockoutAndPolicySet = withLockoutAndPolicy;
 
 		WireController(controller);
 	}
@@ -1050,6 +1063,11 @@ public:
 			target->SetRef("SetupToken", setupToken);
 		}
 
+		if (isLockoutAndPolicySet){
+			target->SetRef("AccountLockoutController", lockout);
+			target->SetRef("PasswordPolicy", policy);
+		}
+
 		target->InitComponent();
 	}
 
@@ -1074,12 +1092,15 @@ public:
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> worker;
 	icomp::TSimSharedComponentPtr<imtauth::CPendingConfirmationStoreComp> pendingStore;
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+	icomp::TSimSharedComponentPtr<imtauth::CAccountLockoutControllerComp> lockout;
+	icomp::TSimSharedComponentPtr<imtauth::CPasswordPolicyControllerComp> policy;
 	QTemporaryDir setupDirectory;
 	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
 
 	bool isPendingStoreShared = false;
 	bool isPasswordHasherSet = false;
 	bool isSetupTokenSet = false;
+	bool isLockoutAndPolicySet = false;
 
 	QByteArray StoredSetupToken()
 	{
@@ -1291,6 +1312,120 @@ void CUserControllerTest::testChangeWithWrongOldPassword_IsRefused()
 	QVERIFY(!result.success);
 	QCOMPARE(result.violatedRules, QStringList({"InvalidCredentials"}));
 	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
+void CUserControllerTest::testWrongOldPasswords_LockTheAccount()
+{
+	CFixture fixture(false, true, false, false, true);
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	// By the e-mail too: the attempts count for the account, however it is named
+	QCOMPARE(fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2").violatedRules, QStringList("InvalidCredentials"));
+	QCOMPARE(fixture.ChangePassword(CFixture::Mail("alice").toUtf8(), "Wrong_Pass_2", "New_Pass_2").violatedRules, QStringList("InvalidCredentials"));
+	QCOMPARE(fixture.ChangePassword("alice", "Wrong_Pass_3", "New_Pass_2").violatedRules, QStringList("InvalidCredentials"));
+	QCOMPARE(fixture.audit->EventsOf(imtauth::SecurityAuditEvents::s_passwordVerification).size(), 3);
+
+	// Locked for the sign-in as well, and the right password is not told from a wrong one
+	const imtauth::IAccountLockoutController& lockout = static_cast<const imtauth::IAccountLockoutController&>(fixture.lockout.GetImpl());
+	QVERIFY(lockout.IsAccountLocked("alice"));
+	QCOMPARE(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2").violatedRules, QStringList("AccountLocked"));
+	QCOMPARE(fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2").violatedRules, QStringList("AccountLocked"));
+	QVERIFY(fixture.HasPassword("alice", "Old_Pass_1"));
+}
+
+
+void CUserControllerTest::testWrongOldPasswords_LockAnUnknownAccountAlike()
+{
+	CFixture fixture(false, true, false, false, true);
+
+	for (int i = 0; i < 3; ++i){
+		QCOMPARE(fixture.ChangePassword("nobody", "Any_Pass_1", "New_Pass_2").violatedRules, QStringList("InvalidCredentials"));
+	}
+
+	QCOMPARE(fixture.ChangePassword("nobody", "Any_Pass_1", "New_Pass_2").violatedRules, QStringList("AccountLocked"));
+}
+
+
+void CUserControllerTest::testWrongOldPassword_OfAnotherSignedInUserDoesNotCount()
+{
+	CFixture fixture(false, true, false, false, true);
+	const QByteArray malloryId = fixture.AddUser("mallory", "Old_Pass_2");
+	fixture.AddUser("alice", "Old_Pass_1");
+
+	imtauth::CUserInfo mallory;
+	mallory.SetId("mallory");
+
+	// Refused before the password is checked: nothing is learned, so nobody can lock another account this way
+	for (int i = 0; i < 5; ++i){
+		QVERIFY(!fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2", QString(), &mallory, malloryId).success);
+	}
+
+	QVERIFY(fixture.ChangePassword("alice", "Old_Pass_1", "New_Pass_2").success);
+}
+
+
+void CUserControllerTest::testLockedAccount_IsRecoveredAndResetAnyway()
+{
+	CFixture fixture(false, true, false, false, true);
+	fixture.AddUser("alice", "Old_Pass_1");
+	for (int i = 0; i < 3; ++i){
+		fixture.ChangePassword("alice", "Wrong_Pass_1", "New_Pass_2");
+	}
+
+	fixture.SendEmailCode("alice");
+	const ChangeResult recovered = fixture.ChangePassword("alice", QString(), "Recovered_1", fixture.SentCode("alice"));
+	QVERIFY2(recovered.success, qPrintable(recovered.message));
+
+	CAdminUserInfo admin;
+	admin.SetId("su");
+	const ChangeResult reset = fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin);
+	QVERIFY2(reset.success, qPrintable(reset.message));
+}
+
+
+void CUserControllerTest::testAdminReset_IsTemporaryForAnotherUserOnly()
+{
+	CFixture fixture(false, true, false, false, true);
+	const QByteArray aliceId = fixture.AddUser("alice", "Old_Pass_1");
+	const QByteArray suId = fixture.AddUser("su", "Su_Pass_1");
+	CAdminUserInfo admin;
+	admin.SetId("su");
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	QVERIFY(fixture.ChangePassword("alice", QString(), "Reset_Pass_1", QString(), &admin).success);
+	QVERIFY(fixture.StoredUser(aliceId, dataPtr)->MustChangePassword());
+
+	// The user may not keep the password of the administrator
+	QCOMPARE(fixture.ChangePassword("alice", "Reset_Pass_1", "Reset_Pass_1").violatedRules, QStringList("PasswordReused"));
+	QVERIFY(fixture.ChangePassword("alice", "Reset_Pass_1", "Own_Pass_1").success);
+	QVERIFY(!fixture.StoredUser(aliceId, dataPtr)->MustChangePassword());
+
+	QVERIFY(fixture.ChangePassword("su", QString(), "Su_Pass_2", QString(), &admin).success);
+	QVERIFY(!fixture.StoredUser(suId, dataPtr)->MustChangePassword());
+}
+
+
+void CUserControllerTest::testExpiredTemporaryPassword_IsRefusedButRecovered()
+{
+	CFixture fixture(false, true, false, false, true);
+
+	const QByteArray objectId = NewId();
+	imtauth::CIdentifiableUserInfo user;
+	user.SetObjectUuid(objectId);
+	user.SetId("alice");
+	user.SetMail(CFixture::Mail("alice"));
+	user.SetPasswordHash(fixture.Hash("alice", "Temp_Pass_1"));
+	user.SetPasswordChangedAt(QDateTime::currentDateTimeUtc().addDays(-8));
+	user.SetMustChangePassword(true);
+	fixture.users->InsertNewObject("User", QString(), QString(), &user, objectId);
+
+	QCOMPARE(fixture.ChangePassword("alice", "Temp_Pass_1", "Own_Pass_1").violatedRules, QStringList("TemporaryPasswordExpired"));
+	QVERIFY(fixture.HasPassword("alice", "Temp_Pass_1"));
+
+	fixture.SendEmailCode("alice");
+	const ChangeResult recovered = fixture.ChangePassword("alice", QString(), "Own_Pass_1", fixture.SentCode("alice"));
+	QVERIFY2(recovered.success, qPrintable(recovered.message));
 }
 
 

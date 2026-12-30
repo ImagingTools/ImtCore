@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6435" Description="ACF"/>
+            <Version Id="1" Number="2410" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <Description>Letters to the security officer about locked accounts, unusually frequent sign-ins and critical security events</Description>
+    <Keywords>Security Alert Mail</Keywords>
+    <ElementsList>
+        <Element Id="SecurityAlertNotifier" PackageId="ImtAuthPck" ComponentId="SecurityAlertNotifier">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CheckInterval" Type="Integer" ExportId="CheckInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Introduction" Type="Text" ExportId="Introduction">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MailInterval" Type="Integer" ExportId="MailInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxSignIns" Type="Integer" ExportId="MaxSignIns">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxSignInsParam" Type="Reference" ExportId="MaxSignInsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RecipientsParam" Type="Reference" ExportId="RecipientsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SignInPeriod" Type="Integer" ExportId="SignInPeriod">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpClient" Type="Reference" ExportId="SmtpClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpMessageCreator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SmtpMessageCreator"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Subject" Type="Text" ExportId="Subject">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SmtpMessageCreator" PackageId="ImtMailPck" ComponentId="SmtpMessageCreator">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="FromParam" Type="Reference" ExportId="SmtpFromParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+    </ElementsList>
+    <EmbeddedRegistriesList/>
+    <ExportedInterfaces>
+        <Interface InterfaceId="imtauth::ISecurityAuditLog" ComponentId="SecurityAlertNotifier"/>
+        <Interface InterfaceId="istd::IPolymorphic" ComponentId="SecurityAlertNotifier"/>
+    </ExportedInterfaces>
+    <ExportedComponents/>
+</Acf>

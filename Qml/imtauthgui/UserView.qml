@@ -403,6 +403,7 @@ DocumentViewBase {
 						width: parent.width;
 						userData: container.userData;
 						showAccountEnabled: true;
+						isPasswordAssigned: true;
 						passwordPolicy: container.passwordPolicy;
 						canResetMfa: container.canResetMfa && !container.isNew && container.hasValidUserId;
 						

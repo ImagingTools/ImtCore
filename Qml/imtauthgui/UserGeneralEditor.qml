@@ -22,6 +22,9 @@ Column {
 	// PasswordPolicyController instance, injected by the owning view.
 	property var passwordPolicy: null;
 
+	// An administrator sets the password of another user here, which the policy may make temporary
+	property bool isPasswordAssigned: false;
+
 	signal emitUpdateModel();
 	signal emitUpdateGui();
 	signal unlockAccountRequested();
@@ -375,6 +378,15 @@ Column {
 						login: usernameInput_.text;
 						password: passwordInput_.text;
 					}
+
+					BaseText {
+						objectName: "AssignedPasswordHint";
+						width: parent.width;
+						visible: text !== "";
+						wrapMode: Text.WordWrap;
+						color: Style.inactiveTextColor;
+						text: container.isPasswordAssigned && container.passwordPolicy ? container.passwordPolicy.describeAssignedPassword() : "";
+					}
 				}
 			}
 			echoMode: TextInput.Password;
@@ -439,6 +451,7 @@ Column {
 					currentPasswordInputVisible: !AuthorizationController.loggedUserIsSuperuser();
 					login: container.userData ? container.userData.m_username : "";
 					policy: container.passwordPolicy;
+					isAssigned: !currentPasswordInputVisible && login !== AuthorizationController.getLoggedUserId();
 				}
 			}
 		}

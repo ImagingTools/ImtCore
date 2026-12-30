@@ -49,7 +49,13 @@ public:
 		/**
 			Password change was explicitly requested (e.g. after admin reset).
 		*/
-		LS_CHANGE_REQUIRED
+		LS_CHANGE_REQUIRED,
+
+		/**
+			The password had to be changed, but its lifetime as a temporary password is over:
+			it proves nothing any more, an administrator has to set a new one.
+		*/
+		LS_TEMPORARY_EXPIRED
 	};
 
 	/**
@@ -94,6 +100,7 @@ public:
 		\param login Login of the user: the hashes of the older format include it.
 		\param password The password candidate.
 		\return \c true if the password was already used and thus may not be reused, or if it cannot be verified.
+			A password that must be changed may not be kept, also without a password history.
 	*/
 	virtual bool IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const = 0;
 
@@ -110,6 +117,17 @@ public:
 			only valid for \c LS_OK and \c LS_EXPIRES_SOON if a maximum lifetime is configured, otherwise -1.
 	*/
 	virtual LifetimeStatus GetPasswordLifetimeStatus(const IUserInfo& userInfo, int& daysUntilExpiration) const = 0;
+
+	/**
+		Check if a password an administrator sets for another user is temporary: the user must change it at the
+		first sign-in.
+	*/
+	virtual bool IsAssignedPasswordTemporary() const = 0;
+
+	/**
+		Get the number of days a password that must be changed can still be used for this change (0 = unlimited).
+	*/
+	virtual int GetTemporaryPasswordLifetime() const = 0;
 
 	/**
 		Get the configured number of password generations that may not be reused.

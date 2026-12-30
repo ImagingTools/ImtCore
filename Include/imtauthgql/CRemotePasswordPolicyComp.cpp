@@ -57,6 +57,20 @@ imtauth::IPasswordPolicy::LifetimeStatus CRemotePasswordPolicyComp::GetPasswordL
 }
 
 
+bool CRemotePasswordPolicyComp::IsAssignedPasswordTemporary() const
+{
+	// The server that stores the password decides
+	return false;
+}
+
+
+int CRemotePasswordPolicyComp::GetTemporaryPasswordLifetime() const
+{
+	// The password lifetime is checked by the server at sign-in
+	return 0;
+}
+
+
 int CRemotePasswordPolicyComp::GetPasswordHistoryDepth() const
 {
 	StrengthRules rules;

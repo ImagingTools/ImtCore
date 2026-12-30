@@ -7650,6 +7650,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The code is wrong or was already used.</source>
         <translation>Koden är fel eller har redan använts.</translation>
     </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Ditt tillfälliga lösenord har gått ut. Be administratören om ett nytt.</translation>
+    </message>
 </context>
 <context>
     <name>CButtonBasedSelectionGuiComp</name>
@@ -17544,6 +17548,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+52"/>
         <source>Password requirements:</source>
         <translation>Krav på lösenordet:</translation>
+    </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>Det här lösenordet är tillfälligt: användaren måste ändra det vid den första inloggningen.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>Dagar tills det går ut: %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>För många ogiltiga försök. Kontot är låst, försök igen senare.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Ditt tillfälliga lösenord har gått ut. Be administratören om ett nytt.</translation>
     </message>
 </context>
 <context>

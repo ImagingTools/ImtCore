@@ -7275,6 +7275,22 @@
         <source>Password requirements:</source>
         <translation>密码要求：</translation>
     </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>此密码为临时密码：用户首次登录时必须更改。</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>距离过期的天数：%1。</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>无效尝试次数过多。帐户已锁定，请稍后重试。</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>您的临时密码已过期。请向管理员申请新密码。</translation>
+    </message>
 </context>
 <context>
     <name>PasswordRecoveryDialog</name>

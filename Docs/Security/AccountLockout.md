@@ -49,6 +49,13 @@ reference. When set, both the `Authorization` and `UserToken` GraphQL flows:
    lockout controller.
 3. Reset the failed attempt counter after a successful authentication.
 
+`imtauthgql::CUserControllerComp` does the same for the old password of `ChangePassword`, with the same controller:
+otherwise a password could be guessed there without a limit. A wrong old password counts for the account (an unknown
+account for the entered name, so the answer does not tell which accounts exist) and is reported as
+`PasswordVerification`; a locked account is refused without a check (`violatedRules = [AccountLocked]`). A right old
+password does not reset the counter, because the second factor may not have been checked. The lock does not stop the reset
+by an administrator and the recovery with an e-mail code, which has limits of its own.
+
 The `ImtAuthVoce.arp/AuthorizationController.acc` partitura wires an
 `AccountLockoutController` instance into the authorization controller and exports the
 configuration attributes (`MaxFailedAttempts`, `FailedAttemptsPeriod`, `LockoutDuration`)
@@ -94,7 +101,7 @@ unlocked, enabled and disabled in the administration of the authorization server
 
 ## Wiring
 
-The same controller instance must be given to the authorization controller, which counts the
+The same controller instance must be given to the authorization controller and the user controller, which count the
 attempts, and to the components that show and lift the lock:
 
 - `ImtUserAdministrationVoce.arp/UsersPage.acc` exports `AccountLockoutController` of its
@@ -110,5 +117,6 @@ and `PumaHandlers` to `PumaServerBase`.
 ## Notes
 
 - The lockout state is kept in memory; a service restart resets counters and locks.
+- The security officer can be told about a lock by e-mail, see [SecurityAudit.md](SecurityAudit.md#security-alerts).
 - `CLdapAuthorizationControllerComp` (LDAP login flow) does not yet consult the lockout
   controller; LDAP servers usually enforce their own lockout policy.

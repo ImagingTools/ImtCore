@@ -12,6 +12,7 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtbase/CObjectCollectionComp.h>
 #include <imtauth/ExternalHttp.h>
+#include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/IAccountLockoutController.h>
 #include <imtauth/ICredentialController.h>
 #include <imtauth/CTenantInfo.h>
@@ -801,7 +802,7 @@ public:
 class CExternalSignInFixture
 {
 public:
-	CExternalSignInFixture()
+	explicit CExternalSignInFixture(bool withPasswordPolicy = false)
 	{
 		users->InitComponent();
 		lockout->InitComponent();
@@ -813,6 +814,12 @@ public:
 		controller->SetRef("AccountLockoutController", lockout);
 		controller->SetRef("ExternalLoginController", externalLogin);
 		controller->SetRef("MfaManager", mfa);
+		if (withPasswordPolicy){
+			policy->SetIntAttr("TemporaryPasswordLifetime", 7);
+			policy->InitComponent();
+			controller->SetRef("PasswordPolicy", policy);
+		}
+
 		controller->InsertMultiRef("CredentialControllers", credentials);
 		controller->InsertMultiAttr("SystemIds", QByteArray());
 		controller->InitComponent();
@@ -855,13 +862,18 @@ public:
 	/**
 		Adds a user who signs in with a password of the internal system.
 	*/
-	void AddPasswordUser(const QByteArray& login, const QString& mail)
+	void AddPasswordUser(const QByteArray& login, const QString& mail, int temporaryPasswordAge = -1)
 	{
 		imtauth::CIdentifiableUserInfo user;
 		user.SetObjectUuid(login);
 		user.SetId(login);
 		user.SetMail(mail);
 		user.SetEnabled(true);
+
+		if (temporaryPasswordAge >= 0){
+			user.SetMustChangePassword(true);
+			user.SetPasswordChangedAt(QDateTime::currentDateTimeUtc().addDays(-temporaryPasswordAge));
+		}
 
 		imtauth::IUserInfo::SystemInfo systemInfo;
 		user.AddToSystem(systemInfo);
@@ -910,6 +922,7 @@ public:
 	icomp::TSimSharedComponentPtr<CTestAccountLockoutControllerComp> lockout;
 	icomp::TSimSharedComponentPtr<CTestExternalLoginControllerComp> externalLogin;
 	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> mfa;
+	icomp::TSimSharedComponentPtr<imtauth::CPasswordPolicyControllerComp> policy;
 	icomp::TSimSharedComponentPtr<CTestCredentialControllerComp> credentials;
 	icomp::TSimSharedComponentPtr<CTestAuthorizationControllerComp> controller;
 };
@@ -996,6 +1009,31 @@ void CAuthorizationControllerTest::testAuthorization_AcceptedGoesOnToCredentials
 	const QString errorMessage = fixture.SignIn(sdl::V1_0::imtauth::CAuthorizationGqlRequest::GetCommandId(), 1);
 	QVERIFY2(errorMessage.startsWith(QStringLiteral("Invalid login or password")), qPrintable(errorMessage));
 	QCOMPARE(fixture.GetFailedAttemptCount(), 1);
+}
+
+
+void CAuthorizationControllerTest::testAuthorization_TemporaryPassword()
+{
+	CExternalSignInFixture fixture(true);
+	fixture.AddPasswordUser("fresh", QStringLiteral("fresh@other.example"), 6);
+	fixture.AddPasswordUser("late", QStringLiteral("late@other.example"), 8);
+
+	// Within the lifetime the client is sent to the password change
+	QString errorMessage;
+	sdl::V1_0::imtauth::CAuthorizationPayload payload = fixture.SignIn(QStringLiteral("fresh"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QCOMPARE(errorMessage, QString());
+	QVERIFY(payload.passwordExpired.HasValue() && *payload.passwordExpired);
+	QVERIFY(!payload.token.HasValue());
+
+	// Afterwards the change is of no use either: only an administrator helps
+	payload = fixture.SignIn(QStringLiteral("late"), QStringLiteral("Right_Pass_1"), errorMessage);
+	QVERIFY2(errorMessage.startsWith(QStringLiteral("Your temporary password has expired")), qPrintable(errorMessage));
+	QVERIFY(!payload.passwordExpired.HasValue());
+	QVERIFY(!payload.token.HasValue());
+
+	// Told only to whoever knows the password
+	fixture.SignIn(QStringLiteral("late"), QStringLiteral("Wrong_Pass_1"), errorMessage);
+	QVERIFY2(errorMessage.startsWith(QStringLiteral("Invalid login or password")), qPrintable(errorMessage));
 }
 
 

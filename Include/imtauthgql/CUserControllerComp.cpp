@@ -139,12 +139,34 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
 	}
 
+	// An old password is limited like the password of a sign-in, otherwise it could be guessed here past the lockout.
+	// An unknown account counts under the entered name, as at the sign-in, so a lock does not tell which accounts exist.
+	const bool isOldPasswordChecked = !isAdminRequest && !oldPassword.isEmpty();
+	const QByteArray attemptLogin = (userInfoPtr != nullptr) ? userInfoPtr->GetId() : requestedLogin;
+	if (isOldPasswordChecked && m_accountLockoutControllerCompPtr.IsValid() && m_accountLockoutControllerCompPtr->IsAccountLocked(attemptLogin)){
+		imtauth::ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					imtauth::SecurityAuditEvents::s_passwordVerification,
+					imtauth::ISecurityAuditLog::O_FAILURE,
+					attemptLogin,
+					attemptLogin,
+					QStringLiteral("Password change refused, the account is locked"));
+
+		return CreateChangePasswordFailure(
+					QStringLiteral("Unable to change password for user '%1'. Error: Too many invalid attempts, the account is locked").arg(QString::fromUtf8(requestedLogin)),
+					QStringList() << QStringLiteral("AccountLocked"));
+	}
+
 	// An unknown account is refused like a wrong password, so the answer does not tell which accounts exist.
 	// The credential check of the old password runs as for a known account: a check of an unknown login costs the
 	// work of a verification, so the answer time does not tell the account either.
 	if (userInfoPtr == nullptr){
 		if (!isAdminRequest && m_credentialControllerCompPtr.IsValid()){
 			m_credentialControllerCompPtr->CheckCredential(requestedLogin, oldPassword.toUtf8());
+		}
+
+		if (isOldPasswordChecked){
+			RegisterWrongOldPassword(attemptLogin);
 		}
 
 		return CreateChangePasswordFailure(
@@ -175,6 +197,10 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 	}
 
 	if (!ok){
+		if (isOldPasswordChecked){
+			RegisterWrongOldPassword(login);
+		}
+
 		return CreateChangePasswordFailure(
 					QStringLiteral("Unable to change password for user '%1'. Error: Invalid login or password.").arg(QString::fromUtf8(requestedLogin)),
 					QStringList() << QStringLiteral("InvalidCredentials"));
@@ -191,6 +217,15 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 	}
 
 	if (m_passwordPolicyCompPtr.IsValid()){
+		// An expired temporary password opens nothing any more; the e-mail code still proves the account
+		int daysUntilExpiration = -1;
+		if (!isAdminRequest && !isRecovery
+					&& m_passwordPolicyCompPtr->GetPasswordLifetimeStatus(*userInfoPtr, daysUntilExpiration) == imtauth::IPasswordPolicy::LS_TEMPORARY_EXPIRED){
+			return CreateChangePasswordFailure(
+						QStringLiteral("Unable to change password for user '%1'. Error: The temporary password has expired").arg(QString::fromUtf8(requestedLogin)),
+						QStringList() << QStringLiteral("TemporaryPasswordExpired"));
+		}
+
 		QStringList violatedRuleIds;
 		if (!m_passwordPolicyCompPtr->ValidatePasswordStrength(login, newPassword, violatedRuleIds)){
 			return CreateChangePasswordFailure(
@@ -227,7 +262,14 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 					QStringList() << QStringLiteral("InvalidCredentials"));
 	}
 
-	imtauth::StoreNewPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+	// Only a password set for somebody else is temporary
+	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (isAdminRequest && (actorInfoPtr == nullptr || actorInfoPtr->GetId() != login)){
+		imtauth::StoreAssignedPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+	}
+	else{
+		imtauth::StoreNewPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+	}
 
 	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr =  nullptr;
 	if (m_userOperationContextControllerCompPtr.IsValid()){
@@ -245,7 +287,6 @@ sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::OnChangePassword
 
 	// The login of the actor, as in the other events; an anonymous recovery is made by the account itself
 	QByteArray actorId = login;
-	const imtauth::IUserInfo* actorInfoPtr = (gqlContextPtr != nullptr) ? gqlContextPtr->GetUserInfo() : nullptr;
 	if (actorInfoPtr != nullptr && !actorInfoPtr->GetId().isEmpty()){
 		actorId = actorInfoPtr->GetId();
 	}
@@ -977,6 +1018,8 @@ sdl::V1_0::imtauth::CPasswordPolicyPayload CUserControllerComp::OnGetPasswordPol
 	response.rejectLoginAsPassword = rules.rejectLoginAsPassword;
 	response.blocklistUsed = rules.blocklistUsed;
 	response.historyDepth = historyDepth;
+	response.assignedPasswordTemporary = m_passwordPolicyCompPtr.IsValid() && m_passwordPolicyCompPtr->IsAssignedPasswordTemporary();
+	response.temporaryPasswordLifetime = m_passwordPolicyCompPtr.IsValid() ? m_passwordPolicyCompPtr->GetTemporaryPasswordLifetime() : 0;
 
 	return response;
 }
@@ -1000,6 +1043,23 @@ bool CUserControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest
 
 
 // private methods
+
+void CUserControllerComp::RegisterWrongOldPassword(const QByteArray& login) const
+{
+	imtauth::ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				imtauth::SecurityAuditEvents::s_passwordVerification,
+				imtauth::ISecurityAuditLog::O_FAILURE,
+				login,
+				login,
+				QStringLiteral("Invalid old password at a password change"));
+
+	// A right old password does not reset the counter: the second factor may not have been checked yet
+	if (m_accountLockoutControllerCompPtr.IsValid()){
+		m_accountLockoutControllerCompPtr->RegisterFailedAttempt(login);
+	}
+}
+
 
 sdl::V1_0::imtauth::CChangePasswordPayload CUserControllerComp::CreateChangePasswordFailure(
 			const QString& message,

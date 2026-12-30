@@ -7786,6 +7786,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The code is wrong or was already used.</source>
         <translation>Код неверен или уже использован.</translation>
     </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Срок действия вашего временного пароля истёк. Попросите администратора задать новый.</translation>
+    </message>
 </context>
 <context>
     <name>CButtonBasedSelectionGuiComp</name>
@@ -17650,6 +17654,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+52"/>
         <source>Password requirements:</source>
         <translation>Требования к паролю:</translation>
+    </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>Этот пароль временный: пользователь должен сменить его при первом входе.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>Дней до окончания срока действия: %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>Слишком много неверных попыток. Учётная запись заблокирована, повторите попытку позже.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Срок действия вашего временного пароля истёк. Попросите администратора задать новый.</translation>
     </message>
 </context>
 <context>

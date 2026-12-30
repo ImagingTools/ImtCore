@@ -155,6 +155,10 @@ type PasswordPolicyPayload {
 	rejectLoginAsPassword: Boolean!
 	blocklistUsed: Boolean!
 	historyDepth: Int!
+	# A password an administrator sets for another user must be changed at the first sign-in.
+	assignedPasswordTemporary: Boolean
+	# Days such a password can be used for the change; 0 = unlimited.
+	temporaryPasswordLifetime: Int
 }
 
 input SendEmailCodeInput {

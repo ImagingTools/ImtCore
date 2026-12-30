@@ -775,7 +775,9 @@ bool CGqlJwtSessionControllerComp::IsPasswordChangeRequired(const imtauth::IUser
 	int daysUntilExpiration = -1;
 	const imtauth::IPasswordPolicy::LifetimeStatus lifetimeStatus = m_passwordPolicyCompPtr->GetPasswordLifetimeStatus(*userInfoPtr, daysUntilExpiration);
 
-	return lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRED || lifetimeStatus == imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED;
+	return lifetimeStatus == imtauth::IPasswordPolicy::LS_EXPIRED
+				|| lifetimeStatus == imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED
+				|| lifetimeStatus == imtauth::IPasswordPolicy::LS_TEMPORARY_EXPIRED;
 }
 
 

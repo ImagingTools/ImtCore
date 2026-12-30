@@ -108,6 +108,8 @@ private:
 	sdl::V1_0::imtauth::CChangePasswordPayload CreateChangePasswordFailure(
 				const QString& message,
 				const QStringList& violatedRuleIds) const;
+	/// Counts a wrong old password like a refused sign-in and reports it
+	void RegisterWrongOldPassword(const QByteArray& login) const;
 	bool SendUserCode(const QByteArray& userId, const imtauth::IUserInfo& userInfo) const;
 	imtauth::IUserInfoSharedPtr GetUserInfoByLogin(const QByteArray& login) const;
 	QByteArray GetUserIdByLogin(const QByteArray& login) const;
