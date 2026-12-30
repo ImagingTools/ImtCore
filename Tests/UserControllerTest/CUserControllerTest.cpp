@@ -632,6 +632,13 @@ public:
 	virtual QByteArrayList FindTenantIdsByName(const QString& /*tenantName*/) const override { return QByteArrayList(); }
 	virtual QByteArrayList GetTenantPermissions(const QByteArray& /*tenantId*/) const override { return QByteArrayList(); }
 	virtual QByteArray CreateTenant(const QString& /*tenantName*/, const QString& /*description*/, const QByteArray& /*ownerId*/, const QByteArray& /*creatorId*/, const QByteArray& /*parentTenantId*/) override { return QByteArray(); }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return QByteArray(); }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(const QByteArray& /*tenantId*/, const QString& /*tenantName*/, const QString& /*description*/, const QByteArray& /*ownerId*/, bool /*updateOwner*/) override { return false; }
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }

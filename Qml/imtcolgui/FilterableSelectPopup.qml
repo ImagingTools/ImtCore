@@ -43,7 +43,7 @@ PopupView {
 	objectName: "FilterableSelectPopup"
 
 	width: root.embedded ? (parent ? parent.width : itemWidth) : (itemWidth + 2 * Style.marginL)
-	height: root.embedded ? contentColumn.height : Math.min(contentColumn.height + 2 * Style.marginL, root.__maxPopupHeight)
+	height: root.embedded ? contentColumn.height : Math.min(contentColumn.height + 2 * Style.marginM, root.__maxPopupHeight)
 
 	// --- Data Controller (dependency injection) ---
 	property QtObject dataProvider: null
@@ -106,9 +106,22 @@ PopupView {
 		return "transparent"
 	}
 
+	// The rows of the selected group have a keyboard focus of their own.
+	function __selectedRowBackgroundColor(index, hovered){
+		if (hovered || root.__internal.selectedFocusedIndex === index){
+			return root.hoverColor
+		}
+		if (root.enableAlternating && (index % 2 === 1)){
+			return root.alternatingColor
+		}
+		return "transparent"
+	}
+
 	// --- Filter field placeholder ---
 	property string filterPlaceholder: qsTr("Filter...")
 	property string emptyText: qsTr("No items found")
+	// Shown instead while no filter is typed
+	property string nothingToChooseText: ""
 
 	// --- Corner radius of the filter field ---
 	property int filterRadius: Style.radiusL
@@ -210,7 +223,7 @@ PopupView {
 		: Math.max(1, Math.min(root.maxSelectedGroupItems, Math.floor((root.__stageHeight - 3 * root.itemHeight - root.__selectedGroupChromeHeight) / root.itemHeight)))
 
 	// --- Private: everything but the stage; on a short window the list gives way, so the footer (e.g. an apply button) stays reachable ---
-	readonly property int __reservedHeight: 2 * Style.marginL
+	readonly property int __reservedHeight: 2 * Style.marginM
 		+ (headerLoader.visible ? headerLoader.height + contentColumn.spacing : 0)
 		+ filterField.height + contentColumn.spacing
 		+ (footerLoader.visible ? footerLoader.height + contentColumn.spacing : 0)
@@ -769,7 +782,7 @@ PopupView {
 					anchors.rightMargin: Style.marginXS
 
 					width: height
-					height: 12
+					height: Style.iconSizeXS
 					z: filterField.z + 1
 
 					decorator: Component { IconButtonDecorator {} }
@@ -866,16 +879,7 @@ PopupView {
 							// the zebra stripe.
 							Rectangle {
 								anchors.fill: parent
-								color: {
-									if (selectedRowMouseArea.containsMouse
-											|| root.__internal.selectedFocusedIndex === model.index){
-										return root.hoverColor
-									}
-									if (root.enableAlternating && (model.index % 2 === 1)){
-										return root.alternatingColor
-									}
-									return "transparent"
-								}
+								color: root.__selectedRowBackgroundColor(model.index, selectedRowMouseArea.containsMouse)
 							}
 
 							MouseArea {
@@ -915,10 +919,7 @@ PopupView {
 									anchors.verticalCenter: parent.verticalCenter
 									font.pixelSize: root.textSize
 									color: root.fontColor
-									text: {
-										var si = parent.parent.__selItem
-										return si ? String(si[root.textRole] || "") : ""
-									}
+									text: parent.parent.__selItem ? String(parent.parent.__selItem[root.textRole] || "") : ""
 									elide: Text.ElideRight
 									width: parent.width - parent.spacing - (root.showCheckBox ? Style.itemSizeS + parent.spacing : 0)
 								}
@@ -965,7 +966,7 @@ PopupView {
 						anchors.right: parent.right
 						anchors.bottom: parent.bottom
 
-						secondSize: 8
+						secondSize: Style.marginS
 						targetItem: selectedListView
 						visible: root.__internal.selectedItemsCount > root.__selectedGroupRows
 					}
@@ -1010,7 +1011,7 @@ PopupView {
 						wrapMode: Text.WordWrap
 						font.pixelSize: root.textSize
 						color: root.fontColor
-						text: root.emptyText
+						text: root.nothingToChooseText !== "" && filterField.text === "" ? root.nothingToChooseText : root.emptyText
 					}
 				}
 
@@ -1030,8 +1031,8 @@ PopupView {
 						font.pixelSize: root.textSize
 						color: Style.errorColor
 						text: root.dataProvider && root.dataProvider.error
-							? (root.dataProvider.error.message || qsTr("Error loading items"))
-							: qsTr("Error loading items")
+							? (root.dataProvider.error.message || qsTr("Loading failed. Click to retry"))
+							: qsTr("Loading failed. Click to retry")
 					}
 
 					MouseArea {
@@ -1062,7 +1063,7 @@ PopupView {
 					anchors.right: parent.right
 					anchors.bottom: parent.bottom
 
-					secondSize: 8
+					secondSize: Style.marginS
 					targetItem: popupListView
 					visible: popupListView.itemCount > 0 && popupListView.contentHeight > popupListView.height
 				}
@@ -1206,8 +1207,8 @@ PopupView {
 		z: background.z - 1
 		visible: !root.embedded
 
-		horizontalOffset: 3
-		verticalOffset: 3
+		horizontalOffset: Style.spacingXS
+		verticalOffset: Style.spacingXS
 		radius: Style.radiusM
 		color: Style.shadowColor
 		source: background
@@ -1429,6 +1430,11 @@ PopupView {
 			} else if (!filterField.textInputFocus){
 				root.__focusFilter()
 				root.__clearAllFocusIndicators()
+			} else if (root.__footerKeyboardItem()){
+				// Shift+Tab from the filter → the end of the popup: the footer or the last row
+				root.__focusFooter()
+			} else {
+				root.__focusBeforeFooter()
 			}
 		}
 	}
@@ -1526,11 +1532,11 @@ PopupView {
 			// Navigate within main list
 			var itemCount = root.displayItems.length
 			if (root.focusedIndex < 0){
-				// Down from filter → "Clear all" if selected group visible, else first main item
-				if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
-					root.__internal.clearAllFocused = true
-				} else if (itemCount > 0){
+				// Down from filter → the first found item, not "Clear all": Space would drop the whole selection
+				if (itemCount > 0){
 					root.focusedIndex = 0
+				} else if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
+					root.__internal.clearAllFocused = true
 				}
 				return
 			}

@@ -23,6 +23,8 @@ Rectangle {
 	property bool loadingVisible: false;
 	// Offers a manual retry, for connections the client re-establishes itself.
 	property bool retryVisible: false;
+	// What is waited for, when it is not the connection.
+	property string progressText: "";
 	property int elapsedSeconds: 0;
 
 	signal retryClicked();
@@ -135,7 +137,7 @@ Rectangle {
 					color: Style.subtitleColor;
 					font.family: Style.fontFamily;
 					font.pixelSize: Style.fontSizeS;
-					text: (container.loadingVisible ? qsTr("Connecting...") : qsTr("Reconnecting..."))
+					text: (container.progressText !== "" ? container.progressText : container.loadingVisible ? qsTr("Connecting...") : qsTr("Reconnecting..."))
 						  + (container.elapsedSeconds >= 3 ? " " + container.elapsedSeconds + " " + qsTr("s") : "");
 				}
 			}

@@ -332,9 +332,9 @@ TableCellDelegateBase {
 						model: 3
 
 						delegate: Rectangle {
-							width: 4
-							height: 4
-							radius: 2
+							width: Style.spacingXS
+							height: Style.spacingXS
+							radius: width / 2
 							color: Style.inactiveTextColor
 						}
 					}
@@ -353,7 +353,7 @@ TableCellDelegateBase {
 				id: moreMouseArea
 
 				anchors.fill: parent
-				anchors.margins: -2
+				anchors.margins: -Style.spacingXXS
 				hoverEnabled: true
 				acceptedButtons: Qt.NoButton
 

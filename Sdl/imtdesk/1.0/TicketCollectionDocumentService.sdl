@@ -63,12 +63,12 @@ type AssignTicketPayload {
 }
 
 type Query {
-	GetTicketRepresentation(input: DocumentId): TicketData!
-	TicketHistory(input: TicketHistoryInput): TicketHistoryPayload!
+	GetTicketRepresentation(input: DocumentId!): TicketData!
+	TicketHistory(input: TicketHistoryInput!): TicketHistoryPayload!
 }
 
 type Mutation {
-	UpdateTicketFromRepresentation(input: UpdateTicketInput): DocumentOperationStatus!
-	AddTicketResult(input: AddTicketResultInput): AddTicketResultPayload!
+	UpdateTicketFromRepresentation(input: UpdateTicketInput!): DocumentOperationStatus!
+	AddTicketResult(input: AddTicketResultInput!): AddTicketResultPayload!
 	AssignTicket(input: AssignTicketInput): AssignTicketPayload!
 }

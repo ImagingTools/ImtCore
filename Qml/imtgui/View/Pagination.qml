@@ -265,7 +265,7 @@ Row {
 		ComboBox {
 			id: comboBox
 			objectName: "PageSizeCombo"
-			width: 65
+			width: Style.buttonWidthXL
 			height: Style.buttonHeightXS
 
 			onCurrentIndexChanged: {

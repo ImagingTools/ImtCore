@@ -84,6 +84,13 @@ public:
 				const QByteArray& /*ownerId*/ = QByteArray(),
 				const QByteArray& /*creatorId*/ = QByteArray(),
 				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return {}; }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(
 				const QByteArray& /*tenantId*/,
@@ -168,6 +175,18 @@ public:
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override
 	{
 		++m_changeCount;
+		return true;
+	}
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
 		return true;
 	}
 	virtual bool IsMember(const QByteArray& userId, const QByteArray& tenantId) const override

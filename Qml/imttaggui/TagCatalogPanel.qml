@@ -146,7 +146,7 @@ Item {
 					text: "(" + tagSelectDataProvider.items.length + ")"
 					font.pixelSize: Style.fontSizeXL
 					font.family: Style.fontFamilyBold
-					color: Style.imaginToolsAccentColor
+					color: Style.imagingToolsAccentColor
 				}
 			}
 
@@ -178,8 +178,8 @@ Item {
 					tooltipText: qsTr("New tag (Alt+N)")
 					decorator: Component {
 						ButtonDecorator {
-							color: Style.imaginToolsAccentColor
-							textColor: "white"
+							color: Style.imagingToolsAccentColor
+							textColor: Style.highlightedTextColor
 							opacity: newTagButton.hovered ? 0.85 : 1
 						}
 					}
@@ -346,7 +346,7 @@ Item {
 			selectionEnabled: false
 			maximumWidth: pageContent.width
 			horizontalMargin: Style.marginL
-			emptyText: qsTr("No tags yet")
+			emptyText: tagsTable.filterText !== "" ? qsTr("No tags match the filter") : qsTr("No tags yet")
 			filterPlaceholder: qsTr("Filter tags...")
 			columnHeaderComponent: tagColumnHeaderComp
 			delegateComponent: tagRowDelegateComp
@@ -416,7 +416,7 @@ Item {
 		}
 
 		function onError(message, type){
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 }

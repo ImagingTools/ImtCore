@@ -14,8 +14,9 @@ namespace imtdb
 {
 
 
-QSet<int> numericTypes({ QMetaType::LongLong, QMetaType::ULongLong, QMetaType::Double, QMetaType::Int });
-QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> numericOperations({
+// Common to all threads, so nothing may write to them
+const QSet<int> numericTypes({ QMetaType::LongLong, QMetaType::ULongLong, QMetaType::Double, QMetaType::Int });
+const QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> numericOperations({
 	{imtbase::IComplexCollectionFilter::FO_EQUAL, "="},
 	{imtbase::IComplexCollectionFilter::FO_NOT_EQUAL, "!="},
 	{imtbase::IComplexCollectionFilter::FO_LESS, "<"},
@@ -23,8 +24,8 @@ QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> numericOperatio
 	{imtbase::IComplexCollectionFilter::FO_NOT_LESS, ">="},
 	{imtbase::IComplexCollectionFilter::FO_NOT_GREATER, "<="}});
 
-QSet<int> stringTypes({ QMetaType::QString, QMetaType::QByteArray });
-QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> stringOperations({
+const QSet<int> stringTypes({ QMetaType::QString, QMetaType::QByteArray });
+const QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> stringOperations({
 	{imtbase::IComplexCollectionFilter::FO_EQUAL, "="},
 	{imtbase::IComplexCollectionFilter::FO_NOT_EQUAL, "!="},
 	{imtbase::IComplexCollectionFilter::FO_LESS, "<"},
@@ -34,13 +35,13 @@ QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> stringOperation
 	{imtbase::IComplexCollectionFilter::FO_CONTAINS, "LIKE"},
 	{imtbase::IComplexCollectionFilter::FO_STARTS_WITH, "LIKE"}});
 
-QSet<int> boolTypes({ QMetaType::Bool });
-QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> boolOperations({
+const QSet<int> boolTypes({ QMetaType::Bool });
+const QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> boolOperations({
 	{imtbase::IComplexCollectionFilter::FO_EQUAL, "="},
 	{imtbase::IComplexCollectionFilter::FO_NOT_EQUAL, "!="}});
 
-QSet<int> dateTypes({ QMetaType::QDateTime, QMetaType::QDate });
-QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> dateOperations({
+const QSet<int> dateTypes({ QMetaType::QDateTime, QMetaType::QDate });
+const QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> dateOperations({
 	{ imtbase::IComplexCollectionFilter::FO_EQUAL,		 QStringLiteral("=")	},
 	{ imtbase::IComplexCollectionFilter::FO_NOT_EQUAL,	 QStringLiteral("!=")	},
 	{ imtbase::IComplexCollectionFilter::FO_LESS,		 QStringLiteral("<")	},
@@ -49,7 +50,7 @@ QMap<imtbase::IComplexCollectionFilter::FieldOperation, QString> dateOperations(
 	{ imtbase::IComplexCollectionFilter::FO_NOT_GREATER, QStringLiteral("<=")	}
 });
 
-QSet<imtbase::IComplexCollectionFilter::FieldOperation> arrayOperations({
+const QSet<imtbase::IComplexCollectionFilter::FieldOperation> arrayOperations({
 	imtbase::IComplexCollectionFilter::FO_ARRAY_HAS_ANY,
 	imtbase::IComplexCollectionFilter::FO_ARRAY_NOT_HAS_ANY,
 	imtbase::IComplexCollectionFilter::FO_ARRAY_HAS_ALL,
@@ -165,13 +166,19 @@ QString CComplexCollectionFilterConverter::ProcessColumn(const imtbase::IComplex
 		if (isOk){
 			QString columnExpr = sqlContext != SC_GENERAL ? QStringLiteral(R"(("%1")::%2)").arg(filter.fieldId, type)
 											: QStringLiteral(R"("%1")").arg(filter.fieldId);
-			retVal = QStringLiteral("%1 %2 %3").arg(columnExpr, numericOperations[filter.filterOperation], filterValue);
+			retVal = QStringLiteral("%1 %2 %3").arg(columnExpr, numericOperations.value(filter.filterOperation), filterValue);
 		}
+	}
+	else if (stringTypes.contains(filter.filterValue.typeId()) && filter.filterOperation == imtbase::IComplexCollectionFilter::FO_EQUAL_IGNORE_CASE){
+		const QString typeCast = sqlContext == SC_POSTGRES ? QStringLiteral("::text") : QString();
+
+		retVal = QStringLiteral(R"(lower(("%1")%2) = lower('%3'))").arg(filter.fieldId, typeCast, SqlEncode(filter.filterValue.toString()));
 	}
 	else if (stringTypes.contains(filter.filterValue.typeId()) && stringOperations.contains(filter.filterOperation)){
 		QString filterValue = SqlEncode(filter.filterValue.toString());
 
 		QString typeCast;
+		QString operation = stringOperations.value(filter.filterOperation);
 		if (filter.filterOperation == imtbase::IComplexCollectionFilter::FO_CONTAINS
 					|| filter.filterOperation == imtbase::IComplexCollectionFilter::FO_STARTS_WITH){
 			if (filter.filterOperation == imtbase::IComplexCollectionFilter::FO_CONTAINS){
@@ -181,25 +188,25 @@ QString CComplexCollectionFilterConverter::ProcessColumn(const imtbase::IComplex
 
 			switch (sqlContext){
 			case SC_GENERAL:
-				stringOperations[filter.filterOperation] = "LIKE";
+				operation = QStringLiteral("LIKE");
 				break;
 			case SC_POSTGRES:
 			case SC_DUCKDB:
-				stringOperations[filter.filterOperation] = "ILIKE";
+				operation = QStringLiteral("ILIKE");
 				break;
 			}
 
 			typeCast = sqlContext == SC_POSTGRES ? QStringLiteral("::text") : QString();
 		}
 
-		retVal = sqlContext != SC_GENERAL ? QStringLiteral(R"(("%1")%2 %3 '%4')").arg(filter.fieldId, typeCast, stringOperations[filter.filterOperation], filterValue)
-							: QStringLiteral(R"("%1" %2 '%3')").arg(filter.fieldId, stringOperations[filter.filterOperation], filterValue);
+		retVal = sqlContext != SC_GENERAL ? QStringLiteral(R"(("%1")%2 %3 '%4')").arg(filter.fieldId, typeCast, operation, filterValue)
+							: QStringLiteral(R"("%1" %2 '%3')").arg(filter.fieldId, operation, filterValue);
 	}
 	else if (boolTypes.contains(filter.filterValue.typeId()) && boolOperations.contains(filter.filterOperation)){
 		bool value = filter.filterValue.toBool();
 		QString columnExpr = sqlContext != SC_GENERAL ? QStringLiteral(R"(coalesce(("%1")::bool, false))").arg(filter.fieldId)
 										: QStringLiteral(R"("%1")").arg(filter.fieldId);
-		retVal = QStringLiteral("%1 %2 %3").arg(columnExpr, boolOperations[filter.filterOperation], value ? QStringLiteral("true") : QStringLiteral("false"));
+		retVal = QStringLiteral("%1 %2 %3").arg(columnExpr, boolOperations.value(filter.filterOperation), value ? QStringLiteral("true") : QStringLiteral("false"));
 	}
 	else if (dateTypes.contains(filter.filterValue.typeId()) && dateOperations.contains(filter.filterOperation)){
 		QString filterValue;
@@ -212,7 +219,7 @@ QString CComplexCollectionFilterConverter::ProcessColumn(const imtbase::IComplex
 
 		QString columnExpr = sqlContext != SC_GENERAL ? QStringLiteral(R"(("%1")::timestamp)").arg(filter.fieldId)
 														: QStringLiteral(R"("%1")").arg(filter.fieldId);
-		retVal = QStringLiteral("%1 %2 '%3'").arg(columnExpr, dateOperations[filter.filterOperation], filterValue);
+		retVal = QStringLiteral("%1 %2 '%3'").arg(columnExpr, dateOperations.value(filter.filterOperation), filterValue);
 	}
 	else if ((sqlContext == SC_POSTGRES || sqlContext == SC_DUCKDB) && arrayOperations.contains(filter.filterOperation)){
 		const QString columnExpr = QStringLiteral(R"("%1")").arg(filter.fieldId);

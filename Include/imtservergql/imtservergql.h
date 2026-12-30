@@ -31,8 +31,10 @@ namespace imtservergql
 */
 /// The credentials expired or their session is closed: the client authenticates again.
 static const inline QByteArray s_subscriptionUnauthorizedCode = QByteArrayLiteral("Unauthorized");
-/// The access is refused: subscribing again does not help.
+/// The access to the subscription is refused: subscribing again does not help.
 static const inline QByteArray s_subscriptionForbiddenCode = QByteArrayLiteral("Forbidden");
+/// The session itself is refused, e.g. its organization is closed to the user or the user is disabled: the client leaves it.
+static const inline QByteArray s_subscriptionSessionForbiddenCode = QByteArrayLiteral("SessionForbidden");
 /// The permissions changed: a new registration decides on the current ones.
 static const inline QByteArray s_subscriptionPermissionsChangedCode = QByteArrayLiteral("PermissionsChanged");
 /// The access could not be confirmed for now: the client subscribes again later.

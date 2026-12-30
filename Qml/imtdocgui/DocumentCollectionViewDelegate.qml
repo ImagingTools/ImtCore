@@ -14,6 +14,8 @@ CollectionViewCommandsDelegateBase {
 	/*deprecated*/property string viewTypeId;
 
 	property string documentManagerId: collectionId;
+	// The field of the elements that names the document in its tab.
+	property string nameFieldId: "name";
 	// Permission area of the revisions of the collection, e.g. "/SensorManagement/Revisions".
 	property string revisionsPermissionPath: "";
 
@@ -41,14 +43,21 @@ CollectionViewCommandsDelegateBase {
 		}
 	}
 
+	ObjectAccessFollower {
+		id: objectAccessFollower
+		collectionView: collectionViewCommandsDelegateBase.collectionView
+		collectionId: collectionViewCommandsDelegateBase.collectionId
+		documentManager: collectionViewCommandsDelegateBase.documentManager
+	}
+
 	Connections {
 		target: collectionViewCommandsDelegateBase.collectionView && collectionViewCommandsDelegateBase.collectionView.dataController ? collectionViewCommandsDelegateBase.collectionView.dataController : undefined
-		function onRemoved(objectIds){
+		function onElementsRemoved(elementIds){
 			if (collectionViewCommandsDelegateBase.documentManager){
-				for (let i = 0; i < objectIds.length; ++i){
-					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(objectIds[i])
+				for (let i = 0; i < elementIds.length; ++i){
+					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(elementIds[i])
 					if (index >= 0){
-						collectionViewCommandsDelegateBase.documentManager.closeDocument(objectIds[i], true)
+						collectionViewCommandsDelegateBase.documentManager.closeDocument(elementIds[i], true)
 					}
 				}
 			}
@@ -141,14 +150,10 @@ CollectionViewCommandsDelegateBase {
 				let itemId = elementsModel.getData("id", index);
 				let typeId = elementsModel.getData("typeId", index);
 				let documentName = ""
-				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
-				let isSystem = elementsModel.containsKey("isSystem", index) ? elementsModel.getData("isSystem", index) === true : false
-				if (collectionViewCommandsDelegateBase.documentManager){
-					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
-				}
+				objectAccessFollower.applyRow(elementsModel, index)
 
-				if (elementsModel.containsKey("name", index))
-					documentName = elementsModel.getData("name", index)
+				if (elementsModel.containsKey(nameFieldId, index))
+					documentName = elementsModel.getData(nameFieldId, index)
 				else if (elementsModel.containsKey("mainText", index))
 					documentName = elementsModel.getData("mainText", index)
 

@@ -76,6 +76,11 @@ public:
 	*/
 	QString GetSubprotocol() const;
 	void SetSubprotocol(const QString& subprotocol);
+	/**
+		Tell whether this is a start the client expects a "start_ack" for. That is the dialect of the ImtCore clients, which name no
+		subprotocol: graphql-ws and graphql-transport-ws answer only a refusal.
+	*/
+	bool IsStartConfirmationExpected() const;
 
 	// reimplemented (IRequest)
 	virtual RequestState GetState() const override;

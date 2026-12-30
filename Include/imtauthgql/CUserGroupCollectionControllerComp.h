@@ -74,6 +74,7 @@ protected:
 
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
 	virtual bool ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const override;
+	virtual imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRequest& gqlRequest) const override;
 
 	// reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 	virtual QJsonObject CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;

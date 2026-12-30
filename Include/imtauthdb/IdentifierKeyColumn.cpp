@@ -216,7 +216,7 @@ bool EnsureKeyColumn(
 		}
 
 		while (rows.next()){
-			const QString rowId = rows.value(0).toString();
+			const QString rowId = imtdb::VariantToByteArray(rows.value(0));
 			const QJsonDocument document = QJsonDocument::fromJson(rows.value(1).toString().toUtf8());
 			if (!document.isObject()){
 				warnings << QStringLiteral("The document of the row '%1' in %2 cannot be read; it gets no %3").arg(rowId, qualifiedTable, keyColumn);

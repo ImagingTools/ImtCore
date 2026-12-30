@@ -227,6 +227,11 @@ void CWebSocketServerComp::OnComponentCreated()
 	m_timer.start(5000);
 
 	m_isInitialized = true;
+
+	// The handlers are created before the first connection. Created with it, in this thread, they would wait for the components
+	// a worker thread creates for the first HTTP request, while the worker waits for them: the server would hang.
+	// Queued: the handlers use components that are created after this one
+	QMetaObject::invokeMethod(this, [this](){ CreateRequestHandlers(); }, Qt::QueuedConnection);
 }
 
 
@@ -288,6 +293,15 @@ imtcom::IServer::ServerStatus CWebSocketServerComp::GetServerStatus() const
 
 
 // private methods
+
+void CWebSocketServerComp::CreateRequestHandlers()
+{
+	GetProtocolEngine();
+	GetHttpProtocolEngine();
+	GetRequestServerServlet();
+	GetRequestClientServlet();
+}
+
 
 void CWebSocketServerComp::StopListening()
 {
@@ -582,6 +596,13 @@ void CWebSocketServerComp::HandleNewConnections()
 #endif
 
 	while (QWebSocket* webSocketPtr = webSocketServerPtr->nextPendingConnection()){
+		if (!webSocketPtr->isValid()){
+			// The client is gone already, its disconnection is not signalled any more
+			webSocketPtr->deleteLater();
+
+			continue;
+		}
+
 #if QT_VERSION >= QT_VERSION_CHECK(6,4,0)
 		QString subprotocol = webSocketPtr->subprotocol();
 		QString message = QStringLiteral("Handle new web socket connection, (Subprotocol: '%1', Threads: %2)").arg(subprotocol).arg(m_webSocketThreadList.count()) ;
@@ -591,8 +612,6 @@ void CWebSocketServerComp::HandleNewConnections()
 			SendVerboseMessage("Unsupported subprotocol: " + subprotocol, "CWebSocketServerComp");
 		}
 #endif
-		connect(webSocketPtr, &QWebSocket::disconnected, this, &CWebSocketServerComp::OnSocketDisconnected);
-
 		// bool find = false;
 		CWebSocketThread* webSocketThreadPtr = nullptr;
 		for (CWebSocketThread* webSocketThreadItemPtr: m_webSocketThreadList){
@@ -610,6 +629,9 @@ void CWebSocketServerComp::HandleNewConnections()
 			webSocketThreadPtr->SetWebSocket(webSocketPtr);
 		}
 
+		// First of all, the thread enters no route to the socket any more after OnSocketDisconnected() has removed them
+		connect(webSocketPtr, &QWebSocket::disconnected, webSocketThreadPtr, &CWebSocketThread::ForgetWebSocket, Qt::DirectConnection);
+		connect(webSocketPtr, &QWebSocket::disconnected, this, &CWebSocketServerComp::OnSocketDisconnected);
 		connect(webSocketPtr, &QWebSocket::textMessageReceived, webSocketThreadPtr, &CWebSocketThread::TextMessageReceived);
 		connect(webSocketPtr, &QWebSocket::disconnected, webSocketThreadPtr, &CWebSocketThread::SocketDisconnected);
 		connect(webSocketPtr, QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::errorOccurred), webSocketThreadPtr, &CWebSocketThread::SocketError);

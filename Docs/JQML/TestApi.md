@@ -1,8 +1,8 @@
-# Testing JQML v4 applications (Playwright and others)
+# Testing JQML v4 and v5 applications (Playwright and others)
 
-The application is drawn on a canvas, so a test has no DOM tree to look into. Every build, release ones too,
-publishes `window.qmlTest`: an API that finds the items of the running application by their `objectName`, reads them and drives
-them with the pointer and the keyboard. `Tools/JQML/v4/playwright/qml.mjs` is a client for Playwright on top of it.
+A test has no DOM tree to look into: v4 draws the application on a canvas, and the elements that v5 builds do not tell
+which item they belong to. Every build of both versions, release ones too, publishes `window.qmlTest`: an API that finds the items of the running application by their `objectName`, reads them and drives
+them with the pointer and the keyboard. `Tools/JQML/v4/playwright/qml.mjs` is a client for Playwright on top of it, `Tests/GuiTestKit` a whole test kit.
 
 It needs no flag: the page has `window.qmlTest` as soon as it is loaded (`started` is true when the first document is built).
 
@@ -44,10 +44,22 @@ fails with a message that starts with `STALE:`.
 * `click(id, { button, clickCount, position, force })`, `hover`, `focus`, `fill(id, text)`, `type(text)`, `press('Control+a')`, `wheel`, `scrollIntoView`
 * `tree(id, { depth, named, boxes })`, `dump(id)`: the tree as text, for the message of a failing test
 * `whenIdle({ timeout })`: resolves when no frame is wanted and no animation, picture or request is in progress
-* `errors()`, `logs()`, `started`
+* `errors()`, `logs()` (v4 only), `started`
 
-Input goes through the scene as synthetic pointer and key events, so the handlers of the application run as for a real user.
+Input is synthetic pointer and key events (of the scene in v4, of the DOM in v5), so the handlers of the application run as for a real user.
 `click` first scrolls the item into the views that hold it (`Flickable`, `ListView`) and checks it can be hit; `force: true` skips this.
+
+## What is different in v5
+
+- `nativeInput` is `true`: the editors are native `<input>` and `<textarea>` controls, so the real keyboard of Playwright
+  types into them. `fill`, `type` and `press` make the edits the browser makes for real keys (characters, Backspace,
+  Delete, arrows, Home, End, select all); the clipboard and the undo of the browser need the real keyboard.
+- `box` is what the browser shows (`getBoundingClientRect`, transforms included). An item that is not rendered, such as
+  a row that a view keeps outside of it, has the box its parent gives it.
+- `get` gives a color as QML reads it, `#rrggbb` or `#aarrggbb`; v4 gives `#aarrggbb` always.
+- There is no `logs()`: the console of the page has what the application prints. `errors()` keeps the last 200.
+- `whenIdle` looks at frames, posted events, asynchronous creation, animations, flicks, pictures, fonts and
+  `XMLHttpRequest`. It does not wait for a running `Timer`, a `WebSocket` or the tiles of a `Map`.
 
 ## Playwright
 
@@ -73,8 +85,12 @@ message lists them. Actions wait up to `timeout` (5 s by default, `qml(page, { t
 
 ## Tests of this repository
 
-* `node test/testapi.mjs`: selectors, scoped search, info, actionability, clicks, keys, scrolling, stale handles
-* `node test/playwright-client.mjs`: the client with a fake `page` that runs on the same API (real Playwright is not needed)
+* `Tools/JQML/v5/tests/testApiContract.js`: the contract of both versions. A change of the API goes there first;
+  `tests/unit/TestApiV4.test.js` runs it on v4, `tests/web/TestApiWeb.test.js` on v5 in a browser, with
+  `Tests/GuiTestKit` on top of it
+* `Tools/JQML/v5/tests/unit/TestSelector.test.js`: both versions read selectors and keys alike
+* `node test/testapi.mjs` (v4): selectors, scoped search, info, actionability, clicks, keys, scrolling, stale handles
+* `node test/playwright-client.mjs` (v4): the client with a fake `page` that runs on the same API (real Playwright is not needed)
 
 The page was also checked in the built-in browser. The client was not run with real Playwright.
 A page in a background tab gets no animation frames: the API goes on by a timer then, but the canvas may have no size.

@@ -184,7 +184,7 @@ bool CRoleDocumentValidatorComp::CheckRoleIdUnique(
 
 		// The collection may ignore the filter: only roles of the product count
 		if (rolePtr->GetProductId() == productId && UserIdentifiers::CreateIdentifierKey(rolePtr->GetRoleId()) == roleIdKey){
-			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "Role with ID: '%1' already exists"), languageId).arg(QString::fromUtf8(rolePtr->GetRoleId()));
+			errorMessage = Translate(translationManagerPtr, QT_TRANSLATE_NOOP("CRoleDocumentValidatorComp", "A role with the ID '%1' already exists. Please choose another role name."), languageId).arg(QString::fromUtf8(rolePtr->GetRoleId()));
 			return false;
 		}
 	}

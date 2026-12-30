@@ -51,6 +51,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
 		add_tests(LABEL unit TARGETS ImtCoreObjectCollectionTest)
 
+		add_subdirectory("${INCLUDE_DIR}/imtlog/Test/CMake" "${AUX_INCLUDE_DIR}/imtlog/Test")
+		add_dependencies(imtlogTest imtlog imtbase)
+		imt_chain_windeploy_target(imtlogTest)
+		add_tests(LABEL unit TARGETS imtlogTest)
+
 		add_subdirectory("${INCLUDE_DIR}/imthttp/Test/CMake" "${AUX_INCLUDE_DIR}/imthttp/Test")
 		add_dependencies(imthttpTest imthttp)
 		imt_chain_windeploy_target(imthttpTest)
@@ -160,7 +165,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	add_tests(LABEL unit TARGETS ContractTest)
 
 	add_subdirectory("${TESTS_DIR}/ContractSqlTest/CMake" "${AUX_INCLUDE_DIR}/ContractSqlTest")
-	add_dependencies(ContractSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb)
+	add_dependencies(ContractSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb imttag imttagdb)
 	add_tests(LABEL unit TARGETS ContractSqlTest)
 
 	add_subdirectory("${TESTS_DIR}/TenantManagerTest/CMake" "${AUX_INCLUDE_DIR}/TenantManagerTest")
@@ -275,6 +280,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		)
 		imt_chain_windeploy_target(ImtCoreQmlTest)
 		add_tests(LABEL qml TARGETS ImtCoreQmlTest TIMEOUT 600)
+
+		add_subdirectory("${TESTS_DIR}/ClientLanguageTest/CMake" "${AUX_INCLUDE_DIR}/ClientLanguageTest")
+		add_dependencies(ClientLanguageTest imtqml imtgql imtbase)
+		imt_chain_windeploy_target(ClientLanguageTest)
+		add_tests(LABEL unit TARGETS ClientLanguageTest)
 	endif()
 
 	file(COPY ${TESTS_DIR}/Migrations DESTINATION ${TESTS_DIR}/../Bin/${CMAKE_BUILD_TYPE}_${TARGETNAME})

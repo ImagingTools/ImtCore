@@ -128,7 +128,7 @@ function checkFile(codegen, file, creation){
         }
         for(let method of el.methods){
             if(methods.has(method.name)) report(1, method.nameAt, 'Duplicate method name')
-            else if(/^[A-Z]/.test(method.name)) report(1, method.nameAt, 'Method names cannot begin with an upper case letter')
+            else if(/^[A-Z]/.test(method.name) && !file.ofTypes) report(1, method.nameAt, 'Method names cannot begin with an upper case letter')
             methods.add(method.name)
         }
         // QmlIR::Object::appendBinding: a property bound twice (its declaration with a value counts)

@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtauth/ITenantRelationshipProvider.h>
+#include <imtclientgql/IServerCredentialProvider.h>
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Contracts_fwd.h>
 
@@ -14,6 +15,7 @@ namespace imtauthgql
 
 /**
 	The contracts of the organizations on the server of a product: every command goes to the authorization server, which checks it.
+	What this server asks on its own, with no caller, such as for a background task, goes with the token of this server.
 */
 class CRemoteContractControllerComp:
 			virtual public imtauth::ITenantRelationshipProvider,
@@ -24,6 +26,7 @@ public:
 
 	I_BEGIN_COMPONENT(CRemoteContractControllerComp);
 		I_REGISTER_INTERFACE(imtauth::ITenantRelationshipProvider);
+		I_ASSIGN(m_serverCredentialCompPtr, "ServerCredentialProvider", "Token of this server for the requests without a caller, without it they are refused", false, "ServerCredentialProvider");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
@@ -223,6 +226,17 @@ protected:
 				const sdl::V1_0::imtauth::CAddContractDocumentEventsGqlRequest& addContractDocumentEventsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+private:
+	/**
+		Signs a request this server makes on its own with its token. A request for a caller stays as it is, an anonymous one
+		included: the caller would get the rights of the server.
+		\return False if there is neither a caller nor a token, the request has nobody to be answered for then.
+	*/
+	bool SetServerContext(const QByteArray& productId, imtgql::CGqlRequest& gqlRequest) const;
+
+private:
+	I_REF(imtclientgql::IServerCredentialProvider, m_serverCredentialCompPtr);
 };
 
 

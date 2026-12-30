@@ -58,6 +58,8 @@ public:
 		QStringList excludedSourceParts;
 		/// Files whose path contains one of these parts (any case) are no part of the product, such as disabled code.
 		QStringList ignoredPathParts;
+		/// Permissions the sources may name although a library declares them, not the tree of the product, with the reason.
+		QHash<QByteArray, QString> libraryPermissions;
 		/// Translation file of a language, with %1 for the language.
 		QString translationFilePattern;
 		/// Languages whose translation of the feature names is checked.

@@ -21,7 +21,7 @@ Item {
 		return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 	}
 
-	height: 28
+	height: Style.buttonHeightS
 
 	Rectangle {
 		id: chip
@@ -40,8 +40,8 @@ Item {
 
 			Image {
 				anchors.verticalCenter: parent.verticalCenter
-				width: 14
-				height: 14
+				width: Style.iconSizeS
+				height: Style.iconSizeS
 				sourceSize.width: width
 				sourceSize.height: height
 				source: "qrc:/" + Style.getIconPath("Icons/Attachment", Icon.State.On, Icon.Mode.Normal)
@@ -51,7 +51,7 @@ Item {
 			Text {
 				id: labelText
 				anchors.verticalCenter: parent.verticalCenter
-				width: Math.min(implicitWidth, Math.max(40, root.width - (root.removable ? removeButton.width + chipRow.spacing : 0) - 2 * Style.marginM - 14 - chipRow.spacing))
+				width: Math.min(implicitWidth, Math.max(Style.iconSizeXL, root.width - (root.removable ? removeButton.width + chipRow.spacing : 0) - 2 * Style.marginM - Style.iconSizeS - chipRow.spacing))
 				text: "<b>" + root.escapeHtml(root.label) + "</b>"
 					+ (root.hint !== "" ? "&nbsp;&nbsp;<font color=\"" + Style.inactiveTextColor + "\">" + root.escapeHtml(root.hint) + "</font>" : "")
 				textFormat: Text.StyledText
@@ -65,25 +65,24 @@ Item {
 				id: removeButton
 				anchors.verticalCenter: parent.verticalCenter
 				visible: root.removable
-				width: 18
-				height: 18
+				width: Style.iconSizeM
+				height: Style.iconSizeM
 				radius: width / 2
 				color: removeMouse.containsMouse ? Style.selectedColor : "transparent"
 
 				Image {
 					anchors.centerIn: parent
-					width: 10
-					height: 10
+					width: Style.iconSizeXXS
+					height: Style.iconSizeXXS
 					sourceSize.width: width
 					sourceSize.height: height
 					source: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 				}
 
-				MouseArea {
+				ClickArea {
 					id: removeMouse
 					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
+					radius: parent.radius
 					onClicked: root.removeClicked()
 				}
 			}

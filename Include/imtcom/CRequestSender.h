@@ -50,19 +50,20 @@ private:
 		NetworkOperation(int timeout);
 		~NetworkOperation();
 
-		// QEventLoop only — no QTimer member. A stack QTimer on a worker used to
-		// contribute to affinity warnings when Qt's timer machinery first touched
-		// process-wide objects under QCoreApplication. Timeout uses singleShot
-		// with the loop as context (same thread as the loop).
 		QEventLoop connectionLoop;
+
+	private:
+		/**
+			Ends with the operation. A QTimer::singleShot would run on until the timeout after the answer has come, and
+			Windows limits the number of the timers and windows of a process: a busy server would run out of them.
+		*/
+		QTimer m_timeoutTimer;
 	};
 
-	// Intentionally a raw, never-deleted pointer (not std::unique_ptr): a unique_ptr
-	// here registers a dynamic TLS/atexit destructor that can run after Qt's own
-	// thread/event infrastructure has already been torn down at process exit,
-	// which crashes (c0000409) when ~QNetworkAccessManager touches it. Leaking one
-	// instance per thread that ever sent a request is a harmless, one-time cost
-	// reclaimed by the OS on process exit.
+	// Deleted when the thread finishes, see EnsureNetworkAccessManager(): each manager runs a thread of its own, and a
+	// server has a new thread for each connection of a client. Not a std::unique_ptr: that registers a dynamic TLS/atexit
+	// destructor that can run after Qt's own thread/event infrastructure has already been torn down at process exit, which
+	// crashes (c0000409) when ~QNetworkAccessManager touches it. The manager of the main thread stays until the process ends.
 	static thread_local QNetworkAccessManager* s_networkManagerPtr;
 };
 

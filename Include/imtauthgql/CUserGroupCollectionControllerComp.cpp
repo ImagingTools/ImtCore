@@ -299,7 +299,7 @@ sdl::V1_0::imtbase::CGetElementMetaInfoPayload CUserGroupCollectionControllerCom
 			usersParameter.name = QStringLiteral("Users");
 
 			if (m_userInfoProviderCompPtr.IsValid()){
-				imtauth::IUserGroupInfo::UserIds userIds = userGroupInfoPtr->GetUsers();
+				imtauth::IUserGroupInfo::UserIds userIds = imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr);
 				if (userIds.isEmpty()){
 					usersParameter.data = QStringLiteral("No users");
 				}
@@ -398,7 +398,7 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isUsersCountRequested){
-		representationObject.usersCount = int(userGroupInfoPtr->GetUsers().count());
+		representationObject.usersCount = int(imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr).count());
 	}
 
 	if (requestInfo.items.isParentGroupsRequested){
@@ -662,6 +662,24 @@ bool CUserGroupCollectionControllerComp::ConvertObject(const istd::IChangeable& 
 }
 
 
+imtauth::CTenantFilterParam* CUserGroupCollectionControllerComp::CreateTenantFilterParam(const imtgql::CGqlRequest& gqlRequest) const
+{
+	/**
+		The server of a product works in no organization, but it mails and notifies the members of the groups its documents name.
+		It reads such a group by its ID; the lists and the changes stay within the organizations.
+	*/
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (		gqlContextPtr != nullptr &&
+				gqlRequest.GetCommandId() == sdl::V1_0::imtbase::CGetObjectDataGqlRequest::GetCommandId() &&
+				!imtgql::GetSenderServerProductId(*gqlContextPtr).isEmpty() &&
+				imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), QByteArrayLiteral("/Administration/Groups/View"))){
+		return nullptr;
+	}
+
+	return BaseClass::CreateTenantFilterParam(gqlRequest);
+}
+
+
 // reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 
 QJsonObject CUserGroupCollectionControllerComp::CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
@@ -730,7 +748,9 @@ bool CUserGroupCollectionControllerComp::CheckGroupGrants(
 	}
 
 	const QByteArray productId = gqlContextPtr != nullptr ? gqlContextPtr->GetProductId() : QByteArray();
-	const bool hasNewUsers = HasNewGroupMembers(previousPtr != nullptr ? previousPtr->GetUsers() : QByteArrayList(), group.GetUsers());
+	const bool hasNewUsers = HasNewGroupMembers(
+				previousPtr != nullptr ? imtauth::CUserGroupInfo::GetOwnUsers(*previousPtr) : QByteArrayList(),
+				imtauth::CUserGroupInfo::GetOwnUsers(group));
 
 	if (hasNewUsers && !CheckGroupGrantsInOtherProducts(gqlContextPtr, group, errorMessage)){
 		return false;

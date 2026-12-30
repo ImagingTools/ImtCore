@@ -54,6 +54,7 @@
         <file alias="imtauthgui/ProfileLinkedAccountsPage.qml">ProfileLinkedAccountsPage.qml</file>
         <file alias="imtauthgui/ExternalLoginButton.qml">ExternalLoginButton.qml</file>
         <file alias="imtauthgui/PermissionSourcesPage.qml">PermissionSourcesPage.qml</file>
+        <file alias="imtauthgui/PermissionRequirements.qml">PermissionRequirements.qml</file>
         <file alias="imtauthgui/AssignmentsTable.qml">AssignmentsTable.qml</file>
         <file alias="imtauthgui/AssignmentsRefresher.qml">AssignmentsRefresher.qml</file>
         <file alias="imtauthgui/LoginOrganizationChoice.qml">LoginOrganizationChoice.qml</file>
@@ -88,6 +89,7 @@
 	<file alias="imtauthgui/TenantConnectionCodePage.qml">TenantConnectionCodePage.qml</file>
 	<file alias="imtauthgui/TenantPartnersPage.qml">TenantPartnersPage.qml</file>
 	<file alias="imtauthgui/PartnerInviteDialog.qml">PartnerInviteDialog.qml</file>
+	<file alias="imtauthgui/PartnerPermissionsDialog.qml">PartnerPermissionsDialog.qml</file>
 	<file alias="imtauthgui/TenantAuditLogPage.qml">TenantAuditLogPage.qml</file>
 	<file alias="imtauthgui/ShareDocumentDialog.qml">ShareDocumentDialog.qml</file>
 	<file alias="imtauthgui/TenantDocumentSharesPage.qml">TenantDocumentSharesPage.qml</file>
@@ -98,6 +100,7 @@
 	<file alias="imtauthgui/ContractProposalsApiClient.qml">ContractProposalsApiClient.qml</file>
 	<file alias="imtauthgui/ContractTexts.qml">ContractTexts.qml</file>
 	<file alias="imtauthgui/ContractPartyDialog.qml">ContractPartyDialog.qml</file>
+	<file alias="imtauthgui/ContractAllocationDetailsDialog.qml">ContractAllocationDetailsDialog.qml</file>
 	<file alias="imtauthgui/ContractReasonDialog.qml">ContractReasonDialog.qml</file>
 	<file alias="imtauthgui/ContractSignDialog.qml">ContractSignDialog.qml</file>
 	<file alias="imtauthgui/ContractAllocationDialog.qml">ContractAllocationDialog.qml</file>

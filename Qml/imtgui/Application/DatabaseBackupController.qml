@@ -68,7 +68,7 @@ Item {
 
 	function handleStepFinished(){
 		if (process.exitCode !== 0){
-			backupController.finish(false, backupController.operation === "Backup" ? qsTr("Error when trying to create a database backup") : qsTr("Error when trying to restore the database"))
+			backupController.finish(false, backupController.operation === "Backup" ? qsTr("The backup of the database could not be created.") : qsTr("The database could not be restored."))
 			return
 		}
 

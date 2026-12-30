@@ -35,6 +35,7 @@ MovingItem 1.0 ./Actions/MovingItem.qml
 ResizeItem 1.0 ./Actions/ResizeItem.qml
 ControlArea 1.0 ./Actions/ControlArea.qml
 TableSelectionManager 1.0 ./Actions/TableSelectionManager.qml
+TableCellSelectionManager 1.0 ./Actions/TableCellSelectionManager.qml
 LocalizationEvent 1.0 ./Actions/LocalizationEvent.qml
 IdSelectionManager 1.0 ./Actions/IdSelectionManager.qml
 IndexSelectionManager 1.0 ./Actions/IndexSelectionManager.qml
@@ -43,6 +44,10 @@ DialogFocusManager 1.0 ./Actions/DialogFocusManager.qml
 
 Button 1.0 ./Buttons/Button.qml
 TextButton 1.0 ./Buttons/TextButton.qml
+LinkButton 1.0 ./Buttons/LinkButton.qml
+ClickArea 1.0 ./Buttons/ClickArea.qml
+FocusRing 1.0 ./Base/FocusRing.qml
+PageLoader 1.0 ./Base/PageLoader.qml
 ButtonDecorator 1.0 ./Buttons/ButtonDecorator.qml
 ExternalSegmentDecorator 1.0 ./Buttons/ExternalSegmentDecorator.qml
 RadioButton 1.0 ./Buttons/RadioButton.qml
@@ -148,6 +153,7 @@ TableRowDelegate 1.0 ./Views/TableRowDelegate.qml
 SimpleTableDelegate 1.0 ./Views/SimpleTableDelegate.qml
 TableRowViewer 1.0 ./Views/TableRowViewer.qml
 TableCellText 1.0 ./Views/TableCellText.qml
+TableCellSelectionFrame 1.0 ./Views/TableCellSelectionFrame.qml
 Arrowhead 1.0 ./Views/Arrowhead.qml
 TextLinkCellDelegate 1.0 ./Views/TextLinkCellDelegate.qml
 StackViewHeader 1.0 ./Views/StackViewHeader.qml

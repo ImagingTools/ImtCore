@@ -190,7 +190,7 @@ Rectangle {
 			width: setupViewport.width;
 			height: heroItem.height + Style.marginL + bodyColumn.height;
 
-			radius: Style.radiusXL;
+			radius: Style.radiusL;
 			color: Style.baseColor;
 			border.width: 1;
 			border.color: Style.borderColor;
@@ -237,7 +237,7 @@ Rectangle {
 
 						Image {
 							anchors.centerIn: iconBadge;
-							width: Style.iconSizeMedium;
+							width: Style.iconSizeL;
 							height: width;
 							sourceSize.width: width;
 							sourceSize.height: height;
@@ -324,6 +324,7 @@ Rectangle {
 					usernameInput.showErrorWhenInvalid: false;
 					nameInput.showErrorWhenInvalid: false;
 					mailInput.showErrorWhenInvalid: false;
+					passwordInput.showErrorWhenInvalid: false;
 					confirmPasswordInput.showErrorWhenInvalid: false;
 
 					// Without the inline errors the required fields are marked up front instead.
@@ -352,7 +353,7 @@ Rectangle {
 					width: parent.width;
 					height: errorRow.height + 2 * Style.marginM;
 
-					radius: Style.radiusM + 2;
+					radius: Style.radiusM;
 					color: Style.popupErrorBackgroundColor;
 					border.width: 1;
 					border.color: Style.borderColor;
@@ -363,7 +364,7 @@ Rectangle {
 						anchors.left: parent.left;
 						anchors.top: parent.top;
 						anchors.bottom: parent.bottom;
-						width: 4;
+						width: Style.spacingXS;
 						color: Style.popupErrorAccentColor;
 					}
 

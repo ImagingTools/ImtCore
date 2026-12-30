@@ -158,7 +158,7 @@ type Query {
 
 type Mutation {
 	ConversationCreate (input: ConversationDataInput): AddedNotificationPayload!
-	ConversationUpdate (input: ConversationDataInput): UpdatedNotificationPayload!
+	ConversationUpdate (input: ConversationDataInput!): UpdatedNotificationPayload!
 	MessageSend (input: MessageSendInput): AddedNotificationPayload!
 	MessageUpdate (input: MessageDataInput): UpdatedNotificationPayload!
 	MessageMarkRead (input: MessageMarkReadInput): UpdatedNotificationPayload!

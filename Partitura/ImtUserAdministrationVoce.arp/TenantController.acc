@@ -187,6 +187,9 @@
         <Element Id="TenantConnectionManager" PackageId="ImtUserAdministrationVoce" ComponentId="TenantConnectionManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ConnectionCodesEnabledParam" Type="Reference" ExportId="ConnectionCodesEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -328,6 +331,9 @@
                     <AttributeInfo Id="NotificationInboxController" Type="Reference" ExportId="NotificationInboxController">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContractManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TenantContractManager/ContractManager"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="InvitationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantMembershipManager/TenantInvitationManager"/>
                     </AttributeInfo>
@@ -447,6 +453,9 @@
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
                                 <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
+                                    <Data IsEnabled="false"/>
+                                </AttributeInfo>
+                                <AttributeInfo Id="ContractManager" Type="Reference" ExportId="ContractManager">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
                                 <AttributeInfo Id="InvitationManager" Type="Reference" ExportId="InvitationManager">

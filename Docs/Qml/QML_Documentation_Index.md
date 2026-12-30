@@ -11,6 +11,7 @@ Willkommen zur QML- und JQML-Dokumentation des ImtCore SDK. Diese Dokumentation 
 | **[JQML Guide](QML_JQML_Guide.md)** | JQML-Versionen, Web-Kompilierung, Cross-Platform-Entwicklung | Web-Deployment |
 | **[C++-Typen und ihre Web-Analoga (RU)](../JQML/CppAnalogs.md)** | Welche C++-Typen (TreeItemModel, RemoteFileController usw.) JQML v4 im Web nachbildet und welche nicht | Web-Entwicklung |
 | **[Komponenten-Tutorials](QML_Component_Tutorials.md)** | Praktische Tutorials für häufige UI-Muster | Praxis-Beispiele |
+| **[Zellen einer Tabelle kopieren (EN)](TableCellCopy.md)** | Zellen und Spalten auswählen und nach Excel kopieren | Nachschlagewerk |
 | **[Document Service Client (RU)](DocumentService_Client_Architecture.ru.md)** | Клиентские Document Service: локальный и клиент серверного сервиса | Dokumenten-Workflows |
 
 ---

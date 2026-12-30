@@ -134,7 +134,7 @@ async function checkElementScreenshot(page, path, name, mask) {
     const locator = dom.byPath(page, path);
     await locator.waitFor({ state: 'visible' });
     if (await dom.isQml(page)) {
-      // JQML v4 draws everything on one canvas: the element is the part of the page inside its box.
+      // JQML v4 draws everything on one canvas and the elements of v5 have no names: the item is the part of the page inside its box.
       await locator.scrollIntoViewIfNeeded();
       const clip = await locator.boundingBox();
       if (!clip) throw new Error(`checkElementScreenshot: [${path.join(' > ')}] has no box`);

@@ -3,7 +3,7 @@ const { QtBinding } = require('../Core/QtObject')
 const { isDefined, methodValue } = require('../Core/type')
 const { QPointF, QRectF, QSizeF } = require('../Core/ValueTypes')
 const { Component, buildClass } = require('../QtQml/Component')
-const { files, findFile, load, resolveExact } = require('../QtQml/files')
+const { files, load, resolveExact } = require('../QtQml/files')
 const { qtModule, moduleTypeKey } = require('./modules')
 const color = require('../Core/color')
 const ValueTypes = require('../Core/ValueTypes')
@@ -259,12 +259,6 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
         let mode = args[1] !== null && typeof args[1] === 'object' ? Component.PreferSynchronous : compilationMode(args[1])
         if(String(url) === '') return null
         let { url: resolved, type } = resolveExact(url, this.$base)
-        // A call from QML always has its file ($base). Only the native code of the runtime has none (BaseModel.js stands
-        // for BaseModel.qml): it finds a file of that name anywhere in the bundle, or a runtime type of that name.
-        if(!type && !this.$base){
-            let name = String(url).split(/[\\/]/).pop().replace(/[?#].*$/, '')
-            type = findFile(url) || Qt.$types[name.replace(/\.qml$/, '')] || null
-        }
         if(!type) return failedComponent(resolved, resolved + ':-1 No such file or directory\n')
         let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
         component.$v[Component.URL] = resolved

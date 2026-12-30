@@ -20,7 +20,11 @@ import imtguigql 1.0
 SubscriptionClient {
 	id: pumaSub;
 	
-	property int status: -1; // -1 - Unknown, 0 - Connecting, 1 - Connected, 2 - Disconnected
+	// -1 - Unknown, 0 - Connecting, 1 - Connected, 2 - Disconnected,
+	// 3 - Not authorized: the server is reached and has not authorized the one this client works with
+	property int status: -1;
+
+	isAnonymous: true
 	
 	property SubscriptionManager subscriptionManager;
 	
@@ -45,6 +49,10 @@ SubscriptionClient {
 			}
 			else if (status === "Connected"){
 				pumaSub.status = 1;
+				ok = true
+			}
+			else if (status === "NotAuthorized"){
+				pumaSub.status = 3;
 				ok = true
 			}
 		}

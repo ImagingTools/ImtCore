@@ -13,7 +13,7 @@
         <Element ComponentName="Demultiplexer" X="300" Y="700" Note=""/>
         <Element ComponentName="SlaveSubscriberController" X="625" Y="700" Note=""/>
         <Element ComponentName="TenantConnectionRequestManager" X="600" Y="75" Note=""/>
-        <Element ComponentName="TenantConnectionsSelectController" X="973" Y="728" Note=""/>
+        <Element ComponentName="TenantConnectionsSelectController" X="975" Y="725" Note=""/>
     </PositionMap>
     <EmbeddedRegistries>
         <EmbededRegistry Id="RelationshipParamsRepresentation">

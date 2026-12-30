@@ -29,8 +29,13 @@ private slots:
 	void testContracts_TemplateGivenToManyFollowsTheRole();
 	void testContracts_TemplateIsGivenOnSigning();
 	void testContracts_TemplateGivesTheRolesOfTheOrganization();
+	void testContracts_ProductWithoutPublishedPermissionsIsTold();
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
+	void testContracts_ContractEndsWithItsFramework();
+	void testContracts_RevokedFrameworkEndAfterRestart();
+	void testContracts_OwnNoticeOutlivesTheFrameworkNotice();
+	void testContracts_TimeChangesAreNotAnnouncedTwice();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
 	void testContracts_SystemRoleHasTheTemplateOfEachOrganization();
 	void testContracts_SystemTypeTakesTheRolesOfTheOrganization();
@@ -45,6 +50,24 @@ private slots:
 	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
 	void testContracts_UsersRemovedBeforeAFailureAreJournaled();
 	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
+	// Organizations of partners
+	void testPartners_SetUpWithTheContractInForce();
+	void testPartners_ARepeatedRequestMakesNothingNew();
+	void testPartners_OneIdentityAndOneSignedInsert();
+	void testPartners_DeletedCreatorIdCannotBeReused();
+	void testPartners_ARegularAgreementIsNotTheSetupContract();
+	void testPartners_ALaterContractReplacesTheSetupContractThatIsOver();
+	void testPartners_PartialScopeChangeIsLoggedOnce();
+	void testPartners_ARepeatCompletesAnInterruptedSetup();
+	void testPartners_ARepeatDuringTheFirstRequestWaitsForIt();
+	void testPartners_AnOfferThePartnerRefusedIsNotSignedForIt();
+	void testPartners_AnUncertainContractReadPreventsRollback();
+	void testPartners_AFailedRollbackSaysHowToGoOn();
+	void testPartners_NothingBeyondTheScopeOfTheCreatorOrganization();
+	void testPartners_TheScopeIsChangedFromTheCreatorOrganizationOnly();
+	void testPartners_ThePersonNeedsBothRightsToTheContracts();
+	void testPartners_NoOrganizationIsLeftWithoutTheContract();
+	// Proposals
 	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
 	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();
 	void testProposals_DeclinedByTheOrganizationOrWithdrawnByTheUser();
@@ -71,8 +94,11 @@ private slots:
 	void testFindTenantIdsByName_SemicolonAndBackslashStayOutOfTheSelection();
 	void testChildTenantIds_ReportsAFailedRead();
 	void testOwnedOrCreated_ReportsAFailedRead();
+	void testUserOrganizations_AnInactiveOneForThoseWhoActivateIt();
 	void testRemoveMembership_RefusedWhenItCannotBeRead();
+	void testRemoveMembership_TakesTheRolesAndGroupsOfTheOrganization();
 	void testRemoveTenant_TheMembersAreToldTheirMembershipEnded();
+	void testUpdateTenant_ANewNameIsTold();
 	void testRemoveVerificationData_UnreadableCodeIsRemovedAnyway();
 	void testConsumeVerification_OnlyOneConcurrentCallerSucceeds();
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();
@@ -84,6 +110,7 @@ private slots:
 	void testShareDocument_BindsTheShareMadeBeforeTheContracts();
 	void testShareDocument_RefusesAContractNotAllowingToShare();
 	void testShareDocument_KeepsTheRefusalOfTheTarget();
+	void testShareDocument_RefusesAnOrganizationTheUserMayNotKnow();
 	void testGetEffectiveAccessLevel_HighestOfTheEffectiveShares();
 	void testGetEffectiveAccessLevel_FollowsTheDistribution();
 	void testGetEffectiveShareKeys_ChangeOfTheManagerReadsThemAgain();

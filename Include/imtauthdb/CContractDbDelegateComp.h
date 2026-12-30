@@ -17,7 +17,8 @@ namespace imtauthdb
 	The index of the parties holds the organizations and the groups of the contracts.
 	The parameter "PartyTenantId" selects the contracts of a party, "GranteeTenantIds" (IDs separated by commas) the
 	contracts that give permissions to one of the grantees, and "GrantorTenantId" narrows those to one grantor;
-	"AudienceTenantId" the concluded contracts of the organization with a list of users.
+	"AudienceTenantId" the concluded contracts of the organization with a list of users. "OfferingOnly" = "1" selects the
+	contracts that offer their terms to users, "OfferingUserIds" (IDs separated by commas) those that can concern the users.
 	The state is saved with its schedule: the lists read the state at their time, see imtauthdb::ContractStateAt.
 */
 class CContractDbDelegateComp: public CSerializedObjectDbDelegateCompBase
@@ -69,6 +70,7 @@ private:
 		needs the acceptance of its users.
 	*/
 	Columns GetStateColumns(const imtauth::IContractInfo& contract) const;
+	QPair<QString, QString> GetFrameworkColumn(const imtauth::IContractInfo* contractPtr) const;
 
 	/**
 		In a database made before the schedule of the states: adds its columns and fills them for the stored contracts.

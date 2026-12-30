@@ -116,6 +116,8 @@ Item {
 		case "ConnectionRemoved": return qsTr("Connection removed")
 		case "ConnectionCodeRenewed": return qsTr("Connection code renewed")
 		case "ConnectionsByCodeChanged": return qsTr("Connecting by code changed")
+		case "PartnerOrganizationCreated": return qsTr("Partner organization created")
+		case "PartnerPermissionsChanged": return qsTr("Permissions of a partner organization changed")
 		case "SignIn": return qsTr("Sign-in")
 		case "SignInDenied": return qsTr("Sign-in denied")
 		case "SignOut": return qsTr("Sign-out")
@@ -134,7 +136,7 @@ Item {
 			if (message.isFailure)
 				eventText = eventText + " · " + qsTr("failed")
 			rows.push({"id": String(auditPage.__offset + i),
-					   "time": ContractTexts.dateTimeText(message.time),
+					   "time": Functions.dateTimeText(message.time),
 					   "severity": auditPage.__categoryText(message.category),
 					   "event": eventText,
 					   "user": message.actorName !== "" ? message.actorName : message.actorId,
@@ -356,6 +358,11 @@ Item {
 			messagesHeaders.addHeader("subject", qsTr("Subject"), false, false)
 			messagesHeaders.addHeader("text", qsTr("Details"), false, false)
 			messagesTable.headers = messagesHeaders
+			messagesTable.setColumnWidthPercent("time", 12)
+			messagesTable.setColumnWidthPercent("severity", 7)
+			messagesTable.setColumnWidthPercent("event", 20)
+			messagesTable.setColumnWidthPercent("user", 12)
+			messagesTable.setColumnWidthPercent("subject", 14)
 		}
 	}
 

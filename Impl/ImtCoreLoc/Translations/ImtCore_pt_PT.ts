@@ -3646,8 +3646,8 @@
         <translation>Não foi possível alterar a palavra-passe.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>A sua palavra-passe expirou</translation>
+        <source>Set a new password</source>
+        <translation>Defina uma nova palavra-passe</translation>
     </message>
     <message>
         <source>Unable to register the user</source>
@@ -5886,13 +5886,13 @@
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Restaurar todos os itens com o filtro atual ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Restaurar todos os itens com o filtro atual?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Restaurar todos os dados desta coleção ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Restaurar todos os dados desta coleção?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -5931,8 +5931,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Restaurar os objetos selecionados ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Restaurar os objetos selecionados?</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -6026,8 +6026,8 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Guardar todas as alterações ?</translation>
+        <source>Save all changes?</source>
+        <translation>Guardar todas as alterações?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -6194,16 +6194,6 @@
         <location line="+0"/>
         <source>Database restore was successful</source>
         <translation>O restauro da base de dados foi bem-sucedido</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Erro ao tentar restaurar a base de dados</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Erro ao tentar criar uma cópia de segurança da base de dados</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -6533,11 +6523,6 @@
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+9"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;sem nome&gt;</translation>
-    </message>
-    <message>
-        <location line="+286"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Não foi possível obter um modelo para o documento. Erro: O controlador de dados do documento é inválido</translation>
     </message>
     <message>
         <location line="+363"/>
@@ -7162,8 +7147,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Guardar todas as alterações ?</translation>
+        <source>Save all changes?</source>
+        <translation>Guardar todas as alterações?</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -7195,8 +7180,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Guardar todas as alterações ?</translation>
+        <source>Save all changes?</source>
+        <translation>Guardar todas as alterações?</translation>
     </message>
     <message>
         <location line="+52"/>
@@ -9013,8 +8998,8 @@ Erros: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Guardar todas as alterações ?</translation>
+        <source>Save all changes?</source>
+        <translation>Guardar todas as alterações?</translation>
     </message>
 </context>
 <context>
@@ -9138,8 +9123,8 @@ ID da entrada: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Repor as definições dos cabeçalhos para as predefinições ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Repor as definições dos cabeçalhos para as predefinições?</translation>
     </message>
 </context>
 <context>

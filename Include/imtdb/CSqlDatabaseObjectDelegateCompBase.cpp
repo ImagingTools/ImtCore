@@ -685,14 +685,14 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateTextFilterQuery(const imtbase::IC
 		return true;
 	}
 
-	QString encodedFilter = SqlEncode(textFilter);
+	const QString likePattern = CreateContainsPattern(textFilter);
 	for (const imtbase::IComplexCollectionFilter::FieldInfo& info : collectionFilter.GetFields()){
 		if (info.metaInfo.flags & imtbase::IComplexCollectionFilter::SO_TEXT_FILTER){
 			if (!textFilterQuery.isEmpty()){
 				textFilterQuery += QStringLiteral(" OR ");
 			}
 
-			textFilterQuery += QStringLiteral(R"("%1" ILIKE '%%2%')").arg(info.id, encodedFilter);
+			textFilterQuery += QStringLiteral(R"("%1" ILIKE '%2' ESCAPE '!')").arg(info.id, likePattern);
 		}
 	}
 

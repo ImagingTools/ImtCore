@@ -690,11 +690,13 @@ void CTcpServerConnectionTest::ResponsesFromManyThreadsTest()
 	constexpr int workerCount = 4;
 	constexpr int lateWorkerCount = 6;
 	constexpr int duration = 3000;
+	constexpr int timeout = 30000;
 
 	SServer server(clientCount);
 	QVERIFY(server.IsListening());
 
 	std::atomic<bool> isStopping(false);
+	std::atomic<int> servedClientCount(0);
 	std::atomic<int> responseCount(0);
 	std::atomic<int> failureCount(0);
 
@@ -728,24 +730,25 @@ void CTcpServerConnectionTest::ResponsesFromManyThreadsTest()
 
 	std::vector<std::thread> clients;
 	for (int i = 0; i < clientCount; ++i){
-		clients.emplace_back([&server, &isStopping, &responseCount, &failureCount, i](){
+		clients.emplace_back([&server, &isStopping, &servedClientCount, &responseCount, &failureCount, i](){
 			const QByteArray path = QByteArrayLiteral("/client") + QByteArray::number(i) + QByteArrayLiteral("/end");
 
 			QTcpSocket socket;
 			socket.connectToHost(QHostAddress::LocalHost, static_cast<quint16>(server.port));
-			if (!socket.waitForConnected(10000)){
+			if (!socket.waitForConnected(timeout)){
 				++failureCount;
 
 				return;
 			}
 
+			bool isServed = false;
 			while (!isStopping){
 				socket.write(QByteArrayLiteral("GET ") + path + QByteArrayLiteral(" HTTP/1.1\r\nHost: localhost\r\n\r\n"));
 
 				// The body of the response is the path of the request: a client gets the response to its own request only
 				QByteArray received;
 				while (!received.endsWith(path)){
-					if (!socket.waitForReadyRead(10000)){
+					if (!socket.waitForReadyRead(timeout)){
 						++failureCount;
 
 						return;
@@ -755,9 +758,22 @@ void CTcpServerConnectionTest::ResponsesFromManyThreadsTest()
 				}
 
 				++responseCount;
+
+				if (!isServed){
+					isServed = true;
+					++servedClientCount;
+				}
 			}
 		});
 	}
+
+	// The connections are accepted in this thread. On a slow machine it takes seconds, and a client whose connection is not accepted
+	// before this thread waits for the others gets no response, so the events are handled until every client is served.
+	const bool areClientsServed = QTest::qWaitFor(
+				[&servedClientCount, &failureCount](){
+					return servedClientCount + failureCount >= clientCount;
+				},
+				timeout);
 
 	QTest::qWait(duration);
 	isStopping = true;
@@ -782,6 +798,7 @@ void CTcpServerConnectionTest::ResponsesFromManyThreadsTest()
 		worker.join();
 	}
 
+	QVERIFY(areClientsServed);
 	QCOMPARE(failureCount.load(), 0);
 	QVERIFY(responseCount.load() > clientCount);
 }

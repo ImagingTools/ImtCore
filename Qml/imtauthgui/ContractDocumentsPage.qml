@@ -33,9 +33,9 @@ Item {
 	readonly property bool __canShare: !documentsPage.__isEnded && (documentsPage.__isSigned || documentsPage.__isInitiator)
 	readonly property bool __isInternalChosen: !documentsPage.__canShare || internalCheckBox.checkState === Qt.Checked
 
-	readonly property var attachmentFilters: ["PDF (*.pdf)", "Word (*.docx)", "Word 97 (*.doc)", "Excel (*.xlsx)", "Image (*.png)", "Image (*.jpg)", "Text (*.txt)", "Archive (*.zip)"]
+	readonly property var attachmentFilters: ["PDF (*.pdf)", "Word (*.docx)", "Word 97 (*.doc)", "Excel (*.xlsx)", "Image (*.png)", "Image (*.jpg)", "Image (*.jpeg)", "Text (*.txt)", "Archive (*.zip)"]
 	readonly property var attachmentMimeTypes: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword",
-		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "text/plain", "application/zip"]
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/png", "image/jpeg", "image/jpeg", "text/plain", "application/zip"]
 
 	readonly property var documentRows: documentsPage.__documentRows(documentsPage.editor ? documentsPage.editor.contract : null,
 																	 documentsPage.editor ? documentsPage.editor.privateInfo : null)
@@ -241,11 +241,10 @@ Item {
 				color: Style.linkColor
 				elide: Text.ElideRight
 
-				MouseArea {
+				ClickArea {
 					id: fileLinkArea
 					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						documentsPage.editor.downloadDocument(documentFile.rowData.id)
 					}
@@ -294,6 +293,11 @@ Item {
 
 			onImportDialogResult: {
 				documentsPage.editor.attachDocument(fileNameWithExtension, mimeType, encodedData, documentsPage.__isInternal, documentsPage.__replacesId)
+				importDialog.destroy()
+			}
+
+			onUnsupportedFileChosen: {
+				PopupManager.addWarningMessage(qsTr("\"%1\" cannot be attached. Choose a PDF, Word, Excel, PNG, JPG, TXT or ZIP file.").arg(fileNameWithExtension), true)
 				importDialog.destroy()
 			}
 

@@ -13,6 +13,7 @@
 #include <imtauth/TenantEvents.h>
 #include <imtauth/ContractState.h>
 #include <imtauthgql/ContractNotificationPlan.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtauthgql/TenantNotifications.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
@@ -28,7 +29,8 @@ namespace
 
 
 /// Contracts whose offers are reconciled in one round of the timer: each costs a few queries
-constexpr int s_reconciledContractsPerRound = 100;
+constexpr int s_reconciledContractsPerRound	= 100;
+constexpr int s_changedUsersPerRound		= 500;
 
 /// Offers stored together: the inbox writes them in a few statements instead of a transaction each
 constexpr int s_offersPerDelivery = 1000;
@@ -125,18 +127,29 @@ void CContractNotificationPublisherComp::OnComponentDestroyed()
 
 void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& changeSet)
 {
+	// The servers of a product drop all the access they keep: once for a change of many contracts
+	QHash<QByteArray, QByteArray> changedProducts;
+	QList<QVariantMap> contractChanges;
+
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
 		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
 		if (type == imtauth::TenantEvent::s_contractAudienceChanged){
 			if (m_notificationSenderCompPtr.IsValid()){
 				QMutexLocker locker(&m_pendingMutex);
-				// The list of one contract changed: only its offers are reconciled, not every contract of the organization
+				// The list of one contract or some users changed: only their offers are reconciled, not every contract of the organization
 				const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
-				if (contractId.isEmpty()){
-					m_pendingAudienceChanges.insert(event.value(imtauth::TenantEvent::s_tenantId).toByteArray());
+				const QByteArray tenantId = event.value(imtauth::TenantEvent::s_tenantId).toByteArray();
+				const QStringList userIds = event.value(imtauth::TenantEvent::s_userIds).toStringList();
+				if (!contractId.isEmpty()){
+					m_pendingAudienceContracts.insert(contractId);
+				}
+				else if (tenantId.isEmpty() && !userIds.isEmpty()){
+					for (const QString& userId : userIds){
+						m_pendingAudienceUsers.insert(userId.toUtf8());
+					}
 				}
 				else{
-					m_pendingAudienceContracts.insert(contractId);
+					m_pendingAudienceChanges.insert(tenantId);
 				}
 			}
 
@@ -152,18 +165,10 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_contractChanged){
 			// The record can already be gone (draft removed); the event carries its audience kind.
 			if (event.contains(imtauth::TenantEvent::s_isInternalContract)){
-				const bool groupOnly = event.value(imtauth::TenantEvent::s_isInternalContract).toBool();
-				const QByteArrayList tenantIds = groupOnly
-						? QByteArrayList{event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray()}
-						: ToTenantIds(event.value(imtauth::TenantEvent::s_recipientTenantIds));
-				PushChange(contractId, productId, tenantIds,
-							event.value(imtauth::TenantEvent::s_userId).toByteArray(),
-							event.value(imtauth::TenantEvent::s_userName).toString(),
-							groupOnly);
+				contractChanges.append(event);
 			}
 
-			// This is service-only cache invalidation, not a notification sent to a user inbox.
-			PushChangeToProductServers(contractId, productId);
+			changedProducts.insert(productId, contractId);
 
 			continue;
 		}
@@ -219,61 +224,156 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 
 		Execute(ContractNotificationPlan::CreatePlan(event, *contractPtr), *contractPtr);
 	}
+
+	PushChanges(contractChanges);
+
+	// This is service-only cache invalidation, not a notification sent to a user inbox.
+	for (auto iter = changedProducts.cbegin(); iter != changedProducts.cend(); ++iter){
+		PushChangeToProductServers(iter.value(), iter.key());
+	}
 }
 
 
 // private methods
 
-void CContractNotificationPublisherComp::PushChange(
-			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly) const
+void CContractNotificationPublisherComp::PushChanges(const QList<QVariantMap>& events) const
 {
+	if (events.isEmpty()){
+		return;
+	}
+
+	// The organization, empty for the personal space, and the product a subscriber works in
+	typedef QPair<QByteArray, QByteArray> Space;
+
+	struct Message
+	{
+		QByteArray data;
+		bool isForAll = false;
+		QSet<QByteArray> userIds;
+	};
+
+	const auto getSpace = [](const imtgql::IGqlContext& context){
+		return Space(context.GetTenantId(), context.GetProductId());
+	};
+
 	const QByteArray commandId = GetPushCommandId().toUtf8();
 
-	for (const QByteArray& tenantId : tenantIds){
-		if (tenantId.isEmpty()){
-			continue;
+	// The users of the groups are looked up among the connected ones: a group can have tens of thousands of users, few are connected
+	QHash<Space, QSet<QByteArray>> connectedIds;
+	for (const QVariantMap& event : events){
+		if (event.value(imtauth::TenantEvent::s_isInternalContract).toBool()){
+			const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
+			connectedIds.insert(Space(event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray(), productId), {});
+			connectedIds.insert(Space(QByteArray(), productId), {});
 		}
+	}
 
-		auto isOfTenant = [tenantId, productId](const imtgql::CGqlRequest& gqlRequest){
+	if (!connectedIds.isEmpty()){
+		GetSubscriberUserIds(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
 			const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+			if (contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()){
+				const auto it = connectedIds.find(getSpace(*contextPtr));
+				if (it != connectedIds.end()){
+					it->insert(contextPtr->GetUserId());
+				}
+			}
 
-			return contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()
-						&& contextPtr->GetTenantId() == tenantId && contextPtr->GetProductId() == productId;
-		};
+			return false;
+		});
+	}
 
-		// The users of the groups among the connected ones: a group can have tens of thousands of users, few are connected
-		QSet<QByteArray> memberIds;
-		if (groupOnly){
-			const QByteArrayList subscriberIds = GetSubscriberUserIds(commandId, isOfTenant);
-			QByteArrayList subscribedMemberIds;
-			if (subscriberIds.isEmpty() || !m_contractProviderCompPtr->FilterContractMembers(contractId, subscriberIds, subscribedMemberIds)
-						|| subscribedMemberIds.isEmpty()){
+	QHash<Space, QList<Message>> messages;
+	for (const QVariantMap& event : events){
+		const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
+		const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
+		const bool isInternal = event.value(imtauth::TenantEvent::s_isInternalContract).toBool();
+		const QByteArrayList tenantIds = isInternal
+					? QByteArrayList{event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray()}
+					: ToTenantIds(event.value(imtauth::TenantEvent::s_recipientTenantIds));
+
+		for (const QByteArray& tenantId : tenantIds){
+			if (tenantId.isEmpty()){
 				continue;
 			}
 
-			memberIds = QSet<QByteArray>(subscribedMemberIds.cbegin(), subscribedMemberIds.cend());
+			Message message;
+			message.isForAll = !isInternal;
+
+			// The personal space lists the contracts of the user too: only who the contract addresses is told there
+			QSet<QByteArray> addressedIds;
+			if (isInternal){
+				const QSet<QByteArray> memberIds = connectedIds.value(Space(tenantId, productId));
+				const QByteArrayList candidateIds = (memberIds + connectedIds.value(Space(QByteArray(), productId))).values();
+				if (candidateIds.isEmpty()){
+					continue;
+				}
+
+				QByteArrayList foundIds;
+				if (m_contractProviderCompPtr->FilterContractMembers(contractId, candidateIds, foundIds)){
+					addressedIds = QSet<QByteArray>(foundIds.cbegin(), foundIds.cend());
+				}
+
+				if (m_contractAudienceCompPtr.IsValid() && m_contractAudienceCompPtr->FilterAudience(contractId, candidateIds, foundIds)){
+					addressedIds.unite(QSet<QByteArray>(foundIds.cbegin(), foundIds.cend()));
+				}
+
+				// Who may see the contracts of the organization follows the answers of the users, in a group of the contract or not
+				message.userIds = addressedIds;
+				const QByteArrayList otherIds = (memberIds - addressedIds).values();
+				if (!otherIds.isEmpty()){
+					message.userIds.unite(FilterUsersHolding(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), otherIds, tenantId, {s_viewContractsPermission}));
+				}
+
+				if (message.userIds.isEmpty()){
+					continue;
+				}
+			}
+
+			sdl::V1_0::imtauth::CContractNotification notification;
+			notification.notificationType = sdl::V1_0::imtauth::EContractNotificationType::ContractChanged;
+			notification.contractId = contractId;
+			notification.tenantId = tenantId;
+			notification.sourceUserId = event.value(imtauth::TenantEvent::s_userId).toByteArray();
+			notification.sourceUserName = event.value(imtauth::TenantEvent::s_userName).toString();
+
+			QJsonObject jsonObject;
+			if (!notification.WriteToJsonObject(jsonObject)){
+				Q_ASSERT(false);
+
+				continue;
+			}
+
+			message.data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
+			messages[Space(tenantId, productId)].append(message);
+			if (!addressedIds.isEmpty()){
+				message.userIds = addressedIds;
+				messages[Space(QByteArray(), productId)].append(message);
+			}
 		}
-
-		sdl::V1_0::imtauth::CContractNotification notification;
-		notification.notificationType = sdl::V1_0::imtauth::EContractNotificationType::ContractChanged;
-		notification.contractId = contractId;
-		notification.tenantId = tenantId;
-		notification.sourceUserId = userId;
-		notification.sourceUserName = userName;
-
-		QJsonObject jsonObject;
-		if (!notification.WriteToJsonObject(jsonObject)){
-			Q_ASSERT(false);
-
-			continue;
-		}
-
-		const QByteArray data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
-		PublishDataFiltered(commandId, data, [isOfTenant, groupOnly, memberIds](const imtgql::CGqlRequest& gqlRequest){
-			return isOfTenant(gqlRequest) && (!groupOnly || memberIds.contains(gqlRequest.GetRequestContext()->GetUserId()));
-		});
 	}
+
+	if (messages.isEmpty()){
+		return;
+	}
+
+	PublishSelectedData(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
+		QByteArrayList retVal;
+		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+		if (contextPtr == nullptr || contextPtr->GetUserId().isEmpty()){
+			return retVal;
+		}
+
+		const auto it = messages.constFind(getSpace(*contextPtr));
+		if (it != messages.cend()){
+			for (const Message& message : *it){
+				if (message.isForAll || message.userIds.contains(contextPtr->GetUserId())){
+					retVal.append(message.data);
+				}
+			}
+		}
+
+		return retVal;
+	});
 }
 
 
@@ -753,10 +853,15 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 {
 	QList<PendingMemberEvent> events;
 	QSet<QByteArray> tenantIds;
+	QSet<QByteArray> userIds;
 	{
 		QMutexLocker locker(&m_pendingMutex);
 		events.swap(m_pendingMemberEvents);
 		tenantIds.swap(m_pendingAudienceChanges);
+		for (auto iter = m_pendingAudienceUsers.begin(); iter != m_pendingAudienceUsers.end() && userIds.size() < s_changedUsersPerRound;){
+			userIds.insert(*iter);
+			iter = m_pendingAudienceUsers.erase(iter);
+		}
 	}
 
 	QList<PendingMemberEvent> failed;
@@ -771,11 +876,25 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 		bool isRead = true;
 		const QByteArrayList contractIds = m_contractProviderCompPtr->GetOfferingContractIds(
 					tenantIds.contains(QByteArray()) ? QByteArrayList() : QByteArrayList(tenantIds.cbegin(), tenantIds.cend()),
+					QByteArrayList(),
 					&isRead);
 		if (isRead){
 			QMutexLocker locker(&m_pendingMutex);
 			m_pendingAudienceContracts.unite(QSet<QByteArray>(contractIds.cbegin(), contractIds.cend()));
 			tenantIds.clear();
+		}
+	}
+
+	if (!userIds.isEmpty()){
+		bool isRead = true;
+		const QByteArrayList contractIds = m_contractProviderCompPtr->GetOfferingContractIds(
+					QByteArrayList(),
+					QByteArrayList(userIds.cbegin(), userIds.cend()),
+					&isRead);
+		if (isRead){
+			QMutexLocker locker(&m_pendingMutex);
+			m_pendingAudienceContracts.unite(QSet<QByteArray>(contractIds.cbegin(), contractIds.cend()));
+			userIds.clear();
 		}
 	}
 
@@ -798,10 +917,11 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 		}
 	}
 
-	if (!failed.isEmpty() || !tenantIds.isEmpty() || !unreconciledIds.isEmpty()){
+	if (!failed.isEmpty() || !tenantIds.isEmpty() || !userIds.isEmpty() || !unreconciledIds.isEmpty()){
 		QMutexLocker locker(&m_pendingMutex);
 		m_pendingMemberEvents.append(failed);
 		m_pendingAudienceChanges.unite(tenantIds);
+		m_pendingAudienceUsers.unite(userIds);
 		m_pendingAudienceContracts.unite(unreconciledIds);
 	}
 }

@@ -146,6 +146,19 @@ public:
 		Set parent tenant ID.
 	*/
 	virtual void SetParentTenantId(const QByteArray& parentTenantId) = 0;
+
+	/**
+		Get the ID of the organization that set this one up for its partner.
+		Its administrators choose the permission scope instead of the creator user, and give nothing its own scope lacks then.
+		Its scope narrowed later does not narrow this one.
+		Empty for every other organization. The organization is independent, unlike a sub-organization.
+	*/
+	virtual QByteArray GetCreatorTenantId() const = 0;
+
+	/**
+		Set the ID of the organization that set this one up. It is stored with a new organization and never changes afterwards.
+	*/
+	virtual void SetCreatorTenantId(const QByteArray& creatorTenantId) = 0;
 };
 
 

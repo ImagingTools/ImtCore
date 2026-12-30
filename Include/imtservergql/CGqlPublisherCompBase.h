@@ -37,6 +37,7 @@ public:
 	// reimplemented (imtgql::IGqlSubscriberController)
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 	virtual bool IsOpenFor(SubscriberKind subscriberKind, const imtgql::CGqlRequest& gqlRequest) const override;
+	virtual bool IsStartConfirmedLater(const imtgql::CGqlRequest& gqlRequest) const override;
 	virtual bool RegisterSubscription(
 				const QByteArray& subscriptionId,
 				const imtgql::CGqlRequest& gqlRequest,
@@ -56,6 +57,12 @@ protected:
 		const QByteArray& commandId,
 		const QByteArray& data,
 		std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
+
+	/**
+		Publish many messages with one pass over the subscriptions of the command: \a selector gives the data for each of
+		them, called under the lock of the subscriptions. It must not read the database.
+	*/
+	void PublishSelectedData(const QByteArray& commandId, const std::function<QByteArrayList(const imtgql::CGqlRequest&)>& selector) const;
 
 	/**
 		The users of the subscriptions of the command the predicate accepts, each once. They are read under the lock of the

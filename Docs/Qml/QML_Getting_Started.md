@@ -297,12 +297,6 @@ ErrorDialog {
 ### 4.5 Models
 
 ```qml
-// JSON-basiertes Listenmodell
-JSONListModel {
-    source: "data.json"
-    query: "$.items[*]"
-}
-
 // Tree-Modell
 TreeModelBuilder {
     id: treeBuilder

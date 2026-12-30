@@ -371,11 +371,14 @@ Rectangle {
 			return
 		}
 
-		let key = bufferRevision + ":" + canvas.scaleCoeff + ":" + canvas.deltaX + ":" + canvas.deltaY + ":" + canvas.width + ":" + canvas.height
-		if(key !== bufferCanvas.paintedKey){
-			bufferCanvas.paintedKey = key
+		if(getDrawBufferKey() !== bufferCanvas.paintedKey){
 			bufferCanvas.requestPaint()
 		}
+	}
+
+	// The state the draw buffer is painted with
+	function getDrawBufferKey(){
+		return bufferRevision + ":" + canvas.scaleCoeff + ":" + canvas.deltaX + ":" + canvas.deltaY + ":" + canvas.width + ":" + canvas.height
 	}
 
 	onIsDrawBufferEnabledChanged: {
@@ -1865,6 +1868,10 @@ for (let i = 0; i < interactiveShapes.length; i++){
 					return
 				}
 
+				// The view can have changed since the paint was requested
+				canvas.setViewMatrixParams()
+				bufferCanvas.paintedKey = graphicsView.getDrawBufferKey()
+
 				for(let i = 0; i < graphicsView.layerModel.length; i++){
 					let layer = graphicsView.layerModel[i];
 					if(!graphicsView.isLayerBuffered(layer)){
@@ -2056,9 +2063,10 @@ for (let i = 0; i < interactiveShapes.length; i++){
 	}//mainContainer
 
 
+	// Only while it is shown: a hidden view, as a chart on another page, would take the keys from every table
 	Shortcut {
 		sequence: "Ctrl+C";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+C");
 			graphicsView.copySignal(canvas.selectedIndex);
@@ -2069,7 +2077,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 		id: pasteShortcut;
 
 		sequence: "Ctrl+V";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+V");
 			graphicsView.pasteSignal(canvas.selectedIndex);
@@ -2079,7 +2087,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Delete";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Delete");
 			graphicsView.deleteSignal(canvas.selectedIndex);
@@ -2088,7 +2096,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Ctrl+Z";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			console.log("Ctrl+Z");
 			graphicsView.revertSignal();
@@ -2106,7 +2114,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 
 	Shortcut {
 		sequence: "Ctrl+0";
-		enabled: true;
+		enabled: graphicsView.visible;
 		onActivated: {
 			//console.log("Ctrl + 0");
 			graphicsView.resetView(true);
@@ -2146,7 +2154,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 			id: cursorPositionText
 
 			anchors.centerIn: parent
-			font.pixelSize: Style.fontSizeXSmall
+			font.pixelSize: Style.fontSizeXS
 			color: Style.textColor
 			text: graphicsView.cursorPositionText
 		}

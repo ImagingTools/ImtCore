@@ -62,6 +62,7 @@ sdlauth::CRelatedTenant CreateRelatedTenantData(const imtauth::RelatedTenantInfo
 	sdlauth::CRelatedTenant retVal;
 	retVal.tenantId = relatedTenant.tenantId;
 	retVal.tenantName = relatedTenant.tenantName;
+	retVal.isKnown = relatedTenant.isKnown;
 	retVal.isEffective = relatedTenant.isEffective;
 	retVal.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
 	retVal.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
@@ -80,6 +81,54 @@ sdlauth::CRelatedTenant CreateRelatedTenantData(const imtauth::RelatedTenantInfo
 	}
 
 	retVal.relatedSince = imtsdl::ToSdlTime(relatedTenant.relatedSince);
+
+	return retVal;
+}
+
+
+/**
+	Tell whether the user works in the organization only by the permissions of a contract: such a guest must not learn
+	with whom else the organization has contracts. A request without a user is not one.
+*/
+bool IsGuestInTenant(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+	if (userId.isEmpty()){
+		return false;
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	if (userInfoPtr != nullptr && userInfoPtr->IsAdmin()){
+		return false;
+	}
+
+	return !ReadTenantUserAccess(tenantManager, membershipManagerPtr, userId, tenantId).WorksInTenant();
+}
+
+
+/// The organizations the user owns, created or is an active member of
+QSet<QByteArray> ReadWorkingTenantIds(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArray& userId)
+{
+	const QByteArrayList ownedTenantIds = tenantManager.GetOwnedOrCreatedTenantIds(userId);
+	QSet<QByteArray> retVal(ownedTenantIds.begin(), ownedTenantIds.end());
+	if (membershipManagerPtr == nullptr){
+		return retVal;
+	}
+
+	for (const QByteArray& membershipId : membershipManagerPtr->GetMembershipsByUser(userId)){
+		const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManagerPtr->GetMembership(membershipId);
+		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
+			retVal.insert(membershipPtr->GetTenantId());
+		}
+	}
 
 	return retVal;
 }
@@ -502,9 +551,12 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 	const sdlauth::GetRelatedTenantsRequestArguments arguments = getRelatedTenantsRequest.GetRequestedArguments();
 	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
 
-	// Any member of an organization knows whom it is linked to; the terms need the permission to view the contracts
+	// Any member of an organization knows whom it is linked to; the terms need the permission to view the contracts.
+	// The server of a product decides by the contracts of its product what an organization gets, also with no user at hand.
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray serverProductId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
 	QString accessError;
-	if (!HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
+	if (serverProductId.isEmpty() && !HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
 		response.errorMessage = accessError;
 
 		return response;
@@ -512,17 +564,32 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 
 	QString tenantName;
 	bool isRead = false;
-	const imtauth::RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(tenantId, imtgql::GetRequestProductId(gqlRequest), &tenantName, &isRead);
+	const QByteArray productId = serverProductId.isEmpty() ? imtgql::GetRequestProductId(gqlRequest) : serverProductId;
+	const imtauth::RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(tenantId, productId, &tenantName, &isRead);
 	if (!isRead){
 		response.errorMessage = QStringLiteral("The contracts of the organization could not be read");
 
 		return response;
 	}
 
+	const bool isGuest = IsGuestInTenant(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+	const QSet<QByteArray> workingTenantIds = isGuest
+				? ReadWorkingTenantIds(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest.GetRequestContext()->GetUserId())
+				: QSet<QByteArray>();
+
 	response.tenantName = tenantName;
 	response.relatedTenants.Emplace();
 	for (const imtauth::RelatedTenantInfo& relatedTenant : relatedTenants){
-		response.relatedTenants->push_back(CreateRelatedTenantData(relatedTenant));
+		sdlauth::CRelatedTenant relatedTenantData = CreateRelatedTenantData(relatedTenant);
+
+		// The product server checks the documents of the guest by the IDs; the names are only told of its own organizations
+		if (isGuest && !workingTenantIds.contains(relatedTenant.tenantId)){
+			relatedTenantData.isKnown = false;
+			relatedTenantData.tenantName = QString();
+			relatedTenantData.sharingContracts.Emplace();
+		}
+
+		response.relatedTenants->push_back(relatedTenantData);
 	}
 
 	return response;
@@ -555,12 +622,15 @@ sdlauth::CGetAudienceSharingContractsPayload CContractControllerComp::OnGetAudie
 		return response;
 	}
 
+	// The names of the contracts are not told to a guest of the organization
+	const bool isGuest = IsGuestInTenant(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+
 	response.contracts.Emplace();
 	for (const imtauth::AudienceSharingContract& contract : contracts){
 		sdlauth::CAudienceSharingContract contractData;
 		contractData.contractId = contract.title.contractId;
-		contractData.number = contract.title.number;
-		contractData.name = contract.title.name;
+		contractData.number = isGuest ? QString() : contract.title.number;
+		contractData.name = isGuest ? QString() : contract.title.name;
 		contractData.isAcceptanceRequired = contract.isAcceptanceRequired;
 		contractData.audienceRevision = int(contract.audienceRevision);
 		if (!contract.distribution.contractId.isEmpty()){
@@ -584,13 +654,26 @@ sdlauth::CGetPersonalShareTargetsPayload CContractControllerComp::OnGetPersonalS
 	const sdlauth::GetPersonalShareTargetsRequestArguments arguments = getPersonalShareTargetsRequest.GetRequestedArguments();
 	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
 
-	// Only the asking user's own contracts, from wherever it works
+	// Only the asking user's own contracts, from wherever it works; the server of a product names the user it asks for
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray serverProductId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
 	imtauth::ContractActor actor;
-	QString error;
-	if (!ReadUserActor(gqlRequest, actor, error)){
-		response.errorMessage = error;
+	if (!serverProductId.isEmpty()){
+		actor.productId = serverProductId;
+		actor.userId = arguments.input ? arguments.input->userId.value_or(QByteArray()) : QByteArray();
+		if (actor.userId.isEmpty()){
+			response.errorMessage = QStringLiteral("The user is required");
 
-		return response;
+			return response;
+		}
+	}
+	else{
+		QString error;
+		if (!ReadUserActor(gqlRequest, actor, error)){
+			response.errorMessage = error;
+
+			return response;
+		}
 	}
 
 	if (actor.productId.isEmpty()){
@@ -777,7 +860,7 @@ sdlauth::CGetContractGrantablePermissionsPayload CContractControllerComp::OnGetC
 
 	QByteArrayList permissionIds;
 	if (!m_contractManagerCompPtr->GetGrantablePermissions(actor, permissionIds, error)){
-		response.errorMessage = error;
+		response.errorMessage = TranslateContractManagerMessage(m_translationManagerCompPtr.GetPtr(), gqlRequest, error);
 
 		return response;
 	}
@@ -2356,6 +2439,7 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 		partyData.withdrawAt = imtsdl::ToSdlTime(party.withdrawAt);
 		partyData.withdrawReason = party.withdrawReason;
 		partyData.nonRenewalNoticeAt = imtsdl::ToSdlTime(party.nonRenewalNoticeAt);
+		partyData.frameworkEndAt = imtsdl::ToSdlTime(party.frameworkEndAt);
 		partyData.isBound = imtauth::IsPartyBoundAt(contract, party, now);
 		partyData.signatures.Emplace();
 		for (const imtauth::IContractInfo::Signature& signature : party.signatures){

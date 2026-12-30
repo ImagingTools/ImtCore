@@ -110,6 +110,7 @@ TestCase {
 	function cleanup(){
 		while (ModalDialogManager.count > 0)
 			ModalDialogManager.closeDialog()
+		AuthorizationController.connectionCodesEnabled = true
 	}
 
 	function createUserPage(client){
@@ -465,6 +466,21 @@ TestCase {
 		compare(client.commands.length, 0, "Connecting does not allow removing")
 		connector.answer("r1", false)
 		compare(client.commands.length, 1)
+	}
+
+	function test_withoutConnectionCodesTheUserAsksNoOrganization(){
+		AuthorizationController.connectionCodesEnabled = false
+		let userPage = testCase.createUserPage(createTemporaryObject(userClientComp, testCase))
+		verify(!userPage.canAdd)
+		verify(!findChild(userPage, "ConnectionsAddButton").visible)
+		userPage.openAddDialog()
+		compare(ModalDialogManager.count, 0)
+		verify(userPage.canConnect, "The invitations are still answered")
+
+		let organizationPage = testCase.createOrganizationPage(createTemporaryObject(organizationClientComp, testCase), "t1", true, true)
+		verify(organizationPage.canAdd, "An invitation needs no code")
+		organizationPage.openAddDialog()
+		compare(ModalDialogManager.count, 1)
 	}
 
 	function test_onlyARemovableUserIsOfferedForRemoval(){

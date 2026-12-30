@@ -186,9 +186,9 @@ ViewBase {
 					spacing: Style.marginM
 
 					Rectangle {
-						width: 32
-						height: 32
-						radius: 16
+						width: Style.iconSizeL
+						height: Style.iconSizeL
+						radius: width / 2
 						color: Style.imagingToolsAccentColor
 						anchors.verticalCenter: parent.verticalCenter
 
@@ -201,7 +201,7 @@ ViewBase {
 					}
 
 					Column {
-						width: parent.width - 32 - parent.spacing
+						width: parent.width - Style.iconSizeL - parent.spacing
 						spacing: Style.marginXS
 						anchors.verticalCenter: parent.verticalCenter
 

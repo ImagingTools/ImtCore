@@ -108,6 +108,23 @@ TenantUserAccess ReadTenantUserAccess(
 			const QByteArray& tenantId);
 
 /**
+	Which of the users hold any one of the permissions in the organization, or own or created it. The organization and the
+	memberships are read once. A user whose membership could not be read is left out.
+*/
+QSet<QByteArray> FilterUsersHolding(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArrayList& userIds,
+			const QByteArray& tenantId,
+			const QByteArrayList& requestedPermissions);
+
+/**
+	Notify a change of an organization as a collection notifies the change of an element.
+	\param tenantId	Empty when the change may concern other organizations too.
+*/
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId);
+
+/**
 	Access to the data of the organization: system administrators, and otherwise
 	the organization of the request context, or (without a context) its owner, creator and members.
 */
@@ -139,14 +156,17 @@ bool CanCreateOrganization(const imtgql::IGqlContext& context);
 /**
 	Check a change of the permission scope of an organization: its creator, the superuser and the owner of a sub-organization
 	change it (imtauth::IsTenantPermissionScopeEditor), and a sub-organization gets nothing its parent lacks.
+	The scope of an organization set up for a partner is changed here only by the superuser (see CheckPartnerTenantPermissions).
 	An unchanged scope always passes.
 	\param creatorId	The creator of the organization; without one only the superuser and the owner of a sub-organization change the scope.
+	\param creatorTenantId	The organization that set this one up for its partner; empty for every other organization.
 */
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
 			const QByteArray& creatorId,
 			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
+			const QByteArray& creatorTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
@@ -164,6 +184,17 @@ bool CheckTenantOwnerChange(
 			const QByteArray& newOwnerId,
 			const QByteArray& contextUserId,
 			bool isSuperuser,
+			QString& errorMessage);
+
+/**
+	Check that the scope of an organization set up for a partner grants nothing the organization that set it up lacks.
+	It is checked when the scope is chosen: the partner is independent, so narrowing the other organization later leaves it as it is.
+	A removed organization bounds nothing, only the superuser changes the scope then.
+*/
+bool CheckPartnerTenantPermissions(
+			const imtauth::ITenantManager& tenantManager,
+			const QByteArray& creatorTenantId,
+			const QByteArrayList& permissions,
 			QString& errorMessage);
 
 /**

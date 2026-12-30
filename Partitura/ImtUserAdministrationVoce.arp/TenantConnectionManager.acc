@@ -103,6 +103,9 @@
         <Element Id="TenantConnectionRequestManager" PackageId="ImtAuthDbPck" ComponentId="TenantConnectionRequestManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ConnectionCodesEnabledParam" Type="Reference" ExportId="ConnectionCodesEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

@@ -19,6 +19,7 @@
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/AuditLog.h>
+#include <imtauth/TenantEvents.h>
 #include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
@@ -275,9 +276,25 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 	}
 	response.isSystemTenant = (tenantPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
+	// The organization that set this one up tells the editor who chooses the permissions
+	const QByteArray creatorTenantId = tenantPtr->GetCreatorTenantId();
+	response.creatorTenantId = creatorTenantId;
+	if (!creatorTenantId.isEmpty() && m_tenantManagerCompPtr.IsValid()){
+		imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(creatorTenantId);
+		if (creatorTenantPtr.IsValid()){
+			response.creatorTenantName = creatorTenantPtr->GetTenantName();
+		}
+	}
+
 	// The creator, the superuser and the owner of a sub-organization edit the scope; the others read it.
 	response.canEditTenantPermissions = tenantId.isEmpty()
-				|| imtauth::IsTenantPermissionScopeEditor(tenantPtr->GetCreatorId(), tenantPtr->GetOwnerId(), tenantPtr->GetParentTenantId(), userObjectId, isSystemAdmin);
+				|| imtauth::IsTenantPermissionScopeEditor(
+							tenantPtr->GetCreatorId(),
+							tenantPtr->GetOwnerId(),
+							tenantPtr->GetParentTenantId(),
+							tenantPtr->GetCreatorTenantId(),
+							userObjectId,
+							isSystemAdmin);
 	if (*response.canEditTenantPermissions && !parentTenantId.isEmpty() && m_tenantManagerCompPtr.IsValid()){
 		response.parentTenantPermissions.Emplace().FromList(m_tenantManagerCompPtr->GetTenantPermissions(parentTenantId));
 	}
@@ -432,6 +449,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 						tenantPtr->GetCreatorId(),
 						tenantPtr->GetOwnerId(),
 						tenantPtr->GetParentTenantId(),
+						tenantPtr->GetCreatorTenantId(),
 						currentPermissions,
 						newPermissions,
 						contextUserId,
@@ -598,6 +616,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	const QByteArray tenantId = tenantPtr->GetTenantId();
+	if (hasNameChange && m_tenantManagerCompPtr.IsValid()){
+		imtauth::TenantEvent::Publish(m_tenantManagerCompPtr.GetPtr(), {
+					{imtauth::TenantEvent::s_type, imtauth::TenantEvent::s_tenantRenamed},
+					{imtauth::TenantEvent::s_tenantId, tenantId},
+					{imtauth::TenantEvent::s_tenantName, tenantPtr->GetTenantName()}});
+	}
+
 	if (hasNameChange || hasDescriptionChange){
 		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
 	}

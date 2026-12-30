@@ -25,19 +25,8 @@ CClientUserContextComp::CClientUserContextComp()
 
 void CClientUserContextComp::OnLanguageChanged(const istd::IChangeable::ChangeSet& /*changeSet*/, const iprm::ISelectionParam* objectPtr)
 {
-	if (!m_translationManagerCompPtr.IsValid()){
-		return;
-	}
-
 	if (objectPtr != nullptr){
-		int languageIndex = iprm::FindOptionIndexById(m_language.toUtf8(), *objectPtr->GetSelectionConstraints());
-		if (languageIndex >= 0){
-			m_translationManagerCompPtr->SwitchLanguage(languageIndex);
-
-			if (m_qmlEngine != nullptr){
-				m_qmlEngine->retranslate();
-			}
-		}
+		SwitchTranslator(*objectPtr->GetSelectionConstraints());
 	}
 }
 
@@ -105,6 +94,10 @@ void CClientUserContextComp::SetLanguage(QString translation)
 		m_language = translation;
 		CGqlModel::s_languageId = m_language;
 
+		if (m_translationManagerCompPtr.IsValid()){
+			SwitchTranslator(m_translationManagerCompPtr->GetLanguagesInfo());
+		}
+
 		Q_EMIT LanguageChanged();
 	}
 }
@@ -113,6 +106,28 @@ void CClientUserContextComp::SetLanguage(QString translation)
 QString CClientUserContextComp::GetLanguage() const
 {
 	return m_language;
+}
+
+
+// private methods
+
+void CClientUserContextComp::SwitchTranslator(const iprm::IOptionsList& languages)
+{
+	if (!m_translationManagerCompPtr.IsValid()){
+		return;
+	}
+
+	const int languageIndex = iprm::FindOptionIndexById(m_language.toUtf8(), languages);
+	if (languageIndex < 0){
+		return;
+	}
+
+	m_translationManagerCompPtr->SwitchLanguage(languageIndex);
+
+	// The translation manager installs the new translator by a queued call: the texts are translated after it
+	if (m_qmlEngine != nullptr){
+		QMetaObject::invokeMethod(m_qmlEngine, &QQmlEngine::retranslate, Qt::QueuedConnection);
+	}
 }
 
 

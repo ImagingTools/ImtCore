@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import Acf 1.0
+import imtcontrols 1.0
 
 /**
 	Newline-separated list of names or paths ("/Group/Feature/SubFeature").
@@ -131,6 +132,7 @@ MetaInfoViewDelegateBase {
 								font.pixelSize: Style.fontSizeS
 								wrapMode: Text.Wrap
 								color: Style.textColor
+								textFormat: Text.PlainText
 								text: modelData.title
 							}
 
@@ -141,6 +143,7 @@ MetaInfoViewDelegateBase {
 								font.pixelSize: Style.fontSizeXS
 								wrapMode: Text.Wrap
 								color: Style.subtitleColor
+								textFormat: Text.PlainText
 								text: modelData.location
 							}
 						}
@@ -156,9 +159,8 @@ MetaInfoViewDelegateBase {
 			color: Style.linkColor
 			text: root.expanded ? qsTr("Show less") : qsTr("Show all (%1)").arg(root.totalCount)
 
-			MouseArea {
+			ClickArea {
 				anchors.fill: parent
-				cursorShape: Qt.PointingHandCursor
 
 				onClicked: {
 					root.expanded = !root.expanded

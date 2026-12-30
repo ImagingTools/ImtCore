@@ -132,6 +132,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `TableCellDelegateCheckable` | Zellen-Delegate mit CheckBox |
 | `TableCellTextDelegate` | Text-Zellen-Delegate |
 | `TableCellText` | Text in Tabellenzelle |
+| `TableCellSelectionFrame` | Rahmen um die zum Kopieren ausgewählten Zellen einer Zeile |
 | `TableCellTextWithTooltipDelegate` | Text-Zelle mit Tooltip |
 | `TableCellDateDelegate` | Datum-Zellen-Delegate |
 | `TableCellIconTextDelegate` | Icon+Text-Zelle |
@@ -227,7 +228,6 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 
 | Komponente | Beschreibung |
 |-----------|-------------|
-| `JSONListModel` | Modell aus JSON-Daten |
 | `GqlModel` | Modell für GraphQL-Daten |
 | `TreeItemModel` | Hierarchisches Baum-Modell |
 | `TreeItemModelConverter` | Konverter für Baum-Modelle |
@@ -266,6 +266,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `MovingItem` | Verschiebbares Element |
 | `ResizeItem` | Größenveränderbares Element |
 | `TableSelectionManager` | Manager für Tabellen-Auswahl |
+| `TableCellSelectionManager` | Auswahl von Zellen und Spalten zum Kopieren ([TableCellCopy.md](TableCellCopy.md)) |
 | `IdSelectionManager` | ID-basierter Auswahl-Manager |
 | `IndexSelectionManager` | Index-basierter Auswahl-Manager |
 | `LocalizationEvent` | Lokalisierungs-Event |

@@ -68,6 +68,11 @@ type UserData {
 	accessWarnings: [AccessWarning]
 	# Read-only; absent when the server limits no sign-in attempts.
 	accountLock: AccountLock
+	# Read-only: the request may change only the roles and groups of the user, not the name, login, e-mail and sign-in.
+	accountReadOnly: Bool
+	# Read-only: the request may neither enable or disable the account nor remove its lock. Only the superuser in a
+	# session of this server may, not one coming through the server of a connected product.
+	accountStateReadOnly: Bool
 }
 
 input UserDataInput {
@@ -77,6 +82,10 @@ input UserDataInput {
 	item: UserData!
 	name: String
 	description: String
+	# UserAdd only: false creates the user without a membership in the organization of the request. True by default.
+	membership: Boolean
+	# UserAdd only: true makes the user change the password at the first sign-in. False by default.
+	mustChangePassword: Boolean
 }
 
 input UserItemInput {
@@ -220,21 +229,21 @@ type UserObjectId {
 }
 
 type Query {
-	UsersList (input:UsersListInput): UsersListPayload!
-	UserItem (input: UserItemInput): UserData!
-	CheckEmail (input: CheckEmailInput): CheckEmailPayload!
-	SendEmailCode (input: SendEmailCodeInput): SendEmailCodePayload!
-	CheckEmailCode (input: CheckEmailCodeInput): CheckEmailCodePayload!
+	UsersList (input:UsersListInput!): UsersListPayload!
+	UserItem (input: UserItemInput!): UserData!
+	CheckEmail (input: CheckEmailInput!): CheckEmailPayload!
+	SendEmailCode (input: SendEmailCodeInput!): SendEmailCodePayload!
+	CheckEmailCode (input: CheckEmailCodeInput!): CheckEmailCodePayload!
 	CheckSuperuserExists (input: CheckSuperuserInput): CheckSuperuserPayload!
 	GetUserObjectId (input: UserLogin): UserObjectId!
 	GetPasswordPolicy (input: PasswordPolicyInput): PasswordPolicyPayload!
 }
 
 type Mutation {
-	UserUpdate (input: UserDataInput): UpdatedNotificationPayload!
+	UserUpdate (input: UserDataInput!): UpdatedNotificationPayload!
 	UserAdd (input: UserDataInput): AddedNotificationPayload!
 	ChangePassword (input: ChangePasswordInput): ChangePasswordPayload!
-	RegisterUser (input: RegisterUserInput): RegisterUserPayload!
+	RegisterUser (input: RegisterUserInput!): RegisterUserPayload!
 	ConfirmRegistration (input: ConfirmRegistrationInput): ConfirmRegistrationPayload!
 	CreateSuperuser (input: CreateSuperuserInput): CreateSuperuserPayload!
 	UnlockUser (input: UnlockUserInput): UnlockUserPayload!

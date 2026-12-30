@@ -35,13 +35,14 @@ Item {
         anchors.left: parent.left;
         anchors.leftMargin: Style.marginM;
 
-        spacing: 5;
+        spacing: Style.marginS;
 
         Text {
             id: message;
 
             width: columnBody.width;
 
+            textFormat: Text.PlainText;
             text: inputDialogBodyContainer.message;
             color: Style.textColor;
             font.family: Style.fontFamily;
@@ -57,7 +58,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter;
 
             width: columnBody.width;
-            height: 30;
+            height: Style.controlHeightM;
 
             text: inputDialogBodyContainer.inputValue;
 

@@ -14,7 +14,7 @@ TableCellDelegateBase {
 		anchors.verticalCenter: parent.verticalCenter
 		anchors.left: parent.left
 		anchors.leftMargin: Style.marginM
-		width: visible ? 20 : 0
+		width: visible ? Style.iconSizeM : 0
 		height: width
 		visible: objectLinkDelegate.imageSource !== ""
 		sourceSize.width: width
@@ -33,6 +33,7 @@ TableCellDelegateBase {
 		font.family: Style.fontFamily
 		elide: Text.ElideRight
 		color: Style.linkColor
+		textFormat: Text.PlainText
 		text: objectLinkDelegate.text
 	}
 	

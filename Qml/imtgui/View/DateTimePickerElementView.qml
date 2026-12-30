@@ -19,6 +19,8 @@ ElementView {
 	property bool canShowCurrentDate: true;
 	property string placeHolderText: qsTr("dd.mm.yyyy");
 	property DateInput datePicker: null;
+	// True while the field holds a text that is no date; it reads as empty then
+	readonly property bool isDateWrong: datePicker ? datePicker.isError || datePicker.isMonthError || datePicker.isDayError : false;
 
 	// A date set before the input exists
 	property string __pendingDate: "";
@@ -60,6 +62,11 @@ ElementView {
 		return datePicker.getDateAsString();
 	}
 	
+	// False while the typed text is not a date
+	function hasValidDate(){
+		return !datePicker || (datePicker.dateStr !== "" && datePicker.inputItem.text === datePicker.dateStr);
+	}
+	
 	function setDate(date){
 		if (datePicker){
 			datePicker.setDate(date);
@@ -70,7 +77,7 @@ ElementView {
 		id: datePickerComp;
 		
 		DateInput {
-			width: expirationEditor.contentWidth > 0 ? Math.min(200, expirationEditor.contentWidth) : 200;
+			width: expirationEditor.contentWidth > 0 ? Math.min(Style.sizeHintXXS, expirationEditor.contentWidth) : Style.sizeHintXXS;
 			hasTitle: false
 			readOnly: expirationEditor.readOnly
 			canShowCurrentDate: expirationEditor.canShowCurrentDate

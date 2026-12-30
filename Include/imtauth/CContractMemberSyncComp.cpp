@@ -70,9 +70,27 @@ void CContractMemberSyncComp::OnModelChanged(int modelId, const istd::IChangeabl
 	if (!elementId.isEmpty()){
 		OfferWithRetry(static_cast<ModelId>(modelId), elementId);
 	}
-	if (!elementId.isEmpty() || changeSet.Contains(imtbase::ICollectionInfo::CF_REMOVED)){
-		m_contractManagerCompPtr->NotifyContractAudienceChanged();
+
+	const bool isRemoved = changeSet.Contains(imtbase::ICollectionInfo::CF_REMOVED);
+	if (elementId.isEmpty() && !isRemoved){
+		return;
 	}
+
+	// A changed user concerns some contracts only. A changed group may bind other users by any contract
+	QByteArrayList userIds;
+	if (modelId == MI_USERS){
+		if (!elementId.isEmpty()){
+			userIds.append(elementId);
+		}
+
+		if (isRemoved){
+			const auto removeInfo = changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ELEMENTS_REMOVED).value<imtbase::ICollectionInfo::ElementsRemoveInfo>();
+			// Users that are not named may be any
+			userIds = removeInfo.elementIds.isEmpty() ? QByteArrayList() : userIds + removeInfo.elementIds;
+		}
+	}
+
+	m_contractManagerCompPtr->NotifyContractAudienceChanged(QByteArray(), userIds);
 }
 
 

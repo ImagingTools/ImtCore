@@ -25,6 +25,14 @@
     </message>
 </context>
 <context>
+    <name>AddressBookDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AddressBookDataProvider.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Det gick inte att läsa in adressboken</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+15"/>
@@ -151,6 +159,100 @@
         <source>Groups</source>
         <translation>Grupper</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Assistant</source>
+        <translation>Assistent</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Administration: %1</source>
+        <translation>Administration: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Ask the assistant</source>
+        <translation>Fråga assistenten</translation>
+    </message>
+</context>
+<context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>Förskjutning X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Förskjutning Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Transformation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Återställ</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innerradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Ytterradie</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innerradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Ytterradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Startvinkel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Slutvinkel</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationInfoProvider</name>
@@ -217,6 +319,41 @@
     <message>
         <source>Server</source>
         <translation>Server</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1 är inte auktoriserad hos %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Den här servern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>auktoriseringsservern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från %1. En administratör för %1 måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från auktoriseringsservern. Dess administratör måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Väntar på auktorisering...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Dina behörigheter har ändrats. Sidor och kommandon är uppdaterade.</translation>
     </message>
 </context>
 <context>
@@ -3601,6 +3738,14 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Russian</source>
         <translation>Ryska</translation>
+    </message>
+    <message>
+        <source>Kazakh</source>
+        <translation>Kazakiska</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Polska</translation>
     </message>
     <message>
         <location line="-314"/>
@@ -7088,6 +7233,41 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Your password expires in %1 day(s). Please change it in your profile.</source>
         <translation>Ditt lösenord går ut om %1 dag(ar). Ändra det i din profil.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to the personal space in another tab.</source>
+        <translation>Du växlade till det personliga utrymmet på en annan flik.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to &quot;%1&quot; in another tab.</source>
+        <translation>Du växlade till ”%1” på en annan flik.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched the organization in another tab.</source>
+        <translation>Du bytte organisation på en annan flik.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page.</source>
+        <translation>Sessionen byttes på en annan flik. Osparade ändringar kan inte längre sparas här: kopiera det du behöver och stäng sedan dokumenten eller läs in sidan på nytt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You are no longer a member of the current organization. Switching to no organization.</source>
+        <translation>Du är inte längre medlem i den aktuella organisationen. Växlar till läget utan organisation.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; is no longer open to you. You work without an organization now.</source>
+        <translation>Organisationen ”%1” är inte längre tillgänglig för dig. Du arbetar nu utan organisation.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Set up two-factor authentication with the password sign-in first</source>
+        <translation>Konfigurera först tvåfaktorsautentisering för inloggning med lösenord</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationPage</name>
@@ -7202,8 +7382,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Ditt lösenord har gått ut</translation>
+        <source>Set a new password</source>
+        <translation>Ange ett nytt lösenord</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7237,8 +7417,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
-        <translation>En kod skickades till det nya kontots e-postadress. Kontot skapas när du anger den.</translation>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
+        <translation>Koden är på väg till %1. Kontot skapas när du anger den. Om inget mejl kommer inom några minuter, kontrollera adressen, skicka koden igen eller kontakta administratören.</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -7249,6 +7429,20 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Send</source>
         <translation>Skicka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>The code is not correct</source>
+        <translation>Koden är inte korrekt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
+        <translation>Din organisation loggar in med %1. Använd knappen ”%1” nedan.</translation>
+    </message>
+    <message>
+        <source>A new code is on its way to your e-mail</source>
+        <translation>En ny kod är på väg till din e-postadress</translation>
     </message>
 </context>
 <context>
@@ -7608,6 +7802,19 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Gata</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Produkten har ännu inte skickat sina behörigheter till auktoriseringsservern. Aktivera servertoken i auktoriseringsserverns inställningar och auktorisera produktens server där</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Produktens behörigheter kunde inte läsas</translation>
     </message>
 </context>
 <context>
@@ -8660,8 +8867,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+6"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>En roll med ID &apos;%1&apos; finns redan</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>En roll med ID &apos;%1&apos; finns redan. Välj ett annat rollnamn.</translation>
     </message>
     <message>
         <location line="+42"/>
@@ -9562,6 +9769,19 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Ändra lösenord</translation>
+    </message>
+    <message>
+        <source>Unable to change the password.</source>
+        <translation>Det gick inte att ändra lösenordet.</translation>
+    </message>
+    <message>
+        <source>This server may not reset the password. Reset it on the server that manages the accounts.</source>
+        <translation>Den här servern får inte återställa lösenordet. Återställ det på servern som hanterar kontona.</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -9629,6 +9849,29 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+495"/>
         <source>Try a different search</source>
         <translation>Prova en annan sökning</translation>
+    </message>
+</context>
+<context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Radie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Riktad utåt</translation>
     </message>
 </context>
 <context>
@@ -9802,6 +10045,22 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>CollectionViewBase</name>
     <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Copy with headers</source>
+        <translation>Kopiera med rubriker</translation>
+    </message>
+    <message>
+        <source>Select column</source>
+        <translation>Markera kolumn</translation>
+    </message>
+    <message>
+        <source>Column settings</source>
+        <translation>Kolumninställningar</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+419"/>
         <source>Unable to load the list</source>
         <translation>Det gick inte att läsa in listan</translation>
@@ -9818,8 +10077,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+9"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>%1 filter begränsar listan.</translation>
+        <source>Active filters: %1</source>
+        <translation>Aktiva filter: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -9886,13 +10145,13 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Återställa alla objekt med det aktuella filtret ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Återställa alla objekt med det aktuella filtret?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Återställa alla data från den här samlingen ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Återställa alla data från den här samlingen?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -9952,8 +10211,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Återställa de valda objekten ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Återställa de valda objekten?</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -9994,6 +10253,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="-116"/>
         <source>Set description</source>
         <translation>Ange beskrivning</translation>
+    </message>
+    <message>
+        <source>This type of file cannot be imported. Choose one of: %1</source>
+        <translation>Den här filtypen kan inte importeras. Välj en av: %1</translation>
     </message>
 </context>
 <context>
@@ -10065,8 +10328,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -10274,6 +10537,105 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
         <translation>Användarna i listan får de valda behörigheterna medan avtalet gäller. Inget personligt godkännande krävs.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force, after accepting its terms.</source>
+        <translation>Medlemmar i %1 får de valda behörigheterna medan avtalet gäller, efter att de har godkänt dess villkor.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Medlemmar i %1 får de valda behörigheterna medan avtalet gäller. Inget personligt godkännande krävs.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Acceptera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Refuse</source>
+        <translation>Avböj</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Organization: %1</source>
+        <translation>Organisation: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Your reason: %1</source>
+        <translation>Ditt skäl: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract gives its permissions without your acceptance; you may refuse it.</source>
+        <translation>Avtalet ger sina behörigheter utan ditt godkännande; du kan avböja det.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract has no terms text.</source>
+        <translation>Avtalet har ingen villkorstext.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract could not be read.</source>
+        <translation>Avtalet kunde inte läsas.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Läser in...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>To refuse, give your reason:</source>
+        <translation>Ange ditt skäl för att avböja:</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerSender</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Svaret skickades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You accepted the contract</source>
+        <translation>Du har godkänt avtalet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You refused the contract</source>
+        <translation>Du har avböjt avtalet</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudienceCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Det gick inte att läsa in användarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>%1 (connected user)</source>
+        <translation>%1 (ansluten användare)</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -10457,6 +10819,41 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Comment</source>
         <translation>Kommentar</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>No entries of this kind.</source>
+        <translation>Inga poster av den här typen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>1 entry</source>
+        <translation>1 post</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1 entries</source>
+        <translation>%1 poster</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>The kind of the entries shown</source>
+        <translation>Vilken typ av poster som visas</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1-%2 of %3</source>
+        <translation>%1-%2 av %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Nyare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Äldre</translation>
+    </message>
 </context>
 <context>
     <name>ContractLinksPage</name>
@@ -10523,6 +10920,19 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>ContractListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Det gick inte att läsa in avtalen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Det gick inte att läsa in dina avtal</translation>
+    </message>
+</context>
+<context>
     <name>ContractMembersPage</name>
     <message>
         <source>1 user</source>
@@ -10567,6 +10977,16 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     <message>
         <source>Reason</source>
         <translation>Skäl</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Nästa</translation>
     </message>
 </context>
 <context>
@@ -10680,6 +11100,104 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Groups...</source>
         <translation>Grupper...</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Användare i listan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Not applicable</source>
+        <translation>Inte tillämpligt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Each user accepts</source>
+        <translation>Varje användare godkänner själv</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Signed automatically, a user may refuse</source>
+        <translation>Signeras automatiskt, en användare kan avböja</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Members accept individually</source>
+        <translation>Medlemmarna godkänner var för sig</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>No acceptance required</source>
+        <translation>Inget godkännande krävs</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>The list of the users and the groups receive permissions, not party roles.</source>
+        <translation>Listan över användare och grupperna får behörigheter, inte partsroller.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then add the users on Users of the list and choose what they receive on Permissions.</source>
+        <translation>Spara utkastet, lägg sedan till användarna på sidan Användare i listan och välj vad de får på sidan Behörigheter.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Who is in the list is on Users of the list; what they receive is on Permissions.</source>
+        <translation>Vilka som finns i listan ser du på sidan Användare i listan; vad de får ser du på sidan Behörigheter.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Groups receive permissions, not party roles. Adding a group here does not grant access.</source>
+        <translation>Grupper får behörigheter, inte partsroller. Att lägga till en grupp här ger ingen åtkomst.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then open Permissions to choose what each group receives.</source>
+        <translation>Spara utkastet och öppna sedan Behörigheter för att välja vad varje grupp får.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions to see or change what each group receives.</source>
+        <translation>Öppna Behörigheter för att se eller ändra vad varje grupp får.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.</source>
+        <translation>Lägg till avtalets övriga organisationer: en partner från adressboken eller, när utkastet är sparat, valfri organisation med dess anslutningskod. Eller bind grupper i din organisation eller en lista med användare.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Lägg till avtalets övriga organisationer: en partner från adressboken. Eller bind grupper i din organisation eller en lista med användare.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions</source>
+        <translation>Öppna Behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users...</source>
+        <translation>Användare...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>A list of users: members of the organization and users it created, each answering for itself</source>
+        <translation>En lista med användare: medlemmar i organisationen och användare som den har skapat, som var och en svarar för sig själv</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Part</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Det gick inte att läsa in organisationerna</translation>
+    </message>
 </context>
 <context>
     <name>ContractPartyDialog</name>
@@ -10738,6 +11256,21 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Role</source>
         <translation>Roll</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>The organizations of the address book and the parties of your concluded contracts.</source>
+        <translation>Organisationerna i adressboken och parterna i dina ingångna avtal.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose an organization</source>
+        <translation>Välj en organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Namn</translation>
     </message>
 </context>
 <context>
@@ -11077,6 +11610,226 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
         <translation>Gruppmedlemmar får endast de behörigheter som getts till deras grupp, medan avtalet gäller. Inget personligt godkännande krävs.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The users of the list lose them at once.</source>
+        <translation>Ta tillbaka dessa behörigheter? Användarna i listan förlorar dem direkt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The members of the group lose them at once.</source>
+        <translation>Ta tillbaka dessa behörigheter? Gruppens medlemmar förlorar dem direkt.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load your proposals</source>
+        <translation>Det gick inte att läsa in dina förslag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not send the proposal</source>
+        <translation>Det gick inte att skicka förslaget</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not withdraw the proposal</source>
+        <translation>Det gick inte att dra tillbaka förslaget</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposal</source>
+        <translation>Det gick inte att läsa in förslaget</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposals</source>
+        <translation>Det gick inte att läsa in förslagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not accept the proposal</source>
+        <translation>Det gick inte att acceptera förslaget</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not decline the proposal</source>
+        <translation>Det gick inte att avböja förslaget</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Acceptera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Läser in...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 av %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not withdrawn</source>
+        <translation>Förslaget drogs inte tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was withdrawn</source>
+        <translation>Förslaget har dragits tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not accepted</source>
+        <translation>Förslaget accepterades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>A draft of the contract was made of the proposal. Check it and sign it.</source>
+        <translation>Ett avtalsutkast har skapats av förslaget. Kontrollera det och signera det.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not declined</source>
+        <translation>Förslaget avböjdes inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was declined</source>
+        <translation>Förslaget har avböjts</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.</source>
+        <translation>Föreslå ett avtal för en organisation på sidan Organisationer. När den accepterar förbereder den avtalet och signerar det; därefter besvarar du det på sidan Avtal.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.</source>
+        <translation>Avtal som användare anslutna till organisationen föreslår. Ett accepterat förslag blir ett utkast till ett avtal med användaren; organisationen signerar det och därefter svarar användaren.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or organization</source>
+        <translation>Sök efter namn eller organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or user</source>
+        <translation>Sök efter namn eller användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No proposal matches</source>
+        <translation>Inget förslag matchar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>You have not proposed any contract</source>
+        <translation>Du har inte föreslagit något avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No user has proposed a contract</source>
+        <translation>Ingen användare har föreslagit något avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Tillstånd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Meddelande</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Sedan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Dra tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Öppna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposal</source>
+        <translation>Förslag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Avböj</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposed by %1 · %2</source>
+        <translation>Föreslaget av %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal has no terms text.</source>
+        <translation>Förslaget har ingen villkorstext.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>If you decline, you may tell the user why:</source>
+        <translation>Om du avböjer kan du tala om för användaren varför:</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer</source>
+        <translation>Väntar på ditt svar</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11153,6 +11906,16 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Reference</source>
         <translation>Hänvisning</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose a sent contract</source>
+        <translation>Välj ett skickat avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Number or name</source>
+        <translation>Nummer eller namn</translation>
+    </message>
 </context>
 <context>
     <name>ContractReferencesPage</name>
@@ -11224,6 +11987,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>0: any number</source>
         <translation>0: valfritt antal</translation>
     </message>
+    <message>
+        <source>Cannot be less than &quot;At least&quot;; 0: any number</source>
+        <translation>Får inte vara mindre än ”Minst”; 0: valfritt antal</translation>
+    </message>
 </context>
 <context>
     <name>ContractSignDialog</name>
@@ -11284,6 +12051,21 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+160"/>
         <source>(you)</source>
         <translation>(du)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Awaiting start</source>
+        <translation>Väntar på start</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient list</source>
+        <translation>Mottagarlista</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient group</source>
+        <translation>Mottagargrupp</translation>
     </message>
 </context>
 <context>
@@ -11660,6 +12442,171 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     <message>
         <source>Refused</source>
         <translation>Avböjt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list</source>
+        <translation>Användare tillagda i listan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list</source>
+        <translation>Användare borttagna från listan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>All entries</source>
+        <translation>Alla poster</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms and signing</source>
+        <translation>Villkor och signering</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Delade dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Answers of the users</source>
+        <translation>Användarnas svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Internal entries</source>
+        <translation>Interna poster</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Chosen</source>
+        <translation>Vald</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Imported</source>
+        <translation>Importerad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Skapad av organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a filter</source>
+        <translation>Via ett filter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Asked by the user</source>
+        <translation>På användarens begäran</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept</source>
+        <translation>Måste godkänna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically</source>
+        <translation>Signeras automatiskt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept (as the contract)</source>
+        <translation>Måste godkänna (som i avtalet)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically (as the contract)</source>
+        <translation>Signeras automatiskt (som i avtalet)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>As the contract requires</source>
+        <translation>Som avtalet kräver</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>The users must accept</source>
+        <translation>Användarna måste godkänna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for your answer</source>
+        <translation>Väntar på ditt svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>In force, you may refuse it</source>
+        <translation>I kraft, du kan avböja det</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Every answer</source>
+        <translation>Alla svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list: %1</source>
+        <translation>Användare tillagda i listan: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>already in the list: %1</source>
+        <translation>finns redan i listan: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list: %1</source>
+        <translation>Användare borttagna från listan: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>not found: %1</source>
+        <translation>hittades inte: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Nothing changed</source>
+        <translation>Inget ändrades</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By the connection code</source>
+        <translation>Med anslutningskoden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Through the directory</source>
+        <translation>Via katalogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By an invitation</source>
+        <translation>Via en inbjudan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a contract</source>
+        <translation>Via ett avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Väntar på organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Accepted: the organization prepares the contract</source>
+        <translation>Accepterat: organisationen förbereder avtalet</translation>
     </message>
 </context>
 <context>
@@ -12469,6 +13416,86 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The contract ends then for all its users.</source>
         <translation>Avtalet upphör då för alla dess användare.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Användare i listan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.</source>
+        <translation>Lägg till användarna på sidan Användare i listan och välj vad de får på sidan Behörigheter. Skicka och signera sedan avtalet.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.</source>
+        <translation>Välj vad grupperna får på sidan Behörigheter och skicka och signera sedan avtalet. Att lägga till en grupp ger inga behörigheter.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is signed. Its permissions take effect no earlier than the start date.</source>
+        <translation>Avtalet är signerat. Dess behörigheter börjar gälla tidigast på startdatumet.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Avtalet gäller. Varje användare i listan får dess behörigheter så som avtalet kräver: efter att ha godkänt villkoren eller direkt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Avtalet gäller. Gruppmedlemmarna och användarna i listan får sina behörigheter så som avtalet kräver: efter att ha godkänt villkoren eller direkt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.</source>
+        <translation>Avtalet gäller. Varje gruppmedlem får de behörigheter som getts till gruppen efter att ha godkänt villkoren.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Group members get the permissions granted to their group without accepting the terms.</source>
+        <translation>Avtalet gäller. Gruppmedlemmar får de behörigheter som getts till deras grupp utan att godkänna villkoren.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Read and accept the terms to use any permissions granted to your groups under this contract.</source>
+        <translation>Läs och godkänn villkoren för att kunna använda de behörigheter som getts till dina grupper enligt detta avtal.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>You accepted the terms. Any permissions granted to your groups apply while the contract is in force.</source>
+        <translation>Du har godkänt villkoren. De behörigheter som getts till dina grupper gäller så länge avtalet är i kraft.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Det gick inte att läsa in avtalet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Det finns ingen partner att lägga till. Lägg till en på organisationens sida Partner.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Det gick inte att läsa in bilagan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>No group can receive permissions. Check the saved groups and your right to change organization groups.</source>
+        <translation>Ingen grupp kan få behörigheter. Kontrollera de sparade grupperna och din rätt att ändra organisationens grupper.</translation>
+    </message>
 </context>
 <context>
     <name>ConversationCollectionView</name>
@@ -12562,6 +13589,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Additional metadata (JSON)</source>
         <translation>Ytterligare metadata (JSON)</translation>
+    </message>
+</context>
+<context>
+    <name>CounterpartyListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/CounterpartyListDataProvider.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Det gick inte att läsa in motparterna</translation>
     </message>
 </context>
 <context>
@@ -12676,16 +13711,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Databasåterställningen lyckades</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Fel vid försök att återställa databasen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Fel vid försök att skapa en säkerhetskopia av databasen</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation>Databassäkerhetskopia skapad</translation>
@@ -12726,6 +13751,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+35"/>
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Säkerhetskopian skapas på den här datorn med PostgreSQL-verktygen (pg_dump)</translation>
+    </message>
+    <message>
+        <source>The backup of the database could not be created.</source>
+        <translation>Säkerhetskopian av databasen kunde inte skapas.</translation>
+    </message>
+    <message>
+        <source>The database could not be restored.</source>
+        <translation>Databasen kunde inte återställas.</translation>
     </message>
 </context>
 <context>
@@ -12991,6 +14024,24 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Det gick inte att spara ändringarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Servern bekräftade inte ändringarna. Dokumentet sparades inte.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Redigeraren stängdes innan dess ändringar hade sparats</translation>
+    </message>
+</context>
+<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+18"/>
@@ -13088,7 +14139,7 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
+        <source>Restore the document to the selected revision?</source>
         <translation>Återställa dokumentet till den valda revisionen?</translation>
     </message>
     <message>
@@ -13132,16 +14183,15 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
     </message>
     <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Det gick inte att hämta en modell för dokumentet. Fel: Dokumentets datastyrenhet är ogiltig</translation>
-    </message>
-    <message>
         <location line="+427"/>
         <location line="+72"/>
         <location line="+4"/>
         <source>Internal error</source>
         <translation>Internt fel</translation>
+    </message>
+    <message>
+        <source>The document could not be opened. Close its tab and open it again.</source>
+        <translation>Dokumentet kunde inte öppnas. Stäng fliken och öppna det igen.</translation>
     </message>
 </context>
 <context>
@@ -13351,6 +14401,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+9"/>
         <source>Failed to create the ticket. Please try again.</source>
         <translation>Det gick inte att skapa ärendet. Försök igen.</translation>
+    </message>
+    <message>
+        <source>No tickets match the filter</source>
+        <translation>Inga ärenden matchar filtret</translation>
     </message>
 </context>
 <context>
@@ -14239,6 +15293,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Optional</source>
         <translation>Valfri</translation>
     </message>
+    <message>
+        <source>Name and Feature ID of every sub-feature</source>
+        <translation>Namn och funktions-ID för varje underfunktion</translation>
+    </message>
 </context>
 <context>
     <name>FeaturesDialog</name>
@@ -14653,12 +15711,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Rensa alla</translation>
     </message>
     <message>
-        <location line="+208"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation>Fel vid inläsning av objekt</translation>
-    </message>
-    <message>
         <location line="+108"/>
         <source>Loading more...</source>
         <translation>Läser in fler...</translation>
@@ -14816,6 +15868,46 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Invitation resent</source>
         <translation>Inbjudan skickades igen</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Det gick inte att läsa in adressboken</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Det gick inte att läsa in medlemmarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>You are not a member of this organization</source>
+        <translation>Du är inte medlem i den här organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not leave the organization</source>
+        <translation>Det gick inte att lämna organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not remove the organization</source>
+        <translation>Det gick inte att ta bort organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Det gick inte att läsa in partnerns behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Det gick inte att ändra partnerns behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>The audit log could not be read</source>
+        <translation>Granskningsloggen kunde inte läsas</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -14845,6 +15937,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+4"/>
         <source>The account could not be unlocked</source>
         <translation>Kontot kunde inte låsas upp</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The session ended before the changes were applied</source>
+        <translation>Sessionen avslutades innan ändringarna hade tillämpats</translation>
     </message>
 </context>
 <context>
@@ -15205,6 +16302,37 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Features</source>
         <translation>Funktioner</translation>
     </message>
+    <message>
+        <source>from 1 license</source>
+        <translation>från 1 licens</translation>
+    </message>
+    <message>
+        <source>Tick the features this license grants</source>
+        <translation>Markera funktionerna som den här licensen beviljar</translation>
+    </message>
+</context>
+<context>
+    <name>Line2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>Punkt 1 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>Punkt 1 Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>Punkt 2 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>Punkt 2 Y</translation>
+    </message>
 </context>
 <context>
     <name>Loading</name>
@@ -15440,6 +16568,30 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
         <translation>Tvåfaktorsautentiseringen är konfigurerad. Förvara dessa återställningskoder på ett säkert ställe: var och en loggar in dig en gång om du förlorar telefonen. De visas inte igen.</translation>
     </message>
+    <message>
+        <source>Continue to sign in</source>
+        <translation>Fortsätt till inloggningen</translation>
+    </message>
+    <message>
+        <source>Copy the key</source>
+        <translation>Kopiera nyckeln</translation>
+    </message>
+    <message>
+        <source>Copy the link</source>
+        <translation>Kopiera länken</translation>
+    </message>
+    <message>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again. To sign in now, wait for the next code of the app.</source>
+        <translation>Tvåfaktorsautentiseringen är konfigurerad. Förvara dessa återställningskoder på ett säkert ställe: var och en loggar in dig en gång om du förlorar telefonen. De visas inte igen. Vänta på nästa kod i appen för att logga in nu.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Kopierat</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
 </context>
 <context>
     <name>ModalDialogManager</name>
@@ -15473,8 +16625,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+150"/>
@@ -15485,6 +16637,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Stäng alla dokument</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Spara ändringarna i ”%1”?</translation>
     </message>
 </context>
 <context>
@@ -15506,8 +16662,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+222"/>
@@ -15523,6 +16679,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Close all documents</source>
         <translation>Stäng alla dokument</translation>
+    </message>
+    <message>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>Spara ändringarna i ”%1”?</translation>
     </message>
 </context>
 <context>
@@ -15559,6 +16719,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+288"/>
         <source>%1 new notifications while you were away</source>
         <translation>%1 nya aviseringar medan du var borta</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Spara eller stäng dina redigerade dokument innan du öppnar en avisering i en annan organisation.</translation>
     </message>
 </context>
 <context>
@@ -15653,6 +16818,57 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>OrganizationEditorDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>New organization</source>
+        <translation>Ny organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>You left the organization &quot;%1&quot;.</source>
+        <translation>Du har lämnat organisationen ”%1”.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was removed.</source>
+        <translation>Organisationen ”%1” har tagits bort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Leave organization</source>
+        <translation>Lämna organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Are you sure you want to leave &quot;%1&quot;?</source>
+        <translation>Vill du verkligen lämna ”%1”?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove organization</source>
+        <translation>Ta bort organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove the organization &quot;%1&quot; with its members, roles, groups and contracts?</source>
+        <translation>Ta bort organisationen ”%1” med dess medlemmar, roller, grupper och avtal?</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationMemberDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationMemberDataProvider.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Det gick inte att läsa in medlemmarna</translation>
+    </message>
+</context>
+<context>
     <name>PackageCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageCollectionViewCommandsDelegate.qml" line="+9"/>
@@ -15716,6 +16932,39 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Hörn X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Hörn Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>Axel X: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>Axel X: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Axel Y: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Axel Y: Y</translation>
+    </message>
+</context>
+<context>
     <name>PartnerInviteDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+29"/>
@@ -15766,6 +17015,59 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+7"/>
         <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
         <translation>När partnern accepterar finns organisationerna i varandras adressbok. Rollerna, villkoren och åtkomsten till data avtalas i ett kontrakt.</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerPermissionsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Läser in...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Det gick inte att läsa in partnerns behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>Behörigheter för %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Spara</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Take permissions</source>
+        <translation>Ta bort behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>%1 behörigheter tas från ägaren, rollerna och underorganisationerna i ”%2”. Fortsätta?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Partnerns behörigheter har ändrats</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Välj vad den här partnern får göra. Dess ägare har alla valda behörigheter; dess roller, medlemmar och underorganisationer kan bara få dessa. Partnern kan inte utöka listan. Endast din organisations behörigheter kan väljas.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>Din organisation har inga behörigheter att ge.</translation>
     </message>
 </context>
 <context>
@@ -16174,6 +17476,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The other side of a link, e.g. Customer for Supplier</source>
         <translation>Den andra sidan av en länk, t.ex. Kund för Leverantör</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role of a party or in a link</source>
+        <translation>Roll för en part eller i en länk</translation>
+    </message>
 </context>
 <context>
     <name>PasswordInput</name>
@@ -16397,6 +17704,14 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>PasswordRequirementsView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PasswordRequirementsView.qml" line="+1"/>
+        <source>Password requirements:</source>
+        <translation>Krav på lösenordet:</translation>
+    </message>
+</context>
+<context>
     <name>PermissionDetailsPanel</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+24"/>
@@ -16578,11 +17893,32 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Sluten</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Inga data</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -16899,6 +18235,10 @@ Välj en fil och importera?</translation>
         <source>Tick the optional parts on the right; the rest always comes with the feature</source>
         <translation>Markera de valfria delarna till höger; resten följer alltid med funktionen</translation>
     </message>
+    <message>
+        <source>Select a feature to pick its parts</source>
+        <translation>Välj en funktion för att välja dess delar</translation>
+    </message>
 </context>
 <context>
     <name>ProfileAccessPage</name>
@@ -17125,6 +18465,26 @@ Välj en fil och importera?</translation>
         <location line="+14"/>
         <source>Cancel</source>
         <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Ändra lösenord</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Space on sign-in</source>
+        <translation>Utrymme vid inloggning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Ask me on next sign-in</source>
+        <translation>Fråga mig vid nästa inloggning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>You can choose a space next time you sign in.</source>
+        <translation>Du kan välja ett utrymme nästa gång du loggar in.</translation>
     </message>
 </context>
 <context>
@@ -17376,6 +18736,74 @@ Välj en fil och importera?</translation>
         <location line="+52"/>
         <source>No permissions available to assign to this token.</source>
         <translation>Inga behörigheter finns att tilldela den här token.</translation>
+    </message>
+    <message>
+        <source>The token was deleted</source>
+        <translation>Token har tagits bort</translation>
+    </message>
+    <message>
+        <source>The token was revoked</source>
+        <translation>Token har återkallats</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>Utgånget</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Aldrig</translation>
+    </message>
+    <message>
+        <source>Revoke the token?</source>
+        <translation>Återkalla token?</translation>
+    </message>
+    <message>
+        <source>Scripts and integrations that use &quot;%1&quot; lose the access at once. This cannot be undone.</source>
+        <translation>Skript och integrationer som använder ”%1” förlorar åtkomsten direkt. Detta kan inte ångras.</translation>
+    </message>
+    <message>
+        <source>Delete the token?</source>
+        <translation>Ta bort token?</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is removed from the list. Scripts and integrations that still use it lose the access at once. This cannot be undone.</source>
+        <translation>”%1” tas bort från listan. Skript och integrationer som fortfarande använder den förlorar åtkomsten direkt. Detta kan inte ångras.</translation>
+    </message>
+    <message>
+        <source>Revoke</source>
+        <translation>Återkalla</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ta bort</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beskrivning</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>Upphör</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Senast använd</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Copy the token now and keep it in a safe place. It is not shown again.</source>
+        <translation>Kopiera token nu och förvara den på ett säkert ställe. Den visas inte igen.</translation>
     </message>
 </context>
 <context>
@@ -18297,6 +19725,29 @@ Fel: 0</translation>
     </message>
 </context>
 <context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Vänster</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Överkant</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Höger</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Nederkant</translation>
+    </message>
+</context>
+<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+180"/>
@@ -18592,6 +20043,11 @@ Fel: 0</translation>
         <location line="+4"/>
         <source>Month</source>
         <translation>Månad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Av</translation>
     </message>
 </context>
 <context>
@@ -19086,6 +20542,44 @@ Fel: 0</translation>
     </message>
 </context>
 <context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Nod</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Rör min.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Rör max.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Infoga</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
+    </message>
+</context>
+<context>
     <name>ShareDocumentDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+27"/>
@@ -19373,8 +20867,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -19401,8 +20895,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -19439,8 +20933,8 @@ Fel: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Spara alla ändringar ?</translation>
+        <source>Save all changes?</source>
+        <translation>Spara alla ändringar?</translation>
     </message>
 </context>
 <context>
@@ -19611,6 +21105,21 @@ Fel: 0</translation>
         <source>Create account</source>
         <translation>Skapa konto</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>Setup token</source>
+        <translation>Installationstoken</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Servern har skrivit installationstoken till en fil på sin dator. Serverns logg anger filen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>Enter the setup token</source>
+        <translation>Ange installationstoken</translation>
+    </message>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
@@ -19618,6 +21127,401 @@ Fel: 0</translation>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Dokumentet kunde inte öppnas</translation>
+    </message>
+</context>
+<context>
+    <name>TenantAuditLogPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 av %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Nyare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Äldre</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Audit log</source>
+        <translation>Granskningslogg</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Kritisk</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Fel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Varning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization changed</source>
+        <translation>Organisation ändrad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization activated</source>
+        <translation>Organisation aktiverad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization deactivated</source>
+        <translation>Organisation inaktiverad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member added</source>
+        <translation>Medlem tillagd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member removed</source>
+        <translation>Medlem borttagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a member changed</source>
+        <translation>En medlems behörigheter ändrade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Ownership transferred</source>
+        <translation>Ägarskap överlåtet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent</source>
+        <translation>Inbjudan skickad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent again</source>
+        <translation>Inbjudan skickad igen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation revoked</source>
+        <translation>Inbjudan återkallad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation accepted</source>
+        <translation>Inbjudan accepterad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation rejected</source>
+        <translation>Inbjudan avvisad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection requested</source>
+        <translation>Anslutning begärd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection approved</source>
+        <translation>Anslutning godkänd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection rejected</source>
+        <translation>Anslutning avvisad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection request cancelled</source>
+        <translation>Anslutningsbegäran tillbakadragen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection removed</source>
+        <translation>Anslutning borttagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection code renewed</source>
+        <translation>Anslutningskod förnyad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connecting by code changed</source>
+        <translation>Anslutning med kod ändrad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Partner organization created</source>
+        <translation>Partnerorganisation skapad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a partner organization changed</source>
+        <translation>En partnerorganisations behörigheter ändrade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in</source>
+        <translation>Inloggning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in denied</source>
+        <translation>Inloggning nekad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-out</source>
+        <translation>Utloggning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Session ended</source>
+        <translation>Session avslutad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User rights changed</source>
+        <translation>Användarrättigheter ändrade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Second factor removed</source>
+        <translation>Andra faktorn borttagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>failed</source>
+        <translation>misslyckades</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All severities</source>
+        <translation>Alla allvarlighetsgrader</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warnings and errors</source>
+        <translation>Varningar och fel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Errors only</source>
+        <translation>Endast fel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All time</source>
+        <translation>Hela perioden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last hour</source>
+        <translation>Senaste timmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 24 hours</source>
+        <translation>Senaste 24 timmarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 7 days</source>
+        <translation>Senaste 7 dagarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last month</source>
+        <translation>Senaste månaden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last year</source>
+        <translation>Senaste året</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Search in event, user and text</source>
+        <translation>Sök i händelse, användare och text</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Refresh</source>
+        <translation>Uppdatera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>No entries found.</source>
+        <translation>Inga poster hittades.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Time</source>
+        <translation>Tid</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Allvarlighetsgrad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Event</source>
+        <translation>Händelse</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Subject</source>
+        <translation>Objekt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Detaljer</translation>
+    </message>
+</context>
+<context>
+    <name>TenantCounterpartiesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Sedan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparty</source>
+        <translation>Motpart</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Motparter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>The organizations you have contracts with. Open one to see the contracts with it.</source>
+        <translation>Organisationerna som du har avtal med. Öppna en för att se avtalen med den.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Organisationens namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract in force binds you to another organization</source>
+        <translation>Inget gällande avtal binder dig till en annan organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract binds you to another organization yet</source>
+        <translation>Inget avtal binder dig till en annan organisation ännu</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Kind</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Adressbok</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts in force only</source>
+        <translation>Endast med gällande avtal</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n in force</source>
+        <translation>
+            <numerusform>%n i kraft</numerusform>
+            <numerusform>%n i kraft</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n being agreed</source>
+        <translation>
+            <numerusform>%n under förhandling</numerusform>
+            <numerusform>%n under förhandling</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n ended</source>
+        <translation>
+            <numerusform>%n avslutat</numerusform>
+            <numerusform>%n avslutade</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Partner</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Being agreed</source>
+        <translation>Under förhandling</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Former partner</source>
+        <translation>Tidigare partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>organization inactive</source>
+        <translation>organisationen är inaktiv</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Yes</source>
+        <translation>Ja</translation>
     </message>
 </context>
 <context>
@@ -19790,8 +21694,8 @@ Indata-ID: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Återställa rubrikinställningarna till standard ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Återställa rubrikinställningarna till standard?</translation>
     </message>
 </context>
 <context>
@@ -19888,6 +21792,10 @@ Indata-ID: </translation>
         <location line="+33"/>
         <source>Delete tag</source>
         <translation>Ta bort tagg</translation>
+    </message>
+    <message>
+        <source>No tags match the filter</source>
+        <translation>Inga taggar matchar filtret</translation>
     </message>
 </context>
 <context>
@@ -20247,6 +22155,16 @@ Indata-ID: </translation>
         <source>Nobody can send a request by the code now</source>
         <translation>Ingen kan skicka en begäran med koden nu</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.</source>
+        <translation>Ge koden till en organisation eller person du känner: med den begär de att få ansluta till din organisation. Du accepterar eller avböjer varje begäran.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Organizations and users can send a request by this code</source>
+        <translation>Organisationer och användare kan skicka en begäran med den här koden</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractTypesPage</name>
@@ -20475,6 +22393,96 @@ Indata-ID: </translation>
         <source>No contract binds your groups</source>
         <translation>Inget avtal binder dina grupper</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Besvarad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Öppna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts waiting for your answer: %1</source>
+        <translation>Avtal som väntar på ditt svar: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>The contracts of the organizations with you, and of your groups in them.</source>
+        <translation>Organisationernas avtal med dig och med dina grupper i dem.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.</source>
+        <translation>Avtal med partnerorganisationer, med dina grupper och med användare. Mina grupper visar de avtal som gäller dig personligen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.</source>
+        <translation>Avtal som gäller dina grupper. Om ett gällande avtal kräver ditt godkännande får du dess behörigheter först när du har godkänt det.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>You have no contracts</source>
+        <translation>Du har inga avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>No contract applies to your groups</source>
+        <translation>Inget avtal gäller dina grupper</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My groups</source>
+        <translation>Mina grupper</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>With %1</source>
+        <translation>Med %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Visa alla</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contract state</source>
+        <translation>Avtalets tillstånd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My response</source>
+        <translation>Mitt svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>This contract is no longer available to you.</source>
+        <translation>Det här avtalet är inte längre tillgängligt för dig.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Only unsent drafts from this product can be removed.</source>
+        <translation>Endast utkast från den här produkten som inte har skickats kan tas bort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Reply needed</source>
+        <translation>Svar krävs</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Not required</source>
+        <translation>Krävs inte</translation>
+    </message>
 </context>
 <context>
     <name>TenantDirectoryProfileSection</name>
@@ -20677,6 +22685,11 @@ Indata-ID: </translation>
         <location line="-14"/>
         <source>Profile of the organization</source>
         <translation>Organisationens profil</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>No organization found. Try another text.</source>
+        <translation>Ingen organisation hittades. Prova en annan text.</translation>
     </message>
 </context>
 <context>
@@ -20998,6 +23011,36 @@ Indata-ID: </translation>
         <source>You share no documents</source>
         <translation>Du delar inga dokument</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Ended or not available</source>
+        <translation>Avslutat eller inte tillgängligt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Suspended</source>
+        <translation>Pausad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Dokument som andra organisationer och användare delar med din organisation enligt avtal. Dina medlemmar ser dem inom ramen för sina egna behörigheter, i den mån din organisation ger dem tillgång.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Could not load the documents</source>
+        <translation>Det gick inte att läsa in dokumenten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Search by document or organization...</source>
+        <translation>Sök efter dokument eller organisation...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Validity as it is</source>
+        <translation>Oförändrad giltighet</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -21132,6 +23175,56 @@ Indata-ID: </translation>
     <message>
         <source>My contracts</source>
         <translation>Mina avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Alla avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Motparter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Connected users</source>
+        <translation>Anslutna användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Proposals of users</source>
+        <translation>Förslag från användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Audit</source>
+        <translation>Granskning</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Application log</source>
+        <translation>Programlogg</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security log</source>
+        <translation>Säkerhetslogg</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Changes of the organization, its members, invitations and connections.</source>
+        <translation>Ändringar av organisationen, dess medlemmar, inbjudningar och anslutningar.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security events of the members of the organization, such as changed rights and ended sessions.</source>
+        <translation>Säkerhetshändelser för organisationens medlemmar, till exempel ändrade rättigheter och avslutade sessioner.</translation>
     </message>
 </context>
 <context>
@@ -21520,6 +23613,86 @@ Indata-ID: </translation>
         <source>Invite (%1)</source>
         <translation>Bjud in (%1)</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Skapad av organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Det gick inte att läsa in medlemmarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.</source>
+        <translation>Hantera organisationens medlemmar. Användare som skapas här blir medlemmar; en extern användare står utanför organisationen, och organisationen förblir skapare av båda.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Create External User</source>
+        <translation>Skapa extern användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 of the chosen users are already members or invited.</source>
+        <translation>%1 av de valda användarna är redan medlemmar eller inbjudna.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>The owner, the creator of the organization, external users and you cannot be excluded here.</source>
+        <translation>Ägaren, organisationens skapare, externa användare och du kan inte uteslutas här.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>External user</source>
+        <translation>Extern användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Not a member</source>
+        <translation>Inte medlem</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. As the creator you can still manage the organization, but its documents open to you only with a role.</source>
+        <translation>Endast den nya ägaren kan ge tillbaka ägarskapet. Som skapare kan du fortfarande hantera organisationen, men du kommer åt dess dokument endast med en roll.</translation>
+    </message>
+    <message>
+        <source>Only the new owner can give the ownership back. You stay a member with the roles and permissions given to you.</source>
+        <translation>Endast den nya ägaren kan ge tillbaka ägarskapet. Du förblir medlem med de roller och behörigheter som du har fått.</translation>
+    </message>
+    <message>
+        <source>Access to the documents of the organization ends at once and comes back only with a new invitation. The documents stay in the organization.</source>
+        <translation>Åtkomsten till organisationens dokument upphör direkt och återfås endast med en ny inbjudan. Dokumenten stannar i organisationen.</translation>
+    </message>
+    <message>
+        <source>You are the owner of the organization: transfer the ownership to another member before you leave it.</source>
+        <translation>Du är ägare till organisationen: överför ägarskapet till en annan medlem innan du lämnar den.</translation>
+    </message>
+    <message>
+        <source>To leave the organization yourself, open its page &quot;General&quot; and choose &quot;Leave organization&quot;.</source>
+        <translation>Om du själv vill lämna organisationen öppnar du dess sida ”Allmänt” och väljer ”Lämna organisationen”.</translation>
+    </message>
+    <message>
+        <source>Exclude %1 members from this organization?</source>
+        <translation>Utesluta %1 medlemmar från den här organisationen?</translation>
+    </message>
+    <message>
+        <source>Exclude the selected members and revoke the selected invitations (%1)?</source>
+        <translation>Utesluta de valda medlemmarna och återkalla de valda inbjudningarna (%1)?</translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation>%1 och %2 till</translation>
+    </message>
+    <message>
+        <source>Are you sure you want to leave this organization? You lose access to its documents at once and come back only with a new invitation.</source>
+        <translation>Vill du verkligen lämna den här organisationen? Du förlorar åtkomsten till dess dokument direkt och kan komma tillbaka endast med en ny inbjudan.</translation>
+    </message>
+    <message>
+        <source>Already members or invited: %1</source>
+        <translation>Redan medlemmar eller inbjudna: %1</translation>
+    </message>
 </context>
 <context>
     <name>TenantPartnersPage</name>
@@ -21639,6 +23812,36 @@ Indata-ID: </translation>
         <location line="+1"/>
         <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
         <translation>Ta bort ”%1” från adressboken? Kontrakten med den här organisationen fortsätter att gälla.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Sedan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Behörigheter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Organisationens namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Inga partner ännu. Hitta en i katalogen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No organization of the address book has this name.</source>
+        <translation>Ingen organisation i adressboken har det här namnet.</translation>
     </message>
 </context>
 <context>
@@ -23491,6 +25694,10 @@ Indata-ID: </translation>
         <source>Open a row with Edit and fill in the missing values.</source>
         <translation>Öppna en rad med Redigera och fyll i de saknade värdena.</translation>
     </message>
+    <message>
+        <source>1 item</source>
+        <translation>1 objekt</translation>
+    </message>
 </context>
 <context>
     <name>TreeViewElementView</name>
@@ -23518,6 +25725,14 @@ Indata-ID: </translation>
         <location line="+17"/>
         <source>Uncheck All</source>
         <translation>Avmarkera alla</translation>
+    </message>
+</context>
+<context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Sluten</translation>
     </message>
 </context>
 <context>
@@ -23592,6 +25807,421 @@ Indata-ID: </translation>
         <location line="+53"/>
         <source>Never</source>
         <translation>Aldrig</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your organizations</source>
+        <translation>Det gick inte att läsa in dina organisationer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your connection requests</source>
+        <translation>Det gick inte att läsa in dina anslutningsbegäranden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the connection request</source>
+        <translation>Det gick inte att skicka anslutningsbegäran</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the connection request</source>
+        <translation>Det gick inte att dra tillbaka anslutningsbegäran</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the invitation</source>
+        <translation>Det gick inte att besvara inbjudan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not remove the connection</source>
+        <translation>Det gick inte att ta bort anslutningen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connected users</source>
+        <translation>Det gick inte att läsa in de anslutna användarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connection requests</source>
+        <translation>Det gick inte att läsa in anslutningsbegärandena</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the invitation</source>
+        <translation>Det gick inte att skicka inbjudan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the connection request</source>
+        <translation>Det gick inte att besvara anslutningsbegäran</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the invitation</source>
+        <translation>Det gick inte att dra tillbaka inbjudan</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Acceptera</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Svaret skickades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 av %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Tillstånd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Meddelande</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Sedan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Dra tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Avböj</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Väntar på organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invites you</source>
+        <translation>Bjuder in dig</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invited, waiting for the user</source>
+        <translation>Inbjuden, väntar på användaren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Asks to connect</source>
+        <translation>Vill ansluta</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was sent to the organization</source>
+        <translation>Begäran har skickats till organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not sent</source>
+        <translation>Begäran skickades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>An invitation of this user is waiting already</source>
+        <translation>En inbjudan till den här användaren väntar redan på svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was sent</source>
+        <translation>Inbjudan har skickats</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not sent</source>
+        <translation>Inbjudan skickades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>You are connected to the organization</source>
+        <translation>Du är ansluten till organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was declined</source>
+        <translation>Inbjudan har avböjts</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user is connected</source>
+        <translation>Användaren är ansluten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was declined</source>
+        <translation>Begäran har avböjts</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was withdrawn</source>
+        <translation>Begäran har dragits tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not withdrawn</source>
+        <translation>Begäran drogs inte tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was withdrawn</source>
+        <translation>Inbjudan har dragits tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not withdrawn</source>
+        <translation>Inbjudan drogs inte tillbaka</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was removed</source>
+        <translation>Anslutningen har tagits bort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was not removed</source>
+        <translation>Anslutningen togs inte bort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was not sent</source>
+        <translation>Förslaget skickades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was sent to the organization</source>
+        <translation>Förslaget har skickats till organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.</source>
+        <translation>Organisationer som du är ansluten till utan att vara medlem i dem. De kan erbjuda dig sina avtal; en anslutning ger dem ingen åtkomst till dina data. Organisationerna som du arbetar i finns i listan över utrymmen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Användare som är anslutna till organisationen utan att vara dess medlemmar. Du kan lägga till dem i dina avtal med personer; en anslutning ger ingen åtkomst till deras data.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by organization</source>
+        <translation>Sök efter organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by user</source>
+        <translation>Sök efter användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connect to an organization</source>
+        <translation>Anslut till en organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invite a user</source>
+        <translation>Bjud in en användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting: %1</source>
+        <translation>Väntar: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected: %1</source>
+        <translation>Anslutna: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization matches</source>
+        <translation>Ingen organisation matchar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No connected user matches</source>
+        <translation>Ingen ansluten användare matchar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization is connected to you</source>
+        <translation>Ingen organisation är ansluten till dig</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No user is connected to the organization</source>
+        <translation>Ingen användare är ansluten till organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Ansluten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract</source>
+        <translation>Föreslå ett avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection</source>
+        <translation>Ta bort anslutningen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? It will not offer you new contracts; the contracts you have stay in force.</source>
+        <translation>Ta bort anslutningen till ”%1”? Organisationen kan inte längre erbjuda dig nya avtal; de avtal du har fortsätter att gälla.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? The user can no longer be added to new contracts; the contracts in force stay.</source>
+        <translation>Ta bort anslutningen till ”%1”? Användaren kan inte längre läggas till i nya avtal; de gällande avtalen finns kvar.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send request</source>
+        <translation>Skicka begäran</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the connection code the organization gave you. Once it accepts, it may offer you its contracts.</source>
+        <translation>Ange anslutningskoden som organisationen gav dig. När den har accepterat kan den erbjuda dig sina avtal.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Anslutningskod</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter code...</source>
+        <translation>Ange kod...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the organization</source>
+        <translation>Meddelande till organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Valfri</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send invitation</source>
+        <translation>Skicka inbjudan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.</source>
+        <translation>Användaren ser inbjudan bland sina organisationer. Du får inte veta om det finns en användare med det här inloggningsnamnet eller den här e-postadressen förrän användaren accepterar.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Login or e-mail</source>
+        <translation>Inloggningsnamn eller e-post</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the login or e-mail...</source>
+        <translation>Ange inloggningsnamn eller e-post...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the user</source>
+        <translation>Meddelande till användaren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract to &quot;%1&quot;</source>
+        <translation>Föreslå ett avtal för ”%1”</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send proposal</source>
+        <translation>Skicka förslag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it among your contracts.</source>
+        <translation>Organisationen beslutar om ditt förslag. Om den accepterar förbereder den avtalet, ändrar det eventuellt och signerar det; därefter besvarar du det bland dina avtal.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Name of the contract</source>
+        <translation>Avtalets namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter name...</source>
+        <translation>Ange namn...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Villkor</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>What you propose</source>
+        <translation>Vad du föreslår</translation>
+    </message>
+    <message>
+        <source>Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Användare som organisationen har skapat och användare som är anslutna till den genom en begäran eller en inbjudan. Du kan lägga till dem i dina avtal med personer; en anslutning ger ingen åtkomst till deras data.</translation>
     </message>
 </context>
 <context>
@@ -23717,6 +26347,21 @@ Indata-ID: </translation>
         <location line="+1"/>
         <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
         <translation>Användaren loggar in endast med lösenordet och konfigurerar en ny autentiseringsapp. Fortsätta?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset password</source>
+        <translation>Återställ lösenord</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset Password</source>
+        <translation>Återställ lösenord</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>The password reset could not be authorized.</source>
+        <translation>Lösenordsåterställningen kunde inte auktoriseras.</translation>
     </message>
 </context>
 <context>
@@ -23876,6 +26521,14 @@ Indata-ID: </translation>
         <source>Roles</source>
         <translation>Roller</translation>
     </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Rätta de markerade fälten innan du sparar</translation>
+    </message>
+    <message>
+        <source>Please enter the group name</source>
+        <translation>Ange gruppnamnet</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -23954,6 +26607,71 @@ Indata-ID: </translation>
     <message>
         <source>No organizations found</source>
         <translation>Inga organisationer hittades</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Mina dokument och avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Organisationer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Save or close your edited documents before switching spaces.</source>
+        <translation>Spara eller stäng dina redigerade dokument innan du byter utrymme.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>You are now working in the organization &quot;%1&quot;.</source>
+        <translation>Du arbetar nu i organisationen ”%1”.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switched to %1</source>
+        <translation>Växlade till %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
+        <translation>Organisationen ”%1” skapades inaktiv. Aktivera den för att arbeta i den.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organization settings</source>
+        <translation>Organisationens inställningar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Personal space settings</source>
+        <translation>Inställningar för personligt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Spaces</source>
+        <translation>Utrymmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switch space</source>
+        <translation>Byt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Invitations</source>
+        <translation>Inbjudningar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Create organization</source>
+        <translation>Skapa organisation</translation>
     </message>
 </context>
 <context>
@@ -24085,6 +26803,39 @@ Indata-ID: </translation>
         <location line="+58"/>
         <source>Groups</source>
         <translation>Grupper</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Username</source>
+        <translation>Användarnamn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Email Address</source>
+        <translation>E-postadress</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Password</source>
+        <translation>Lösenord</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.</source>
+        <translation>En extern användare är inte medlem i organisationen: användaren har inga roller eller grupper i den. Din organisation förblir användarens skapare och lägger till användaren i sina avtal med personer; det är avtalen som ger användaren behörigheter.</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceSwitcher</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/WorkspaceSwitcher.qml" line="+1"/>
+        <source>Switching…</source>
+        <translation>Växlar…</translation>
     </message>
 </context>
 <context>
@@ -26376,6 +29127,21 @@ Indata-ID: </translation>
         <source>Remember my choice on this device</source>
         <translation>Kom ihåg mitt val på den här enheten</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Where would you like to work?</source>
+        <translation>Var vill du arbeta?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Mina dokument och avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Organisationer</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -26386,6 +29152,22 @@ Indata-ID: </translation>
     <message>
         <source>You will choose the organization on your next sign-in</source>
         <translation>Du väljer organisation vid nästa inloggning</translation>
+    </message>
+    <message>
+        <source>There are documents with unsaved changes. Log out and lose these changes?</source>
+        <translation>Det finns dokument med osparade ändringar. Logga ut och förlora dessa ändringar?</translation>
+    </message>
+    <message>
+        <source>Activate organization</source>
+        <translation>Aktivera organisationen</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is inactive. Activate it and switch to it?</source>
+        <translation>”%1” är inaktiv. Aktivera den och växla till den?</translation>
+    </message>
+    <message>
+        <source>Inactive</source>
+        <translation>Inaktiv</translation>
     </message>
 </context>
 <context>
@@ -26407,12 +29189,290 @@ Indata-ID: </translation>
         <source>Could not load the permissions</source>
         <translation>Det gick inte att läsa in behörigheterna</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Det gick inte att läsa in användarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Det gick inte att läsa in avtalen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Det gick inte att läsa in dina avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Det gick inte att läsa in organisationerna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Det gick inte att läsa in avtalet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Det gick inte att läsa in bilagan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the groups</source>
+        <translation>Det gick inte att läsa in grupperna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract journal</source>
+        <translation>Det gick inte att läsa in avtalets journal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Det gick inte att läsa in motparterna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract members</source>
+        <translation>Det gick inte att läsa in avtalets medlemmar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users of the contract</source>
+        <translation>Det gick inte att läsa in avtalets användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not add the users</source>
+        <translation>Det gick inte att lägga till användarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not remove the users</source>
+        <translation>Det gick inte att ta bort användarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the contract</source>
+        <translation>Det gick inte att läsa in avtalet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not send the answer</source>
+        <translation>Det gick inte att skicka svaret</translation>
+    </message>
 </context>
 <context>
     <name>ContractAudiencePage</name>
     <message>
         <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
         <translation>%1 avböjde avtalet. När användaren tas bort ur listan glöms svaret: läggs den till igen svarar den på nytt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list of the users was not changed</source>
+        <translation>Listan över användare ändrades inte</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 accepted the contract. Removed from the list, the user loses the permissions of the contract, and the documents the user shared under it are suspended. Added again, the user answers anew.</source>
+        <translation>%1 har godkänt avtalet. Om användaren tas bort från listan förlorar användaren avtalets behörigheter, och de dokument som användaren har delat enligt avtalet pausas. Om användaren läggs till igen måste användaren svara på nytt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>1 user</source>
+        <translation>1 användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 users</source>
+        <translation>%1 användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>accepted by %1</source>
+        <translation>har godkänt: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>refused by %1</source>
+        <translation>har avböjt: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Each user gets the permissions of the list after accepting the terms.</source>
+        <translation>Varje användare får listans behörigheter efter att ha godkänt villkoren.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The users get the permissions of the list while the contract is in force; a user may refuse it.</source>
+        <translation>Användarna får listans behörigheter medan avtalet gäller; en användare kan avböja det.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Whether the users added must accept the terms</source>
+        <translation>Om de tillagda användarna måste godkänna villkoren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add users...</source>
+        <translation>Lägg till användare...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import...</source>
+        <translation>Importera...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>All created users</source>
+        <translation>Alla skapade användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user the organization created, also the ones it creates later by hand only</source>
+        <translation>Alla användare som organisationen har skapat; de som skapas senare läggs bara till manuellt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Search by name</source>
+        <translation>Sök efter namn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user of the list matches</source>
+        <translation>Ingen användare i listan matchar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty. Add users one by one, import their logins or e-mails, or add all the users your organization created.</source>
+        <translation>Listan är tom. Lägg till användare en i taget, importera deras inloggningsnamn eller e-postadresser eller lägg till alla användare som din organisation har skapat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty</source>
+        <translation>Listan är tom</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 av %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Acceptance</source>
+        <translation>Godkännande</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Svar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Besvarad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Skäl</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added</source>
+        <translation>Tillagd</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added on</source>
+        <translation>Tillagd den</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Remove from the list</source>
+        <translation>Ta bort från listan</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user to add</source>
+        <translation>Inga användare att lägga till</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Users to add</source>
+        <translation>Användare att lägga till</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add</source>
+        <translation>Lägg till</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import users</source>
+        <translation>Importera användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization and the users it created are added.</source>
+        <translation>Användarnas inloggningsnamn eller e-postadresser, en per rad eller avgränsade med kommatecken eller semikolon. Endast organisationens medlemmar och de användare som den har skapat läggs till.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>anna@example.com
+boris</source>
+        <translation>anna@example.com
+boris</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add all created users</source>
+        <translation>Lägg till alla skapade användare</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
+        <translation>Alla användare som din organisation har skapat läggs till i listan. Användare som redan finns i listan förblir oförändrade.</translation>
+    </message>
+    <message>
+        <source>Not needed</source>
+        <translation>Behövs inte</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Påminn</translation>
+    </message>
+    <message>
+        <source>The users who must accept the terms and have not answered are reminded</source>
+        <translation>Användare som måste godkänna villkoren och inte har svarat får en påminnelse</translation>
+    </message>
+    <message>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization, the users it created and the users connected to it are added.</source>
+        <translation>Användarnas inloggningsnamn eller e-postadresser, en per rad eller avgränsade med komma eller semikolon. Endast organisationens medlemmar, användare som den har skapat och användare som är anslutna till den läggs till.</translation>
     </message>
 </context>
 <context>
@@ -26428,6 +29488,172 @@ Indata-ID: </translation>
     <message>
         <source>Shared documents</source>
         <translation>Delade dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Avtal</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Alla avtal</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDetailsDialog</name>
+    <message>
+        <source>Permissions given</source>
+        <translation>Behörigheter givna</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+</context>
+<context>
+    <name>SupportAssistant</name>
+    <message>
+        <source>This application</source>
+        <translation>Det här programmet</translation>
+    </message>
+    <message>
+        <source>Page: %1</source>
+        <translation>Sida: %1</translation>
+    </message>
+    <message>
+        <source>on page %1</source>
+        <translation>på sidan %1</translation>
+    </message>
+    <message>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Tack! Det här får supporten. Kontrollera det och tryck på ”Skicka till supporten”.</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Sida</translation>
+    </message>
+    <message>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Klart! Din förfrågan #%1 är nu hos supporten. Du får ett meddelande när den har besvarats.</translation>
+    </message>
+    <message>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Klart! Din förfrågan är nu hos supporten. Du får ett meddelande när den har besvarats.</translation>
+    </message>
+    <message>
+        <source>Something wrong? Ask support</source>
+        <translation>Är något fel? Fråga supporten</translation>
+    </message>
+    <message>
+        <source>Support</source>
+        <translation>Support</translation>
+    </message>
+    <message>
+        <source>Tell us what went wrong</source>
+        <translation>Berätta vad som gick fel</translation>
+    </message>
+    <message>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Hej! Beskriv problemet med egna ord, så som du skulle berätta det för en kollega.</translation>
+    </message>
+    <message>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Jag bifogar det du tittar på, så att supporten ser exakt var det hände.</translation>
+    </message>
+    <message>
+        <source>Something does not work</source>
+        <translation>Något fungerar inte</translation>
+    </message>
+    <message>
+        <source>When I </source>
+        <translation>När jag </translation>
+    </message>
+    <message>
+        <source>I have a question</source>
+        <translation>Jag har en fråga</translation>
+    </message>
+    <message>
+        <source>How can I </source>
+        <translation>Hur kan jag </translation>
+    </message>
+    <message>
+        <source>I have an idea</source>
+        <translation>Jag har en idé</translation>
+    </message>
+    <message>
+        <source>It would help if </source>
+        <translation>Det skulle hjälpa om </translation>
+    </message>
+    <message>
+        <source>Your request to support</source>
+        <translation>Din förfrågan till supporten</translation>
+    </message>
+    <message>
+        <source>Problem</source>
+        <translation>Problem</translation>
+    </message>
+    <message>
+        <source>Question</source>
+        <translation>Fråga</translation>
+    </message>
+    <message>
+        <source>Idea</source>
+        <translation>Idé</translation>
+    </message>
+    <message>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Förfrågan kunde inte skickas. Kontrollera anslutningen och försök igen.</translation>
+    </message>
+    <message>
+        <source>Sending…</source>
+        <translation>Skickar…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Försök igen</translation>
+    </message>
+    <message>
+        <source>Send to support</source>
+        <translation>Skicka till supporten</translation>
+    </message>
+    <message>
+        <source>Change text</source>
+        <translation>Ändra texten</translation>
+    </message>
+    <message>
+        <source>Request #%1 created</source>
+        <translation>Förfrågan #%1 har skapats</translation>
+    </message>
+    <message>
+        <source>Request created</source>
+        <translation>Förfrågan har skapats</translation>
+    </message>
+    <message>
+        <source>Open ticket</source>
+        <translation>Öppna ärendet</translation>
+    </message>
+    <message>
+        <source>New request</source>
+        <translation>Ny förfrågan</translation>
+    </message>
+    <message>
+        <source>Describe the problem…</source>
+        <translation>Beskriv problemet…</translation>
+    </message>
+    <message>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter för att skicka · Skift+Enter för ny rad</translation>
     </message>
 </context>
 </TS>

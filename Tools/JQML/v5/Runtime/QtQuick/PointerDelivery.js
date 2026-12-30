@@ -115,6 +115,7 @@ const scene = {
     roots: [],
     element: null,
     grabber: null,
+    nativeReceiver: null,       // the TextInput or TextEdit whose native control has the press
     pressedButtons: NoButton,
     hovered: [],
     hoverHandlers: new Set(),   // the hovered HoverHandlers
@@ -123,6 +124,8 @@ const scene = {
     y: -1,
     modifiers: 0,
     contextMenuGrabbed: false,
+    // QPointingDevice::type of the pointer events: 1 the mouse, 2 the touch screen (PointerDevice)
+    device: 1,
     // the timestamp of the event being delivered (QInputEvent::timestamp, ms), null: the clock's time
     eventTime: null,
 }
@@ -189,6 +192,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             return
         }
         scene.grabber = null
+        scene.nativeReceiver = null
         endPassive(true)
         let filtered = new Set()
         // once an item has the press, the items below it only give it to their handlers (handlersOnly of
@@ -212,6 +216,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             }
             if(native && item === native){
                 reached = true
+                scene.nativeReceiver = native
                 handlersOnly = true
                 continue
             }
@@ -280,9 +285,14 @@ function release(x, y, button, buttons, modifiers){
             let p = local(grabber, x, y)
             if(!filter.filtered && grabber.$mouseRelease) grabber.$mouseRelease(p.x, p.y, button, buttons, modifiers)
             else if(filter.filtered && grabber.$ungrabMouse) grabber.$ungrabMouse()
+        } else if(!buttons && scene.nativeReceiver && !(scene.nativeReceiver.$f & engine.DESTROYED)){
+            // the native control has no grab here, but a Flickable around it saw the press and waits for the release:
+            // still pressed, it would not end its next movement and take the press after it
+            filterChildEvent('release', scene.nativeReceiver, x, y, buttons, null)
         }
         if(!buttons){
             scene.grabber = null
+            scene.nativeReceiver = null
             hover(x, y, modifiers)
         }
     })
@@ -527,7 +537,9 @@ function modifiersOf(e){
         | (e.ctrlKey ? (mac ? 0x10000000 : 0x04000000) : 0) | (e.metaKey ? (mac ? 0x04000000 : 0x10000000) : 0)
 }
 
+// e: an event of the mouse or a Touch, which alone has an identifier
 function pointOf(e){
+    scene.device = e.identifier >= 0 ? 2 : 1
     let rect = scene.element.getBoundingClientRect()
     return { x: e.clientX - rect.left, y: e.clientY - rect.top }
 }
@@ -550,7 +562,11 @@ function listen(element){
         // the second press of a double click also delivers MouseButtonDblClick to the grabber. The press goes down
         // the scene as in Qt: when it reaches the TextInput of the native control under it, that control takes it
         let native = isNative(e) ? e.target.$item : null
-        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)) return
+        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)){
+            // only now: a control behind other items (a dialog) must not take the focus by a press on them
+            engine.batch(() => native.$mouseDown(e))
+            return
+        }
         // the browser would blur the focused input and start a text selection; in Qt a press moves focus only
         // when QML asks for it (forceActiveFocus, activeFocusOnPress)
         e.preventDefault()

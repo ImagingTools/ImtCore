@@ -244,8 +244,8 @@ DecoratorBase {
 
 		DropShadow {
 			anchors.fill: parent;
-			horizontalOffset: 3;
-			verticalOffset: root.isUpwards ? -3 : 3;
+			horizontalOffset: Style.spacingXS;
+			verticalOffset: root.isUpwards ? -Style.spacingXS : Style.spacingXS;
 
 			radius: Style.radiusL;
 			spread: 0;

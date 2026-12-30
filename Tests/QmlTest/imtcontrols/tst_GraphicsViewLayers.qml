@@ -165,6 +165,29 @@ TestCase {
 	}
 
 	// InsertLayer with the index -1: on top
+	// The buffer is painted after it was requested: a view changed in between and returned to the same state later
+	// must not leave the buffer painted with the state in between
+	function test_backgroundBufferAfterViewChangedBeforePaint(){
+		tryCompare(graphicsView, "restrictDrawing", false)
+
+		let paintCount = graphicsView.bufferPaintCount
+		graphicsView.requestPaint()
+		tryVerify(function(){ return graphicsView.bufferPaintCount > paintCount })
+		wait(100) // no paint is pending any more
+
+		let deltaX = graphicsView.deltaX
+		paintCount = graphicsView.bufferPaintCount
+		graphicsView.invalidateDrawBuffer()
+		graphicsView.updateDrawBuffer()
+		graphicsView.deltaX = deltaX + 50
+		tryVerify(function(){ return graphicsView.bufferPaintCount > paintCount })
+
+		paintCount = graphicsView.bufferPaintCount
+		graphicsView.deltaX = deltaX
+		graphicsView.paintImmediately()
+		tryVerify(function(){ return graphicsView.bufferPaintCount > paintCount })
+	}
+
 	function test_createLayerOnTop(){
 		let layer = graphicsView.createLayer("custom")
 		verify(layer)

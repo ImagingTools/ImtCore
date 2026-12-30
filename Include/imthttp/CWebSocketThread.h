@@ -6,6 +6,7 @@
 #include <QtCore/QThread>
 #include <QtCore/QMutex>
 #include <QtCore/QStringList>
+#include <QtNetwork/QHostAddress>
 
 // ImtCore includes
 #include <imthttp/IRequestServlet.h>
@@ -38,6 +39,13 @@ public:
 
 	explicit CWebSocketThread(imthttp::CWebSocketServerComp *parent);
 	void SetWebSocket(QWebSocket* webSocketPtr);
+
+	/**
+		Forget the socket that is disconnected. Called in the thread of the server before the socket is deleted: while this thread
+		registers a route to the socket, the call waits.
+	*/
+	void ForgetWebSocket();
+
 	const QWebSocket* GetWebSocket() const;
 	void SetSocketStatus(Status socketStatus);
 	Status GetSocketStatus();
@@ -57,7 +65,6 @@ public Q_SLOTS:
 private Q_SLOTS:
 	void OnWebSocketBinaryMessage(const QByteArray& dataMessage);
 	void OnError(QAbstractSocket::SocketError error);
-	void OnTimeout();
 	void OnAcceptError(QAbstractSocket::SocketError socketError);
 	void OnSslErrors(const QList<QSslError> &errors);
 	void OnSendTextMessage(const QByteArray& data) const;
@@ -68,7 +75,11 @@ Q_SIGNALS:
 	void SocketError(QAbstractSocket::SocketError error);
 
 private:
-	QPointer<QWebSocket> GetValidWebSocket() const;
+	/**
+		Enter a route to the socket in the server, unless the client is gone.
+	*/
+	void RegisterSender(const QByteArray& senderId) const;
+	void RegisterQuery(const QByteArray& requestId, const QByteArray& queryId) const;
 
 	// Processes a single received text message. Must only be called from the
 	// drain loop in OnWebSocketTextMessage() so that nested event loops
@@ -90,9 +101,13 @@ private:
 	mutable QMutex m_socketDescriptorMutex;
 	mutable QMutex m_statusMutex;
 	Status m_status;
-	// The socket is set and read in the thread of the server, forgotten in this thread
+	// The socket lives in the thread of the server: this thread only passes it on, with the mutex locked, and never calls it
 	mutable QMutex m_socketMutex;
 	QPointer<QWebSocket> m_socket;
+	// The properties of the connection, read from the socket before this thread starts
+	QHostAddress m_remoteAddress;
+	QByteArray m_forwardedFor;
+	QString m_subprotocol;
 	bool m_isSecureConnection;
 	QList<CWebSocketRequest*> m_requestList;
 

@@ -58,14 +58,12 @@ Item {
 		}
 	}
 
-	MouseArea {
+	ClickArea {
 		id: switcherArea;
 		objectName: "WorkspaceSwitcherButton";
 
 		anchors.fill: marker;
-
-		hoverEnabled: true;
-		cursorShape: containsMouse ? Qt.PointingHandCursor : Qt.ArrowCursor;
+		radius: marker.radius;
 
 		onClicked: {
 			switcher.openSpaces();

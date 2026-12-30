@@ -16,7 +16,7 @@ import imtauthgui 1.0
 Dialog {
 	id: contractDialog
 
-	width: Math.max(Style.sizeHintXL, Math.min(ModalDialogManager.activeView.width - 80, Style.sizeHintXXXL + Style.sizeHintS))
+	width: Math.max(Style.sizeHintXL, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXXXL + Style.sizeHintS))
 	title: contractDialog.__title !== "" ? contractDialog.__title : qsTr("Contract")
 
 	// The contract, "" for a new one
@@ -70,7 +70,7 @@ Dialog {
 		ModalDialogManager.showConfirmationDialog(qsTr("Unsaved changes"), qsTr("The changes of the terms are not saved. Close the contract and lose them?"), function(result) {
 			if (result === Enums.yes)
 				contractDialog.finished(Enums.yes)
-		})
+		}, true)
 	}
 
 	function __updateSaveButton() {
@@ -82,7 +82,7 @@ Dialog {
 	contentComp: Component {
 		Item {
 			width: contractDialog.width
-			height: Math.max(Style.sizeHintL, ModalDialogManager.activeView.height - 180)
+			height: Math.max(Style.sizeHintL, ModalDialogManager.activeView.height - 2 * Style.marginXXL - Style.controlHeightL - Style.controlHeightM - 2 * Style.marginL)
 
 			property alias view: contractView
 

@@ -31,6 +31,7 @@ TestCase {
 		QtObject {
 			property bool canView: true
 			property bool canManageMembers: false
+			property bool canSignContracts: true
 			function hasAnyPermission(ids) {
 				return canView && ids.indexOf("/OrganizationManagement/Contracts/View") >= 0
 			}
@@ -108,6 +109,10 @@ TestCase {
 		compare(rows[0].answerText, "Reply needed")
 		compare(rows[1].id, "partner")
 		compare(rows[1].answerText, "")
+		verify(rows[1].stateText.indexOf("your signature is awaited") > 0)
+		ctx.state.canSignContracts = false
+		compare(ctx.page.rowOf({id: "partner", name: "Partner", state: "Active", isMyTurnToSign: true}).stateText,
+				ContractTexts.contractStateText("Active"), "Who may not sign is not asked to")
 		compare(rows[2].answerText, "Not required")
 		verify(rows[3].isReadOnly)
 		verify(rows[3].isOfOtherProduct)
@@ -120,7 +125,7 @@ TestCase {
 		// The shares of the widths follow the columns they were given for
 		const widths = table.table.widthDecorator
 		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("productId")), 8)
-		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("period")), 22)
+		compare(widths.getData("WidthPercent", table.table.getHeaderIndex("period")), 18)
 		compare(ctx.page.dataProvider.totalCount, 4)
 		verify(!ctx.page.dataProvider.hasMore)
 	}

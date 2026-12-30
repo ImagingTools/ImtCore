@@ -84,6 +84,13 @@ public:
 				const QByteArray& /*ownerId*/ = QByteArray(),
 				const QByteArray& /*creatorId*/ = QByteArray(),
 				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return QByteArray(); }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(
 				const QByteArray& /*tenantId*/,
@@ -149,6 +156,18 @@ public:
 	virtual QByteArray AddMembership(const QByteArray& /*userId*/, const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool RemoveMembership(const QByteArray& /*membershipId*/) override { return false; }
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	virtual bool IsMember(const QByteArray& userId, const QByteArray& tenantId) const override
 	{
 		return tenantId == "alpha" && m_permissionsOfAlphaMembers.contains(userId);
@@ -168,6 +187,7 @@ public:
 		I_REGISTER_INTERFACE(imtauth::ITenantConnectionRequestManager);
 	I_END_COMPONENT;
 
+	virtual bool AreConnectionCodesEnabled() const override { return true; }
 	virtual QString GetConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool GetAllowConnectionsByCode(const QByteArray& tenantId) override { return tenantId == "alpha"; }
 	virtual QString RegenerateConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }

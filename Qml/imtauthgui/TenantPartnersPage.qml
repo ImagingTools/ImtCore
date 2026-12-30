@@ -24,7 +24,9 @@ SimpleCollectionPage {
 	descriptionText: qsTr("The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.")
 	filterPlaceholder: qsTr("Name of the organization")
 	emptyText: partnersPage.filterText.trim() === ""
-			   ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+			   ? (AuthorizationController.connectionCodesEnabled
+				  ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+				  : qsTr("No partners yet. Find one in the directory."))
 			   : qsTr("No organization of the address book has this name.")
 	showCreateButton: false
 	canOpenItems: false
@@ -37,6 +39,10 @@ SimpleCollectionPage {
 	readonly property string listTenantId: partnersPage.model && partnersPage.model.m_id ? String(partnersPage.model.m_id) : ""
 	readonly property bool __canConnect: partnersPage.stateManager ? partnersPage.stateManager.canConnectOrganization : false
 	readonly property bool __canManage: partnersPage.stateManager ? partnersPage.stateManager.canManageOrganizationConnections : false
+
+	// The partners the organization set up have their permissions from it; the server serves the organization of the session
+	readonly property bool __canChangePartnerPermissions: partnersPage.listTenantId !== ""
+		&& AuthorizationController.getTenantId() === partnersPage.listTenantId && PermissionsController.checkPermission("/OrganizationManagement/Add")
 
 	// One answer at a time: the row being answered
 	property string busyRowId: ""
@@ -95,6 +101,7 @@ SimpleCollectionPage {
 		row.partnerId = entry.partnerId || ""
 		row.partner = entry.partnerName || qsTr("Unknown organization")
 		row.title = row.partner
+		row.isSetUpByOrganization = entry.isSetUpByOrganization === true
 		row.message = entry.message || ""
 		row.since = entry.since || ""
 		row.sinceText = entry.since ? ContractTexts.dateText(entry.since) : ""
@@ -148,7 +155,11 @@ SimpleCollectionPage {
 	Connections {
 		target: partnersPage.apiClient
 
-		function onConnectionRequestCreated(requestId) { partnersPage.__done(qsTr("The request was sent to the partner")) }
+		function onConnectionRequestCreated(requestId) {
+			partnersPage.__sentCode = ""
+			partnersPage.__sentMessage = ""
+			partnersPage.__done(qsTr("The request was sent to the partner"))
+		}
 		function onConnectionRequestApproved(connectionId) { partnersPage.__done(qsTr("The partner was added to the address book")) }
 		function onConnectionRequestRejected() { partnersPage.__done(qsTr("The request was declined")) }
 		function onConnectionRequestCanceled() { partnersPage.__done(qsTr("The request was withdrawn")) }
@@ -175,8 +186,12 @@ SimpleCollectionPage {
 		function onSubscriptionsResumed() { partnersPage.__updateWhenVisible() }
 	}
 
+	// The request being sent; kept after a refusal, so it is not typed again
+	property string __sentCode: ""
+	property string __sentMessage: ""
+
 	function invitePartner() {
-		ModalDialogManager.openDialog(inviteDialogComp, {})
+		ModalDialogManager.openDialog(inviteDialogComp, {"initialCode": partnersPage.__sentCode, "initialMessage": partnersPage.__sentMessage})
 	}
 
 	function answer(rowId, accept) {
@@ -198,6 +213,12 @@ SimpleCollectionPage {
 		partnersPage.apiClient.cancelConnectionRequest(row.requestId, partnersPage.listTenantId)
 	}
 
+	function changePermissions(rowId) {
+		var row = partnersPage.__findItemById(rowId)
+		if (row && row.isSetUpByOrganization && partnersPage.apiClient && partnersPage.__canChangePartnerPermissions)
+			ModalDialogManager.openDialog(permissionsDialogComp, {"apiClient": partnersPage.apiClient, "partnerId": row.partnerId, "partnerName": row.partner})
+	}
+
 	function removePartner(rowId) {
 		var row = partnersPage.__findItemById(rowId)
 		if (!row || row.kind !== "partner")
@@ -217,16 +238,16 @@ SimpleCollectionPage {
 			Text {
 				objectName: "PartnersInviteButton"
 				text: qsTr("Invite partner")
-				visible: partnersPage.__canConnect
+				visible: partnersPage.__canConnect && AuthorizationController.connectionCodesEnabled
 				width: Math.min(implicitWidth, partnersPage.contentWidth)
 				elide: Text.ElideRight
 				font.pixelSize: Style.fontSizeM
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						partnersPage.invitePartner()
 					}
@@ -243,9 +264,9 @@ SimpleCollectionPage {
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						partnersPage.findInDirectoryRequested()
 					}
@@ -262,7 +283,10 @@ SimpleCollectionPage {
 			readonly property var rowData: actionsCell.getRowData()
 			readonly property string rowId: actionsCell.rowData ? (actionsCell.rowData.id || "") : ""
 			readonly property string kind: actionsCell.rowData ? (actionsCell.rowData.kind || "") : ""
+			readonly property bool isSetUpByOrganization: actionsCell.rowData ? actionsCell.rowData.isSetUpByOrganization === true : false
 			readonly property bool free: partnersPage.busyRowId === ""
+			// Only the selected row has a Tab stop: the arrow keys move the selection
+			readonly property bool isSelected: actionsCell.rowDelegate !== null && actionsCell.rowDelegate.selected
 
 			Row {
 				anchors.verticalCenter: parent.verticalCenter
@@ -275,6 +299,7 @@ SimpleCollectionPage {
 					text: qsTr("Accept")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, true)
 					}
@@ -284,6 +309,7 @@ SimpleCollectionPage {
 					text: qsTr("Decline")
 					visible: actionsCell.kind === "incomingRequest"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.answer(actionsCell.rowId, false)
 					}
@@ -293,8 +319,19 @@ SimpleCollectionPage {
 					text: qsTr("Withdraw")
 					visible: actionsCell.kind === "outgoingRequest"
 					enabled: actionsCell.free && partnersPage.__canConnect
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.withdraw(actionsCell.rowId)
+					}
+				}
+
+				Button {
+					objectName: "PartnerPermissionsButton"
+					text: qsTr("Permissions")
+					visible: partnersPage.__canChangePartnerPermissions && actionsCell.isSetUpByOrganization
+					enabled: actionsCell.free
+					onClicked: {
+						partnersPage.changePermissions(actionsCell.rowId)
 					}
 				}
 
@@ -302,6 +339,7 @@ SimpleCollectionPage {
 					text: qsTr("Remove")
 					visible: actionsCell.kind === "partner"
 					enabled: actionsCell.free && partnersPage.__canManage
+					activeFocusOnTab: actionsCell.isSelected
 					onClicked: {
 						partnersPage.removePartner(actionsCell.rowId)
 					}
@@ -319,9 +357,18 @@ SimpleCollectionPage {
 			onFinished: {
 				if (buttonId == Enums.ok && partnersPage.apiClient && inviteDialog.contentItem) {
 					partnersPage.busyRowId = "invite"
+					partnersPage.__sentCode = inviteDialog.contentItem.code
+					partnersPage.__sentMessage = inviteDialog.contentItem.message
 					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
 				}
 			}
+		}
+	}
+
+	Component {
+		id: permissionsDialogComp
+
+		PartnerPermissionsDialog {
 		}
 	}
 

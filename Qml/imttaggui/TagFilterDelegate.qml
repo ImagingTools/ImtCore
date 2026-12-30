@@ -198,7 +198,7 @@ FilterDelegateBase {
 			knownItems: tagFilter.tags
 			showSelectedGroup: true
 			headerComponent: modeSwitchComp
-			itemWidth: 360
+			itemWidth: Style.sizeHintS
 
 			dataProvider: TagSelectDataProvider {
 			}

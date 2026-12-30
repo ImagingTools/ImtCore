@@ -43,15 +43,26 @@ public:
 				const QByteArray& ownerId = QByteArray(),
 				const QByteArray& creatorId = QByteArray(),
 				const QByteArray& parentTenantId = QByteArray()) override;
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& tenantId,
+				const QString& tenantName,
+				const QString& description,
+				const QByteArray& ownerId,
+				const QByteArray& creatorTenantId,
+				const QByteArrayList& permissions) override;
+	virtual bool IsRemovedTenantId(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual bool RemoveTenant(const QByteArray& tenantId) override;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) override;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) override;
 	virtual bool SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions) override;
+	virtual bool SetTenantPermissionsWithStatus(const QByteArray& tenantId, const QByteArrayList& permissions, bool& rootStored) override;
 	virtual QByteArray GetSystemTenantId() const override;
 	virtual bool EnsureSystemTenant() override;
 
 private:
-	bool SetTenantPermissionsTree(const QByteArray& tenantId, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds);
+	/// Store a new organization that has its fields set: it becomes active now
+	QByteArray InsertTenant(ITenantInfo& tenant);
+	bool SetTenantPermissionsTree(ITenantInfo& tenant, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds, bool* storedPtr = nullptr);
 
 	I_REF(imtbase::IObjectCollection, m_tenantCollectionCompPtr);
 	I_FACT(imtauth::ITenantInfo, m_tenantFactoryCompPtr);

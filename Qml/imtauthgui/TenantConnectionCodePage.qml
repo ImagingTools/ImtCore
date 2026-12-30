@@ -71,7 +71,7 @@ ViewBase {
 			function(result) {
 				if (result === Enums.yes && connectionCodePage.apiClient && connectionCodePage.tenantData)
 					connectionCodePage.apiClient.regenerateConnectionCode(connectionCodePage.tenantData.m_id)
-			})
+			}, true)
 	}
 
 	Connections {

@@ -414,6 +414,40 @@ function cases(name, runtime){
         assert.equal(f.contentY, stopped)
     })
 
+    // The native control of a field edits on its own and has no grab in the scene. The Flickable saw its press and did not
+    // see its release: it stayed pressed, the next wheel movement never ended and the press after it was taken
+    test(name + ': a press works after a click into a field and a turn of the wheel', () => {
+        let root = window()
+        let f, field, area
+        engine.batch(() => {
+            f = new Flickable(root)
+            f.width = 100
+            f.height = 100
+            f.contentHeight = 500
+            field = new types.TextInput(f.$content)
+            field.width = 100
+            field.height = 20
+            area = new MouseArea(f.$content)
+            area.y = 100
+            area.width = 100
+            area.height = 100
+        })
+        let clicked = 0
+        engine.connect(area, MouseArea.SIGNAL_clicked, () => clicked++)
+
+        assert.equal(delivery.press(50, 10, LeftButton, LeftButton, 0, false, field), true)
+        delivery.release(50, 10, LeftButton, 0, 0)
+        delivery.wheel(50, 50, { x: 0, y: -120 }, { x: 0, y: 0 }, 0, 0, true)
+        assert.equal(f.moving, true)
+        settle()
+        assert.ok(f.contentY > 0)
+        assert.equal(f.moving, false)
+
+        delivery.press(50, 90, LeftButton, LeftButton, 0, false)
+        delivery.release(50, 90, LeftButton, 0, 0)
+        assert.equal(clicked, 1)
+    })
+
     // ---- GridView ----
 
     // QQuickListViewPrivate: the visible items keep their positions, the rows not built are estimated from them with the
@@ -466,6 +500,34 @@ function cases(name, runtime){
         engine.batch(() => { view.contentY = view.originY })
         engine.flushFrame()
         assert.equal(view.indexAt(10, view.originY + 1), 0)
+    })
+
+    // Rows that the model appends in its Component.onCompleted reach the view later; 0 becomes current only when no
+    // index was set in the meantime
+    test(name + ': an index set before the rows of Component.onCompleted are shown stays', () => {
+        const { ListModel } = types
+        for(let [index, expected] of [[undefined, 0], [2, 2], [-1, -1]]){
+            let model, view
+            engine.batch(() => {
+                let root = new Item(null)
+                model = new ListModel(root)
+                view = new ListView(root)
+                view.width = 300
+                view.height = 200
+                view.delegate = box(20, 300)
+                view.model = model
+            })
+            engine.flushFrame()
+            engine.batch(() => {
+                model.$completionHandlerRunning = true
+                for(let i = 0; i < 5; i++) model.append({ n: i })
+                model.$completionHandlerRunning = false
+                if(index !== undefined) view.currentIndex = index
+            })
+            engine.flushFrame()
+            assert.equal(view.count, 5)
+            assert.equal(view.currentIndex, expected)
+        }
     })
 
     // QQmlChangeSet move (QQmlListModel::move -> rowsMoved): the delegates of the moved rows are the same objects at

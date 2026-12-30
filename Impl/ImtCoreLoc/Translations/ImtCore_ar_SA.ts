@@ -2478,8 +2478,8 @@
         <translation>تعذر تغيير كلمة المرور.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>انتهت صلاحية كلمة المرور</translation>
+        <source>Set a new password</source>
+        <translation>عيّن كلمة مرور جديدة</translation>
     </message>
     <message>
         <source>Unable to register the user</source>
@@ -4484,16 +4484,6 @@
         <translation>تمت استعادة قاعدة البيانات بنجاح</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Error when trying to restore the database</source>
-        <translation>خطأ عند محاولة استعادة قاعدة البيانات</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>خطأ عند محاولة إنشاء نسخة احتياطية لقاعدة البيانات</translation>
-    </message>
-    <message>
         <location line="+23"/>
         <source>Select backup file</source>
         <translation>اختيار ملف النسخة الاحتياطية</translation>
@@ -4683,7 +4673,7 @@
     <message>
         <location line="+2"/>
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+2"/>
-        <source>Save all changes ?</source>
+        <source>Save all changes?</source>
         <translation>حفظ جميع التغييرات؟</translation>
     </message>
     <message>

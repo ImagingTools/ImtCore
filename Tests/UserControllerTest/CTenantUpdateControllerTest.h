@@ -29,6 +29,8 @@ private slots:
 	void testPermissions_WithoutCreatorBySuperuserOnly();
 	void testDocument_StoredOrganizationKeepsItsCreatorAndOwner();
 	void testUnchangedFields_NeedNoRight();
+	void testMissingInput_IsRefused_data();
+	void testMissingInput_IsRefused();
 	void testOutsiders_AreRefused();
 	void testUnreadMembers_ChangeNothing();
 };

@@ -1,4 +1,5 @@
 const engine = require('../Core/engine')
+const activity = require('../Core/activity')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType, makeReadonly } = require('../Core/type')
 const { Item, bits } = require('./Item')
@@ -63,7 +64,13 @@ function svgDataSize(url){
 }
 
 // loads url into an image element and reads its size; the blob of an own url is read first and the element shows it
-function readImage(url, done){
+function readImage(url, loaded){
+    let token = {}
+    activity.loading.add(token)
+    let done = (size, paint) => {
+        activity.loading.delete(token)
+        loaded(size, paint)
+    }
     let Native = nativeImage()
     let decode = (src, paint, intrinsic = null) => {
         let loader = new Native()

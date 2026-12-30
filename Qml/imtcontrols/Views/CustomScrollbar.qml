@@ -15,7 +15,7 @@ Rectangle{
            : (scrollContainerMA.pressed || scrollMA.pressed) ? scrollContainer.highlightColor
            : (scrollContainerMA.containsMouse || scrollMA.containsMouse) ? scrollContainer.backgroundColor
            : "transparent";
-	radius: Style.radiusXS;
+	radius: Style.radiusS;
 
     // Cross-axis size: use decorator's implicit size (not its actual size
     // which would loop through parent binding). Falls back to secondSize.
@@ -34,7 +34,8 @@ Rectangle{
 
     property bool vertical: true;
 
-	property real minSize: secondSize;
+	// Long enough to be seen and caught in a list of thousands of rows
+	property real minSize: 3 * scrollContainer.secondSize;
 	property real secondSize: Style.controlHeightS;
 	// A pill rather than a barely-rounded block: at ten pixels across, a
 	// two-pixel radius reads as a square.

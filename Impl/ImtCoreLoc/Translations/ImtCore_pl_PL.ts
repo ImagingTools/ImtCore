@@ -3646,8 +3646,8 @@
         <translation>Nie udało się zmienić hasła.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>Hasło wygasło</translation>
+        <source>Set a new password</source>
+        <translation>Ustaw nowe hasło</translation>
     </message>
     <message>
         <source>Unable to register the user</source>
@@ -5886,13 +5886,13 @@
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Przywrócić wszystkie elementy z bieżącym filtrem ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Przywrócić wszystkie elementy z bieżącym filtrem?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Przywrócić wszystkie dane z tej kolekcji ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Przywrócić wszystkie dane z tej kolekcji?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -5931,8 +5931,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Przywrócić zaznaczone obiekty ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Przywrócić zaznaczone obiekty?</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -6026,8 +6026,8 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Zapisać wszystkie zmiany ?</translation>
+        <source>Save all changes?</source>
+        <translation>Zapisać wszystkie zmiany?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -6194,16 +6194,6 @@
         <location line="+0"/>
         <source>Database restore was successful</source>
         <translation>Przywracanie bazy danych powiodło się</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Błąd podczas próby przywrócenia bazy danych</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Błąd podczas próby utworzenia kopii zapasowej bazy danych</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -6447,11 +6437,6 @@
         <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+9"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;bez nazwy&gt;</translation>
-    </message>
-    <message>
-        <location line="+286"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Nie można uzyskać modelu dla dokumentu. Błąd: Kontroler danych dokumentu jest nieprawidłowy</translation>
     </message>
     <message>
         <location line="+363"/>
@@ -7058,8 +7043,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Zapisać wszystkie zmiany ?</translation>
+        <source>Save all changes?</source>
+        <translation>Zapisać wszystkie zmiany?</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -7091,8 +7076,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Zapisać wszystkie zmiany ?</translation>
+        <source>Save all changes?</source>
+        <translation>Zapisać wszystkie zmiany?</translation>
     </message>
     <message>
         <location line="+52"/>
@@ -8822,8 +8807,8 @@ Błędy: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Zapisać wszystkie zmiany ?</translation>
+        <source>Save all changes?</source>
+        <translation>Zapisać wszystkie zmiany?</translation>
     </message>
 </context>
 <context>
@@ -8947,8 +8932,8 @@ ID wejścia: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Przywrócić domyślne ustawienia nagłówków ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Przywrócić domyślne ustawienia nagłówków?</translation>
     </message>
 </context>
 <context>

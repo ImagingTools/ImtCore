@@ -92,6 +92,18 @@ FocusScope {
 		textField.text = text;// for web TEMP!!!
 	}
 	
+	// Gives what was typed at once, without waiting for the pause after typing (event "CommitInput")
+	function commitInput(){
+		if (editingFinishedTimer.running && containerTextField.autoEditingFinished){
+			editingFinishedTimer.stop();
+			containerTextField.editingFinished();
+		}
+	}
+
+	Component.onDestruction: {
+		Events.unSubscribeEvent("CommitInput", containerTextField.commitInput);
+	}
+
 	function select(from, to){
 		textField.select(from, to)
 	}
@@ -115,6 +127,12 @@ FocusScope {
 
 	function copy(){
 		textField.copy()
+	}
+	
+	onActiveFocusChanged: {
+		if (containerTextField.activeFocus){
+			Functions.showInView(containerTextField, Style.marginM);
+		}
 	}
 	
 	onFocusChanged: {
@@ -218,6 +236,8 @@ FocusScope {
 		font.family: Style.fontFamily;
 		
 		echoMode: containerTextField.echoMode;
+		// Names, identifiers and search words are no prose: nothing corrects them or marks them as misspelled
+		inputMethodHints: containerTextField.echoMode === TextInput.Password ? Qt.ImhNone : Qt.ImhNoPredictiveText;
 		
 		verticalAlignment: TextInput.AlignVCenter;
 		selectionColor: Style.textSelectedColor;
@@ -239,9 +259,12 @@ FocusScope {
 		}
 		
 		onTextEdited: {
+			// Qt reports the edit before the change of the text
+			containerTextField.text = textField.text;
 			containerTextField.textEdited();
 			
 			editingFinishedTimer.restart();
+			Events.subscribeEvent("CommitInput", containerTextField.commitInput);
 		}
 		
 		onEditingFinished: {

@@ -4,6 +4,8 @@
 
 // Qt includes
 #include <QtCore/QUuid>
+#include <QtSql/QSqlError>
+#include <QtSql/QSqlQuery>
 #include <QtSql/QSqlRecord>
 
 // ACF includes
@@ -11,6 +13,7 @@
 
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -131,9 +134,42 @@ QByteArray CTagAssignmentDbDelegateComp::CreateDeleteObjectSetQuery(
 }
 
 
-// protected methods
+// reimplemented (imttag::ITagUsageCounter)
 
-// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+bool CTagAssignmentDbDelegateComp::CountTagUsages(const QByteArrayList& tagIds, const QByteArray& tenantId, QMap<QByteArray, int>& counts) const
+{
+	counts.clear();
+	if (tagIds.isEmpty()){
+		return true;
+	}
+
+	if (!m_databaseEngineCompPtr.IsValid()){
+		return false;
+	}
+
+	QString query = QStringLiteral(R"(SELECT "TagId", COUNT(*) FROM %1 WHERE "TagId" IN (%2))")
+				.arg(CreateTagTableReference(GetTableName()), imtdb::SqlValueList(tagIds));
+	if (!tenantId.isEmpty()){
+		query += QStringLiteral(R"( AND "EntityId" IN (SELECT tenantBindings."EntityId" FROM %1 tenantBindings WHERE tenantBindings."TenantId" = '%2'))")
+					.arg(CreateTagTableReference("TenantEntityBindings"), imtdb::EscapeSql(QString::fromUtf8(tenantId)));
+	}
+	query += QStringLiteral(R"( GROUP BY "TagId")");
+
+	QSqlError error;
+	QSqlQuery result = m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("The usage of the tags could not be counted: %1").arg(error.text()));
+
+		return false;
+	}
+
+	while (result.next()){
+		counts.insert(imtdb::VariantToByteArray(result.value(0)), result.value(1).toInt());
+	}
+
+	return true;
+}
+
 
 } // namespace imttagdb
 

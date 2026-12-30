@@ -163,6 +163,9 @@ void CRequestSender::EnsureNetworkAccessManager()
 	if (s_networkManagerPtr == nullptr){
 		// Per-thread QNAM (no parent): each worker that does sync HTTP gets its own.
 		s_networkManagerPtr = new QNetworkAccessManager();
+
+		// QThread deletes in the finishing thread, while its event infrastructure still works
+		QObject::connect(QThread::currentThread(), &QThread::finished, s_networkManagerPtr, &QObject::deleteLater);
 	}
 }
 
@@ -174,10 +177,10 @@ CRequestSender::NetworkOperation::NetworkOperation(int timeout)
 	// If the application will be finished, the internal event loop will be also finished:
 	QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, &connectionLoop, &QEventLoop::quit);
 
-	// Timeout: singleShot parented to the loop (same thread) — not a free QTimer
-	// and not qApp, so no cross-thread child-of-QCoreApplication warning.
 	if (timeout > 0){
-		QTimer::singleShot(timeout, &connectionLoop, &QEventLoop::quit);
+		m_timeoutTimer.setSingleShot(true);
+		QObject::connect(&m_timeoutTimer, &QTimer::timeout, &connectionLoop, &QEventLoop::quit);
+		m_timeoutTimer.start(timeout);
 	}
 }
 

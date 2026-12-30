@@ -336,6 +336,14 @@ FocusScope {
 			model: root.contentActive ? root.visibleEntries : []
 			clip: true
 			boundsBehavior: Flickable.StopAtBounds
+			activeFocusOnTab: root.contentActive && root.visibleEntries.length > 0
+			// The keys are handled by the panel
+			keyNavigationEnabled: false
+
+			FocusRing {
+				parent: entriesView
+				active: entriesView.activeFocus
+			}
 
 			delegate: Item {
 				id: entryItem
@@ -397,6 +405,7 @@ FocusScope {
 						isActive: entryItem.entryEnabled
 						checkState: entryItem.entryChecked ? Qt.Checked : Qt.Unchecked
 						mouseArea.enabled: false
+						activeFocusOnTab: false
 					}
 
 					Column {
@@ -432,7 +441,7 @@ FocusScope {
 								anchors.verticalCenter: parent.verticalCenter
 								// implicitWidth: contentWidth is that of the elided text, which depends on this width
 								width: badgeText.text === "" ? 0 : Math.min(parent.width * 0.4, badgeText.implicitWidth + 2 * Style.marginS)
-								height: Style.fontSizeM + 4
+								height: Style.fontSizeM + Style.spacingXS
 								radius: height / 2
 								visible: badgeText.text !== ""
 								color: badgeChip.tone === "warning" ? Style.popupWarningBackgroundColor
@@ -476,7 +485,7 @@ FocusScope {
 						enabled: entryItem.entryEnabled
 						cursorShape: Qt.PointingHandCursor
 						onClicked: {
-							root.forceActiveFocus()
+							entriesView.forceActiveFocus()
 							root.currentRow = index
 							root.toggleRequested(entryItem.entry)
 						}

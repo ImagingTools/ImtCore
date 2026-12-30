@@ -37,6 +37,7 @@ Rectangle {
 
 			Text {
 				anchors.centerIn: parent
+				textFormat: Text.PlainText
 				text: chatNotificationBannerRoot.senderName.charAt(0).toUpperCase()
 				font.pixelSize: Style.fontSizeXS
 				color: Style.highlightedTextColor
@@ -49,6 +50,7 @@ Rectangle {
 			width: parent.width - Style.controlHeightL - Style.paddingS - dismissBtn.width - Style.paddingS
 
 			Text {
+				textFormat: Text.PlainText
 				text: chatNotificationBannerRoot.senderName
 				font.pixelSize: Style.fontSizeXS
 				font.bold: true
@@ -56,6 +58,7 @@ Rectangle {
 			}
 
 			Text {
+				textFormat: Text.PlainText
 				text: chatNotificationBannerRoot.messagePreview
 				font.pixelSize: Style.fontSizeXS
 				color: Style.highlightedTextColor

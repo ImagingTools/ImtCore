@@ -17,10 +17,14 @@ import imtcontrols 1.0
 Dialog {
 	id: inviteDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 
 	// Empty: the partner is reached by its code
 	property string targetTenantName: ""
+
+	// A refused request is written again: what was typed is offered
+	property string initialCode: ""
+	property string initialMessage: ""
 
 	readonly property bool showCode: inviteDialog.targetTenantName === ""
 
@@ -28,6 +32,7 @@ Dialog {
 	onStarted: {
 		addButton(Enums.ok, qsTr("Send request"), !inviteDialog.showCode, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
+		inviteDialog.contentItem.setTexts(inviteDialog.initialCode, inviteDialog.initialMessage)
 	}
 
 	contentComp: Component {
@@ -39,6 +44,11 @@ Dialog {
 
 			readonly property string code: codeInput.text.trim()
 			readonly property string message: messageInput.text.trim()
+
+			function setTexts(code, message) {
+				codeInput.text = code
+				messageInput.text = message
+			}
 
 			Column {
 				id: inviteColumn

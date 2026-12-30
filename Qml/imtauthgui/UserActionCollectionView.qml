@@ -93,9 +93,9 @@ RemoteCollectionView {
 
 				anchors.verticalCenter: parent.verticalCenter;
 				anchors.left: parent.left;
-				anchors.leftMargin: 5;
+				anchors.leftMargin: Style.marginXS;
 
-				width: 20;
+				width: Style.iconSizeM;
 				height: width;
 
 				sourceSize.width: width;
@@ -117,6 +117,20 @@ RemoteCollectionView {
 				elide: Text.ElideRight;
 			}
 
+			function actionTypeText(actionType){
+				if (actionType === "Create"){
+					return qsTr("Create")
+				}
+				if (actionType === "Update"){
+					return qsTr("Update")
+				}
+				if (actionType === "Delete"){
+					return qsTr("Delete")
+				}
+
+				return actionType
+			}
+
 			onReused: {
 				if (rowIndex >= 0){
 					let actionType = cellDelegate.rowDelegate.tableItem.elements.getData("actionType", rowIndex)
@@ -133,7 +147,7 @@ RemoteCollectionView {
 						image.source = "../../../" + Style.getIconPath("Icons/Restore", Icon.State.On, Icon.Mode.Normal) 
 					}
 
-					statusLable.text = cellDelegate.getValue();
+					statusLable.text = actionTypeText(actionType);
 				}
 			}
 		}

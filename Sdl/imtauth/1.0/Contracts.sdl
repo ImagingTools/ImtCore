@@ -110,6 +110,7 @@ enum ContractEventType {
 	TermsDeclined
 	AudienceAdded
 	AudienceRemoved
+	FrameworkEndChanged
 }
 
 type ContractSignature {
@@ -136,6 +137,8 @@ type ContractParty {
 	withdrawAt: String
 	withdrawReason: String
 	nonRenewalNoticeAt: String
+	# The framework contract ends for the party before this contract does: the party leaves then, or by its own notice before
+	frameworkEndAt: String
 	# Signed and not left now
 	isBound: Boolean
 }
@@ -380,6 +383,8 @@ type ContractTitle {
 type RelatedTenant {
 	tenantId: ID!
 	tenantName: String
+	# False: the asking user may not learn of the organization, its name is not told
+	isKnown: Boolean
 	isEffective: Boolean
 	relatedContractIds: [ID]
 	sharingContractIds: [ID]
@@ -438,6 +443,8 @@ input ContractTenantInput {
 input PersonalShareTargetsInput {
 	# Only this contract, when given
 	contractId: ID
+	# The user whose organizations are asked, told by the server of a product only: it has no user of its own
+	userId: ID
 }
 
 # The users of the list of the contract bound by it now, among the given ones; at most 500 at a time

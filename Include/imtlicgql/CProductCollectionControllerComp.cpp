@@ -421,15 +421,15 @@ bool CProductCollectionControllerComp::WriteImportedFeatures(const QByteArray& o
 			continue;
 		}
 
+		// A new feature belongs to the tenant importing the product, and the history of a replaced one names the user
+		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(imtservergql::CreateRequestOperationContext(gqlRequest));
 		if (!catalogFeatureIds.contains(productFeatureId)){
-			// The new feature belongs to the tenant importing the product
-			istd::TDelPtr<imtbase::IOperationContext> operationContextPtr(imtservergql::CreateRequestOperationContext(gqlRequest));
 			if (m_featureCollectionCompPtr->InsertNewObject(QByteArrayLiteral("Feature"), "", "", featureInfoPtr, productFeatureId, nullptr, nullptr, operationContextPtr.GetPtr()).isEmpty()){
 				allSaved = false;
 				SendWarningMessage(0, QStringLiteral("Unable to insert new feature with ID '%1' from product serialization").arg(productFeatureId), "CProductCollectionControllerComp");
 			}
 		}
-		else if (!m_featureCollectionCompPtr->SetObjectData(productFeatureId, *featureInfoPtr)){
+		else if (!m_featureCollectionCompPtr->SetObjectData(productFeatureId, *featureInfoPtr, istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr())){
 			allSaved = false;
 			SendWarningMessage(0, QStringLiteral("Unable to update feature with ID '%1' from product serialization").arg(productFeatureId), "CProductCollectionControllerComp");
 		}
@@ -616,10 +616,11 @@ bool CProductCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isDescriptionRequested){
-		// Same lookup order as the collection's EIT_DESCRIPTION, but from the already fetched record
-		QString description;
+		// The description edited in the product; without it the same lookup order as the collection's EIT_DESCRIPTION,
+		// but from the already fetched record
+		QString description = productInfoPtr->GetProductDescription();
 		idoc::MetaInfoPtr collectionMetaInfoPtr = objectCollectionIterator.GetCollectionMetaInfo();
-		if (collectionMetaInfoPtr.IsValid()){
+		if (description.isEmpty() && collectionMetaInfoPtr.IsValid()){
 			description = collectionMetaInfoPtr->GetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION).toString();
 		}
 
@@ -719,7 +720,6 @@ istd::IChangeableUniquePtr CProductCollectionControllerComp::CreateObjectFromRep
 	}
 
 	if (!FillObjectFromRepresentation(productDataRepresentation, *productInstancePtr, newObjectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to create product instance from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CProductCollectionControllerComp");
 
 		return nullptr;
@@ -787,7 +787,6 @@ bool CProductCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 	productInfoPtr->SetObjectUuid(objectId);
 
 	if (!FillObjectFromRepresentation(productData, *productInfoPtr, objectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to update product from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CProductCollectionControllerComp");
 
 		return false;

@@ -126,6 +126,9 @@ change only the password of the account that owns their session.
   payload carries `passwordExpiresInDays` so clients can prompt the user to change the
   password before it expires. The value is rounded up: a password that expires in a few hours
   reports 1 day.
+- An administrator who creates a user can require the change: `UserAdd` with `mustChangePassword = true`. The password of
+  the request then only opens the change-password flow. The field is ignored for an account of an external system, which
+  has no password here, and by `UserUpdate`. Without a wired `PasswordPolicy` the flag is stored but not enforced.
 - The collection representation (`UserItem`) does not return the password hash.
 - `RefreshToken` is refused (`ok = false`) and the session removed once the password has expired
   or must be changed, so a remembered session does not outlive the password. The user signs in

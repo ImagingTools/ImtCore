@@ -12,6 +12,10 @@ namespace imtauthgql
 {
 
 
+/**
+	The organizations of the authorization server at a product server.
+	A change of an organization that goes through this server is notified (\c istd::IChangeable): what its sessions may do can change with it.
+*/
 class CRemoteTenantControllerComp:
 			virtual public imtauth::ITenantManager,
 			public imtclientgql::TClientRequestManagerCompWrap<
@@ -38,6 +42,13 @@ public:
 				const QByteArray& ownerId = QByteArray(),
 				const QByteArray& creatorId = QByteArray(),
 				const QByteArray& parentTenantId = QByteArray()) override;
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& tenantId,
+				const QString& tenantName,
+				const QString& description,
+				const QByteArray& ownerId,
+				const QByteArray& creatorTenantId,
+				const QByteArrayList& permissions) override;
 	virtual bool RemoveTenant(const QByteArray& tenantId) override;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) override;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) override;
@@ -81,7 +92,25 @@ protected:
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
+	// --- Organizations of partners ---
+	virtual sdl::V1_0::imtauth::CGetPartnerTenantPayload OnGetPartnerTenant(
+				const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& getPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CCreatePartnerTenantPayload OnCreatePartnerTenant(
+				const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& createPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload OnSetPartnerTenantPermissions(
+				const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& setPartnerTenantPermissionsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+
 	// --- Connection Code ---
+	virtual sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload OnGetConnectionCodeSettings(
+				const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& request,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetConnectionCodePayload OnGetConnectionCode(
 				const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -128,6 +157,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+private:
+	/// \param tenantId	Empty when the change may concern other organizations too
+	void NotifyOrganizationChanged(const QByteArray& tenantId) const;
 
 private:
 	I_FACT(imtauth::ITenantInfo, m_tenantFactoryCompPtr);

@@ -16,7 +16,7 @@ import imtauthgui 1.0
 Dialog {
 	id: slotDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintL))
+	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintL))
 
 	// The roles that can get a slot: [{roleId, name}]
 	property var roles: []
@@ -43,10 +43,12 @@ Dialog {
 			readonly property string roleName: roleModel.nameAt(roleCB.currentIndex)
 			readonly property int minCount: minInput.value
 			readonly property int maxCount: maxInput.value
+			readonly property bool areLimitsValid: slotContent.maxCount === 0 || slotContent.maxCount >= slotContent.minCount
+			readonly property bool canAccept: slotContent.roleId !== "" && slotContent.areLimitsValid
 
-			onRoleIdChanged: {
+			onCanAcceptChanged: {
 				if (slotDialog.buttons)
-					slotDialog.buttons.setButtonState(Enums.ok, slotContent.roleId !== "")
+					slotDialog.buttons.setButtonState(Enums.ok, slotContent.canAccept)
 			}
 
 			function init() {
@@ -94,7 +96,7 @@ Dialog {
 					SpinBoxElementView {
 						id: maxInput
 						name: qsTr("At most")
-						description: qsTr("0: any number")
+						description: slotContent.areLimitsValid ? qsTr("0: any number") : qsTr("Cannot be less than \"At least\"; 0: any number")
 						from: 0
 						to: 99
 					}

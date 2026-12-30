@@ -40,6 +40,8 @@ Item {
 
 	readonly property bool isUserSide: connectionsPage.side === "User"
 	readonly property bool canConnect: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canConnectOrganization : false)
+	// The user connects by the code of an organization, the organization invites a user
+	readonly property bool canAdd: connectionsPage.canConnect && (!connectionsPage.isUserSide || AuthorizationController.connectionCodesEnabled)
 	readonly property bool canRemove: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canRemoveOrganizationConnection : false)
 	readonly property bool canPropose: connectionsPage.isUserSide && connectionsPage.proposalsApiClient !== null
 
@@ -312,6 +314,9 @@ Item {
 			connectionsPage.apiClient.removeUserConnection(connectionsPage.tenantId, connectionId, callback)
 	}
 
+	// The last proposal the server refused: offered again, so it is not typed twice
+	property var __refusedProposal: null
+
 	function proposeContract(tenantId, name, terms, message) {
 		if (!connectionsPage.canPropose || connectionsPage.busy || tenantId === "" || name.trim() === "")
 			return
@@ -320,6 +325,7 @@ Item {
 			if (!connectionsPage)
 				return
 			connectionsPage.busy = false
+			connectionsPage.__refusedProposal = result ? null : {"tenantId": tenantId, "name": name, "terms": terms, "message": message}
 			if (!result)
 				PopupManager.addErrorMessage(errorText || qsTr("The proposal was not sent"), true)
 			else
@@ -349,10 +355,8 @@ Item {
 
 	// The user connects by a code, the organization invites a user
 	function openAddDialog() {
-		if (connectionsPage.isUserSide)
-			ModalDialogManager.openDialog(connectDialogComp, {})
-		else if (connectionsPage.canConnect)
-			ModalDialogManager.openDialog(inviteDialogComp, {})
+		if (connectionsPage.canAdd)
+			ModalDialogManager.openDialog(connectionsPage.isUserSide ? connectDialogComp : inviteDialogComp, {})
 	}
 
 	// The search waits until the user stops typing
@@ -391,9 +395,9 @@ Item {
 			wrapMode: Text.WordWrap
 			text: connectionsPage.isUserSide
 				  ? qsTr("Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.")
-				  : qsTr("Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.")
+				  : qsTr("Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.")
 			font.pixelSize: Style.fontSizeM
-			color: Style.textColor
+			color: Style.inactiveTextColor
 		}
 
 		Row {
@@ -413,7 +417,7 @@ Item {
 			Button {
 				objectName: "ConnectionsAddButton"
 				text: connectionsPage.isUserSide ? qsTr("Connect to an organization") : qsTr("Invite a user")
-				visible: connectionsPage.canConnect
+				visible: connectionsPage.canAdd
 				enabled: !connectionsPage.busy && connectionsPage.apiClient !== null
 				onClicked: {
 					connectionsPage.openAddDialog()
@@ -715,7 +719,7 @@ Item {
 		Dialog {
 			id: connectDialog
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Connect to an organization")
 
 			onStarted: {
@@ -764,6 +768,7 @@ Item {
 							TextInputElementView {
 								id: codeInput
 								objectName: "ConnectionsCode"
+								isRequired: true
 								name: qsTr("Connection code")
 								placeHolderText: qsTr("Enter code...")
 
@@ -793,7 +798,7 @@ Item {
 		Dialog {
 			id: inviteDialog
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Invite a user")
 
 			onStarted: {
@@ -842,6 +847,7 @@ Item {
 							TextInputElementView {
 								id: identifierInput
 								objectName: "ConnectionsIdentifier"
+								isRequired: true
 								name: qsTr("Login or e-mail")
 								placeHolderText: qsTr("Enter the login or e-mail...")
 
@@ -874,7 +880,7 @@ Item {
 			property string tenantId: ""
 			property string organizationName: ""
 
-			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
+			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXXL, Style.sizeHintXL))
 			title: qsTr("Propose a contract to \"%1\"").arg(proposeDialog.organizationName)
 
 			onStarted: {
@@ -882,6 +888,9 @@ Item {
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 				if (proposeDialog.buttons)
 					proposeDialog.buttons.setButtonState(Enums.ok, false)
+				var refused = connectionsPage.__refusedProposal
+				if (refused && refused.tenantId === proposeDialog.tenantId)
+					proposeDialog.contentItem.setTexts(refused.name, refused.terms, refused.message)
 			}
 
 			onFinished: {
@@ -900,6 +909,13 @@ Item {
 					readonly property string name: proposalNameInput.text.trim()
 					readonly property string terms: proposalTermsElement.controlItem ? proposalTermsElement.controlItem.text : ""
 					readonly property string message: proposalMessageInput.text.trim()
+
+					function setTexts(name, terms, message) {
+						proposalNameInput.text = name
+						proposalMessageInput.text = message
+						if (proposalTermsElement.controlItem)
+							proposalTermsElement.controlItem.text = terms
+					}
 
 					Column {
 						id: proposeColumn
@@ -927,6 +943,7 @@ Item {
 							TextInputElementView {
 								id: proposalNameInput
 								objectName: "ProposeName"
+								isRequired: true
 								name: qsTr("Name of the contract")
 								placeHolderText: qsTr("Enter name...")
 

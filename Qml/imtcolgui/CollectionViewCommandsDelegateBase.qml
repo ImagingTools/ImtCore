@@ -165,6 +165,10 @@ ViewCommandsDelegateBase {
 				name = exportContextMenuItems[i];
 			}
 
+			if (name === "" && i < fileDialogSave.nameFilters.length){
+				name = fileDialogSave.nameFilters[i];
+			}
+
 			if (name === ""){
 				name = mimeType;
 			}
@@ -174,6 +178,14 @@ ViewCommandsDelegateBase {
 	}
 
 	function getContextMenuModel(){
+		let canChange = !hasViewOnlySelection()
+		for (let i = 0; i < contextMenuModel.getItemsCount(); i++){
+			let commandId = contextMenuModel.getData("id", i)
+			if (commandId === "Rename" || commandId === "SetDescription"){
+				contextMenuModel.setData("isEnabled", canChange, i)
+			}
+		}
+
 		return collectionViewCommandsDelegate.contextMenuModel;
 	}
 
@@ -187,20 +199,32 @@ ViewCommandsDelegateBase {
 		}
 	}
 
-	// Number of selected rows the user may not change: shared with the organization by another one, or system documents
-	// of a user who is not the superuser (collections with document sharing or transfer only)
-	function receivedSelectionCount(selection, elementsModel){
+	// Number of selected rows with one of the access levels (collections with document sharing or transfer only)
+	function selectionCountWithAccess(selection, elementsModel, accessLevels){
 		let count = 0
 		for (let i = 0; i < selection.length; i++){
 			if (elementsModel && elementsModel.containsKey("sharingAccess", selection[i])){
 				let accessLevel = String(elementsModel.getData("sharingAccess", selection[i]))
-				if (accessLevel === "View" || accessLevel === "Edit"){
+				if (accessLevels.indexOf(accessLevel) >= 0){
 					count++
 				}
 			}
 		}
 
 		return count
+	}
+
+	// Number of selected rows the user does not own: shared with the organization by another one, or system documents
+	// of a user who is not the superuser
+	function receivedSelectionCount(selection, elementsModel){
+		return selectionCountWithAccess(selection, elementsModel, ["View", "Edit"])
+	}
+
+	// The user may open such documents, but not rename or describe them
+	function hasViewOnlySelection(){
+		let table = collectionView.table
+
+		return selectionCountWithAccess(table.getSelectedIndexes(), table.elements, ["View"]) > 0
 	}
 
 	function updateStateBaseCommands(selection, commandsController, elementsModel){
@@ -318,12 +342,13 @@ ViewCommandsDelegateBase {
 			}
 			else{
 				let target = params["target"]
-				let mX = params["x"]
-				let mY = params["y"]
-				
+				let view = collectionViewCommandsDelegate.collectionView
 				let point = target.mapToItem(null, 0, target.height)
 
-				ModalDialogManager.openDialog(extensionsPopupMenuDialog, {"x": point.x - collectionViewCommandsDelegate.exportContextMenuWidth, "y": point.y, "model": extensionModel});
+				// Under the button, but not over the right edge of the view
+				let maxX = view.mapToItem(null, view.width, 0).x - collectionViewCommandsDelegate.exportContextMenuWidth
+
+				ModalDialogManager.openDialog(extensionsPopupMenuDialog, {"x": Math.min(point.x, maxX), "y": point.y, "model": extensionModel});
 			}
 		}
 		else{
@@ -346,10 +371,10 @@ ViewCommandsDelegateBase {
 
 		let message = ""
 		if (collectionView.hasActiveFilter()){
-			message = qsTr("Restore all items with the current filter ?")
+			message = qsTr("Restore all items with the current filter?")
 		}
 		else{
-			message = qsTr("Restore all data from this collection ?")
+			message = qsTr("Restore all data from this collection?")
 		}
 
 		ModalDialogManager.openDialog(restoreAllDialogComp, {message: message});
@@ -377,6 +402,10 @@ ViewCommandsDelegateBase {
 		if (collectionView && collectionView.dataController){
 			collectionView.dataController.exportObject(objectId, mimeType);
 		}
+	}
+
+	function reportUnsupportedFile(nameFilters){
+		PopupManager.addErrorMessage(qsTr("This type of file cannot be imported. Choose one of: %1").arg(nameFilters.join(", ")), true);
 	}
 
 	function getDialogNameFilterIndex(nameFilters, fileExt){
@@ -429,7 +458,7 @@ ViewCommandsDelegateBase {
 					ext = data[data.length -1]
 					fileName = data[0]
 					for(let i = 1; i < (data.length - 1); i++){
-						fileName = "." + data[i]
+						fileName += "." + data[i]
 					}
 				}
 				if (!collectionViewCommandsDelegate.loadingInParts){
@@ -443,7 +472,7 @@ ViewCommandsDelegateBase {
 
 						let index = collectionViewCommandsDelegate.getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 						if (index < 0){
-							console.error("Extension not found in name filters");
+							collectionViewCommandsDelegate.reportUnsupportedFile(importFileDialog_.nameFilters);
 							return;
 						}
 
@@ -469,7 +498,7 @@ ViewCommandsDelegateBase {
 						ext = data[data.length - 1]
 						fileName = data[0]
 						for(let i = 1; i < (data.length - 1); i++){
-							fileName = "." + data[i]
+							fileName += "." + data[i]
 						}
 					}
 				}
@@ -480,7 +509,7 @@ ViewCommandsDelegateBase {
 					let encodedData = Qt.btoa(fileData);
 					let index = collectionViewCommandsDelegate.getDialogNameFilterIndex(importFileDialog_.nameFilters, ext)
 					if (index < 0){
-						console.error("Extension not found in namefilters");
+						collectionViewCommandsDelegate.reportUnsupportedFile(importFileDialog_.nameFilters);
 						return;
 					}
 					mimeType = mimeTypes[index]
@@ -691,7 +720,7 @@ ViewCommandsDelegateBase {
 		}
 
 		let editIsEnabled = commandsController.commandIsEnabled("Edit");
-		if (editIsEnabled){
+		if (editIsEnabled && !hasViewOnlySelection()){
 			if (commandId === "Rename"){
 				onRename(params);
 			}
@@ -714,7 +743,7 @@ ViewCommandsDelegateBase {
 		ImtControls.MessageDialog {
 			width: Style.sizeHintM;
 			title: qsTr("Restoring an objects")
-			message: qsTr("Restore the selected objects ?")
+			message: qsTr("Restore the selected objects?")
 			onFinished: {
 				if (!collectionViewCommandsDelegate.collectionView){
 					return
@@ -757,7 +786,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: duplicateNameDialog
 		ImtControls.InputDialog {
-			width: 300;
+			width: Style.sizeHintXS;
 			title: qsTr("Duplicate Name");
 			placeHolderText: qsTr("Enter the duplicate name")
 			selectTextOnStart: true
@@ -778,7 +807,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: renameDialog;
 		ImtControls.InputDialog {
-			width: 300;
+			width: Style.sizeHintXS;
 			title: qsTr("Rename document");
 			placeHolderText: qsTr("Enter the name")
 			selectTextOnStart: true
@@ -822,7 +851,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: removeAllDialogComp
 		ImtControls.MessageDialog {
-			width: 400;
+			width: Style.sizeHintM;
 			destructive: true;
 			title: qsTr("Deleting elements");
 			onFinished: {
@@ -850,7 +879,7 @@ ViewCommandsDelegateBase {
 	Component {
 		id: restoreAllDialogComp
 		ImtControls.MessageDialog {
-			width: 400;
+			width: Style.sizeHintM;
 			title: qsTr("Restoring elements");
 			onFinished: {
 				let collectionView = collectionViewCommandsDelegate.collectionView

@@ -7184,8 +7184,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Your password has expired</translation>
+        <source>Set a new password</source>
+        <translation>Set a new password</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7219,7 +7219,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <source>The code is on its way to %1. The account is created when you enter it. If no letter arrives in a few minutes, check the address, send the code again or ask the administrator.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7590,6 +7590,19 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Street</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -8642,7 +8655,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+6"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9737,7 +9750,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+9"/>
-        <source>%1 filters are narrowing this list down.</source>
+        <source>Active filters: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9805,13 +9818,13 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+71"/>
-        <source>Restore all items with the current filter ?</source>
-        <translation>Restore all items with the current filter ?</translation>
+        <source>Restore all items with the current filter?</source>
+        <translation>Restore all items with the current filter?</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Restore all data from this collection ?</source>
-        <translation>Restore all data from this collection ?</translation>
+        <source>Restore all data from this collection?</source>
+        <translation>Restore all data from this collection?</translation>
     </message>
     <message>
         <location line="+51"/>
@@ -9871,8 +9884,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the selected objects ?</source>
-        <translation>Restore the selected objects ?</translation>
+        <source>Restore the selected objects?</source>
+        <translation>Restore the selected objects?</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -9984,8 +9997,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+9"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -12392,16 +12405,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Database restore was successful</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <source>Error when trying to restore the database</source>
-        <translation>Error when trying to restore the database</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Error when trying to create a database backup</source>
-        <translation>Error when trying to create a database backup</translation>
-    </message>
-    <message>
         <location line="+5"/>
         <source>Database backup was created</source>
         <translation type="unfinished"></translation>
@@ -12804,7 +12807,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Restore the document to the selected revision ?</source>
+        <source>Restore the document to the selected revision?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12842,11 +12845,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+58"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+265"/>
-        <source>Unable to get a model for document. Error: Document data controller is invalid</source>
-        <translation>Unable to get a model for document. Error: Document data controller is invalid</translation>
     </message>
     <message>
         <location line="+427"/>
@@ -14341,12 +14339,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+208"/>
-        <location line="+1"/>
-        <source>Error loading items</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location line="+108"/>
         <source>Loading more...</source>
         <translation type="unfinished"></translation>
@@ -15134,8 +15126,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+150"/>
@@ -15167,8 +15159,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
     <message>
         <location line="+222"/>
@@ -18924,8 +18916,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation type="unfinished">Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation type="unfinished">Save all changes?</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -18952,8 +18944,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Save all changes ?</source>
-        <translation type="unfinished">Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation type="unfinished">Save all changes?</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -18990,8 +18982,8 @@ Errors: 0</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Save all changes ?</source>
-        <translation>Save all changes ?</translation>
+        <source>Save all changes?</source>
+        <translation>Save all changes?</translation>
     </message>
 </context>
 <context>
@@ -19305,8 +19297,8 @@ Input-ID: </translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Reset header settings to default ?</source>
-        <translation>Reset header settings to default ?</translation>
+        <source>Reset header settings to default?</source>
+        <translation>Reset header settings to default?</translation>
     </message>
 </context>
 <context>
@@ -21385,7 +21377,7 @@ Input-ID: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

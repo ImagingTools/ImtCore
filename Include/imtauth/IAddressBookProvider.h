@@ -49,6 +49,8 @@ struct AddressBookEntry
 	QByteArray partnerId;
 	// The name of the other organization, its ID when it is not found
 	QString partnerName;
+	// Whether the organization of the address book set up this partner, whose permission scope it then changes
+	bool isSetUpByOrganization = false;
 	QString message;
 	// When the request was sent or the partner connected, ISO 8601 in UTC; empty when unknown
 	QString since;

@@ -118,7 +118,7 @@ Rectangle {
 		
 		function onDocumentOpeningFailed(documentId, message){
 			Events.sendEvent("StopLoading")
-			// root.openErrorDialog(message)
+			root.openErrorDialog(message)
 		}
 		
 		function onTryCloseDirtyDocument(documentId, callback){
@@ -136,7 +136,7 @@ Rectangle {
 
 			ModalDialogManager.showConfirmationDialog(
 						qsTr("Save document"),
-						qsTr("Save all changes ?"),
+						qsTr("Save all changes?"),
 						dialogCallback)
 		}
 	}
@@ -277,6 +277,7 @@ Rectangle {
 					font.pixelSize: Style.fontSizeXXL;
 					font.family: Style.fontFamily;
 					color: Style.titleColor;
+					textFormat: Text.PlainText;
 					text: model.name;
 				}
 			}

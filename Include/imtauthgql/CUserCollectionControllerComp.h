@@ -129,6 +129,12 @@ protected:
 	virtual void OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const override;
 
 private:
+	/// Each product of a group needs its own view of the caller when a new user receives it outside the organization.
+	bool CheckExternalUserGroups(
+				const imtgql::IGqlContext* contextPtr,
+				const QByteArrayList& groups,
+				QString& errorMessage) const;
+
 	/**
 		Check the changes of a user a request is allowed to make: the account, the groups, the other products and the granted permissions.
 		\param previousPtr The stored user; null for a new one.

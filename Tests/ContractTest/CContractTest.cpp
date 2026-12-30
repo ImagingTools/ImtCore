@@ -982,6 +982,12 @@ void CContractTest::testStoredJson_PartyWithoutKindIsAnOrganization()
 	FillInternalContract(contract, "rules", {"A"}, 0, 0);
 	contract.SetPersonalAcceptanceRequired(false);
 	contract.SetTransitionPeriodDays(7);
+	imtauth::IContractInfo::Parties parties = contract.GetParties();
+	parties[0].state = imtauth::IContractInfo::PS_NOTICE_GIVEN;
+	parties[0].withdrawAt = Day(10);
+	parties[0].frameworkEndAt = Day(5);
+	contract.SetParties(parties);
+	contract.SetPendingEndTenantIds({"A", "B"});
 
 	// Stored with the fields they are read back
 	imtauth::CContractInfo readContract;
@@ -992,6 +998,16 @@ void CContractTest::testStoredJson_PartyWithoutKindIsAnOrganization()
 	QVERIFY(ReadWithoutKey(contract, "Kind", readContract));
 	QCOMPARE(readContract.GetParties().size(), 3);
 	QVERIFY(!imtauth::IsInternalContract(readContract));
+
+	// A party stored before the ends of framework contracts leaves by its own notice only
+	QCOMPARE(imtauth::GetPartyLeaveTime(readContract.GetParties()[0]), Day(5));
+	QVERIFY(ReadWithoutKey(contract, "FrameworkEndAt", readContract));
+	QCOMPARE(imtauth::GetPartyLeaveTime(readContract.GetParties()[0]), Day(10));
+
+	// Nothing waits in a contract stored before
+	QCOMPARE(readContract.GetPendingEndTenantIds(), QByteArrayList({"A", "B"}));
+	QVERIFY(ReadWithoutKey(contract, "PendingEndTenantIds", readContract));
+	QVERIFY(readContract.GetPendingEndTenantIds().isEmpty());
 
 	QVERIFY(ReadWithoutKey(contract, "PersonalAcceptanceRequired", readContract));
 	QVERIFY(readContract.IsPersonalAcceptanceRequired());

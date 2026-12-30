@@ -256,13 +256,13 @@ type TicketStatusUpdate {
 
 type Query {
 	TicketsList (input: TicketsListInput): TicketsListPayload!
-	EntityContextTickets (input: EntityContextTicketsInput): EntityContextTicketsPayload!
+	EntityContextTickets (input: EntityContextTicketsInput!): EntityContextTicketsPayload!
 	MyTickets (input: MyTicketsInput): MyTicketsPayload!
 	InboxTickets (input: InboxTicketsInput): InboxTicketsPayload!
 }
 
 type Mutation {
-	CreateEntityContextTicket (input: CreateEntityContextTicketInput): CreateEntityContextTicketPayload!
+	CreateEntityContextTicket (input: CreateEntityContextTicketInput!): CreateEntityContextTicketPayload!
 }
 
 collectionSchema {

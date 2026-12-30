@@ -54,12 +54,14 @@ Item {
 				notes.push(facts.stateComment)
 			if (facts.withdrawAt)
 				notes.push((new Date(facts.withdrawAt) > new Date() ? qsTr("leaves on %1") : qsTr("left on %1")).arg(ContractTexts.dateText(facts.withdrawAt)))
+			if (facts.frameworkEndAt)
+				notes.push(qsTr("the framework contract ends on %1").arg(ContractTexts.dateText(facts.frameworkEndAt)))
 			rows.push({"id": party.tenantId,
 					   "organization": isAudience ? qsTr("Users of the list")
 								: (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
 					   "role": isGroup ? qsTr("Not applicable") : (party.roleName || ""),
 					   "state": isAudience ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Each user accepts") : qsTr("Signed automatically, a user may refuse"))
-								: isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Members accept individually") : qsTr("No acceptance required"))
+								: isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Each member accepts") : qsTr("No acceptance required"))
 								: partiesPage.editor && partiesPage.editor.isSubmitted ? ContractTexts.partyStateText(facts.state) : qsTr("Not sent yet"),
 					   "signed": partiesPage.__signedText(facts),
 					   "channel": isGroup ? "" : ContractTexts.channelText(party.channel),
@@ -104,7 +106,9 @@ Item {
 							   ? qsTr("Save the draft, then open Permissions to choose what each group receives.")
 							   : qsTr("Open Permissions to see or change what each group receives."))))
 					  : partiesPage.__isEditable && partiesPage.partyRows.length < 2
-					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.")
+					  ? (AuthorizationController.connectionCodesEnabled
+						 ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.")
+						 : qsTr("Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users."))
 					  : qsTr("The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.")
 				font.pixelSize: Style.fontSizeS
 				color: Style.inactiveTextColor
@@ -133,8 +137,9 @@ Item {
 				}
 
 				Button {
+					objectName: "ContractAddPartyByCode"
 					text: qsTr("Add by code")
-					visible: partiesPage.__isEditable && !partiesPage.editor.isNew && !partiesPage.editor.isInternal
+					visible: AuthorizationController.connectionCodesEnabled && partiesPage.__isEditable && !partiesPage.editor.isNew && !partiesPage.editor.isInternal
 					onClicked: {
 						partiesPage.addPartyByCodeRequested()
 					}

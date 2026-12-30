@@ -81,13 +81,13 @@ type RemoveOrganizationDocumentSharesPayload {
 }
 
 type Query {
-	GetOrganizationDocumentShares (input: GetOrganizationDocumentSharesInput): GetOrganizationDocumentSharesPayload!
+	GetOrganizationDocumentShares (input: GetOrganizationDocumentSharesInput!): GetOrganizationDocumentSharesPayload!
 }
 
 type Mutation {
-	SetDocumentSharesStatus (input: SetDocumentSharesStatusInput): SetDocumentSharesStatusPayload!
-	SetDocumentShareGroups (input: SetDocumentShareGroupsInput): SetDocumentShareGroupsPayload!
-	SetDocumentShareDistribution (input: SetDocumentShareDistributionInput): SetDocumentShareDistributionPayload!
-	UpdateDocumentShares (input: UpdateDocumentSharesInput): UpdateDocumentSharesPayload!
-	RemoveOrganizationDocumentShares (input: RemoveOrganizationDocumentSharesInput): RemoveOrganizationDocumentSharesPayload!
+	SetDocumentSharesStatus (input: SetDocumentSharesStatusInput!): SetDocumentSharesStatusPayload!
+	SetDocumentShareGroups (input: SetDocumentShareGroupsInput!): SetDocumentShareGroupsPayload!
+	SetDocumentShareDistribution (input: SetDocumentShareDistributionInput!): SetDocumentShareDistributionPayload!
+	UpdateDocumentShares (input: UpdateDocumentSharesInput!): UpdateDocumentSharesPayload!
+	RemoveOrganizationDocumentShares (input: RemoveOrganizationDocumentSharesInput!): RemoveOrganizationDocumentSharesPayload!
 }

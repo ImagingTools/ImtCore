@@ -17,14 +17,14 @@ Rectangle {
 	signal clicked()
 
 	width: buttonText.implicitWidth + 2 * Style.marginL
-	height: 34
+	height: Style.controlHeightM
 	radius: Style.radiusM
 	activeFocusOnTab: true
 	opacity: root.enabled ? (buttonMouse.containsMouse && root.primary ? 0.88 : 1) : 0.5
 	color: root.primary ? Style.imagingToolsAccentColor
 						: (buttonMouse.containsMouse ? Style.selectedColor : Style.baseColor)
 	border.width: root.primary ? 0 : 1
-	border.color: root.activeFocus ? Style.imagingToolsAccentColor : Style.borderColor
+	border.color: Style.borderColor
 
 	Text {
 		id: buttonText
@@ -45,5 +45,17 @@ Rectangle {
 		onClicked: root.clicked()
 	}
 
-	Keys.onSpacePressed: root.clicked()
+	// Outside of the button, so it is visible on the accent colour too
+	FocusRing {
+		anchors.margins: -Style.spacingXXS
+		radius: root.radius + Style.spacingXXS
+		active: root.activeFocus
+	}
+
+	Keys.onPressed: {
+		if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space){
+			event.accepted = true
+			root.clicked()
+		}
+	}
 }

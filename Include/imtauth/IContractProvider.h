@@ -174,9 +174,14 @@ public:
 		The IDs of the contracts GetOfferingContracts would read, by their stored state, without reading them: a
 		caller goes through tens of thousands of them a portion at a time.
 		\param initiatorTenantIds	The organizations that made them; empty for all.
+		\param userIds				Only the contracts that can concern one of these users: the ones that need the acceptance,
+									since their groups may have the user, and the ones with the user in the list; empty for all.
 		\param isReadPtr [optional] False when the IDs could not be read completely.
 	*/
-	virtual QByteArrayList GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr = nullptr) const = 0;
+	virtual QByteArrayList GetOfferingContractIds(
+				const QByteArrayList& initiatorTenantIds,
+				const QByteArrayList& userIds = QByteArrayList(),
+				bool* isReadPtr = nullptr) const = 0;
 
 	/**
 		The sent contracts of the product that give permissions to one of the grantees (organizations or groups), from
