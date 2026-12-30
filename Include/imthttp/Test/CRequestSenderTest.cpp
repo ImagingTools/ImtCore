@@ -8,6 +8,9 @@
 // Qt includes
 #include <QtCore/QAbstractEventDispatcher>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QPointer>
+#include <QtCore/QThread>
+#include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QTcpSocket>
 
@@ -21,6 +24,7 @@
 constexpr int s_longTimeoutMs	= 60000;
 constexpr int s_shortTimeoutMs	= 200;
 constexpr int s_requestCount	= 20;
+constexpr int s_threadCount		= 10;
 
 
 // private slots
@@ -82,6 +86,38 @@ void CRequestSenderTest::UnansweredRequestEndsWithTheTimeoutTest()
 
 	QCOMPARE(replyPtr->error(), QNetworkReply::OperationCanceledError);
 	QVERIFY(timer.elapsed() < s_longTimeoutMs / 10);
+}
+
+
+/**
+	Each network manager runs a thread of its own. A server has a thread for each connection of a client, so the managers of
+	the finished ones must not stay.
+*/
+void CRequestSenderTest::FinishedThreadsLeaveNoNetworkManagerTest()
+{
+	const QNetworkRequest request(GetServerUrl());
+
+	for (int i = 0; i < s_threadCount; ++i){
+		QPointer<QNetworkAccessManager> managerPtr;
+		QNetworkReply::NetworkError error = QNetworkReply::UnknownNetworkError;
+		const std::unique_ptr<QThread> threadPtr(QThread::create([&request, &managerPtr, &error](){
+			const std::unique_ptr<QNetworkReply> replyPtr(imtcom::CRequestSender::DoSyncGet(request, s_longTimeoutMs));
+			error = replyPtr->error();
+			managerPtr = replyPtr->manager();
+		}));
+		threadPtr->start();
+
+		// The local server answers in this thread
+		QTRY_VERIFY(threadPtr->isFinished());
+		QVERIFY(threadPtr->wait());
+
+		QCOMPARE(error, QNetworkReply::NoError);
+		QVERIFY(managerPtr.isNull());
+	}
+
+	// The main thread goes on with its manager
+	const std::unique_ptr<QNetworkReply> replyPtr(imtcom::CRequestSender::DoSyncGet(request, s_longTimeoutMs));
+	QCOMPARE(replyPtr->error(), QNetworkReply::NoError);
 }
 
 

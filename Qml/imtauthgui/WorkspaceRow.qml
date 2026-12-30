@@ -54,10 +54,13 @@ Item {
 	Rectangle {
 		id: mark
 
-		anchors.left: workspaceRow.collapsed ? undefined : parent.left
-		anchors.leftMargin: workspaceRow.expandable ? Style.marginS : Style.marginL
+		// Centered by the margin: switching between the left and the horizontalCenter anchors
+		// has both of them set for a moment, which stretches the mark to the width of the row.
+		readonly property real expandedMargin: workspaceRow.expandable ? Style.marginS : Style.marginL
+
+		anchors.left: parent.left
+		anchors.leftMargin: workspaceRow.collapsed ? (workspaceRow.width - mark.width) / 2 : mark.expandedMargin
 		anchors.verticalCenter: parent.verticalCenter
-		anchors.horizontalCenter: workspaceRow.collapsed ? parent.horizontalCenter : undefined
 
 		width: workspaceRow.expandable ? Style.iconSizeL : Style.iconSizeL + Style.marginXXS
 		height: mark.width
