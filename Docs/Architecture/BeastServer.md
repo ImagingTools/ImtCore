@@ -56,7 +56,8 @@ the network again. Puma, ProLife and Agentino do not set them.
 The settings stay as they are: the server listens on the HTTP port and also on the WebSocket port. Set both to the same number to have
 one port. New attributes of the compositions are `WebSocketCompression`, `AllowedOrigins`, the limits `ConnectionsLimit`, `MaxMessageSize`
 and `SendQueueLimit`, the threads `NetworkThreads`, `HttpThreads`, `BodyThreads` and `MessageThreads`, and the times
-`KeepAliveTimeoutMs`, `RequestInactivityTimeoutMs` and `RequestProcessingTimeoutMs`.
+`KeepAliveTimeoutMs`, `RequestInactivityTimeoutMs` and `RequestProcessingTimeoutMs`. A limit or a number of threads below 1 and a negative
+time are not taken: the default is used and the log has an error.
 
 ## Memory of one client
 
@@ -106,7 +107,6 @@ With `WebSocketCompression` the messages to a client that offers `permessage-def
 | Sites that may open a WebSocket | all | `AllowedOrigins`, all if it is empty |
 | Head of a request that is not finished in time | answered with 408 | the connection is closed |
 | Thread of the login status notifications | that of the connection, or the main one | one for all of them |
-| `GetUrl()` of a request over TLS | `https` | `http` (open) |
 
 ## Open before it is used in a product
 

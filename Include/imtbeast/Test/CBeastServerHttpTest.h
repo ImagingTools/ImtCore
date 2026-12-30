@@ -39,8 +39,11 @@ private slots:
 	void FailedBodySourceTest_data();
 	void FailedBodySourceTest();
 	void PortChangeTest();
+	void PortChangesUnderLoadTest();
 	void TwoPortsTest();
 	void SecureConnectionTest();
+	void UrlSchemeTest_data();
+	void UrlSchemeTest();
 	void TooBigBodyOverTlsTest();
 	void ContinuedTlsSessionTest_data();
 	void ContinuedTlsSessionTest();

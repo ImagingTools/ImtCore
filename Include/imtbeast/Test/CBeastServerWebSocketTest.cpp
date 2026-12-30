@@ -8,6 +8,7 @@
 // STL includes
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -614,6 +615,47 @@ void CBeastServerWebSocketTest::ConnectionsLimitTest()
 	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 1, s_timeoutMs);
 	WebSocketTestClient fourth(server.port);
 	QTRY_VERIFY_WITH_TIMEOUT(fourth.IsConnected(), s_timeoutMs);
+}
+
+
+// A limit of 0 would close all connections, a negative one would be no limit
+void CBeastServerWebSocketTest::InvalidLimitsTest()
+{
+	BeastTestServer server([](BeastTestServer& self){
+		for (const QByteArray& id : {"ConnectionsLimit", "NetworkThreads", "HttpThreads", "BodyThreads", "MessageThreads"}){
+			self.GetServer().SetIntAttr(id, 0);
+		}
+		for (const QByteArray& id : {"MaxMessageSize", "SendQueueLimit", "RequestInactivityTimeoutMs", "KeepAliveTimeoutMs", "RequestProcessingTimeoutMs"}){
+			self.GetServer().SetIntAttr(id, -1);
+		}
+	});
+
+	QTcpSocket socket;
+	QVERIFY(Exchange(socket, server.port, "GET /path HTTP/1.1\r\nHost: a\r\n\r\n").startsWith("HTTP/1.1 200"));
+
+	WebSocketTestClient client(server.port);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), s_timeoutMs);
+	client.Send("start", "1");
+	QTRY_COMPARE_WITH_TIMEOUT(server.webSocketServlet->GetSubscriptionCount(), 1, s_timeoutMs);
+
+	// The default limit of 16 MB is used
+	client.Send("stop", QString(17000000, QLatin1Char('a')));
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::UnconnectedState, 30000);
+}
+
+
+void CBeastServerWebSocketTest::FailureInMessageThreadTest()
+{
+	imtbeast::CConnectionManager manager(imtbeast::NetworkSettings(), 1);
+	std::atomic<int> warningCount{0};
+	connect(&manager, &imtbeast::CConnectionManager::WarningOccurred, this, [&warningCount](const QString&){ ++warningCount; }, Qt::DirectConnection);
+
+	std::atomic<bool> isNextCalled{false};
+	manager.RunBlocking([](){ throw std::runtime_error("test"); });
+	manager.RunBlocking([](){ throw 1; });
+	manager.RunBlocking([&isNextCalled](){ isNextCalled = true; });
+	QTRY_VERIFY_WITH_TIMEOUT(isNextCalled, s_timeoutMs);
+	QCOMPARE(warningCount.load(), 2);
 }
 
 

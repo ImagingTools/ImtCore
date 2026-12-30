@@ -11,6 +11,7 @@
 #include <memory>
 #include <stdexcept>
 #include <thread>
+#include <vector>
 
 // Qt includes
 #include <QtNetwork/QSslCertificate>
@@ -717,6 +718,56 @@ void CBeastServerHttpTest::PortChangeTest()
 }
 
 
+// The acceptor is opened and closed while clients come: only its strand may use it, a debug build checks that
+void CBeastServerHttpTest::PortChangesUnderLoadTest()
+{
+	BeastTestServer server;
+	const int ports[] = {server.port, BeastTestServer::FindFreePort()};
+
+	std::atomic<bool> isStopped{false};
+	std::atomic<int> connectedCount{0};
+	std::vector<std::thread> clients;
+	for (int index = 0; index < 4; ++index){
+		clients.emplace_back([&ports, &isStopped, &connectedCount, index](){
+			while (!isStopped){
+				QTcpSocket socket;
+				socket.connectToHost(QHostAddress::LocalHost, quint16(ports[index % 2]));
+				if (socket.waitForConnected(100)){
+					++connectedCount;
+				}
+				socket.abort();
+			}
+		});
+	}
+
+	bool isPassed = true;
+	for (int round = 1; isPassed && (round <= 60); ++round){
+		{
+			istd::CChangeGroup changeGroup(&server.connection.GetImpl());
+			server.connection->SetPort(imtcom::IServerConnectionInterface::PT_HTTP, ports[round % 2]);
+			server.connection->SetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET, ports[round % 2]);
+		}
+		isPassed = server.IsListening();
+		if (round % 5 == 0){
+			isPassed = isPassed && server.GetServer().StopServer() && !server.IsListening() && server.GetServer().StartServer();
+		}
+		QTest::qWait(10);
+	}
+
+	isStopped = true;
+	for (std::thread& client : clients){
+		client.join();
+	}
+	QVERIFY(isPassed);
+	QVERIFY(connectedCount > 0);
+
+	QTcpSocket socket;
+	QVERIFY(Connect(socket, ports[0]));
+	socket.write("GET /last HTTP/1.1\r\nHost: a\r\n\r\n");
+	QVERIFY(ReadUntil(socket, "/last|").endsWith("/last|"));
+}
+
+
 // The clients that know two servers from their settings find both
 void CBeastServerHttpTest::TwoPortsTest()
 {
@@ -799,6 +850,40 @@ void CBeastServerHttpTest::SecureConnectionTest()
 	QVERIFY(Connect(plain, server.port));
 	plain.write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
 	QVERIFY(!ReadAll(plain).contains("200"));
+}
+
+
+void CBeastServerHttpTest::UrlSchemeTest_data()
+{
+	QTest::addColumn<bool>("isSecure");
+	QTest::addColumn<QByteArray>("url");
+
+	QTest::newRow("plain") << false << QByteArray("http://host:80/path?a=b");
+	QTest::newRow("TLS") << true << QByteArray("https://host:80/path?a=b");
+}
+
+
+// The body comes in parts: the parser sets the scheme with each of them
+void CBeastServerHttpTest::UrlSchemeTest()
+{
+	QFETCH(bool, isSecure);
+	QFETCH(QByteArray, url);
+
+	TestEncryption encryption;
+	BeastTestServer server(isSecure ? encryption.GetSetup() : BeastTestServer::Setup());
+	server.httpServlet->handler = [](const imthttp::CHttpRequest& request){
+		return CHttpTestServletComp::CreateResponse(request, "url=" + request.GetUrl().toEncoded() + ";");
+	};
+	const std::unique_ptr<QTcpSocket> socketPtr = CreateConnection(server.port, isSecure);
+	QVERIFY(socketPtr != nullptr);
+
+	for (int round = 0; round < 2; ++round){
+		socketPtr->write("POST /path?a=b HTTP/1.1\r\nHost: host:80\r\nContent-Length: 4\r\n\r\nbo");
+		QTest::qWait(50);
+		socketPtr->write("dy");
+		const QByteArray answer = ReadUntil(*socketPtr, ";");
+		QVERIFY2(answer.endsWith("url=" + url + ";"), answer.constData());
+	}
 }
 
 

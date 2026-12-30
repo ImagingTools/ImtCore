@@ -27,7 +27,10 @@ class CConnectionListener: public std::enable_shared_from_this<CConnectionListen
 public:
 	explicit CConnectionListener(CNetworkContext& networkContext);
 
+	/** Called once, before the other methods. */
 	bool Open(const QHostAddress& address, quint16 port, QString& errorMessage);
+
+	/** Accept the clients until Close(). */
 	void Accept();
 
 	/** Wait until the port is free. */
@@ -36,9 +39,15 @@ public:
 	quint16 GetPort() const;
 
 private:
+	/** Called in the strand. */
+	void AcceptNext();
+
+private:
 	static constexpr std::chrono::milliseconds s_acceptRetryTimeout{100};
 
 	CNetworkContext& m_networkContext;
+	// The acceptor and the timer are used only here after Open(): they must not be used by two threads at the same time
+	const asio::strand<asio::io_context::executor_type> m_strand;
 	tcp::acceptor m_acceptor;
 	asio::steady_timer m_retryTimer;
 	quint16 m_port = 0;

@@ -45,6 +45,10 @@ protected:
 	int GetMessageThreads() const;
 
 private:
+	/** Get the value of an attribute, or the default with a message in the log if it is less than the minimum. */
+	int GetCheckedValue(int value, int minimum, qint64 defaultValue, const char* attributeId) const;
+
+private:
 	I_MULTIATTR(QByteArray, m_allowedOriginsAttrPtr);
 	I_ATTR(int, m_networkThreadsAttrPtr);
 	I_ATTR(int, m_httpThreadsAttrPtr);

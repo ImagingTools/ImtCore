@@ -53,6 +53,12 @@ public:
 	void SetRemoteAddress(const QHostAddress& remoteAddress);
 
 	/**
+		Tell that the request comes over TLS, so the scheme of GetUrl() is \c https. It is needed only if the parser gets no QSslSocket.
+		It belongs to the connection and stays for the next request, as the remote address does.
+	*/
+	void SetSecureConnection(bool isSecureConnection);
+
+	/**
 		Get the receiver of the body if the policy chose IHttpRequestBodyPolicy::BM_STREAM, otherwise \c nullptr. The body of such
 		a request is empty (see GetBody()), it is in the receiver.
 	*/
@@ -191,6 +197,7 @@ protected:
 	http_parser m_httpParser;
 	QHostAddress m_remoteAddress;
 	QUrl m_url;
+	bool m_isSecureConnection = false;
 	RequestState m_state;
 	QByteArray m_body;
 	QByteArray m_connectionId;

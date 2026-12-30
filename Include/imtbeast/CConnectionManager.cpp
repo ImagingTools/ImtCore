@@ -144,7 +144,18 @@ qint64 CConnectionManager::GetReservationLimit() const
 
 void CConnectionManager::RunBlocking(std::function<void()> function)
 {
-	m_messagePool.start(std::move(function));
+	m_messagePool.start([this, function = std::move(function)](){
+		// An exception that leaves a thread ends the program
+		try{
+			function();
+		}
+		catch (const std::exception& error){
+			OnWarning(QStringLiteral("Error in a thread of the WebSocket messages: %1").arg(QString::fromLocal8Bit(error.what())));
+		}
+		catch (...){
+			OnWarning(QStringLiteral("Unknown error in a thread of the WebSocket messages"));
+		}
+	});
 }
 
 

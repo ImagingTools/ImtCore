@@ -339,6 +339,7 @@ private:
 		}
 
 		requestPtr->SetRemoteAddress(m_remoteAddress);
+		requestPtr->SetSecureConnection(s_isSecure);
 
 		qsizetype consumedCount = 0;
 		if (!requestPtr->ExecuteHttpParser(data, nullptr, consumedCount)){

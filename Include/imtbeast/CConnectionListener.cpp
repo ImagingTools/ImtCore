@@ -20,8 +20,9 @@ namespace imtbeast
 
 CConnectionListener::CConnectionListener(CNetworkContext& networkContext)
 	:m_networkContext(networkContext),
-	m_acceptor(asio::make_strand(networkContext.GetIoContext())),
-	m_retryTimer(m_acceptor.get_executor())
+	m_strand(asio::make_strand(networkContext.GetIoContext())),
+	m_acceptor(m_strand),
+	m_retryTimer(m_strand)
 {
 }
 
@@ -80,6 +81,43 @@ bool CConnectionListener::Open(const QHostAddress& address, quint16 port, QStrin
 
 void CConnectionListener::Accept()
 {
+	asio::post(m_strand, [self = this->shared_from_this()](){
+		self->AcceptNext();
+	});
+}
+
+
+void CConnectionListener::Close()
+{
+	const auto promisePtr = std::make_shared<std::promise<void>>();
+	std::future<void> future = promisePtr->get_future();
+	asio::post(m_strand, [self = this->shared_from_this(), promisePtr](){
+		error_code error;
+		self->m_retryTimer.cancel();
+		self->m_acceptor.close(error);
+		promisePtr->set_value();
+	});
+	future.wait();
+}
+
+
+quint16 CConnectionListener::GetPort() const
+{
+	return m_port;
+}
+
+
+// private methods
+
+void CConnectionListener::AcceptNext()
+{
+	Q_ASSERT(m_strand.running_in_this_thread());
+
+	if (!m_acceptor.is_open()){
+		return;
+	}
+
+	// The strand in the call is that of the new connection, the handler comes in the strand of the acceptor
 	m_acceptor.async_accept(asio::make_strand(m_networkContext.GetIoContext()), [self = this->shared_from_this()](error_code error, tcp::socket socket){
 		if (!self->m_acceptor.is_open()){
 			return;
@@ -90,7 +128,7 @@ void CConnectionListener::Accept()
 			self->m_retryTimer.expires_after(s_acceptRetryTimeout);
 			self->m_retryTimer.async_wait([self](error_code timerError){
 				if (!timerError && self->m_acceptor.is_open()){
-					self->Accept();
+					self->AcceptNext();
 				}
 			});
 
@@ -105,28 +143,8 @@ void CConnectionListener::Accept()
 			self->m_networkContext.GetHandler().OnWarning(QStringLiteral("A connection could not be created: %1").arg(QString::fromLocal8Bit(exception.what())));
 		}
 
-		self->Accept();
+		self->AcceptNext();
 	});
-}
-
-
-void CConnectionListener::Close()
-{
-	const auto promisePtr = std::make_shared<std::promise<void>>();
-	std::future<void> future = promisePtr->get_future();
-	asio::post(m_acceptor.get_executor(), [self = this->shared_from_this(), promisePtr](){
-		error_code error;
-		self->m_retryTimer.cancel();
-		self->m_acceptor.close(error);
-		promisePtr->set_value();
-	});
-	future.wait();
-}
-
-
-quint16 CConnectionListener::GetPort() const
-{
-	return m_port;
 }
 
 

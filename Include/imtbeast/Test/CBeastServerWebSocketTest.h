@@ -41,6 +41,8 @@ private slots:
 	void ClientStatusTest();
 	void StatusOfManyClientsTest();
 	void ConnectionsLimitTest();
+	void InvalidLimitsTest();
+	void FailureInMessageThreadTest();
 	void ClientsLeaveWhileMessagesAreProcessedTest();
 	void ServerIsDestroyedWithBusyClientsTest();
 };
