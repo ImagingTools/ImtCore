@@ -155,6 +155,7 @@ protected:
 				imtauth::CUserInfo& userInfo,
 				const QByteArray& systemId,
 				const QByteArray& productId,
+				const QByteArray& languageId,
 				QString& errorMessage) const;
 
 	/**

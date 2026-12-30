@@ -7275,6 +7275,22 @@
         <source>Password requirements:</source>
         <translation>Exigences du mot de passe :</translation>
     </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>Ce mot de passe est temporaire : l&apos;utilisateur doit le modifier lors de la première connexion.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>Jours avant expiration : %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>Trop de tentatives non valides. Le compte est verrouillé, veuillez réessayer plus tard.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Votre mot de passe temporaire a expiré. Demandez-en un nouveau à votre administrateur.</translation>
+    </message>
 </context>
 <context>
     <name>PasswordRecoveryDialog</name>

@@ -16,6 +16,8 @@ Dialog {
 	property bool currentPasswordInputVisible: true;
 	property string login: "";
 	property var policy: null;
+	// An administrator sets the password of another user, which the policy may make temporary
+	property bool isAssigned: false;
 	// Proves the account when the user does not type the current password here, e.g. the expired one of the sign-in
 	property string knownPassword: "";
 	// The server has not answered yet
@@ -26,7 +28,10 @@ Dialog {
 	function showRefusal(violatedRules){
 		let fallback = qsTr("Unable to change the password.");
 		let reason = rootDialog.policy ? rootDialog.policy.describeFailure(violatedRules, fallback) : fallback;
-		if (!violatedRules || violatedRules.indexOf("InvalidCredentials") < 0){
+		if (rootDialog.currentPasswordInputVisible && violatedRules && violatedRules.indexOf("AccountLocked") >= 0){
+			rootDialog.contentItem.input.refuseCurrentPassword(reason);
+		}
+		else if (!violatedRules || violatedRules.indexOf("InvalidCredentials") < 0){
 			rootDialog.contentItem.input.refuseNewPassword(reason);
 		}
 		else if (rootDialog.currentPasswordInputVisible){
@@ -100,6 +105,7 @@ Dialog {
 				currentPasswordInputVisible: rootDialog.currentPasswordInputVisible;
 				login: rootDialog.login;
 				policy: rootDialog.policy;
+				hint: rootDialog.isAssigned && rootDialog.policy ? rootDialog.policy.describeAssignedPassword() : "";
 
 				onAcceptedChanged: {
 					rootDialog.setButtonEnabled(Enums.save, accepted);

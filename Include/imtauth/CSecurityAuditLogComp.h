@@ -37,6 +37,7 @@ class CAuditMessage;
 	- Each event of an organization is also written to the audit log of the database (AuditLog) as a message of the log
 	  type Security, so that it is shown in the audit log of the organization. An event without an organization is
 	  kept in the file only.
+	- Each event is also given to the notifier of the security officer (SecurityAlertNotifier), which has its own switch.
 	- An administrator can switch the trail off (EnabledParam): the opt-out required by the CRA.
 
 	\ingroup Authentication
@@ -63,6 +64,7 @@ public:
 		I_ASSIGN(m_enabledParamCompPtr, "EnabledParam", "Switches the audit trail on or off; on when not set", false, "EnabledParam");
 		I_ASSIGN(m_forwardToLogAttrPtr, "ForwardToLog", "Also send each event to the application log", true, true);
 		I_ASSIGN(m_useSyslogAttrPtr, "UseSyslog", "Also send each event to syslog (facility authpriv; Unix only)", true, false);
+		I_ASSIGN(m_alertNotifierCompPtr, "SecurityAlertNotifier", "Gets every event, also with the trail switched off, and tells the security officer about signs of an attack", false, "SecurityAlertNotifier");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the database each event is also written to, as the log type Security", false, "AuditLog");
 	I_END_COMPONENT;
 
@@ -114,6 +116,7 @@ private:
 	I_ATTR(bool, m_forwardToLogAttrPtr);
 	I_ATTR(bool, m_useSyslogAttrPtr);
 	I_REF(IAuditLog, m_auditLogCompPtr);
+	I_REF(ISecurityAuditLog, m_alertNotifierCompPtr);
 
 	mutable QMutex m_mutex;
 	mutable bool m_isWriteErrorReported;

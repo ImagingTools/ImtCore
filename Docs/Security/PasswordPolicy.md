@@ -43,11 +43,13 @@ the behavior is identical to previous releases (no policy enforcement).
 | `MinPasswordAge` | Integer | 0 | Minimum password age in days before the password may be changed again (0 = disabled). Prevents rapid cycling to defeat the history check. Not applied to administrator-initiated changes or required changes. |
 | `MaxPasswordAge` | Integer | 0 | Maximum password age in days before the password expires (0 = disabled). |
 | `ExpirationWarningPeriod` | Integer | 14 | Number of days before expiration during which the user is prompted to change the password (0 = disabled). |
+| `TemporaryAssignedPasswords` | Boolean | false | A password an administrator sets for another user must be changed at the first sign-in, see [Temporary passwords](#temporary-passwords). |
+| `TemporaryPasswordLifetime` | Integer | 0 | Days a password that must be changed can still be used for this change (0 = unlimited). |
 | `UseCommonPasswordList` | Boolean | true | Refuse the passwords of the compiled-in list of frequently used and easily guessed passwords (`BlocklistedPassword`), in addition to `BlocklistFilePath`. |
 
 ### Settings of the server
 
-Four values can also come from text parameters, so an administrator can change them at run time (for example in a
+These values can also come from parameters, so an administrator can change them at run time (for example in a
 configurator) without a new composite. They are read on every check and take precedence over the attributes:
 
 | Reference | Overrides | Bounds |
@@ -56,6 +58,9 @@ configurator) without a new composite. They are read on every check and take pre
 | `PasswordHistoryDepthParam` | `PasswordHistoryDepth` | 0 to 24 (each remembered hash costs one verification of a salted hash) |
 | `MinPasswordAgeParam` | `MinPasswordAge` | 0 to 3650 days |
 | `MaxPasswordAgeParam` | `MaxPasswordAge` | 0 to 3650 days, 0 = no expiry |
+| `RequireSpecialCharParam` | `RequireSpecialChar` | on or off |
+| `TemporaryAssignedPasswordsParam` | `TemporaryAssignedPasswords` | on or off |
+| `TemporaryPasswordLifetimeParam` | `TemporaryPasswordLifetime` | 0 to 365 days, 0 = unlimited |
 
 An empty value or one that is not a whole number falls back to the attribute. A lower history depth trims the history
 of a user at his next password change. `UsersPage` and `AuthorizationController` export the references under the same
@@ -96,6 +101,8 @@ behavior.
    `success = false`, a human-readable `message` and the machine-readable `violatedRules` list
    (`MinLength`, `MaxLength`, `LowercaseRequired`, `UppercaseRequired`, `DigitRequired`,
    `SpecialCharRequired`, `LoginAsPassword`, `BlocklistedPassword`).
+   Before that, the old password is checked like the password of a sign-in: a wrong one counts for the lockout, and a
+   locked account is refused with `violatedRules = [AccountLocked]` (see [AccountLockout.md](AccountLockout.md)).
 2. The minimum password age is enforced (`violatedRules = [MinPasswordAge]`), except for
    administrator-initiated changes and required changes (expired/reset passwords).
 3. Reuse of any of the last `PasswordHistoryDepth` passwords (including the current one) is
@@ -104,6 +111,26 @@ behavior.
 4. On success the previous password hash is prepended to the password history, the history is
    trimmed to the configured depth, the password change timestamp is updated and the
    "must change password" flag is cleared.
+
+### Temporary passwords
+
+With `TemporaryAssignedPasswords`, every password an administrator sets for somebody else is temporary: a new user
+(`UserAdd`, user editor) and a reset (`ChangePassword` of the superuser, also forwarded by a product server, user editor).
+It opens only the password change at the first sign-in. Not temporary are:
+- a password a user sets for himself, also the superuser without the old one;
+- a password set with the code of the account recovery, a self-registration and the superuser created at setup.
+
+`TemporaryPasswordLifetime` limits how long it opens that change, counted from the time it was set. Afterwards the sign-in
+is refused with a message that names the reason, and `ChangePassword` with `violatedRules = [TemporaryPasswordExpired]`. An
+administrator sets a new password, or the user recovers the account with a code sent to his e-mail.
+
+A temporary password may not be kept as the new one, also with `PasswordHistoryDepth` = 0.
+
+The lifetime also applies to users created with `mustChangePassword = true` before it was set. A user without a stored
+change time is not limited.
+
+A client that creates users and signs them in by itself (scripts, `IUserManager`) must change the password first, or the
+server must switch the setting off.
 
 ### Administrative reset forwarded by a product server
 
@@ -145,7 +172,8 @@ change only the password of the account that owns their session.
 
 `GetPasswordPolicy` returns the configured strength rules (`minLength`, `maxLength`,
 `requireLowercase`, `requireUppercase`, `requireDigit`, `requireSpecialChar`,
-`rejectLoginAsPassword`, `blocklistUsed`) and `historyDepth`. It carries no secrets and is
+`rejectLoginAsPassword`, `blocklistUsed`), `historyDepth` and, for the hint shown to an administrator,
+`assignedPasswordTemporary` and `temporaryPasswordLifetime`. It carries no secrets and is
 reachable without authentication, because the superuser-creation and password-recovery flows
 need it before a session exists.
 
@@ -209,6 +237,6 @@ so integrators can tune them per deployment and per target security level.
 ## Tests
 
 `Tests/PasswordPolicyTest` covers the strength acceptance/rejection matrix, history reuse
-across generations, history trimming, minimum-age rejection, maximum-age expiry, the warning
+across generations, history trimming, minimum-age rejection, maximum-age expiry, temporary passwords, the warning
 window, the extended `CUserInfo` data model (copy/clone/equality/reset) and the serialization
 round trip for both a current archive and a pre-feature one.

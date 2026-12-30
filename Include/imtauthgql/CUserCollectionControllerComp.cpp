@@ -531,7 +531,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 				return nullptr;
 			}
 
-			imtauth::StoreNewPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
+			imtauth::StoreAssignedPasswordHash(*userInfoPtr, passwordHash, m_passwordPolicyCompPtr.GetPtr());
 
 			break;
 		}

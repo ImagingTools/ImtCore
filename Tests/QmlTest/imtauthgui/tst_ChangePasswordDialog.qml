@@ -22,6 +22,11 @@ Item {
 		}
 	}
 
+	Component {
+		id: policyComp
+		PasswordPolicyController {}
+	}
+
 	SignalSpy {
 		id: changedSpy
 		signalName: "passwordChanged"
@@ -57,10 +62,38 @@ Item {
 			verify(dialog.buttonIsEnabled(Enums.save))
 		}
 
+		function test_temporaryPasswordIsTold_data(){
+			return [
+				{tag: "another user", assigned: true, policy: {assignedPasswordTemporary: true, temporaryPasswordLifetime: 7}, shown: true, days: true},
+				{tag: "unlimited", assigned: true, policy: {assignedPasswordTemporary: true, temporaryPasswordLifetime: 0}, shown: true, days: false},
+				{tag: "own password", assigned: false, policy: {assignedPasswordTemporary: true, temporaryPasswordLifetime: 7}, shown: false},
+				{tag: "switched off", assigned: true, policy: {assignedPasswordTemporary: false, temporaryPasswordLifetime: 7}, shown: false},
+				{tag: "older server", assigned: true, policy: {}, shown: false}
+			]
+		}
+
+		function test_temporaryPasswordIsTold(data){
+			let policy = policyComp.createObject(root)
+			policy.applyPolicy(Object.assign({minLength: 8, maxLength: 0, requireLowercase: false, requireUppercase: false,
+					requireDigit: false, requireSpecialChar: false, rejectLoginAsPassword: false, blocklistUsed: false, historyDepth: 0}, data.policy))
+			ModalDialogManager.openDialog(dialogComp, {"currentPasswordInputVisible": false, "isAssigned": data.assigned, "policy": policy})
+			let dialog = ModalDialogManager.topItem
+			tryVerify(function(){ return findChild(dialog, "PasswordHint") !== null })
+			let hint = findChild(dialog, "PasswordHint")
+			compare(hint.visible, data.shown)
+			if (data.shown){
+				compare(hint.text.indexOf("7") >= 0, data.days)
+			}
+			ModalDialogManager.closeDialog()
+			policy.destroy()
+		}
+
 		function test_refusalKeepsTheDialogOpen_data(){
 			return [
 				{tag: "reused password", currentVisible: false, rules: ["PasswordReused"], field: "NewPasswordInput"},
 				{tag: "wrong current password", currentVisible: true, rules: ["InvalidCredentials"], field: "CurrentPasswordInput"},
+				{tag: "locked account", currentVisible: true, rules: ["AccountLocked"], field: "CurrentPasswordInput"},
+				{tag: "expired temporary password", currentVisible: false, rules: ["TemporaryPasswordExpired"], field: "NewPasswordInput"},
 				{tag: "reset not allowed", currentVisible: false, rules: ["InvalidCredentials"], field: "NewPasswordInput"},
 				{tag: "no answer", currentVisible: false, rules: [], field: "NewPasswordInput"}
 			]

@@ -28,7 +28,9 @@ IPasswordPolicy::StrengthRules CPasswordPolicyControllerComp::GetStrengthRules()
 	retVal.requireLowercase = m_requireLowercaseAttrPtr.IsValid() ? *m_requireLowercaseAttrPtr : PasswordPolicyDefaults::REQUIRE_LOWERCASE;
 	retVal.requireUppercase = m_requireUppercaseAttrPtr.IsValid() ? *m_requireUppercaseAttrPtr : PasswordPolicyDefaults::REQUIRE_UPPERCASE;
 	retVal.requireDigit = m_requireDigitAttrPtr.IsValid() ? *m_requireDigitAttrPtr : PasswordPolicyDefaults::REQUIRE_DIGIT;
-	retVal.requireSpecialChar = m_requireSpecialCharAttrPtr.IsValid() ? *m_requireSpecialCharAttrPtr : PasswordPolicyDefaults::REQUIRE_SPECIAL_CHAR;
+	retVal.requireSpecialChar = IsSettingEnabled(
+				m_requireSpecialCharParamCompPtr.GetPtr(),
+				m_requireSpecialCharAttrPtr.IsValid() ? *m_requireSpecialCharAttrPtr : PasswordPolicyDefaults::REQUIRE_SPECIAL_CHAR);
 	retVal.rejectLoginAsPassword = m_rejectLoginAsPasswordAttrPtr.IsValid() ? *m_rejectLoginAsPasswordAttrPtr : PasswordPolicyDefaults::REJECT_LOGIN_AS_PASSWORD;
 	retVal.blocklistUsed = !m_blockedPasswords.isEmpty() || (m_useCommonPasswordListAttrPtr.IsValid() ? *m_useCommonPasswordListAttrPtr : PasswordPolicyDefaults::USE_COMMON_PASSWORD_LIST);
 
@@ -100,8 +102,9 @@ bool CPasswordPolicyControllerComp::ValidatePasswordStrength(const QByteArray& l
 
 bool CPasswordPolicyControllerComp::IsPasswordReused(const IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const
 {
+	// Without a history only a password that must be changed is compared: it may not be kept as the new one
 	int historyDepth = GetPasswordHistoryDepth();
-	if (historyDepth <= 0){
+	if (historyDepth <= 0 && !userInfo.MustChangePassword()){
 		return false;
 	}
 
@@ -158,6 +161,12 @@ IPasswordPolicy::LifetimeStatus CPasswordPolicyControllerComp::GetPasswordLifeti
 	daysUntilExpiration = -1;
 
 	if (userInfo.MustChangePassword()){
+		const int temporaryPasswordLifetime = GetTemporaryPasswordLifetime();
+		const QDateTime assignedAt = userInfo.GetPasswordChangedAt();
+		if (temporaryPasswordLifetime > 0 && assignedAt.isValid() && assignedAt.addDays(temporaryPasswordLifetime) <= QDateTime::currentDateTimeUtc()){
+			return LS_TEMPORARY_EXPIRED;
+		}
+
 		return LS_CHANGE_REQUIRED;
 	}
 
@@ -189,6 +198,22 @@ IPasswordPolicy::LifetimeStatus CPasswordPolicyControllerComp::GetPasswordLifeti
 	}
 
 	return LS_OK;
+}
+
+
+bool CPasswordPolicyControllerComp::IsAssignedPasswordTemporary() const
+{
+	const bool attributeValue = m_temporaryAssignedPasswordsAttrPtr.IsValid() ? *m_temporaryAssignedPasswordsAttrPtr : PasswordPolicyDefaults::TEMPORARY_ASSIGNED_PASSWORDS;
+
+	return IsSettingEnabled(m_temporaryAssignedPasswordsParamCompPtr.GetPtr(), attributeValue);
+}
+
+
+int CPasswordPolicyControllerComp::GetTemporaryPasswordLifetime() const
+{
+	const int attributeValue = m_temporaryPasswordLifetimeAttrPtr.IsValid() ? *m_temporaryPasswordLifetimeAttrPtr : PasswordPolicyDefaults::TEMPORARY_PASSWORD_LIFETIME;
+
+	return GetSettingValue(m_temporaryPasswordLifetimeParamCompPtr.GetPtr(), attributeValue, 0, PasswordPolicyDefaults::MAX_TEMPORARY_PASSWORD_LIFETIME_SETTING);
 }
 
 
@@ -276,6 +301,12 @@ int CPasswordPolicyControllerComp::GetSettingValue(const imeas::INumericValue* p
 	}
 
 	return qBound(minValue, qRound(values[0]), maxValue);
+}
+
+
+bool CPasswordPolicyControllerComp::IsSettingEnabled(const iprm::IEnableableParam* paramPtr, bool fallback)
+{
+	return (paramPtr != nullptr) ? paramPtr->IsEnabled() : fallback;
 }
 
 

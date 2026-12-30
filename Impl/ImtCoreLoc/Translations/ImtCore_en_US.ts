@@ -7442,6 +7442,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The code is wrong or was already used.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Your temporary password has expired. Ask your administrator for a new one.</translation>
+    </message>
 </context>
 <context>
     <name>CButtonBasedSelectionGuiComp</name>
@@ -15974,6 +15978,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+52"/>
         <source>Password requirements:</source>
         <translation>Password requirements:</translation>
+    </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>This password is temporary: the user must change it at the first sign-in.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>Days until it expires: %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>Too many invalid attempts. The account is locked, please try again later.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Your temporary password has expired. Ask your administrator for a new one.</translation>
     </message>
 </context>
 <context>

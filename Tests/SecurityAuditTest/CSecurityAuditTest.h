@@ -42,6 +42,12 @@ private slots:
 	void testAuditLog_TakesLoggerMessages();
 	void testAuditLog_ServerMessagesNotStoredByDefault();
 	void testAuditLog_WriteErrorReportedOnce();
+	void testAlert_LockedAccountIsMailedToEveryOfficer();
+	void testAlert_FrequentSignIns();
+	void testAlert_CriticalEventAlsoWithoutTrail();
+	void testAlert_OrdinaryEventsAndNoRecipient();
+	void testAlert_FurtherAlertsAreCollected();
+	void testAlert_EnteredNameIsCutAndCleaned();
 };
 
 

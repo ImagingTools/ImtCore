@@ -212,7 +212,16 @@
                     <AttributeInfo Id="RequireSpecialChar" Type="Boolean" ExportId="RequireSpecialChar">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="RequireSpecialCharParam" Type="Reference" ExportId="RequireSpecialCharParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RequireUppercase" Type="Boolean" ExportId="RequireUppercase">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TemporaryAssignedPasswordsParam" Type="Reference" ExportId="TemporaryAssignedPasswordsParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TemporaryPasswordLifetimeParam" Type="Reference" ExportId="TemporaryPasswordLifetimeParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UseCommonPasswordList" Type="Boolean" ExportId="UseCommonPasswordList">

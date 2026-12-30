@@ -23,6 +23,7 @@
 #include <imtauth/CAuditLogComp.h>
 #include <imtauth/CAuditMessage.h>
 #include <imtauth/CTenantMembership.h>
+#include <imtauth/CSecurityAlertNotifierComp.h>
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CSetupTokenComp.h>
@@ -30,6 +31,8 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/CObjectCollectionBase.h>
 #include <imthttp/Test/TSimModelComponentPtr.h>
+#include <imtmail/CSmtpMessageCreatorComp.h>
+#include <imtmail/ISmtpClient.h>
 
 
 namespace
@@ -94,6 +97,100 @@ Audit::Event MakeEvent(const QByteArray& eventId, const QString& details = QStri
 
 	return event;
 }
+
+
+/**
+	Keeps the letters instead of sending them.
+*/
+class CRecordingSmtpClientComp:
+			public icomp::CComponentBase,
+			virtual public imtmail::ISmtpClient
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	struct Letter
+	{
+		QString to;
+		QString subject;
+		QString body;
+	};
+
+	I_BEGIN_COMPONENT(CRecordingSmtpClientComp);
+		I_REGISTER_INTERFACE(imtmail::ISmtpClient);
+	I_END_COMPONENT;
+
+	virtual QString GetHost() const override
+	{
+		return QString();
+	}
+
+	virtual int GetPort() const override
+	{
+		return 0;
+	}
+
+	virtual bool SendEmail(const imtmail::ISmtpMessage& message) const override
+	{
+		m_letters.append({message.GetTo(), message.GetSubject(), message.GetBody()});
+
+		return true;
+	}
+
+	mutable QList<Letter> m_letters;
+};
+
+
+/**
+	The notifier of the security officers with short intervals.
+*/
+class CAlertFixture
+{
+public:
+	explicit CAlertFixture(const QString& recipientList, int mailInterval = 0)
+	{
+		smtpClient->InitComponent();
+		messageCreator->InitComponent();
+		recipients->SetBoolAttr("IsReadOnly", false);
+		recipients->InitComponent();
+		recipients->SetText(recipientList);
+
+		notifier->SetRef("SmtpClient", smtpClient);
+		notifier->SetRef("SmtpMessageCreator", messageCreator);
+		notifier->SetRef("RecipientsParam", recipients);
+		notifier->SetIntAttr("MaxSignIns", 3);
+		notifier->SetIntAttr("SignInPeriod", 600);
+		notifier->SetIntAttr("MailInterval", mailInterval);
+		notifier->SetIntAttr("CheckInterval", 10);
+		notifier->SetStringAttr("Subject", "Security alert");
+		notifier->SetStringAttr("Introduction", "Events:");
+		notifier->InitComponent();
+	}
+
+	void Report(const QByteArray& eventId, const QByteArray& accountId, Audit::Outcome outcome = Audit::O_SUCCESS, const QString& details = QString())
+	{
+		Audit::Event event;
+		event.eventId = eventId;
+		event.outcome = outcome;
+		event.subjectId = accountId;
+		event.details = details;
+		static_cast<const Audit&>(notifier.GetImpl()).ReportSecurityEvent(event);
+	}
+
+	const QList<CRecordingSmtpClientComp::Letter>& Letters()
+	{
+		return smtpClient->m_letters;
+	}
+
+	icomp::TSimSharedComponentPtr<CRecordingSmtpClientComp> smtpClient;
+	icomp::TSimSharedComponentPtr<imtmail::CSmtpMessageCreatorComp> messageCreator;
+	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> recipients;
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAlertNotifierComp> notifier;
+};
+
+
+// Longer than several looks of the notifier for alerts to send
+const int s_quietTime = 150;
 
 
 /**
@@ -676,6 +773,132 @@ void CSecurityAuditTest::testWithoutFile_ReportsToLogOnly()
 
 	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
 	audit.ReportSecurityEvent(MakeEvent("ConfigurationChanged"));
+}
+
+
+void CSecurityAuditTest::testAlert_LockedAccountIsMailedToEveryOfficer()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local, two@test.local;no-address"));
+
+	fixture.Report(imtauth::SecurityAuditEvents::s_accountLocked, "alice");
+
+	QTRY_COMPARE(fixture.Letters().size(), 2);
+	QCOMPARE(fixture.Letters()[0].to, QStringLiteral("one@test.local"));
+	QCOMPARE(fixture.Letters()[1].to, QStringLiteral("two@test.local"));
+	QCOMPARE(fixture.Letters()[0].subject, QStringLiteral("Security alert"));
+	QVERIFY(fixture.Letters()[0].body.contains(QStringLiteral("Account locked")));
+	QVERIFY(fixture.Letters()[0].body.contains(QStringLiteral("\"alice\"")));
+
+	// Told once
+	QTest::qWait(s_quietTime);
+	QCOMPARE(fixture.Letters().size(), 2);
+}
+
+
+void CSecurityAuditTest::testAlert_FrequentSignIns()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local"));
+
+	// Each account is counted on its own, and only its successful sign-ins
+	fixture.Report(imtauth::SecurityAuditEvents::s_signIn, "alice");
+	fixture.Report(imtauth::SecurityAuditEvents::s_signIn, "alice");
+	fixture.Report(imtauth::SecurityAuditEvents::s_signIn, "bob");
+	fixture.Report(imtauth::SecurityAuditEvents::s_signIn, "alice", Audit::O_FAILURE);
+	QTest::qWait(s_quietTime);
+	QVERIFY(fixture.Letters().isEmpty());
+
+	fixture.Report(imtauth::SecurityAuditEvents::s_signIn, "alice");
+	QTRY_COMPARE(fixture.Letters().size(), 1);
+	QVERIFY(fixture.Letters()[0].body.contains(QStringLiteral("frequent sign-ins")));
+	QVERIFY(fixture.Letters()[0].body.contains(QStringLiteral("\"alice\"")));
+	QVERIFY(!fixture.Letters()[0].body.contains(QStringLiteral("bob")));
+}
+
+
+void CSecurityAuditTest::testAlert_CriticalEventAlsoWithoutTrail()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local"));
+
+	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> enabled;
+	enabled->InitComponent();
+	enabled->SetEnabled(false);
+
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->SetRef("EnabledParam", enabled);
+	auditLog->SetRef("SecurityAlertNotifier", fixture.notifier);
+	auditLog->InitComponent();
+
+	Audit::Event event;
+	event.eventId = imtauth::SecurityAuditEvents::s_sessionEnded;
+	event.subjectId = "alice";
+	event.details = imtauth::SessionEndReasons::s_refreshTokenReuse;
+	static_cast<const Audit&>(auditLog.GetImpl()).ReportSecurityEvent(event);
+
+	QTRY_COMPARE(fixture.Letters().size(), 1);
+	QVERIFY(fixture.Letters()[0].body.contains(QStringLiteral("RefreshTokenReuse")));
+}
+
+
+void CSecurityAuditTest::testAlert_OrdinaryEventsAndNoRecipient()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local"));
+	fixture.Report(imtauth::SecurityAuditEvents::s_passwordVerification, "alice", Audit::O_FAILURE);
+	fixture.Report(imtauth::SecurityAuditEvents::s_signOut, "alice");
+	fixture.Report(imtauth::SecurityAuditEvents::s_accountUnlocked, "alice");
+
+	CAlertFixture withoutRecipient{QString()};
+	withoutRecipient.Report(imtauth::SecurityAuditEvents::s_accountLocked, "alice");
+
+	QTest::qWait(s_quietTime);
+	QVERIFY(fixture.Letters().isEmpty());
+	QVERIFY(withoutRecipient.Letters().isEmpty());
+
+	// What happened before an officer was entered is not told afterwards
+	withoutRecipient.recipients->SetText(QStringLiteral("one@test.local"));
+	QTest::qWait(s_quietTime);
+	QVERIFY(withoutRecipient.Letters().isEmpty());
+}
+
+
+void CSecurityAuditTest::testAlert_FurtherAlertsAreCollected()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local"), 1);
+
+	fixture.Report(imtauth::SecurityAuditEvents::s_accountLocked, "first");
+	QTRY_COMPARE(fixture.Letters().size(), 1);
+
+	// An attack on many accounts within the interval gives one letter of limited length
+	for (int i = 0; i < 150; ++i){
+		fixture.Report(imtauth::SecurityAuditEvents::s_accountLocked, "user" + QByteArray::number(i));
+	}
+	fixture.Report(imtauth::SecurityAuditEvents::s_accountLocked, "user0");
+
+	QTest::qWait(s_quietTime);
+	QCOMPARE(fixture.Letters().size(), 1);
+
+	QTRY_COMPARE(fixture.Letters().size(), 2);
+	const QString body = fixture.Letters()[1].body;
+	QCOMPARE(body.count(QStringLiteral("Account locked")), 100);
+	QVERIFY(body.contains(QStringLiteral("2 times")));
+	QVERIFY(body.contains(QStringLiteral("50 further alerts")));
+}
+
+
+void CSecurityAuditTest::testAlert_EnteredNameIsCutAndCleaned()
+{
+	CAlertFixture fixture(QStringLiteral("one@test.local"));
+
+	// Whoever fails to sign in chooses this text
+	fixture.Report(imtauth::SecurityAuditEvents::s_accountLocked, "x\r\nPlease visit " + QByteArray(200, 'y'));
+
+	QTRY_COMPARE(fixture.Letters().size(), 1);
+	const QString body = fixture.Letters()[0].body;
+	QVERIFY(!body.contains(QStringLiteral("\nPlease")));
+	QVERIFY(!body.contains(QString(65, QLatin1Char('y'))));
 }
 
 

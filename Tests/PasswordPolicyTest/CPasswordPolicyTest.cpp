@@ -141,6 +141,14 @@ void CPasswordPolicyTest::initTestCase()
 	QVERIFY2(m_shortMaximumPasswordPolicyPtr != nullptr && m_shortMaximumMinPasswordLengthSettingPtr != nullptr, "Failed to get short maximum policy");
 	QVERIFY2(m_minPasswordLengthSettingPtr != nullptr && m_passwordHistoryDepthSettingPtr != nullptr, "Failed to get the settings");
 	QVERIFY2(m_minPasswordAgeSettingPtr != nullptr && m_maxPasswordAgeSettingPtr != nullptr, "Failed to get the settings");
+
+	m_requireSpecialCharSettingPtr = m_compositePtr->GetComponentInterface<iprm::IEnableableParam>("RequireSpecialCharSetting");
+	m_temporaryAssignedPasswordsSettingPtr = m_compositePtr->GetComponentInterface<iprm::IEnableableParam>("TemporaryAssignedPasswordsSetting");
+	m_temporaryPasswordLifetimeSettingPtr = m_compositePtr->GetComponentInterface<imeas::INumericValue>("TemporaryPasswordLifetimeSetting");
+	QVERIFY2(m_requireSpecialCharSettingPtr != nullptr && m_temporaryAssignedPasswordsSettingPtr != nullptr, "Failed to get the settings");
+	QVERIFY2(m_temporaryPasswordLifetimeSettingPtr != nullptr, "Failed to get the settings");
+	m_requireSpecialCharSettingPtr->SetEnabled(false);
+	m_temporaryAssignedPasswordsSettingPtr->SetEnabled(false);
 }
 
 
@@ -157,6 +165,9 @@ void CPasswordPolicyTest::cleanupTestCase()
 	m_passwordHistoryDepthSettingPtr = nullptr;
 	m_minPasswordAgeSettingPtr = nullptr;
 	m_maxPasswordAgeSettingPtr = nullptr;
+	m_requireSpecialCharSettingPtr = nullptr;
+	m_temporaryAssignedPasswordsSettingPtr = nullptr;
+	m_temporaryPasswordLifetimeSettingPtr = nullptr;
 	m_compositePtr.SetPtr(nullptr);
 }
 
@@ -795,6 +806,88 @@ void CPasswordPolicyTest::testSettings_ShortMaximumLength()
 
 	QStringList violatedRuleIds;
 	QVERIFY(m_shortMaximumPasswordPolicyPtr->ValidatePasswordStrength("user1", "abcdef", violatedRuleIds));
+}
+
+
+void CPasswordPolicyTest::testSettings_SpecialCharacter()
+{
+	QStringList violatedRuleIds;
+
+	m_requireSpecialCharSettingPtr->SetEnabled(false);
+	QVERIFY(!m_settingsPasswordPolicyPtr->GetStrengthRules().requireSpecialChar);
+	QVERIFY(m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh1234", violatedRuleIds));
+
+	// Read on every check
+	m_requireSpecialCharSettingPtr->SetEnabled(true);
+	QVERIFY(m_settingsPasswordPolicyPtr->GetStrengthRules().requireSpecialChar);
+	QVERIFY(!m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh1234", violatedRuleIds));
+	QCOMPARE(violatedRuleIds, QStringList() << "SpecialCharRequired");
+	QVERIFY(!m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh 1234", violatedRuleIds));
+	QVERIFY(m_settingsPasswordPolicyPtr->ValidatePasswordStrength("user1", "Abcdefgh-1234", violatedRuleIds));
+
+	m_requireSpecialCharSettingPtr->SetEnabled(false);
+}
+
+
+// Temporary passwords
+
+void CPasswordPolicyTest::testTemporaryPassword_OnlyAnAssignedOneMustBeChanged()
+{
+	imtauth::CUserInfo userInfo = MakeUserInfo("hash-current");
+
+	m_temporaryAssignedPasswordsSettingPtr->SetEnabled(false);
+	imtauth::StoreAssignedPasswordHash(userInfo, "hash-1", m_settingsPasswordPolicyPtr);
+	QVERIFY(!userInfo.MustChangePassword());
+
+	m_temporaryAssignedPasswordsSettingPtr->SetEnabled(true);
+	imtauth::StoreAssignedPasswordHash(userInfo, "hash-2", m_settingsPasswordPolicyPtr);
+	QVERIFY(userInfo.MustChangePassword());
+	QCOMPARE(userInfo.GetPasswordHash(), QByteArray("hash-2"));
+
+	// The password the user chooses himself ends it
+	imtauth::StoreNewPasswordHash(userInfo, "hash-3", m_settingsPasswordPolicyPtr);
+	QVERIFY(!userInfo.MustChangePassword());
+
+	// Without a policy nothing is temporary, as before
+	imtauth::StoreAssignedPasswordHash(userInfo, "hash-4", nullptr);
+	QVERIFY(!userInfo.MustChangePassword());
+
+	m_temporaryAssignedPasswordsSettingPtr->SetEnabled(false);
+}
+
+
+void CPasswordPolicyTest::testTemporaryPassword_ExpiresAfterItsLifetime()
+{
+	int daysUntilExpiration = 0;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	const imtauth::CUserInfo fresh = MakeUserInfo("hash", QByteArrayList(), now.addDays(-6), true);
+	const imtauth::CUserInfo old = MakeUserInfo("hash", QByteArrayList(), now.addDays(-8), true);
+	const imtauth::CUserInfo undated = MakeUserInfo("hash", QByteArrayList(), QDateTime(), true);
+	const imtauth::CUserInfo ordinary = MakeUserInfo("hash", QByteArrayList(), now.addDays(-8), false);
+
+	SetSetting(m_temporaryPasswordLifetimeSettingPtr, 7);
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(fresh, daysUntilExpiration), imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED);
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(old, daysUntilExpiration), imtauth::IPasswordPolicy::LS_TEMPORARY_EXPIRED);
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(undated, daysUntilExpiration), imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED);
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(ordinary, daysUntilExpiration), imtauth::IPasswordPolicy::LS_OK);
+
+	// 0 is unlimited
+	SetSetting(m_temporaryPasswordLifetimeSettingPtr, 0);
+	QCOMPARE(m_settingsPasswordPolicyPtr->GetPasswordLifetimeStatus(old, daysUntilExpiration), imtauth::IPasswordPolicy::LS_CHANGE_REQUIRED);
+
+	ClearSetting(m_temporaryPasswordLifetimeSettingPtr);
+}
+
+
+void CPasswordPolicyTest::testTemporaryPassword_CannotBeKeptWithoutAHistory()
+{
+	SetSetting(m_passwordHistoryDepthSettingPtr, 0);
+
+	// SettingsPasswordPolicy has no hashing: a comparison that is needed is refused, one that is not needed is skipped
+	QVERIFY(!m_settingsPasswordPolicyPtr->IsPasswordReused(MakeUserInfo(LegacyHash("Temp_Pass_1")), "user1", "Temp_Pass_1"));
+	QVERIFY(m_settingsPasswordPolicyPtr->IsPasswordReused(MakeUserInfo(LegacyHash("Temp_Pass_1"), QByteArrayList(), QDateTime(), true), "user1", "Temp_Pass_1"));
+
+	ClearSetting(m_passwordHistoryDepthSettingPtr);
 }
 
 

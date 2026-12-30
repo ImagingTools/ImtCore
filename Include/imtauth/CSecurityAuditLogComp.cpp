@@ -69,6 +69,11 @@ CSecurityAuditLogComp::CSecurityAuditLogComp()
 
 void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 {
+	// The opt-out is for the trail only: whoever has another audit in place may still want the alerts
+	if (m_alertNotifierCompPtr.IsValid()){
+		m_alertNotifierCompPtr->ReportSecurityEvent(event);
+	}
+
 	if (!IsEnabled()){
 		return;
 	}

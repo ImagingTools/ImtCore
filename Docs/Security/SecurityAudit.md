@@ -8,8 +8,8 @@ password, a token or a hash.
 
 | Event | Outcome | Reported by | When |
 | --- | --- | --- | --- |
-| `PasswordVerification` | failure | `AuthorizationController` | wrong login or password at sign-in |
-| `SignInDenied` | failure | `AuthorizationController` | account locked, account disabled, password expired or to be changed |
+| `PasswordVerification` | failure | `AuthorizationController`, `UserController` | wrong login or password at sign-in; wrong old password at a password change, or an account locked there |
+| `SignInDenied` | failure | `AuthorizationController` | account locked, account disabled, password expired or to be changed, temporary password expired |
 | `SignIn` | success / failure | `AuthorizationController` | session started (password, external system, external identity provider); failure if no session could be created |
 | `SignOut` | success | `AuthorizationController` | session ended by the user |
 | `AccountLocked` | success | `AccountLockoutController` | too many invalid attempts |
@@ -114,6 +114,36 @@ The composites `AuthorizationController`, `AuthorizationConcept`, `JwtSessionCon
 `PersonalAccessTokenController`, `UsersPage` and `UserCollectionDocumentService` export it under that name. A product that
 builds its session controllers in a composition of its own sets the reference there.
 
+## Security alerts
+
+`SecurityAlertNotifier` (`ImtAuthPck`, with its mail in the composite `ImtAuthVoce/SecurityAlertNotifier`) tells the security
+officer by e-mail about signs of an attack. `SecurityAuditLog` gives it every event through its reference
+`SecurityAlertNotifier`, also with the trail switched off. It picks:
+
+| Alert | Event |
+| --- | --- |
+| locked account | `AccountLocked`: too many wrong passwords or codes |
+| unusually frequent sign-ins | `MaxSignIns` successful `SignIn` of one account within `SignInPeriod` |
+| critical event | every event of the severity `critical`, such as a reused refresh token |
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `RecipientsParam` | (required) | Addresses separated by commas, semicolons or spaces, a setting of the server. Empty: no alerts, and nothing is collected |
+| `MaxSignIns` / `MaxSignInsParam` | 10 | Sign-ins that are reported, 0 = off. The parameter takes precedence |
+| `SignInPeriod` | 600 s | Period the sign-ins are counted in |
+| `MailInterval` | 600 s | Shortest time between two letters |
+| `CheckInterval` | 5 s | Time between two looks for alerts to send |
+| `Subject`, `Introduction` | English texts | Subject and first paragraph of the letter |
+
+The first alert is sent at once. Further ones are collected and sent in one letter after `MailInterval`, equal ones as one line
+with their number, at most 100 lines: an attack on many accounts does not flood the mailbox. The entered name of an account
+is cut to 64 characters, because whoever fails to sign in chooses it.
+
+The letters are sent by a timer in the thread the component is created in. List it in `ComponentsToInitialize` of the server.
+
+Limitations: the client address is not known (see below); alerts not sent yet are lost at a restart, the trail has them; the
+letters are in one language.
+
 `SettingsAudit` observes a parameter set that is a model (for example the settings of a server). It compares each group
 by its serialized state and reports the changed group IDs. It has no actor: it sees changes of the settings file too,
 e.g. by the configurator (with `AutoReload` of the file persistence). A change that a component reports itself with its actor
@@ -144,7 +174,8 @@ e.g. by the configurator (with `AutoReload` of the file persistence). A change t
 - the events of a user change, and a renewed hash that is not a password change;
 - settings changes;
 - the events written to the audit log of the database (log type, organization, severity, masking);
-- a log without a file (`FilePath` not set).
+- a log without a file (`FilePath` not set);
+- the alerts: locked account, frequent sign-ins, critical event, collected letters, no recipient.
 
 `Include/imtservergql/Test/CSessionTokenExpiryTest`: `SessionEnded` for an expired session and for a reused refresh token
 (critical, nothing reported when the session could not be removed).

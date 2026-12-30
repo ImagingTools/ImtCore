@@ -16,6 +16,7 @@
 #include <imtauth/CTenantInfoComp.h>
 #include <imtauth/CTenantManagerComp.h>
 #include <imtauth/CUserGroupInfo.h>
+#include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/IRoleInfoProvider.h>
@@ -378,7 +379,7 @@ public:
 class CFixture
 {
 public:
-	CFixture()
+	explicit CFixture(bool withTemporaryPasswords = false)
 	{
 		users->InitComponent();
 		roleCollection->InitComponent();
@@ -404,6 +405,13 @@ public:
 		controller->SetRef("RoleInfoProvider", roles);
 		controller->SetRef("UserGroupInfoProvider", groups);
 		controller->SetRef("HashCalculator", hashCalculator);
+		if (withTemporaryPasswords){
+			policy->SetBoolAttr("TemporaryAssignedPasswords", true);
+			policy->SetRef("HashCalculator", hashCalculator);
+			policy->InitComponent();
+			controller->SetRef("PasswordPolicy", policy);
+		}
+
 		controller->SetFactory("UserFactory", &userFactory);
 		controller->InitComponent();
 
@@ -583,6 +591,7 @@ public:
 	icomp::TSimSharedComponentPtr<CTestRoleProviderComp> roles;
 	icomp::TSimSharedComponentPtr<CTestGroupProviderComp> groups;
 	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
+	icomp::TSimSharedComponentPtr<imtauth::CPasswordPolicyControllerComp> policy;
 	icomp::TSimComponentsFactory<imtauth::CUserInfoComp> userFactory;
 	imtbase::IObjectCollection::DataPtr storedUserPtr;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
@@ -990,6 +999,19 @@ void CUserCollectionControllerTest::testAdd_RequiresANewPasswordAtTheFirstSignIn
 	const imtauth::IUserInfo* userPtr = fixture.GetStoredUser();
 	QVERIFY(userPtr != nullptr);
 	QVERIFY(!userPtr->GetPasswordHash().isEmpty());
+	QVERIFY(userPtr->MustChangePassword());
+}
+
+
+void CUserCollectionControllerTest::testAdd_PolicyMakesThePasswordTemporary()
+{
+	CFixture fixture(true);
+
+	// Also when the request does not ask for it
+	QCOMPARE(fixture.Add(std::nullopt, std::nullopt), QString());
+
+	const imtauth::IUserInfo* userPtr = fixture.GetStoredUser();
+	QVERIFY(userPtr != nullptr);
 	QVERIFY(userPtr->MustChangePassword());
 }
 

@@ -141,6 +141,11 @@ I_EXPORT_COMPONENT(
 			"Security Audit Log Trail Rotation Syslog CRA");
 
 I_EXPORT_COMPONENT(
+			SecurityAlertNotifier,
+			"Tells the security officer by e-mail about locked accounts, unusually frequent sign-ins and critical security events",
+			"Security Alert Notifier Mail Lockout Brute Force");
+
+I_EXPORT_COMPONENT(
 			AuditLog,
 			"Audit log of the organizations and of the server in a database, with several log types such as Application and Security",
 			"Audit Log Database Application Security Organization");

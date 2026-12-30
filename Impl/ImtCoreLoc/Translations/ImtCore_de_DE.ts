@@ -7642,6 +7642,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The code is wrong or was already used.</source>
         <translation>Der Code ist falsch oder wurde bereits verwendet.</translation>
     </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Ihr vorläufiges Passwort ist abgelaufen. Bitten Sie Ihren Administrator um ein neues.</translation>
+    </message>
 </context>
 <context>
     <name>CButtonBasedSelectionGuiComp</name>
@@ -17566,6 +17570,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+52"/>
         <source>Password requirements:</source>
         <translation>Anforderungen an das Passwort:</translation>
+    </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>Dieses Passwort ist vorläufig: Der Benutzer muss es bei der ersten Anmeldung ändern.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>Tage bis zum Ablauf: %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>Zu viele ungültige Versuche. Das Konto ist gesperrt, bitte versuchen Sie es später erneut.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>Ihr vorläufiges Passwort ist abgelaufen. Bitten Sie Ihren Administrator um ein neues.</translation>
     </message>
 </context>
 <context>

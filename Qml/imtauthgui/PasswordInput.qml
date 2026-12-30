@@ -16,6 +16,8 @@ Column {
 	// The refusal of the server, shown at the field until it is edited
 	property string currentPasswordRefusal: "";
 	property string newPasswordRefusal: "";
+	// Told under the fields, e.g. that the password is only temporary
+	property string hint: "";
 
 	// PasswordPolicyController instance, injected by the owning view. Without it
 	// only the "passwords match" check applies.
@@ -147,6 +149,15 @@ Column {
 		policy: root.policy;
 		login: root.login;
 		password: newPasswordInput1.text;
+	}
+
+	BaseText {
+		objectName: "PasswordHint";
+		width: parent.width;
+		visible: root.hint !== "";
+		wrapMode: Text.WordWrap;
+		color: Style.inactiveTextColor;
+		text: root.hint;
 	}
 }
 

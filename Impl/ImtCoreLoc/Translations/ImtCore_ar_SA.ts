@@ -5236,6 +5236,22 @@
         <source>Password requirements:</source>
         <translation>متطلبات كلمة المرور:</translation>
     </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>كلمة المرور هذه مؤقتة: يجب على المستخدم تغييرها عند تسجيل الدخول لأول مرة.</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>عدد الأيام حتى انتهاء الصلاحية: %1.</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>محاولات غير صالحة كثيرة جدًا. الحساب مقفل، يرجى المحاولة لاحقًا.</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>انتهت صلاحية كلمة المرور المؤقتة. اطلب من المسؤول كلمة مرور جديدة.</translation>
+    </message>
 </context>
 <context>
     <name>PasswordRecoveryDialog</name>

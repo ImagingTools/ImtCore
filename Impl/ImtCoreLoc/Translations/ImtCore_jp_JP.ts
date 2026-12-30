@@ -7275,6 +7275,22 @@
         <source>Password requirements:</source>
         <translation>パスワードの要件:</translation>
     </message>
+    <message>
+        <source>This password is temporary: the user must change it at the first sign-in.</source>
+        <translation>このパスワードは一時的なものです。ユーザーは最初のサインイン時に変更する必要があります。</translation>
+    </message>
+    <message>
+        <source>Days until it expires: %1.</source>
+        <translation>有効期限までの日数: %1</translation>
+    </message>
+    <message>
+        <source>Too many invalid attempts. The account is locked, please try again later.</source>
+        <translation>無効な試行が多すぎます。アカウントはロックされています。後でもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Your temporary password has expired. Ask your administrator for a new one.</source>
+        <translation>一時パスワードの有効期限が切れました。管理者に新しいパスワードを依頼してください。</translation>
+    </message>
 </context>
 <context>
     <name>PasswordRecoveryDialog</name>

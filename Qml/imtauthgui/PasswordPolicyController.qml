@@ -29,6 +29,10 @@ QtObject {
 	property bool rejectLoginAsPassword: false;
 	property bool blocklistUsed: false;
 	property int historyDepth: 0;
+	// A password an administrator sets for another user must be changed at the first sign-in
+	property bool assignedPasswordTemporary: false;
+	// Days such a password can be used for the change, 0 = unlimited
+	property int temporaryPasswordLifetime: 0;
 
 	signal policyReceived();
 
@@ -49,6 +53,9 @@ QtObject {
 		root.rejectLoginAsPassword = policy.rejectLoginAsPassword;
 		root.blocklistUsed = policy.blocklistUsed;
 		root.historyDepth = policy.historyDepth;
+		// Absent in the answer of an older server
+		root.assignedPasswordTemporary = policy.assignedPasswordTemporary === true;
+		root.temporaryPasswordLifetime = policy.temporaryPasswordLifetime ? policy.temporaryPasswordLifetime : 0;
 		root.loaded = true;
 
 		root.policyReceived();
@@ -135,6 +142,20 @@ QtObject {
 		return "";
 	}
 
+	// Tells an administrator what happens with a password he sets for another user; empty if it is an ordinary one
+	function describeAssignedPassword(){
+		if (!root.assignedPasswordTemporary){
+			return "";
+		}
+
+		let text = qsTr("This password is temporary: the user must change it at the first sign-in.");
+		if (root.temporaryPasswordLifetime > 0){
+			text += " " + qsTr("Days until it expires: %1.").arg(root.temporaryPasswordLifetime);
+		}
+
+		return text;
+	}
+
 	// Single sentence for a banner or a dialog, built from the rule IDs the server reported.
 	function describeFailure(violatedRules, fallbackMessage){
 		if (!violatedRules || violatedRules.length <= 0){
@@ -143,6 +164,8 @@ QtObject {
 
 		switch (violatedRules[0]){
 			case "InvalidCredentials": return qsTr("The current password is not correct.");
+			case "AccountLocked": return qsTr("Too many invalid attempts. The account is locked, please try again later.");
+			case "TemporaryPasswordExpired": return qsTr("Your temporary password has expired. Ask your administrator for a new one.");
 			case "MinPasswordAge": return qsTr("The password was changed too recently and cannot be changed again yet.");
 			case "ExternalUser": return qsTr("This account is managed by an external system, its password cannot be changed here.");
 			case "UnknownUser": return qsTr("This account no longer exists.");

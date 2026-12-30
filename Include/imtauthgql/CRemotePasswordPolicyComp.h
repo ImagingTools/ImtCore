@@ -37,6 +37,8 @@ public:
 	virtual bool IsPasswordReused(const imtauth::IUserInfo& userInfo, const QByteArray& login, const QByteArray& password) const override;
 	virtual bool IsPasswordChangeAllowed(const imtauth::IUserInfo& userInfo) const override;
 	virtual LifetimeStatus GetPasswordLifetimeStatus(const imtauth::IUserInfo& userInfo, int& daysUntilExpiration) const override;
+	virtual bool IsAssignedPasswordTemporary() const override;
+	virtual int GetTemporaryPasswordLifetime() const override;
 	virtual int GetPasswordHistoryDepth() const override;
 	virtual void OnPasswordChanged(imtauth::IUserInfo& userInfo, const QByteArray& previousPasswordHash) const override;
 

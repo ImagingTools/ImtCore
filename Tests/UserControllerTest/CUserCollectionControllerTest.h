@@ -39,6 +39,7 @@ private slots:
 	void testAddWithoutMembership_AGroupGivesOnlyWhatTheCallerHoldsInEveryProduct();
 	void testAddWithoutMembership_ChecksCurrentProductAndIncompleteReads();
 	void testAdd_RequiresANewPasswordAtTheFirstSignIn();
+	void testAdd_PolicyMakesThePasswordTemporary();
 	void testAdd_TellsThatAnotherRequestTookTheLogin();
 	void testAdd_KeepsTheErrorOfAnotherFailure();
 };
