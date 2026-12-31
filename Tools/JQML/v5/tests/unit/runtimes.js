@@ -36,7 +36,7 @@ function built(){
     // and the page's server as globalThis.fetch, URL and location
     // and the canvas paths as globalThis.Path2D
     Object.defineProperty(context, 'Path2D', { get: () => globalThis.Path2D, configurable: true })
-    for(let name of ['fetch', 'URL', 'location']) Object.defineProperty(context, name, { get: () => globalThis[name], configurable: true })
+    for(let name of ['fetch', 'URL', 'location', 'addEventListener']) Object.defineProperty(context, name, { get: () => globalThis[name], configurable: true })
     vm.createContext(context)
     vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../dist/core.js'), 'utf8'), context)
     let JQ = context.JQ
