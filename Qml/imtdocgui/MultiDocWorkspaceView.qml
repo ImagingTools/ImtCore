@@ -381,10 +381,8 @@ Item {
 			itemWidth: workspaceView.popupWidth
 			onFinished: {
 				if (commandId === "Close"){
-					if (tabView.currentIndex > 0){
-						let tabId = tabView.getTabIdByIndex(tabView.currentIndex)
-						workspaceView.documentManager.closeDocument(tabId)
-					}
+					// The same as the cross of the tab: the tab of a fixed view has no document to close
+					tabView.onCloseTab(tabView.currentIndex)
 				}
 				else if (commandId === "CloseAll"){
 					let documentIds = workspaceView.documentManager.getOpenedDocumentIds()
