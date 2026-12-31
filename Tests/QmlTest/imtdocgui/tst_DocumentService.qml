@@ -63,10 +63,14 @@ Item {
 
 			function insertDocument(){
 				root.savingController = serverController
+				if (!root.isSendingDelayed){
+					serverController.saveSent()
+				}
 			}
 
 			function saveDocument(){
 				root.savingController = serverController
+				serverController.saveSent()
 			}
 
 			onSaved: {
@@ -156,6 +160,16 @@ Item {
 	property var closeCallbacks: []
 	property var failures: []
 	property var savingController: null
+	// The data controller asks the server before it sends, as after a lost answer
+	property bool isSendingDelayed: false
+
+	Component {
+		id: workspaceComp
+
+		SingleDocumentWorkspaceView {
+			documentManager: documentService
+		}
+	}
 
 	TestCase {
 		id: testCase
@@ -176,6 +190,7 @@ Item {
 			root.closeCallbacks = []
 			root.failures = []
 			root.savingController = null
+			root.isSendingDelayed = false
 			openNewDocument()
 		}
 
@@ -272,6 +287,61 @@ Item {
 			answerSave()
 			verify(!documentService.documentIsDirty(testCase.documentId))
 			verify(!saveIsEnabled())
+		}
+
+		// The workspace has a word in the commands too
+		function test_workspaceKeepsSaveForNewChanges(){
+			openNewDocument(serverControllerComp)
+			let workspace = createTemporaryObject(workspaceComp, root)
+			verify(workspace)
+			testCase.model.setValue("name", "sent")
+			documentService.saveDocument(testCase.documentId)
+			testCase.model.setValue("name", "sent and more")
+			answerSave()
+			verify(saveIsEnabled())
+
+			documentService.saveDocument(testCase.documentId)
+			answerSave()
+			verify(!saveIsEnabled())
+		}
+
+		// "Save and close", more text before the answer, "Cancel": the next plain Save must not close the document
+		function test_canceledClosingIsOver(){
+			openNewDocument(serverControllerComp)
+			testCase.model.setValue("name", "sent")
+			documentService.closeDocument(testCase.documentId)
+			root.closeCallbacks[0](true)
+			testCase.model.setValue("name", "sent and more")
+			answerSave()
+			compare(root.closeCallbacks.length, 2, "The user is asked again")
+			root.closeCallbacks[1](undefined)
+
+			documentService.saveDocument(testCase.documentId)
+			answerSave()
+			compare(documentService.getOpenedDocumentIds().length, 1)
+			verify(!documentService.documentIsDirty(testCase.documentId))
+		}
+
+		function test_unchangedDocumentIsClosedByItsSave(){
+			openNewDocument(serverControllerComp)
+			testCase.model.setValue("name", "sent")
+			documentService.closeDocument(testCase.documentId)
+			root.closeCallbacks[0](true)
+			answerSave()
+			compare(root.closeCallbacks.length, 1)
+			compare(documentService.getOpenedDocumentIds().length, 0)
+		}
+
+		// What is typed while the data controller asks the server is sent too
+		function test_changesBeforeALateSendingAreSaved(){
+			openNewDocument(serverControllerComp)
+			root.isSendingDelayed = true
+			testCase.model.setValue("name", "first")
+			documentService.saveDocument(testCase.documentId)
+			testCase.model.setValue("name", "second")
+			root.savingController.saveSent()
+			answerSave()
+			verify(!documentService.documentIsDirty(testCase.documentId))
 		}
 
 		function test_changesOfTheDataControllerAfterASaveAreSaved(){

@@ -40,6 +40,8 @@ QtObject {
 	signal beforeSaveModel();
 	signal beforeInsertModel();
 
+	// What the model holds now is on its way to the server
+	signal saveSent();
 	// The server has stored what was sent. Emitted before saved(), while the model has the changes of the user only
 	signal saveAnswered();
 	signal saved(string id, string name);
@@ -163,6 +165,7 @@ QtObject {
 		}
 
 		gqlAddModel.save();
+		saveSent();
 	}
 
 	function sendUpdate(){
@@ -175,6 +178,7 @@ QtObject {
 		}
 
 		gqlUpdateModel.save();
+		saveSent();
 	}
 
 	function createDocumentModel(){

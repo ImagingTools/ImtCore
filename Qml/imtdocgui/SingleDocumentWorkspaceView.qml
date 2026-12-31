@@ -11,6 +11,7 @@ Rectangle {
 
 	property string titleSeparation: "/";
 	property bool initialItemTitleVisible: false;
+	readonly property string dirtySuffix: " *";
 
 	property DocumentService documentManager;
 	
@@ -24,7 +25,8 @@ Rectangle {
 				text = root.documentManager.defaultDocumentName
 			}
 
-			headersModel.setHeaderName(objectId, text)
+			let documentData = root.documentManager.getDocumentDataById(objectId)
+			headersModel.setHeaderName(objectId, documentData && documentData.isDirty ? text + root.dirtySuffix : text)
 		}
 		
 		function onVisualStatusReceiveFailed(objectId, errorMessage){
@@ -40,7 +42,8 @@ Rectangle {
 			Events.sendEvent("StopLoading")
 			let documentData = root.documentManager.getDocumentDataById(documentId)
 			if (documentData && documentData.view && documentData.view.commandsController){
-				documentData.view.commandsController.setCommandIsEnabled("Save", false)
+				// Changed since it was sent: there is something to save again
+				documentData.view.commandsController.setCommandIsEnabled("Save", documentData.isDirty && documentData.isValid)
 			}
 			let typeId = root.documentManager.getDocumentTypeId(documentId);
 			
@@ -94,14 +97,12 @@ Rectangle {
 					tabName = root.documentManager.defaultDocumentName;
 				}
 
-				let dirtySuffix = " *";
-
 				if (isDirty){
-					headersModel.setHeaderName(documentId, tabName + dirtySuffix);
+					headersModel.setHeaderName(documentId, tabName + root.dirtySuffix);
 				}
 				else{
-					if (tabName.endsWith(dirtySuffix)){
-						tabName = tabName.slice(0, -dirtySuffix.length);
+					if (tabName.endsWith(root.dirtySuffix)){
+						tabName = tabName.slice(0, -root.dirtySuffix.length);
 						headersModel.setHeaderName(documentId, tabName);
 					}
 				}

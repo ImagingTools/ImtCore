@@ -45,10 +45,12 @@ DocumentDataController {
 
     function insertDocument(){
         gqlAddModel.send();
+        saveSent();
     }
 
     function saveDocument(){
         gqlUpdateModel.send();
+        saveSent();
     }
 
     function getHeaders(){
