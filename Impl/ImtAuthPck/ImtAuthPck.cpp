@@ -266,6 +266,11 @@ I_EXPORT_COMPONENT(
 			"MFA TOTP Two-Factor Authentication Recovery");
 
 I_EXPORT_COMPONENT(
+			AccountLoginController,
+			"Sign-in with the accounts of this server in the browser (single sign-on), next to the external providers",
+			"Account Login Controller Single Sign-On SSO Provider");
+
+I_EXPORT_COMPONENT(
 			ExternalLoginController,
 			"Sign-in with external identity providers (OAuth 2.0 / OpenID Connect)",
 			"External Login Controller OIDC Google Apple Facebook");

@@ -4,17 +4,17 @@
 
 // Qt includes
 #include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QReadLocker>
 #include <QtCore/QWriteLocker>
 
 // ImtCore includes
+#include <imtauth/CAccountLoginControllerComp.h>
 #include <imtauth/IUserInfo.h>
 #include <imtcrypt/CJsonWebSignature.h>
 #include <imtauth/imtauth.h>
+#include <imtauthgql/InternalGqlRequest.h>
 #include <imtbase/imtbase.h>
-#include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imthttp/CHttpRequest.h>
 #include <imthttp/CHttpResponse.h>
@@ -205,7 +205,7 @@ QList<imtauth::IOAuthUserAuthenticator::ExternalProvider> COAuthServletComp::Get
 
 	QJsonObject data;
 	QString message;
-	if (!ExecuteGql("query OAuthExternalProviders { GetExternalLoginProviders { providers { id name } } }", QJsonObject(), QByteArray(), data, message)){
+	if (!ExecuteGql("query OAuthExternalProviders { GetExternalLoginProviders { providers { id name providerType } } }", QJsonObject(), QByteArray(), data, message)){
 		SendWarningMessage(0, QStringLiteral("OAuth: the external providers could not be read"), s_logCategory);
 
 		return retVal;
@@ -215,7 +215,9 @@ QList<imtauth::IOAuthUserAuthenticator::ExternalProvider> COAuthServletComp::Get
 		ExternalProvider provider;
 		provider.id = value.toObject().value("id").toString().toUtf8();
 		provider.name = value.toObject().value("name").toString();
-		if (!provider.id.isEmpty()){
+		// The page signs in with the accounts of this server itself
+		const bool isOwnAccount = value.toObject().value("providerType").toString().toUtf8() == imtauth::CAccountLoginControllerComp::s_providerType;
+		if (!provider.id.isEmpty() && !isOwnAccount){
 			retVal.append(provider);
 		}
 	}
@@ -881,69 +883,27 @@ bool COAuthServletComp::ExecuteGql(
 		return false;
 	}
 
-	// The context of the user of this request must not stay on the thread
-	auto cleanup = qScopeGuard([](){
-		imtgql::CGqlRequestContextManager::Clear();
-	});
-
-	QJsonObject body;
-	body["query"] = QString::fromUtf8(query);
-	body["variables"] = variables;
-
-	imtgql::CGqlRequest request;
-	qsizetype errorPosition = -1;
-	if (!request.ParseQuery(QJsonDocument(body).toJson(QJsonDocument::Compact), errorPosition)){
-		SendErrorMessage(0, QStringLiteral("OAuth: an internal request could not be parsed"), s_logCategory);
-
-		return false;
-	}
-
-	imtgql::IGqlContext::Headers contextHeaders;
-	if (!accessToken.isEmpty()){
-		contextHeaders.insert(imtbase::s_authenticationTokenHeaderId, accessToken);
-	}
-
-	contextHeaders.insert(imtbase::s_productIdHeaderId, GetApplicationId());
-
-	imtgql::IGqlContextCreator::ContextCreationError contextError;
-	imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(contextHeaders, contextError);
-	if (!gqlContextPtr.IsValid()){
-		return false;
-	}
-
-	request.SetGqlContext(imtgql::IGqlContextSharedPtr(std::move(gqlContextPtr)));
-
-	const QByteArray commandId = request.GetCommandId();
+	QList<const imtgql::IGqlRequestHandler*> handlers;
 	for (int index = 0; index < m_requestHandlersCompPtr.GetCount(); ++index){
-		const imtgql::IGqlRequestHandler* handlerPtr = m_requestHandlersCompPtr[index];
-		if (handlerPtr == nullptr || !handlerPtr->IsRequestSupported(request)){
-			continue;
-		}
-
-		QString handlerError;
-		const QJsonObject response = handlerPtr->CreateResponse(request, handlerError);
-		const QJsonArray errors = response.value("errors").toArray();
-		if (response.isEmpty() || !errors.isEmpty()){
-			message = errors.isEmpty() ? handlerError : errors.first().toObject().value("message").toString();
-			message = message.left(300);
-
-			return false;
-		}
-
-		QJsonObject payload = response.contains("data") ? response.value("data").toObject() : response;
-		const QString commandKey = QString::fromUtf8(commandId);
-		if (payload.value(commandKey).isObject()){
-			payload = payload.value(commandKey).toObject();
-		}
-
-		data = payload;
-
-		return true;
+		handlers.append(m_requestHandlersCompPtr[index]);
 	}
 
-	SendErrorMessage(0, QStringLiteral("OAuth: no handler for the command '%1'").arg(QString::fromUtf8(commandId)), s_logCategory);
+	QString errorMessage;
+	const bool isSuccessful = InternalGqlRequest::Execute(
+				*m_gqlContextCreatorCompPtr,
+				handlers,
+				GetApplicationId(),
+				query,
+				variables,
+				accessToken,
+				data,
+				message,
+				errorMessage);
+	if (!errorMessage.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("OAuth: %1").arg(errorMessage), s_logCategory);
+	}
 
-	return false;
+	return isSuccessful;
 }
 
 

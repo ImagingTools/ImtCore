@@ -31,7 +31,7 @@ ViewBase {
 	property var rows: []
 
 	function updateRows() {
-		let providers = AuthorizationController.externalLoginProviders
+		let providers = AuthorizationController.getLinkableLoginProviders()
 		let result = []
 		for (let i = 0; i < providers.length; i++) {
 			let providerId = String(providers[i].id)

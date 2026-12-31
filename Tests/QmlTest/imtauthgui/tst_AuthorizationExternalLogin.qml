@@ -163,4 +163,16 @@ TestCase {
 		wait(300)
 		compare(GqlTestTransport.openedUrls().length, 0)
 	}
+
+	// The account of the server is offered for the sign-in, but there is nothing to link
+	function test_ownAccountIsNotLinkable(){
+		let providers = AuthorizationController.externalLoginProviders
+		AuthorizationController.externalLoginProviders = [{"id": "account", "name": "Puma", "type": "Account"}, {"id": "corp", "name": "Corp SSO", "type": "Generic"}]
+
+		let linkableProviders = AuthorizationController.getLinkableLoginProviders()
+		AuthorizationController.externalLoginProviders = providers
+
+		compare(linkableProviders.length, 1)
+		compare(linkableProviders[0].id, "corp")
+	}
 }

@@ -53,6 +53,7 @@
 #include <imtauthgql/CServerInstanceCollectionControllerComp.h>
 #include <imtauthgql/CConnectedProductCollectionDocumentServiceComp.h>
 #include <imtauthgql/CClientRequestPersonalAccessTokenManagerComp.h>
+#include <imtauthgql/CAccountSignInServletComp.h>
 #include <imtauthgql/CExternalLoginCallbackServletComp.h>
 #include <imtauthgql/CExternalBackchannelLogoutServletComp.h>
 #include <imtauthgql/CExternalFrontchannelLogoutServletComp.h>
@@ -142,6 +143,7 @@ typedef imtauthgql::CTenantDirectoryCollectionControllerComp TenantDirectoryColl
 typedef imtauthgql::CServerInstanceCollectionControllerComp ServerInstanceCollectionController;
 typedef imtauthgql::CConnectedProductCollectionDocumentServiceComp ConnectedProductCollectionDocumentService;
 typedef icomp::TModelCompWrap<imtauthgql::CClientRequestPersonalAccessTokenManagerComp> ClientRequestPersonalAccessTokenManager;
+typedef imtauthgql::CAccountSignInServletComp AccountSignInServlet;
 typedef imtauthgql::CExternalLoginCallbackServletComp ExternalLoginCallbackServlet;
 typedef imtauthgql::CExternalBackchannelLogoutServletComp ExternalBackchannelLogoutServlet;
 typedef imtauthgql::CExternalFrontchannelLogoutServletComp ExternalFrontchannelLogoutServlet;

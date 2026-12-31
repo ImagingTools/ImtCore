@@ -146,7 +146,7 @@ the code is issued right away.
 
 Protection of the page: the pending sign-in has a random ID bound to client, redirect URI, PKCE challenge, state and
 resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`,
-`Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+`Cache-Control: no-store`, `Referrer-Policy: same-origin`.
 
 ## Resources and products
 

@@ -12,6 +12,7 @@
         <Element ComponentName="ExternalIdentity" X="275" Y="650" Note=""/>
         <Element ComponentName="ExternalIdentityDatabaseDelegate" X="575" Y="475" Note=""/>
         <Element ComponentName="ExternalIdentityManager" X="575" Y="150" Note=""/>
+        <Element ComponentName="AccountLoginController" X="875" Y="50" Note=""/>
         <Element ComponentName="ExternalLoginController" X="875" Y="150" Note=""/>
         <Element ComponentName="FacebookProvider" X="900" Y="825" Note=""/>
         <Element ComponentName="GoogleProvider" X="900" Y="425" Note=""/>

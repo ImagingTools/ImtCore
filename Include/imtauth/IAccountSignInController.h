@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// Qt includes
+#include <QtCore/QByteArray>
+#include <QtCore/QString>
+
+// ACF includes
+#include <istd/IPolymorphic.h>
+
+
+namespace imtauth
+{
+
+
+/**
+	Sign-in with the accounts of this server on its own page in the browser (single sign-on).
+
+	An application starts the sign-in with IExternalLoginController::BeginLogin and opens the page. The page finishes it
+	here: with a new sign-in of the user, or with the account this browser is signed in with already.
+	The browser is known by a key it keeps in a cookie; the server stores only the hash of the key.
+
+	\ingroup Authorization
+*/
+class IAccountSignInController: virtual public istd::IPolymorphic
+{
+public:
+	/**
+		Account a browser is signed in with.
+	*/
+	struct BrowserAccount
+	{
+		QByteArray userId;
+		QString login;
+		QString name;
+	};
+
+	/**
+		Public URL of the sign-in page; empty if the sign-in in the browser is off.
+	*/
+	virtual QString GetSignInUrl() const = 0;
+
+	/**
+		Find a sign-in that waits for the user.
+		\param state		value from the URL of the page.
+		\param productId	[out] product the user signs in to, empty for this server itself.
+		\return false if there is none, it has expired or was finished already.
+	*/
+	virtual bool FindSignIn(const QByteArray& state, QByteArray& productId) const = 0;
+
+	/**
+		Find the account the browser is signed in with. The account must still be open: the session of its sign-in exists,
+		the user is enabled and may sign in without another provider.
+	*/
+	virtual bool FindBrowserAccount(const QByteArray& browserKey, BrowserAccount& account) const = 0;
+
+	/**
+		Finish a sign-in for the user who has just signed in on the page.
+		\param accessToken				token of the session opened by the page; the browser stays signed in as long as this session.
+										It is closed if the sign-in cannot be finished.
+		\param isSecondFactorEntered	the user entered a code, and the sign-in accepted it.
+		\param browserKey				[in, out] key of the browser before, whose sign-in ends; its new key.
+		\param message					[out] text for the user.
+	*/
+	virtual bool CompleteSignIn(
+				const QByteArray& state,
+				const QByteArray& accessToken,
+				bool isSecondFactorEntered,
+				QByteArray& browserKey,
+				QString& message) const = 0;
+
+	/**
+		Finish a sign-in with the account the browser is signed in with. Called only after the user confirmed it.
+	*/
+	virtual bool ContinueSignIn(const QByteArray& state, const QByteArray& browserKey, QString& message) const = 0;
+
+	/**
+		Finish a sign-in as cancelled by the user.
+	*/
+	virtual bool CancelSignIn(const QByteArray& state) const = 0;
+};
+
+
+} // namespace imtauth
+
+

@@ -243,9 +243,9 @@ ViewBase {
 		}
 	}
 
-	// The tab exists only when the server offers sign-in providers.
+	// The tab exists only when the server offers providers whose accounts can be linked.
 	function __addLinkedAccountsPage() {
-		if (AuthorizationController.externalLoginProviders.length === 0)
+		if (AuthorizationController.getLinkableLoginProviders().length === 0)
 			return
 		if (multiPageView.getIndexById("LinkedAccounts") >= 0)
 			return
