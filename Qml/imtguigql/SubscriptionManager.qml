@@ -41,7 +41,37 @@ WebSocket {
 		console.log("WebSocket onUrlChanged", url)
 	}
 
+	// A connection can die without a word, for example behind a router: the socket stays open and nothing arrives any more.
+	// The server is asked at this pace; without any message after so many questions the connection is made again
+	property int pingInterval: 20000
+	property int maxUnansweredPings: 2
+	property int unansweredPings: 0
+
+	property Timer pingTimer: Timer{
+		interval: container.pingInterval
+		repeat: true
+		running: container.status === WebSocket.Open
+		onTriggered: {
+			container.checkConnection()
+		}
+	}
+
+	function checkConnection(){
+		if (container.unansweredPings >= container.maxUnansweredPings){
+			console.warn("SubscriptionManager: the server does not answer, the connection is made again")
+			container.unansweredPings = 0
+			container.reconnect()
+
+			return
+		}
+
+		container.unansweredPings++
+		container.sendTextMessage("{ \"type\": \"ping\" }")
+	}
+
 	onStatusChanged: {
+		container.unansweredPings = 0
+
 		if (status == WebSocket.Error){
 			container.scheduleReconnect()
 			console.error("SubscriptionManager ERROR", errorString)
@@ -126,6 +156,7 @@ WebSocket {
 	}
 
 	onTextMessageReceived:{
+		container.unansweredPings = 0
 		socketModel.createFromJson(message)
 
 		if (socketModel.getData("type") === "connection_ack"){
