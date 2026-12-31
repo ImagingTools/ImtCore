@@ -96,6 +96,7 @@ void CQmlTestSetup::applicationAvailable()
 	qmlRegisterModule("QtQuick.Dialogs", 1, 3);
 
 	RegisterSingleton("imtqmltest", "GqlTestTransport", &m_transport);
+	RegisterSingleton("imtqmltest", "WindowInspector", &m_windowInspector);
 
 	// Qt.openUrlExternally of the client (provider sign-in and sign-out pages, files) is recorded, no browser opens
 	QDesktopServices::setUrlHandler(QStringLiteral("https"), &m_transport, "OpenUrl");

@@ -3,6 +3,7 @@ import QtQuick 2.15
 import QtTest 1.15
 import Acf 1.0
 import imtcontrols 1.0
+import imtqmltest 1.0
 
 /// The keyboard focus and the dialogs: a dialog takes it from the page, Tab stays inside, a closed dialog gives it back
 Item {
@@ -103,6 +104,20 @@ Item {
 		}
 	}
 
+	// As CustomTooltip: it takes no presses, and the background is hidden after it is opened
+	Component {
+		id: tooltipComp
+
+		Item {
+			property Item root: null
+			property string uuid: ""
+			property bool centered: false
+			property bool forceFocus: false
+			width: 50
+			height: 20
+		}
+	}
+
 	Component {
 		id: popupComp
 
@@ -191,6 +206,29 @@ Item {
 			compare(ModalDialogManager.count, 0)
 			mouseClick(root, point.x + 100, point.y + 100)
 			compare(areaBelow.clicks, 1)
+		}
+
+		// The first click on a button closes its tooltip: the second one is for the button too
+		function test_aClosedTooltipKeepsNoClickAway() {
+			waitForNextClick()
+			open(tooltipComp)
+			ModalDialogManager.backgroundItem.visible = false
+			areaBelow.clicks = 0
+			mouseClick(root, 400, 400)
+			compare(areaBelow.clicks, 1)
+			ModalDialogManager.closeByComp(tooltipComp)
+			compare(ModalDialogManager.count, 0)
+			mouseClick(root, 400, 400)
+			compare(areaBelow.clicks + areaBelow.doubleClicks, 2)
+		}
+
+		// The view of the dialogs lies over all pages
+		function test_thePageShowsItsCursors() {
+			waitForNextClick()
+			mouseMove(root, 700, 500)
+			compare(WindowInspector.cursorShape(root), Qt.ArrowCursor)
+			mouseMove(opener, opener.width / 2, opener.height / 2)
+			tryVerify(function() { return WindowInspector.cursorShape(root) === Qt.IBeamCursor })
 		}
 
 		function test_aClosedDialogGivesTheFocusBack() {

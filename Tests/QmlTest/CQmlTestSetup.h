@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include "CGqlTestTransport.h"
+#include "CWindowInspector.h"
 
 
 namespace imtqmltest
@@ -34,6 +35,7 @@ private:
 	// QML Settings of the run, empty at its start
 	QTemporaryDir m_settingsDir;
 	CGqlTestTransport m_transport;
+	CWindowInspector m_windowInspector;
 	CGqlTestNetworkAccessManagerFactory m_networkAccessManagerFactory;
 };
 

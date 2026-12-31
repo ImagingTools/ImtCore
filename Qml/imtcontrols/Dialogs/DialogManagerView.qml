@@ -49,17 +49,6 @@ Item {
 
 	ListModel{id: localViewModel; dynamicRoles: true}
 
-	readonly property int dialogCount: container.dialogsModel ? container.dialogsModel.count : 0
-	property int previousDialogCount: 0
-
-	onDialogCountChanged: {
-		if (container.dialogCount < container.previousDialogCount){
-			secondClickTimer.restart()
-		}
-
-		container.previousDialogCount = container.dialogCount
-	}
-
 	// The second click of a double click on a button that has closed its dialog: it is not meant for what was behind the dialog
 	MouseArea {
 		id: secondClickArea
@@ -70,8 +59,10 @@ Item {
 
 		anchors.fill: parent
 		z: 1
-		enabled: container.dialogCount > 0 || secondClickTimer.running
+		enabled: modalDialogs.count > 0 || secondClickTimer.running
 		acceptedButtons: Qt.AllButtons
+		// It lies over all pages, also while it is disabled: they show their own cursors
+		cursorShape: undefined
 
 		function isSamePlace(x, y){
 			return Math.abs(x - secondClickArea.pressX) <= secondClickArea.clickDistance
@@ -83,6 +74,10 @@ Item {
 			mouse.accepted = secondClickTimer.running && secondClickArea.isSamePlace(mouse.x, mouse.y)
 			secondClickArea.pressX = mouse.x
 			secondClickArea.pressY = mouse.y
+
+			for (let i = 0; i < modalDialogs.count; i++){
+				modalDialogs.itemAt(i).markPress()
+			}
 		}
 		onDoubleClicked: {}
 	}
@@ -111,6 +106,12 @@ Item {
 		visible: container.dialogsModel && container.dialogsModel.count > 0;
 		
 		model: container.completed ? container.dialogsModel : null;
+
+		onItemRemoved: {
+			if (item.isPressTaken){
+				secondClickTimer.restart()
+			}
+		}
 		
 		delegate: Item {
 			id: dialogDelegate;
@@ -125,6 +126,12 @@ Item {
 			property Item previousFocusItem: null;
 			// A popup such as the list of a combo box leaves the focus where it is
 			property bool takesFocus: false;
+			// The last press was for this dialog. A tooltip lets the presses through to the page: closing it is no answer
+			property bool isPressTaken: false;
+
+			function markPress(){
+				dialogDelegate.isPressTaken = backgroundArea.visible;
+			}
 
 			Component.onCompleted: {
 				dialogDelegate.dialogIndex = model.index;
