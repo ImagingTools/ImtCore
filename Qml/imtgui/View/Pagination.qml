@@ -24,6 +24,8 @@ Row {
 
 	property int countAllElements: 0;
 	readonly property bool hasItems: countAllElements > 0;
+	// The number of the elements is not known yet: nothing is told about it
+	property bool isCountKnown: true;
 
 	property alias pageCount: listModel.count;
 	property bool perPageTitleVisible: false;
@@ -118,6 +120,8 @@ Row {
 	BaseText {
 		anchors.verticalCenter: parent.verticalCenter;
 
+		objectName: "PaginationSummary";
+		visible: paginationContainer.hasItems || paginationContainer.isCountKnown;
 		color: Style.subtitleColor;
 		font.pixelSize: Style.fontSizeS;
 		// Concatenated: chained arg() substitutes only the first placeholder in the web runtime.

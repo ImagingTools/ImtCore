@@ -469,10 +469,7 @@ Item {
 			target: container.dataController;
 			
 			function onBeginUpdate(){
-				container.updating = true;
-				container.loadErrorMessage = "";
-
-				loadingIndicatorDelayTimer.restart()
+				internal.startUpdate()
 			}
 
 			function onEndUpdate(){
@@ -615,11 +612,23 @@ Item {
 			id: internal;
 			property bool updateGuiRequired: false
 			property bool headersReceived: false
+
+			function startUpdate(){
+				container.updating = true;
+				container.loadErrorMessage = "";
+
+				loadingIndicatorDelayTimer.restart()
+			}
 		}
 		
 		Component.onCompleted: {
 			if (dataControllerComp){
 				dataController = dataControllerComp.createObject(container);
+			}
+
+			// It asks for the headers while it is created, before this view hears of it
+			if (dataController && dataController.isUpdating === true){
+				internal.startUpdate()
 			}
 		}
 

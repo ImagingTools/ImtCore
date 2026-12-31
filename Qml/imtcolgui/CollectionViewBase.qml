@@ -799,6 +799,7 @@ ViewBase {
 			anchors.horizontalCenter: parent.horizontalCenter;
 			anchors.verticalCenter: parent.verticalCenter;
 			pagesSize: 1;
+			isCountKnown: collectionViewBaseContainer.contentLoaded || !collectionViewBaseContainer.updating;
 
 			onCurrentIndexChanged: {
 				tableInternal.resetSelection();
@@ -815,6 +816,7 @@ ViewBase {
 	// Covers the table only: the filters stay readable and usable while rows load.
 	SkeletonTableView {
 		id: loading_;
+		objectName: "LoadingSkeleton"
 		anchors.top: backgroundTable.top
 		anchors.left: parent.left
 		anchors.right: parent.right
