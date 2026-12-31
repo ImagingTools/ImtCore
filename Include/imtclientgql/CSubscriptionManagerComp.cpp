@@ -770,6 +770,18 @@ void CSubscriptionManagerComp::OnComponentCreated()
 }
 
 
+void CSubscriptionManagerComp::OnComponentDestroyed()
+{
+	// Not later, in the destructor of the observer: the references and the subscriptions, which OnUpdate() uses, are gone then. A change that
+	// another thread is notifying is waited for
+	m_serverCredentialObserver.EnsureModelDetached();
+	m_accessTokenObserver.EnsureModelDetached();
+	EnsureModelDetached();
+
+	BaseClass::OnComponentDestroyed();
+}
+
+
 QByteArray CSubscriptionManagerComp::GetServerToken() const
 {
 	return m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();

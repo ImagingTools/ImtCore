@@ -390,6 +390,17 @@ void CWebSocketSubscriptionManagerComp::OnComponentCreated()
 }
 
 
+void CWebSocketSubscriptionManagerComp::OnComponentDestroyed()
+{
+	// Not later, in the destructor of the observer: the references and the subscriptions, which OnUpdate() uses, are gone then. A change that
+	// another thread is notifying is waited for
+	m_accessTokenObserver.EnsureModelDetached();
+	EnsureModelDetached();
+
+	BaseClass::OnComponentDestroyed();
+}
+
+
 void CWebSocketSubscriptionManagerComp::ReregisterSubscriptions() const
 {
 	QByteArrayList subscriptionIds;
