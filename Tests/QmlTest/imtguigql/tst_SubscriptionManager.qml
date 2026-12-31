@@ -24,8 +24,6 @@ TestCase {
 		property var startTokens: []
 		// The starts are left unanswered: the test answers them
 		property bool holdStarts: false
-		// The connection is open and nothing comes back, as behind a router that has forgotten it
-		property bool isSilent: false
 		// Raised by every test; a connection of an earlier test still delivering its frames is ignored
 		property int generation: 0
 
@@ -58,12 +56,8 @@ TestCase {
 					server.startTokens = tokens
 				}
 
-				if (server.isSilent || (request.type === "start" && server.holdStarts)){
+				if (request.type === "start" && server.holdStarts){
 					return
-				}
-
-				if (request.type === "ping"){
-					webSocket.sendTextMessage(JSON.stringify({"type": "pong"}))
 				}
 
 				if (request.type === "connection_init"){
@@ -160,7 +154,6 @@ TestCase {
 		server.refusalCodes = []
 		server.startTokens = []
 		server.holdStarts = false
-		server.isSilent = false
 		authorization.unauthorizedCount = 0
 		authorization.forbiddenCount = 0
 		authorization.manager = null
@@ -282,10 +275,27 @@ TestCase {
 		return server.receivedTypes.filter(function(received){ return received === type }).length
 	}
 
-	function test_answeredPingsKeepTheConnection(){
+	function sendKeepAlive(){
+		server.connection.sendTextMessage(JSON.stringify({"type": "ka"}))
+	}
+
+	function test_keepAliveMessagesKeepTheConnection(){
 		let context = connect()
-		context.manager.pingInterval = 50
-		tryVerify(function(){ return countReceived("ping") >= 5 })
+		context.manager.silenceCheckInterval = 50
+		for (let i = 0; i < 12; i++){
+			sendKeepAlive()
+			wait(100)
+		}
+		compare(context.manager.isKeptAlive, true)
+		compare(countReceived("connection_init"), 1)
+		compare(context.manager.status, WebSocket.Open)
+	}
+
+	// A server that never sends "ka" is not dead when it is silent
+	function test_silenceOfAServerWithoutKeepAliveIsNoLoss(){
+		let context = connect()
+		context.manager.silenceCheckInterval = 20
+		wait(20 * (context.manager.maxSilentChecks + 10))
 		compare(countReceived("connection_init"), 1)
 		compare(context.manager.status, WebSocket.Open)
 	}
@@ -293,17 +303,13 @@ TestCase {
 	// The socket does not tell that the connection is dead: it is made again, and the client reads what it has missed
 	function test_silentConnectionIsMadeAgain(){
 		let context = connect()
-		server.isSilent = true
-		context.manager.pingInterval = 50
-		tryVerify(function(){ return countReceived("ping") === context.manager.maxUnansweredPings }, 5000)
-		compare(countReceived("connection_init"), 1)
-
-		// Asked for the last time: the new connection is answered
-		server.isSilent = false
-		context.manager.pingInterval = 200
+		sendKeepAlive()
+		tryCompare(context.manager, "isKeptAlive", true)
+		context.manager.silenceCheckInterval = 50
 		tryVerify(function(){ return countReceived("connection_init") === 2 }, 10000)
-		tryCompare(context.manager, "status", WebSocket.Open, 10000)
-		tryCompare(context.client, "refreshCount", 1, 10000)
+		waitStarted(context, 2)
+		compare(context.manager.isKeptAlive, false)
+		compare(context.client.refreshCount, 1)
 	}
 
 	function test_everyReconnectResumes(){
