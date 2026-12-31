@@ -62,7 +62,8 @@ public:
 		m_receiver(networkContext.GetReceiver()),
 		m_bodyReader(networkContext.GetBodyReader()),
 		m_processingTimer(m_executor),
-		m_watchTimer(m_executor)
+		m_watchTimer(m_executor),
+		m_waitTimer(m_executor)
 	{
 	}
 
@@ -201,6 +202,32 @@ private:
 		}
 	}
 
+	/**
+		End the reading after a time without closing the socket: the timeout of the stream closes it at once, and a client that is
+		still reading the last response from the buffers of the system loses the rest. The read ends with an error, m_isWaitExpired is set.
+	*/
+	void StartWaitTimer(std::chrono::milliseconds timeout)
+	{
+		StopWaitTimer();
+		m_isWaitExpired = false;
+		GetSocketStream().expires_never();
+
+		m_waitTimer.expires_after(timeout);
+		m_waitTimer.async_wait([self = this->shared_from_this(), waitId = m_waitId](error_code error){
+			// It can expire while the read is already done
+			if (!error && (waitId == self->m_waitId)){
+				self->m_isWaitExpired = true;
+				self->GetSocketStream().cancel();
+			}
+		});
+	}
+
+	void StopWaitTimer()
+	{
+		++m_waitId;
+		m_waitTimer.cancel();
+	}
+
 	void ReadHead()
 	{
 		if (m_isClosing || m_isClosed){
@@ -216,7 +243,14 @@ private:
 		// The policy of the request limits the body, see imthttp::IHttpRequestBodyPolicy
 		m_headParser->body_limit(std::numeric_limits<std::uint64_t>::max());
 
-		SetTimeout(m_networkContext.GetSettings().keepAliveMs);
+		m_isWaitExpired = false;
+		const int keepAliveMs = m_networkContext.GetSettings().keepAliveMs;
+		if (keepAliveMs > 0){
+			StartWaitTimer(std::chrono::milliseconds(keepAliveMs));
+		}
+		else{
+			GetSocketStream().expires_never();
+		}
 		http::async_read_header(m_stream, m_readBuffer, *m_headParser, [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
 			self->OnHeadRead(error);
 		});
@@ -225,8 +259,15 @@ private:
 	void OnHeadRead(error_code error)
 	{
 		m_isIdle = false;
+		StopWaitTimer();
 
 		if (m_isClosed){
+			return;
+		}
+
+		if (error && m_isWaitExpired){
+			CloseGracefully();
+
 			return;
 		}
 
@@ -831,7 +872,7 @@ private:
 	/** Close so that the client gets the whole response (RFC 9112, section 9.6). */
 	void CloseGracefully()
 	{
-		GetSocketStream().expires_after(s_lingeringCloseTimeout);
+		StartWaitTimer(s_lingeringCloseTimeout);
 
 		if constexpr (s_isSecure){
 			m_stream.async_shutdown([self = this->shared_from_this()](error_code /*error*/){
@@ -852,6 +893,13 @@ private:
 
 		error_code error;
 		GetSocketStream().socket().shutdown(tcp::socket::shutdown_send, error);
+		if (m_isWaitExpired){
+			// The system goes on sending what it has after the socket is closed
+			Finish();
+
+			return;
+		}
+
 		m_bodyBuffer.resize(s_readSize);
 		Drain();
 	}
@@ -879,6 +927,7 @@ private:
 		m_isWatchRequested = false;
 		m_processingTimer.cancel();
 		m_watchTimer.cancel();
+		StopWaitTimer();
 		GetSocketStream().close();
 
 		WaitingRequest request;
@@ -921,6 +970,11 @@ private:
 	std::shared_ptr<THttpConnection> m_waitingSelfPtr;
 
 	asio::steady_timer m_watchTimer;
+
+	// See StartWaitTimer()
+	asio::steady_timer m_waitTimer;
+	int m_waitId = 0;
+	bool m_isWaitExpired = false;
 	bool m_isWatchRequested = false;
 	/** A reading is in progress, it holds the connection. */
 	bool m_isWatching = false;

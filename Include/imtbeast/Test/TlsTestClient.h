@@ -22,8 +22,11 @@ public:
 	TlsTestClient(bool hasCertificate, bool isTls13);
 	~TlsTestClient();
 
-	/** Send the data with a new connection and read until the server closes it. Empty if the server refuses the client. */
-	QByteArray Exchange(int port, const QByteArray& data);
+	/**
+		Send the data with a new connection and read until the server closes it. Empty if the server refuses the client.
+		\param	bytesPerSecond	Speed of the reading, 0 - no limit.
+	*/
+	QByteArray Exchange(int port, const QByteArray& data, int bytesPerSecond = 0);
 
 	/** The last connection continued the session of the one before. */
 	bool IsSessionContinued() const;

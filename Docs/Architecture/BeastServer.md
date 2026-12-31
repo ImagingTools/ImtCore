@@ -29,6 +29,8 @@ place of both servers of `imthttp` and works with the same protocol engines, ser
 - A client that has left is noticed also while its request is processed or its response has no data: the server reads from it after one
   second. If 64 KiB of pipelined data fills the buffer, the server waits at most `RequestInactivityTimeoutMs` more for progress
   (5 seconds when the inactivity timeout is disabled), then closes the connection. As in `imthttp`, a client that closes its side of the connection has left and gets no answer.
+- A connection is closed in two steps, also after `KeepAliveTimeoutMs`: the server ends its sending first and closes the socket afterwards.
+  The system can hold megabytes of a response for a slow client or a proxy, and they are lost if the socket is closed at once.
 - The types of Boost stay in the library: `NetworkTypes.h` and the headers that include it are for its `.cpp` files only.
 - Only `CBeastServerComp` is a component: it reads the attributes and gives the interfaces to `CConnectionManager`. The other classes never know a component.
 
