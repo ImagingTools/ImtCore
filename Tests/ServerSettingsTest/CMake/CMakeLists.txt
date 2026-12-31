@@ -9,6 +9,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtservergql
 	imtserverapp
 	imtauth
+	imtcom
 	imtcrypt
 	imtbase
 	Acf::itest

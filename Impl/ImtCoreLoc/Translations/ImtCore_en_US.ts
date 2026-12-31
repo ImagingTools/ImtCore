@@ -18359,6 +18359,11 @@ Errors: 0</translation>
         <translation>Http Port</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Port used for HTTP requests and WebSocket connections</source>
+        <translation>Port used for HTTP requests and WebSocket connections</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Port used for HTTP service requests</source>
         <translation type="unfinished"></translation>

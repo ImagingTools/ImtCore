@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6568" Description="ACF"/>
+            <Version Id="1" Number="2449" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="BeastServer" X="575" Y="250" Note=""/>
+        <Element ComponentName="HttpProtocolEngine" X="250" Y="125" Note=""/>
+        <Element ComponentName="RateLimitedHandler" X="900" Y="100" Note=""/>
+        <Element ComponentName="RequestRateLimiter" X="1200" Y="100" Note=""/>
+        <Element ComponentName="SslConfigurationManager" X="250" Y="375" Note=""/>
+        <Element ComponentName="WebSocketProtocolEngine" X="250" Y="250" Note=""/>
+        <Element ComponentName="WebSocketServlet" X="900" Y="375" Note=""/>
+        <Element ComponentName="WorkerManager" X="900" Y="250" Note=""/>
+    </PositionMap>
+    <EmbeddedRegistries/>
+</Acf>

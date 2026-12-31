@@ -19,6 +19,8 @@
 #include <iprm/CComposedParamsSetComp.h>
 #include <iprm/COptionsManager.h>
 #include <iprm/ITextParam.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
 #include <iqt/ITranslationManager.h>
 #include <itest/CStandardTestExecutor.h>
 
@@ -31,6 +33,7 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/CTextStoredNumericParamComp.h>
 #include <imtbase/CThreadSafeTextParamComp.h>
+#include <imtcom/CServerConnectionInterfaceParam.h>
 #include <imtcrypt/CSecretParamComp.h>
 #include <imtcrypt/ISecretStore.h>
 #include <imtgql/CGqlContext.h>
@@ -38,6 +41,7 @@
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
+#include <imtserverapp/CServerConnectionParamRepresentationControllerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
 #include <imtservergql/CServerSettingsControllerComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ServerSettings.h>
@@ -45,6 +49,31 @@
 
 namespace
 {
+
+
+typedef imtcom::IServerConnectionInterface Connection;
+
+
+imtcom::CServerConnectionInterfaceParam CreateConnection(bool isSinglePort, int httpPort, int webSocketPort)
+{
+	imtcom::CServerConnectionInterfaceParam retVal;
+	retVal.SetSinglePort(isSinglePort);
+	retVal.RegisterProtocol(Connection::PT_HTTP);
+	retVal.RegisterProtocol(Connection::PT_WEBSOCKET);
+	retVal.SetHost("localhost");
+	retVal.SetPort(Connection::PT_HTTP, httpPort);
+	retVal.SetPort(Connection::PT_WEBSOCKET, webSocketPort);
+
+	return retVal;
+}
+
+
+/** Opens what the server uses to fill the page. */
+class CConnectionRepresentationComp: public imtserverapp::CServerConnectionParamRepresentationControllerComp
+{
+public:
+	using imtserverapp::CServerConnectionParamRepresentationControllerComp::GetSdlRepresentationFromDataModel;
+};
 
 
 static const QString s_secret = QStringLiteral("SmtpSecret-4711");
@@ -782,6 +811,80 @@ void CServerSettingsTest::testSet_BusyMainThreadRefusedAndNotApplied()
 	// The task queued for the main thread is not run any more
 	QCoreApplication::processEvents();
 	QCOMPARE(fixture.note->GetText(), QString("first"));
+}
+
+
+// A server that has been installed with two ports gets one: its settings file still has the old WebSocket port
+void CServerSettingsTest::testSinglePort_StoredWebSocketPortIgnored()
+{
+	const imtcom::CServerConnectionInterfaceParam twoPorts = CreateConnection(false, 7778, 8778);
+	QCOMPARE(twoPorts.GetPort(Connection::PT_WEBSOCKET), 8778);
+
+	imtcom::CServerConnectionInterfaceParam connection = CreateConnection(true, 1000, 2000);
+	QCOMPARE(connection.GetPort(Connection::PT_WEBSOCKET), 1000);
+	QCOMPARE(connection.GetSupportedProtocols(), Connection::ProtocolTypes{Connection::PT_HTTP});
+
+	iser::CMemoryWriteArchive storedArchive;
+	QVERIFY(const_cast<imtcom::CServerConnectionInterfaceParam&>(twoPorts).Serialize(storedArchive));
+	iser::CMemoryReadArchive readArchive(storedArchive);
+	QVERIFY(connection.Serialize(readArchive));
+	QCOMPARE(connection.GetPort(Connection::PT_HTTP), 7778);
+	QCOMPARE(connection.GetPort(Connection::PT_WEBSOCKET), 7778);
+	QCOMPARE(connection.GetSupportedProtocols(), Connection::ProtocolTypes{Connection::PT_HTTP});
+
+	QUrl url;
+	QVERIFY(connection.GetUrl(Connection::PT_WEBSOCKET, url));
+	QCOMPARE(url, QUrl("ws://localhost:7778"));
+
+	// The port follows, a client that still sends one of its own changes nothing
+	connection.SetPort(Connection::PT_HTTP, 9000);
+	connection.SetPort(Connection::PT_WEBSOCKET, 9001);
+	QCOMPARE(connection.GetPort(Connection::PT_WEBSOCKET), 9000);
+
+	// It is not stored again
+	iser::CMemoryWriteArchive nextArchive;
+	QVERIFY(connection.Serialize(nextArchive));
+	iser::CMemoryReadArchive nextReadArchive(nextArchive);
+	imtcom::CServerConnectionInterfaceParam loaded;
+	QVERIFY(loaded.Serialize(nextReadArchive));
+	QCOMPARE(loaded.GetSupportedProtocols(), Connection::ProtocolTypes{Connection::PT_HTTP});
+}
+
+
+void CServerSettingsTest::testSinglePort_CopyAndClone()
+{
+	imtcom::CServerConnectionInterfaceParam connection = CreateConnection(true, 1000, 0);
+	QVERIFY(connection.CopyFrom(CreateConnection(false, 7778, 8778)));
+	QVERIFY(connection.IsSinglePort());
+	QCOMPARE(connection.GetPort(Connection::PT_WEBSOCKET), 7778);
+
+	const istd::IChangeableUniquePtr clonePtr = connection.CloneMe(istd::IChangeable::CM_WITHOUT_REFS);
+	const auto* clonedConnectionPtr = dynamic_cast<const imtcom::CServerConnectionInterfaceParam*>(clonePtr.GetPtr());
+	QVERIFY(clonedConnectionPtr != nullptr);
+	QVERIFY(clonedConnectionPtr->IsSinglePort());
+	QVERIFY(clonedConnectionPtr->IsEqual(connection));
+	QCOMPARE(clonedConnectionPtr->GetPort(Connection::PT_WEBSOCKET), 7778);
+}
+
+
+// The page shows no field for a port that does not exist
+void CServerSettingsTest::testSinglePort_Representation()
+{
+	icomp::TSimSharedComponentPtr<CConnectionRepresentationComp> controller;
+	controller->InitComponent();
+
+	const imtcom::CServerConnectionInterfaceParam singlePort = CreateConnection(true, 7778, 0);
+	sdl::V1_0::imtbase::CServerConnectionParam representation;
+	QVERIFY(controller->GetSdlRepresentationFromDataModel(representation, singlePort, nullptr));
+	QVERIFY(representation.isSinglePort && *representation.isSinglePort);
+	QCOMPARE(*representation.httpPort, 7778);
+	QVERIFY(!representation.wsPort);
+
+	const imtcom::CServerConnectionInterfaceParam twoPorts = CreateConnection(false, 7778, 8778);
+	sdl::V1_0::imtbase::CServerConnectionParam nextRepresentation;
+	QVERIFY(controller->GetSdlRepresentationFromDataModel(nextRepresentation, twoPorts, nullptr));
+	QVERIFY(nextRepresentation.isSinglePort && !*nextRepresentation.isSinglePort);
+	QCOMPARE(*nextRepresentation.wsPort, 8778);
 }
 
 

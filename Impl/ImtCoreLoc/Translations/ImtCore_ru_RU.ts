@@ -20296,6 +20296,11 @@ Errors: 0</source>
         <translation>Порт HTTP</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Port used for HTTP requests and WebSocket connections</source>
+        <translation>Порт для HTTP-запросов и соединений WebSocket</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Port used for HTTP service requests</source>
         <translation>Порт для HTTP-запросов к службе</translation>

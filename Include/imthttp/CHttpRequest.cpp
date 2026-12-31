@@ -154,6 +154,12 @@ void CHttpRequest::SetRemoteAddress(const QHostAddress& remoteAddress)
 }
 
 
+void CHttpRequest::SetSecureConnection(bool isSecureConnection)
+{
+	m_isSecureConnection = isSecureConnection;
+}
+
+
 std::shared_ptr<IHttpRequestBodySink> CHttpRequest::GetBodySink() const
 {
 	return m_bodySinkPtr;
@@ -625,6 +631,10 @@ bool CHttpRequest::ExecuteHttpParser(const QByteArray& data, const QObject* sock
 		m_url.setScheme(QStringLiteral("http"));
 	}
 #endif
+
+	if (m_isSecureConnection){
+		m_url.setScheme(QStringLiteral("https"));
+	}
 
 	const qsizetype parsedCount = qsizetype(http_parser_execute(
 		&m_httpParser,

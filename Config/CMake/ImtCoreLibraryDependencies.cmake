@@ -103,6 +103,7 @@ declare_target_dependencies(imtcom					imtbase imtcrypt Qt${QT_VERSION_MAJOR}::N
 declare_target_dependencies(imtcrypt				Acf::ifile Acf::iprm Acf::ilog)
 declare_target_dependencies(imtdb					imtapp imtauth imtcol Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtduckdb				imtdb Qt${QT_VERSION_MAJOR}::Sql)
+declare_target_dependencies(imtbeast				imthttp)
 declare_target_dependencies(imtcache				imtduckdb imtservergql Qt${QT_VERSION_MAJOR}::Concurrent)
 declare_target_dependencies(imtdbgql				imtservergql Qt${QT_VERSION_MAJOR}::WebSockets)
 declare_target_dependencies(imtdbgui				Acf::iqtgui imtdb)

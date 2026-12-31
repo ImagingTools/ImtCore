@@ -50,8 +50,14 @@ bool CServerConnectionParamRepresentationControllerComp::GetSdlRepresentationFro
 	int httpPort = serverConnectionParamPtr->GetPort(imtcom::IServerConnectionInterface::PT_HTTP);
 	sdlRepresentation.httpPort = httpPort;
 
-	int wsPort = serverConnectionParamPtr->GetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET);
-	sdlRepresentation.wsPort = wsPort;
+	const int wsPort = serverConnectionParamPtr->GetPort(imtcom::IServerConnectionInterface::PT_WEBSOCKET);
+	const bool isSinglePort = !serverConnectionParamPtr->GetSupportedProtocols().contains(imtcom::IServerConnectionInterface::PT_WEBSOCKET)
+				&& (wsPort >= 0)
+				&& (wsPort == httpPort);
+	sdlRepresentation.isSinglePort = isSinglePort;
+	if (!isSinglePort){
+		sdlRepresentation.wsPort = wsPort;
+	}
 
 	return true;
 }
