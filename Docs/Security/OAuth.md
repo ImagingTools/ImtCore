@@ -124,6 +124,9 @@ outside of any organization and, after `SelectTenant`, in each organization the 
 (`GetMembershipsByUser`, `GetMembership`), each on its own, with the name of the organization (`GetTenant`; its ID
 when the name cannot be read); a read of the permissions that fails refuses the sign-in. The last session of the
 sign-in is closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+The request limit ([RequestRateLimiting.md](RequestRateLimiting.md)) counts the forms that check a password or a code as
+sign-ins by their actions `OAuthSignIn` and `OAuthExternalSignIn`; a form that hides the name is refused, and a password
+sent under another action is not checked. Over the limit the browser shows the answer `429` as JSON.
 
 **External accounts** (`ExternalSignInEnabled` of the servlet, default off): the page offers the providers of the
 application (`GetExternalLoginProviders`, see [ExternalLogin.md](ExternalLogin.md)) as buttons of the same form, so

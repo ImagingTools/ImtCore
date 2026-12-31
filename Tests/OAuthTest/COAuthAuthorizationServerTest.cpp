@@ -574,7 +574,7 @@ struct Fixture
 
 	Server::HttpResponse SubmitForm(
 				const QByteArray& requestId,
-				const QString& action = QStringLiteral("allow"),
+				const QString& action = QStringLiteral("OAuthSignIn"),
 				const QString& password = QStringLiteral("secret"),
 				const QByteArray& origin = "https://auth.example.com",
 				const QString& secondFactorCode = QString(),
@@ -962,7 +962,7 @@ void COAuthAuthorizationServerTest::testSignIn_WrongPasswordAndAttemptLimit()
 	const QByteArray clientId = fixture.RegisterClient();
 	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
 
-	Server::HttpResponse response = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("wrong"));
+	Server::HttpResponse response = fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("wrong"));
 	QCOMPARE(response.status, Server::HS_OK);
 	QVERIFY(response.body.contains("The user name or the password is wrong."));
 	QCOMPARE(FindRequestId(response), requestId);
@@ -974,10 +974,10 @@ void COAuthAuthorizationServerTest::testSignIn_WrongPasswordAndAttemptLimit()
 	fixture.authenticator.isFailing = false;
 
 	for (int attempt = 2; attempt < Server::MAX_SIGN_IN_ATTEMPTS; ++attempt){
-		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("wrong")).status, Server::HS_OK);
+		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("wrong")).status, Server::HS_OK);
 	}
 
-	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("wrong")).status, Server::HS_FORBIDDEN);
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("wrong")).status, Server::HS_FORBIDDEN);
 
 	// The request is gone, also for the right password
 	response = fixture.SubmitForm(requestId);
@@ -1003,9 +1003,9 @@ void COAuthAuthorizationServerTest::testSignIn_SecondFactorStepIsNoFailedAttempt
 	}
 
 	// A wrong code is a failed attempt
-	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("000000")).status, Server::HS_OK);
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("000000")).status, Server::HS_OK);
 
-	const Server::HttpResponse redirect = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral(" 123456 "));
+	const Server::HttpResponse redirect = fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral(" 123456 "));
 	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
 	QVERIFY(!GetRedirectQuery(redirect).queryItemValue("code").isEmpty());
 
@@ -1014,12 +1014,12 @@ void COAuthAuthorizationServerTest::testSignIn_SecondFactorStepIsNoFailedAttempt
 	fixture.authenticator.notification.isAcknowledgmentRequired = true;
 	const QByteArray noticeRequestId = FindRequestId(fixture.Authorize(clientId));
 
-	const Server::HttpResponse codePage = fixture.SubmitForm(noticeRequestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
+	const Server::HttpResponse codePage = fixture.SubmitForm(noticeRequestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
 	QCOMPARE(codePage.status, Server::HS_OK);
 	QVERIFY(codePage.body.contains("Enter the code from your authenticator app."));
 	QVERIFY(codePage.body.contains("name=\"accept_notice\" value=\"1\" required"));
 
-	const Server::HttpResponse noticeRedirect = fixture.SubmitForm(noticeRequestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("123456"), true);
+	const Server::HttpResponse noticeRedirect = fixture.SubmitForm(noticeRequestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://auth.example.com", QStringLiteral("123456"), true);
 	QVERIFY(!GetRedirectQuery(noticeRedirect).queryItemValue("code").isEmpty());
 }
 
@@ -1058,7 +1058,7 @@ void COAuthAuthorizationServerTest::testSignIn_SystemUseNotification()
 	QVERIFY(response.body.contains("accept_notice"));
 	QCOMPARE(FindRequestId(response), requestId);
 
-	response = fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
+	response = fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://auth.example.com", QString(), true);
 	QCOMPARE(response.status, Server::HS_FOUND);
 	QVERIFY(!GetRedirectQuery(response).queryItemValue("code").isEmpty());
 }
@@ -1088,11 +1088,11 @@ void COAuthAuthorizationServerTest::testSignIn_ForeignOriginRefused()
 	const QByteArray clientId = fixture.RegisterClient();
 	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
 
-	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), "https://evil.example.com").status, Server::HS_FORBIDDEN);
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), "https://evil.example.com").status, Server::HS_FORBIDDEN);
 	QCOMPARE(fixture.authenticator.callCount, 0);
 
 	// Without an Origin header (older browsers) the form is accepted
-	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), QByteArray()).status, Server::HS_FOUND);
+	QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), QByteArray()).status, Server::HS_FOUND);
 }
 
 
@@ -1113,7 +1113,7 @@ void COAuthAuthorizationServerTest::testSignIn_CanonicalOrigins()
 		const QByteArray clientId = fixture.RegisterClient();
 		const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
 		QVERIFY(!requestId.isEmpty());
-		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("secret"), origin.second).status, Server::HS_FOUND);
+		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("OAuthSignIn"), QStringLiteral("secret"), origin.second).status, Server::HS_FOUND);
 	}
 }
 
@@ -1957,7 +1957,7 @@ void COAuthAuthorizationServerTest::testExternalSignIn_ProviderButtonsAndFlow()
 
 	// The user finished the sign-in at the provider
 	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_OK;
-	const Server::HttpResponse redirect = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}, {"code", ""}});
+	const Server::HttpResponse redirect = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}, {"code", ""}});
 	QCOMPARE(redirect.status, Server::HS_FOUND);
 	QCOMPARE(fixture.authenticator.lastCompletedLoginId, QByteArray("login-1"));
 	const QByteArray code = GetRedirectQuery(redirect).queryItemValue("code").toLatin1();
@@ -1983,16 +1983,36 @@ void COAuthAuthorizationServerTest::testExternalSignIn_BrowserCookieIsPassed()
 
 	// The browser key cookie of the request decides who finishes the sign-in (checked by the authenticator)
 	Server::HttpResponse response = fixture.PostForm(
-				{{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}},
+				{{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}},
 				"theme=dark; __Host-ImtExternalLogin=browser-key-1; other=2");
 	QCOMPARE(response.status, Server::HS_OK);
 	QCOMPARE(fixture.authenticator.lastBrowserKey, QByteArray("browser-key-1"));
 
 	// Without the cookie an empty key is passed, which matches no sign-in
 	fixture.authenticator.lastBrowserKey = "unset";
-	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}});
 	QCOMPARE(response.status, Server::HS_OK);
 	QVERIFY(fixture.authenticator.lastBrowserKey.isEmpty());
+}
+
+
+// The request limit counts a sign-in by the name of the action, so a password under another action is not checked
+void COAuthAuthorizationServerTest::testSignIn_NeedsItsOwnAction()
+{
+	Fixture fixture;
+	const QByteArray clientId = fixture.RegisterClient();
+	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
+
+	const Server::HttpResponse page = fixture.SubmitForm(requestId, QStringLiteral("allow"));
+	QCOMPARE(page.status, Server::HS_OK);
+	QVERIFY(page.body.contains("name=\"password\""));
+
+	// More often than wrong passwords are allowed: nothing was checked, the sign-in is still open
+	for (int attempt = 1; attempt <= 6; ++attempt){
+		QCOMPARE(fixture.SubmitForm(requestId, QStringLiteral("allow"), QStringLiteral("wrong")).status, Server::HS_OK);
+	}
+
+	QCOMPARE(fixture.SubmitForm(requestId).status, Server::HS_FOUND);
 }
 
 
@@ -2019,12 +2039,12 @@ void COAuthAuthorizationServerTest::testPages_EnterConfirms()
 	fixture.authenticator.externalProviders.append(corp);
 
 	const Server::HttpResponse signInPage = fixture.Authorize(clientId);
-	QCOMPARE(firstAction(signInPage.body), QByteArray("allow"));
+	QCOMPARE(firstAction(signInPage.body), QByteArray("OAuthSignIn"));
 	QVERIFY(signInPage.body.contains("value=\"deny\""));
 
 	const QByteArray requestId = FindRequestId(signInPage);
 	const Server::HttpResponse externalPage = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}, {"accept_notice", "1"}});
-	QCOMPARE(firstAction(externalPage.body), QByteArray("external"));
+	QCOMPARE(firstAction(externalPage.body), QByteArray("OAuthExternalSignIn"));
 	QVERIFY(externalPage.body.contains("value=\"deny\""));
 
 	// The code entered on the page of the provider sign-in, submitted with Enter, continues
@@ -2032,7 +2052,7 @@ void COAuthAuthorizationServerTest::testPages_EnterConfirms()
 	const Server::HttpResponse codePage = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", firstAction(externalPage.body)}, {"code", "123456"}});
 	QCOMPARE(codePage.status, Server::HS_OK);
 	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
-	QCOMPARE(firstAction(codePage.body), QByteArray("external"));
+	QCOMPARE(firstAction(codePage.body), QByteArray("OAuthExternalSignIn"));
 }
 
 
@@ -2085,7 +2105,7 @@ void COAuthAuthorizationServerTest::testExternalSignIn_PendingSecondFactorAndRef
 	const QByteArray requestId = FindRequestId(fixture.Authorize(clientId));
 
 	// Continue before any start: back to the sign-in
-	Server::HttpResponse response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	Server::HttpResponse response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}});
 	QCOMPARE(response.status, Server::HS_OK);
 	QVERIFY(response.body.contains("name=\"password\""));
 	QVERIFY(fixture.authenticator.lastCompletedLoginId.isEmpty());
@@ -2093,17 +2113,17 @@ void COAuthAuthorizationServerTest::testExternalSignIn_PendingSecondFactorAndRef
 	fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"provider", "corp"}});
 
 	// Not finished at the provider yet: the same page again
-	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}});
 	QCOMPARE(response.status, Server::HS_OK);
 	QVERIFY(response.body.contains("is not finished yet"));
-	QVERIFY(response.body.contains("value=\"external\""));
+	QVERIFY(response.body.contains("value=\"OAuthExternalSignIn\""));
 
 	// The second factor goes with the same login
 	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_SECOND_FACTOR_REQUIRED;
-	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}});
-	QVERIFY(response.body.contains("value=\"external\""));
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}});
+	QVERIFY(response.body.contains("value=\"OAuthExternalSignIn\""));
 	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_OK;
-	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "external"}, {"code", "123456"}});
+	response = fixture.PostForm({{"request_id", QString::fromLatin1(requestId)}, {"action", "OAuthExternalSignIn"}, {"code", "123456"}});
 	QCOMPARE(response.status, Server::HS_FOUND);
 	QCOMPARE(fixture.authenticator.lastCompletedLoginId, QByteArray("login-1"));
 	QCOMPARE(fixture.authenticator.lastSecondFactorCode, QStringLiteral("123456"));
@@ -2113,7 +2133,7 @@ void COAuthAuthorizationServerTest::testExternalSignIn_PendingSecondFactorAndRef
 	fixture.authenticator.externalStatus = IOAuthUserAuthenticator::AS_REFUSED;
 	for (int attempt = 1; attempt <= 5; ++attempt){
 		fixture.PostForm({{"request_id", QString::fromLatin1(secondRequestId)}, {"provider", "corp"}});
-		response = fixture.PostForm({{"request_id", QString::fromLatin1(secondRequestId)}, {"action", "external"}});
+		response = fixture.PostForm({{"request_id", QString::fromLatin1(secondRequestId)}, {"action", "OAuthExternalSignIn"}});
 		if (attempt < 5){
 			QCOMPARE(response.status, Server::HS_OK);
 			QVERIFY(response.body.contains("name=\"password\""));

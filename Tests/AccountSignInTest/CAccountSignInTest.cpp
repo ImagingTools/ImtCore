@@ -23,6 +23,7 @@
 #include <imtauth/CAccountLoginControllerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/CAccountSignInServletComp.h>
+#include <imtauthgql/COAuthServletComp.h>
 #include <imtbase/CObjectCollectionComp.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtgql/CGqlContext.h>
@@ -857,6 +858,31 @@ void CAccountSignInTest::testPage_SignInIsVisibleToRequestLimit()
 	QCOMPARE(page.status, isAccepted ? 200 : 400);
 	QCOMPARE(fixture.controller->TakeLoginResult(loginId).status, isAccepted ? Login::LS_SIGNED_IN : Login::LS_PENDING);
 	QCOMPARE(imtrest::CRateLimitedServletComp::IsSensitive(body, {"AccountSignIn"}), isAccepted);
+}
+
+
+void CAccountSignInTest::testOAuthForm_SignInIsVisibleToRequestLimit_data()
+{
+	QTest::addColumn<QByteArray>("body");
+	QTest::addColumn<bool>("isHidden");
+
+	QTest::newRow("password") << QByteArrayLiteral("request_id=r&login=alice&password=p&action=OAuthSignIn") << false;
+	QTest::newRow("external account") << QByteArrayLiteral("request_id=r&code=123456&action=OAuthExternalSignIn") << false;
+	QTest::newRow("organization") << QByteArrayLiteral("request_id=r&organization=o&action=allow") << false;
+	QTest::newRow("deny") << QByteArrayLiteral("request_id=r&action=deny") << false;
+	QTest::newRow("provider") << QByteArrayLiteral("request_id=r&provider=corp") << false;
+	QTest::newRow("encoded password") << QByteArrayLiteral("request_id=r&login=alice&password=p&action=%4FAuthSignIn") << true;
+	QTest::newRow("encoded external account") << QByteArrayLiteral("request_id=r&code=123456&action=OAuth%45xternalSignIn") << true;
+	QTest::newRow("key of an object") << QByteArrayLiteral("{\"&login=alice&password=p&action=OAuthSignIn&a=\":1,\"&request_id=r&b=\":1}") << true;
+}
+
+
+void CAccountSignInTest::testOAuthForm_SignInIsVisibleToRequestLimit()
+{
+	QFETCH(QByteArray, body);
+	QFETCH(bool, isHidden);
+
+	QCOMPARE(imtauthgql::COAuthServletComp::IsSignInHidden(body), isHidden);
 }
 
 

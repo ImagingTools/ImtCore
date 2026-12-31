@@ -97,6 +97,8 @@ QString GetOrganizationLabel(const IOAuthUserAuthenticator::Organization& organi
 } // anonymous namespace
 
 
+const QByteArray COAuthAuthorizationServer::s_signInAction = QByteArrayLiteral("OAuthSignIn");
+const QByteArray COAuthAuthorizationServer::s_externalSignInAction = QByteArrayLiteral("OAuthExternalSignIn");
 const QByteArray COAuthAuthorizationServer::s_clientTypeId = QByteArrayLiteral("OAuthClient");
 const QByteArray COAuthAuthorizationServer::s_grantTypeId = QByteArrayLiteral("OAuthGrant");
 
@@ -979,7 +981,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"%9\" class=\"allow\">Allow</button>"
 				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
 				"%8"
 				"</form></main></body></html>")
@@ -990,7 +992,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 					QString::fromLatin1(requestId),
 					SignInPage::GetStyle(),
 					notificationHtml,
-					providersHtml);
+					providersHtml,
+					QString::fromLatin1(s_signInAction));
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -1020,7 +1023,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowExternalS
 				"<form method=\"post\" autocomplete=\"off\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%6\">"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"external\" class=\"allow\">Continue</button>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"%7\" class=\"allow\">Continue</button>"
 				"<button type=\"submit\" name=\"action\" value=\"deny\">Deny</button></div>"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
@@ -1028,7 +1031,8 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowExternalS
 					pending.externalProviderName.toHtmlEscaped(),
 					messageHtml,
 					pending.externalAuthorizationUrl.toHtmlEscaped(),
-					QString::fromLatin1(requestId));
+					QString::fromLatin1(requestId),
+					QString::fromLatin1(s_externalSignInAction));
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -1121,7 +1125,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 	const QByteArray action = params.value("action");
 	const QByteArray providerId = params.value("provider");
-	if (action != "allow" && action != "external" && providerId.isEmpty()){
+	if (action != "allow" && action != s_signInAction && action != s_externalSignInAction && providerId.isEmpty()){
 		{
 			QMutexLocker locker(&m_mutex);
 
@@ -1150,8 +1154,13 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return BeginExternalSignIn(requestId, pending, params);
 	}
 
-	if (action == "external"){
+	if (action == s_externalSignInAction){
 		return ContinueExternalSignIn(requestId, pending, params, ExternalHttp::ReadCookie(request.headers.value("cookie"), ExternalHttp::GetBrowserKeyCookieName()));
+	}
+
+	// "allow" is the choice of the organization: it checks no password, the request limit would not count it
+	if (action != s_signInAction){
+		return ShowAuthorizationPage(requestId, pending, QStringLiteral("Enter your user name and password."));
 	}
 
 	const QString login = QString::fromUtf8(params.value("login")).trimmed();

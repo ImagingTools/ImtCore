@@ -24,6 +24,8 @@ private Q_SLOTS:
 	void testPage_UnknownStateAndSecondUse();
 	void testPage_SignInIsVisibleToRequestLimit_data();
 	void testPage_SignInIsVisibleToRequestLimit();
+	void testOAuthForm_SignInIsVisibleToRequestLimit_data();
+	void testOAuthForm_SignInIsVisibleToRequestLimit();
 	void testPage_ForeignOriginIsRefused_data();
 	void testPage_ForeignOriginIsRefused();
 	void testSignIn_GivesUserAndProductOnce();

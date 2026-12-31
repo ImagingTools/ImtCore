@@ -23,7 +23,8 @@ slows down password and code guessing across many accounts, and floods from one 
   server client carries `"Authorization"` there and is no sign-in. A body that is no JSON is
   checked as it is.
   The server frameworks list `Authorization`, `AccountSignIn` (the form of the sign-in page in the browser, see
-  [ExternalLogin.md](ExternalLogin.md); HTTP only), `UserToken`, the MFA operations,
+  [ExternalLogin.md](ExternalLogin.md); HTTP only), `OAuthSignIn` and `OAuthExternalSignIn` (the forms of the OAuth pages,
+  see [OAuth.md](OAuth.md); HTTP only), `UserToken`, the MFA operations,
   `ChangePassword`, `RegisterUser`, `ConfirmRegistration`, `ConfirmEmailChange`, `CreateSuperuser`, `SendEmailCode`, `CheckEmailCode`
   `CheckEmail` and `RequestServerEnrollment` (the registration of a server, see
   [ServerTokens.md](ServerTokens.md)).
