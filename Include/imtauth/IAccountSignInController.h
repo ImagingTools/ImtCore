@@ -37,6 +37,21 @@ public:
 	};
 
 	/**
+		Result of finishing a sign-in. The page tells the user about it in his language.
+	*/
+	enum SignInStatus
+	{
+		SS_SIGNED_IN,
+		SS_NOT_CONFIGURED,
+		/// There is no such sign-in: it has expired or was finished already.
+		SS_EXPIRED,
+		/// The browser is signed in no more.
+		SS_BROWSER_NOT_SIGNED_IN,
+		/// The result cannot be stored.
+		SS_FAILED
+	};
+
+	/**
 		Public URL of the sign-in page; empty if the sign-in in the browser is off.
 	*/
 	virtual QString GetSignInUrl() const = 0;
@@ -61,19 +76,17 @@ public:
 										It is closed if the sign-in cannot be finished.
 		\param isSecondFactorEntered	the user entered a code, and the sign-in accepted it.
 		\param browserKey				[in, out] key of the browser before, whose sign-in ends; its new key.
-		\param message					[out] text for the user.
 	*/
-	virtual bool CompleteSignIn(
+	virtual SignInStatus CompleteSignIn(
 				const QByteArray& state,
 				const QByteArray& accessToken,
 				bool isSecondFactorEntered,
-				QByteArray& browserKey,
-				QString& message) const = 0;
+				QByteArray& browserKey) const = 0;
 
 	/**
 		Finish a sign-in with the account the browser is signed in with. Called only after the user confirmed it.
 	*/
-	virtual bool ContinueSignIn(const QByteArray& state, const QByteArray& browserKey, QString& message) const = 0;
+	virtual SignInStatus ContinueSignIn(const QByteArray& state, const QByteArray& browserKey) const = 0;
 
 	/**
 		Finish a sign-in as cancelled by the user.

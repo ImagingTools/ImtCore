@@ -2,6 +2,10 @@
 #pragma once
 
 
+// ACF includes
+#include <iprm/IOptionsList.h>
+#include <iqt/ITranslationManager.h>
+
 // ImtCore includes
 #include <imtauth/IAccountSignInController.h>
 #include <imtgql/IGqlContextCreator.h>
@@ -31,12 +35,18 @@ public:
 		I_ASSIGN(m_signInControllerCompPtr, "SignInController", "Sign-ins waiting for the user and browsers signed in already", true, "ExternalLoginController");
 		I_ASSIGN(m_gqlContextCreatorCompPtr, "GqlContextCreator", "Creates the context of a GraphQL request from its headers", true, "AuthenticationManager");
 		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "GraphQL handlers of Authorization", true);
+		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translates the page into the language of the browser; without it the page is English", false, "TranslationManager");
 	I_END_COMPONENT;
 
 	/**
 		Name of the cookie with the key of the browser. Over HTTPS its prefix ties it to this host.
 	*/
 	static QByteArray GetCookieName(bool isSecure);
+
+	/**
+		Language of the list the browser prefers (RFC 9110, Accept-Language), e.g. "de_DE" for "de-AT"; empty if none fits.
+	*/
+	static QByteArray FindLanguage(const QByteArray& acceptLanguage, const iprm::IOptionsList& languages);
 
 	/**
 		Action of the form with the password. List it in SensitiveOperations of the server framework: the request limit
@@ -80,19 +90,33 @@ private:
 				const QByteArray& productId,
 				const imtauth::IAccountSignInController::BrowserAccount& account,
 				const imthttp::CHttpRequest& request) const;
-	imthttp::ConstResponsePtr ShowMessage(int status, const QString& title, const QString& message, const imthttp::CHttpRequest& request) const;
+
+	/**
+		Page without a form.
+		\param title, message	English texts, see Translate.
+	*/
+	imthttp::ConstResponsePtr ShowMessage(int status, const char* title, const char* message, const imthttp::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr ShowResult(
+				imtauth::IAccountSignInController::SignInStatus status,
+				const imthttp::CHttpRequest& request,
+				const QByteArray* browserKeyPtr = nullptr) const;
 
 	/**
 		\param browserKeyPtr	[optional] new key for the cookie of the browser; an empty key removes the cookie.
 	*/
 	imthttp::ConstResponsePtr CreatePage(int status, const QString& page, const imthttp::CHttpRequest& request, const QByteArray* browserKeyPtr = nullptr) const;
 	QString GetProductName(const QByteArray& productId) const;
+	QByteArray GetLanguageId(const imthttp::CHttpRequest& request) const;
+	QString GetHtmlLanguage(const imthttp::CHttpRequest& request) const;
+	QString Translate(const imthttp::CHttpRequest& request, const char* text) const;
+	QString TranslateToHtml(const imthttp::CHttpRequest& request, const char* text) const;
 	bool IsSecure() const;
 
 private:
 	I_REF(imtauth::IAccountSignInController, m_signInControllerCompPtr);
 	I_REF(imtgql::IGqlContextCreator, m_gqlContextCreatorCompPtr);
 	I_MULTIREF(imtgql::IGqlRequestHandler, m_requestHandlersCompPtr);
+	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 };
 
 

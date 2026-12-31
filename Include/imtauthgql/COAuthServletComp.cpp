@@ -19,6 +19,7 @@
 #include <imthttp/CHttpRequest.h>
 #include <imthttp/CHttpResponse.h>
 #include <imthttp/IProtocolEngine.h>
+#include <imtrest/CRateLimitedServletComp.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -135,6 +136,19 @@ COAuthServletComp::Endpoint COAuthServletComp::GetEndpoint(const QByteArray& pat
 	}
 
 	return E_NONE;
+}
+
+
+bool COAuthServletComp::IsSignInHidden(const QByteArray& body)
+{
+	typedef imtauth::COAuthAuthorizationServer Server;
+
+	const QByteArray action = Server::ParseForm(body).value("action");
+	if (action != Server::s_signInAction && action != Server::s_externalSignInAction){
+		return false;
+	}
+
+	return !imtrest::CRateLimitedServletComp::IsSensitive(body, {action});
 }
 
 
@@ -726,6 +740,14 @@ imthttp::ConstResponsePtr COAuthServletComp::HandleRequest(const QByteArray& met
 	case E_REGISTER:
 		return SendResponse(m_server.HandleRegister(serverRequest), request);
 	case E_AUTHORIZE:
+		// A hidden name would let a client guess passwords with the general limit only
+		if (method == "POST" && IsSignInHidden(serverRequest.body)){
+			Server::HttpResponse badRequest;
+			badRequest.status = Server::HS_BAD_REQUEST;
+
+			return SendResponse(badRequest, request);
+		}
+
 		return SendResponse(m_server.HandleAuthorize(serverRequest), request);
 	case E_TOKEN:
 		return SendResponse(m_server.HandleToken(serverRequest), request);

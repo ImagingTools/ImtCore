@@ -104,13 +104,12 @@ public:
 	virtual QString GetSignInUrl() const override;
 	virtual bool FindSignIn(const QByteArray& state, QByteArray& productId) const override;
 	virtual bool FindBrowserAccount(const QByteArray& browserKey, BrowserAccount& account) const override;
-	virtual bool CompleteSignIn(
+	virtual SignInStatus CompleteSignIn(
 				const QByteArray& state,
 				const QByteArray& accessToken,
 				bool isSecondFactorEntered,
-				QByteArray& browserKey,
-				QString& message) const override;
-	virtual bool ContinueSignIn(const QByteArray& state, const QByteArray& browserKey, QString& message) const override;
+				QByteArray& browserKey) const override;
+	virtual SignInStatus ContinueSignIn(const QByteArray& state, const QByteArray& browserKey) const override;
 	virtual bool CancelSignIn(const QByteArray& state) const override;
 
 protected:

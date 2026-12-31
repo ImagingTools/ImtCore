@@ -143,6 +143,11 @@ public:
 	*/
 	static Endpoint GetEndpoint(const QByteArray& path, const QByteArray& applicationId);
 
+	/**
+		The form signs in, but the request limit (\c imtrest::CRateLimitedServletComp) does not find the sign-in in its body.
+	*/
+	static bool IsSignInHidden(const QByteArray& body);
+
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
 	virtual imthttp::ConstResponsePtr OnGet(

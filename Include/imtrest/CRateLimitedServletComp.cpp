@@ -161,10 +161,12 @@ imthttp::ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const imthttp:
 
 	QHostAddress remoteAddress;
 	QByteArray forwardedFor;
+	bool isPageRequested = false;
 	const imthttp::CHttpRequest* httpRequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(&request);
 	if (httpRequestPtr != nullptr){
 		remoteAddress = httpRequestPtr->GetRemoteAddress();
 		forwardedFor = httpRequestPtr->GetHeaderValue("x-forwarded-for");
+		isPageRequested = IsPageRequested(httpRequestPtr->GetHeaderValue("accept"));
 	}
 	else{
 		const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
@@ -201,13 +203,18 @@ imthttp::ConstResponsePtr CRateLimitedServletComp::ProcessRequest(const imthttp:
 	imthttp::IResponseUniquePtr responsePtr = request.GetProtocolEngine().CreateResponse(
 				request,
 				imthttp::IProtocolEngine::SC_TOO_MANY_REQUESTS,
-				CreateTooManyRequestsBody(retryAfterSecs),
-				QByteArrayLiteral("application/json; charset=utf-8"));
+				isPageRequested ? CreateTooManyRequestsPage(retryAfterSecs) : CreateTooManyRequestsBody(retryAfterSecs),
+				isPageRequested ? QByteArrayLiteral("text/html; charset=utf-8") : QByteArrayLiteral("application/json; charset=utf-8"));
 
 	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(responsePtr.GetPtr());
 	if (httpResponsePtr != nullptr){
 		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 		headers.insert(QByteArrayLiteral("Retry-After"), QByteArray::number(retryAfterSecs));
+		if (isPageRequested){
+			headers.insert(QByteArrayLiteral("cache-control"), QByteArrayLiteral("no-store"));
+			headers.insert(QByteArrayLiteral("content-security-policy"), QByteArrayLiteral("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"));
+		}
+
 		httpResponsePtr->SetHeaders(headers);
 	}
 
@@ -293,6 +300,34 @@ QByteArray CRateLimitedServletComp::CreateTooManyRequestsBody(qint64 retryAfterS
 	retVal.insert(QStringLiteral("errors"), QJsonArray{error});
 
 	return QJsonDocument(retVal).toJson(QJsonDocument::Compact);
+}
+
+
+bool CRateLimitedServletComp::IsPageRequested(const QByteArray& accept)
+{
+	const QByteArrayList mediaTypes = accept.split(',');
+	for (const QByteArray& mediaType : mediaTypes){
+		if (mediaType.split(';').first().trimmed().toLower() == "text/html"){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+QByteArray CRateLimitedServletComp::CreateTooManyRequestsPage(qint64 retryAfterSecs)
+{
+	return QStringLiteral(
+				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+				"<title>Too many requests</title>"
+				"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
+				"main{max-width:420px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;text-align:center}"
+				"h1{font-size:20px;margin:0 0 12px}p{margin:0;line-height:1.5}</style>"
+				"</head><body><main><h1>Too many requests</h1><p>Wait %1 seconds, then go back and try again.</p></main></body></html>")
+				.arg(retryAfterSecs)
+				.toUtf8();
 }
 
 

@@ -9,6 +9,8 @@
 #include <QtCore/QEventLoop>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QTranslator>
 #include <QtCore/QUrlQuery>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -16,13 +18,16 @@
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <iprm/COptionsManager.h>
 #include <iprm/CTextParamComp.h>
+#include <iqt/ITranslationManager.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CAccountLoginControllerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/CAccountSignInServletComp.h>
+#include <imtauthgql/COAuthServletComp.h>
 #include <imtbase/CObjectCollectionComp.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imtgql/CGqlContext.h>
@@ -215,6 +220,81 @@ public:
 	{
 		return false;
 	}
+};
+
+
+/**
+	German and Russian; a text is translated to "<language>:<text>".
+*/
+class CTestTranslationManagerComp:
+			public icomp::CComponentBase,
+			virtual public iqt::ITranslationManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTranslationManagerComp);
+		I_REGISTER_INTERFACE(iqt::ITranslationManager);
+	I_END_COMPONENT;
+
+	CTestTranslationManagerComp()
+	{
+		m_languages.InsertOption(QStringLiteral("English"), "en_US");
+		m_languages.InsertOption(QStringLiteral("Deutsch"), "de_DE");
+		m_languages.InsertOption(QStringLiteral("Russian"), "ru_RU");
+	}
+
+	// reimplemented (iqt::ITranslationManager)
+	virtual const iprm::IOptionsList& GetLanguagesInfo() const override
+	{
+		return m_languages;
+	}
+
+	virtual int GetCurrentLanguageIndex() const override
+	{
+		return 2;
+	}
+
+	virtual const QTranslator* GetLanguageTranslator(int languageIndex) const override
+	{
+		return (languageIndex == 1) ? &m_german : (languageIndex == 2) ? &m_russian : nullptr;
+	}
+
+	virtual const iqt::ITranslationManager* GetSlaveTranslationManager() const override
+	{
+		return nullptr;
+	}
+
+	virtual void SwitchLanguage(int /*languageIndex*/) override
+	{
+	}
+
+	virtual void SetSystemLanguage() override
+	{
+	}
+
+private:
+	class CTranslator: public QTranslator
+	{
+	public:
+		explicit CTranslator(const QString& prefix)
+			:m_prefix(prefix)
+		{
+		}
+
+		// reimplemented (QTranslator)
+		virtual QString translate(const char* /*context*/, const char* sourceText, const char* /*disambiguation*/ = nullptr, int /*n*/ = -1) const override
+		{
+			return m_prefix + QString::fromUtf8(sourceText);
+		}
+
+	private:
+		QString m_prefix;
+	};
+
+	iprm::COptionsManager m_languages;
+	CTranslator m_german = CTranslator(QStringLiteral("de:"));
+	CTranslator m_russian = CTranslator(QStringLiteral("ru:"));
 };
 
 
@@ -415,6 +495,7 @@ public:
 
 		const QByteArray login = inputPtr->GetParamArgumentValue("login").toByteArray();
 		m_productId = inputPtr->GetParamArgumentValue("productId").toByteArray();
+		m_languageId = gqlRequest.GetRequestContext()->GetLanguageId();
 		if (inputPtr->GetParamArgumentValue("password").toString() != s_password){
 			errorMessage = QStringLiteral("Wrong <password>");
 
@@ -445,6 +526,7 @@ public:
 
 	QJsonObject m_report;
 	mutable QByteArray m_productId;
+	mutable QByteArray m_languageId;
 
 private:
 	I_REF(imtauth::IJwtSessionController, m_sessionControllerCompPtr);
@@ -508,6 +590,7 @@ public:
 		mfa->InitComponent();
 		externalLogin->InitComponent();
 		contexts->InitComponent();
+		translations->InitComponent();
 		signInUrl->InitComponent();
 		SetSignInUrl(QString::fromLatin1(origin) + QStringLiteral("/Puma/SignIn"));
 
@@ -526,6 +609,7 @@ public:
 		servlet->SetIdAttr("CommandId", "Puma/SignIn");
 		servlet->SetRef("SignInController", controller);
 		servlet->SetRef("GqlContextCreator", contexts);
+		servlet->SetRef("TranslationManager", translations);
 		servlet->InsertMultiRef("RequestHandlers", authorization);
 		servlet->InitComponent();
 
@@ -641,12 +725,14 @@ public:
 
 	int port = 0;
 	QByteArray origin;
+	QByteArray acceptLanguage;
 	QNetworkAccessManager network;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CTestSessionControllerComp> sessions;
 	icomp::TSimSharedComponentPtr<CTestMfaManagerComp> mfa;
 	icomp::TSimSharedComponentPtr<CTestExternalLoginControllerComp> externalLogin;
 	icomp::TSimSharedComponentPtr<CTestGqlContextCreatorComp> contexts;
+	icomp::TSimSharedComponentPtr<CTestTranslationManagerComp> translations;
 	icomp::TSimSharedComponentPtr<CTestAuthorizationHandlerComp> authorization;
 	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> signInUrl;
 	icomp::TSimSharedComponentPtr<imtauth::CAccountLoginControllerComp> controller;
@@ -658,7 +744,7 @@ public:
 	icomp::TSimComponentWrap<imthttp::CTcpServerComp> server;
 
 private:
-	static QNetworkRequest Prepare(QNetworkRequest request, const QByteArray& cookie)
+	QNetworkRequest Prepare(QNetworkRequest request, const QByteArray& cookie) const
 	{
 		// The cookies are given by the test, not kept by the client
 		request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
@@ -667,6 +753,8 @@ private:
 			request.setRawHeader("Cookie", cookie);
 		}
 
+		// Without it the client sends the language of the system
+		request.setRawHeader("Accept-Language", acceptLanguage);
 		request.setTransferTimeout(10000);
 
 		return request;
@@ -800,6 +888,69 @@ void CAccountSignInTest::testPage_HeadersAndEscaping()
 }
 
 
+void CAccountSignInTest::testPage_LanguageOfBrowser()
+{
+	const QRegularExpression placeholder(QStringLiteral("%\\d"));
+	CSignInFixture fixture;
+
+	QByteArray loginId;
+	const QUrl url = fixture.Begin(loginId);
+
+	// Without a known language the page is English, not in the language of the server
+	const CSignInFixture::Page englishPage = fixture.Get(url);
+	QVERIFY(englishPage.text.contains(QStringLiteral("<html lang=\"en\">")));
+	QVERIFY(englishPage.text.contains(QStringLiteral("<h1>Sign in to Prismatik</h1>")));
+
+	fixture.acceptLanguage = "de-AT,de;q=0.9,en;q=0.8";
+	const CSignInFixture::Page form = fixture.Get(url);
+	QVERIFY(form.text.contains(QStringLiteral("<html lang=\"de:en\">")));
+	QVERIFY(form.text.contains(QStringLiteral("<h1>de:Sign in to Prismatik</h1>")));
+	QVERIFY(form.text.contains(QStringLiteral(">de:Password</label>")));
+	// The request limit knows the action by its name: it is not translated
+	QVERIFY(form.text.contains(QStringLiteral("value=\"AccountSignIn\" class=\"allow\">de:Sign in</button>")));
+	QVERIFY(!form.text.contains(placeholder));
+
+	fixture.Post(url, {{"login", "alice"}, {"password", "wrong"}});
+	QCOMPARE(fixture.authorization->m_languageId, QByteArrayLiteral("de_DE"));
+
+	const CSignInFixture::Page signedIn = fixture.Post(url, {{"login", "alice"}, {"password", s_password}});
+	QVERIFY(signedIn.text.contains(QStringLiteral("<h1>de:Signed in</h1>")));
+
+	fixture.acceptLanguage = "ru";
+	const CSignInFixture::Page confirmation = fixture.Get(fixture.Begin(loginId), signedIn.cookie.split(';').value(0));
+	QVERIFY(confirmation.text.contains(QStringLiteral("ru:You are signed in as <b>Alice Adams (alice)</b>.")));
+	QVERIFY(confirmation.text.contains(QStringLiteral(">ru:Use another account</button>")));
+	QVERIFY(!confirmation.text.contains(placeholder));
+}
+
+
+void CAccountSignInTest::testFindLanguage_data()
+{
+	QTest::addColumn<QByteArray>("acceptLanguage");
+	QTest::addColumn<QByteArray>("languageId");
+
+	QTest::newRow("none") << QByteArray() << QByteArray();
+	QTest::newRow("exact") << QByteArrayLiteral("ru-RU") << QByteArrayLiteral("ru_RU");
+	QTest::newRow("language only") << QByteArrayLiteral("de") << QByteArrayLiteral("de_DE");
+	QTest::newRow("other region") << QByteArrayLiteral("de-CH, en;q=0.5") << QByteArrayLiteral("de_DE");
+	QTest::newRow("quality") << QByteArrayLiteral("en;q=0.5, ru;q=0.7, de;q=0.6") << QByteArrayLiteral("ru_RU");
+	QTest::newRow("first unknown") << QByteArrayLiteral("fr-FR,fr;q=0.9,de;q=0.8") << QByteArrayLiteral("de_DE");
+	QTest::newRow("unknown") << QByteArrayLiteral("fr, *;q=0.1") << QByteArray();
+	QTest::newRow("refused") << QByteArrayLiteral("de;q=0") << QByteArray();
+	QTest::newRow("malformed") << QByteArrayLiteral(";;,,q=,de;q=x") << QByteArray();
+}
+
+
+void CAccountSignInTest::testFindLanguage()
+{
+	QFETCH(QByteArray, acceptLanguage);
+	QFETCH(QByteArray, languageId);
+
+	icomp::TSimSharedComponentPtr<CTestTranslationManagerComp> translations;
+	QCOMPARE(imtauthgql::CAccountSignInServletComp::FindLanguage(acceptLanguage, translations->GetLanguagesInfo()), languageId);
+}
+
+
 void CAccountSignInTest::testPage_UnknownStateAndSecondUse()
 {
 	CSignInFixture fixture;
@@ -857,6 +1008,31 @@ void CAccountSignInTest::testPage_SignInIsVisibleToRequestLimit()
 	QCOMPARE(page.status, isAccepted ? 200 : 400);
 	QCOMPARE(fixture.controller->TakeLoginResult(loginId).status, isAccepted ? Login::LS_SIGNED_IN : Login::LS_PENDING);
 	QCOMPARE(imtrest::CRateLimitedServletComp::IsSensitive(body, {"AccountSignIn"}), isAccepted);
+}
+
+
+void CAccountSignInTest::testOAuthForm_SignInIsVisibleToRequestLimit_data()
+{
+	QTest::addColumn<QByteArray>("body");
+	QTest::addColumn<bool>("isHidden");
+
+	QTest::newRow("password") << QByteArrayLiteral("request_id=r&login=alice&password=p&action=OAuthSignIn") << false;
+	QTest::newRow("external account") << QByteArrayLiteral("request_id=r&code=123456&action=OAuthExternalSignIn") << false;
+	QTest::newRow("organization") << QByteArrayLiteral("request_id=r&organization=o&action=allow") << false;
+	QTest::newRow("deny") << QByteArrayLiteral("request_id=r&action=deny") << false;
+	QTest::newRow("provider") << QByteArrayLiteral("request_id=r&provider=corp") << false;
+	QTest::newRow("encoded password") << QByteArrayLiteral("request_id=r&login=alice&password=p&action=%4FAuthSignIn") << true;
+	QTest::newRow("encoded external account") << QByteArrayLiteral("request_id=r&code=123456&action=OAuth%45xternalSignIn") << true;
+	QTest::newRow("key of an object") << QByteArrayLiteral("{\"&login=alice&password=p&action=OAuthSignIn&a=\":1,\"&request_id=r&b=\":1}") << true;
+}
+
+
+void CAccountSignInTest::testOAuthForm_SignInIsVisibleToRequestLimit()
+{
+	QFETCH(QByteArray, body);
+	QFETCH(bool, isHidden);
+
+	QCOMPARE(imtauthgql::COAuthServletComp::IsSignInHidden(body), isHidden);
 }
 
 

@@ -16,6 +16,7 @@ slows down password and code guessing across many accounts, and floods from one 
   and is not passed on. The body is a GraphQL error, so HTTP and WebSocket clients read it
   like other errors:
   `{"errors":[{"message":"Too many requests","extensions":{"type":"Error","code":"TOO_MANY_REQUESTS","status":429,"retryAfter":N}}]}`.
+  A browser that opens an address or sends a form (`Accept` names `text/html`) gets a short page instead.
 - A request is sensitive if its body names one of `SensitiveOperations` as a whole word.
   A JSON body is checked in its decoded string values (also JSON inside a string, as in
   WebSocket messages), so escapes such as `\u0041uthorization` do not hide an operation.
@@ -23,7 +24,8 @@ slows down password and code guessing across many accounts, and floods from one 
   server client carries `"Authorization"` there and is no sign-in. A body that is no JSON is
   checked as it is.
   The server frameworks list `Authorization`, `AccountSignIn` (the form of the sign-in page in the browser, see
-  [ExternalLogin.md](ExternalLogin.md); HTTP only), `UserToken`, the MFA operations,
+  [ExternalLogin.md](ExternalLogin.md); HTTP only), `OAuthSignIn` and `OAuthExternalSignIn` (the forms of the OAuth pages,
+  see [OAuth.md](OAuth.md); HTTP only), `UserToken`, the MFA operations,
   `ChangePassword`, `RegisterUser`, `ConfirmRegistration`, `ConfirmEmailChange`, `CreateSuperuser`, `SendEmailCode`, `CheckEmailCode`
   `CheckEmail` and `RequestServerEnrollment` (the registration of a server, see
   [ServerTokens.md](ServerTokens.md)).
