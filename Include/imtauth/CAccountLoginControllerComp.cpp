@@ -383,12 +383,11 @@ bool CAccountLoginControllerComp::FindBrowserAccount(const QByteArray& browserKe
 }
 
 
-bool CAccountLoginControllerComp::CompleteSignIn(
+IAccountSignInController::SignInStatus CAccountLoginControllerComp::CompleteSignIn(
 			const QByteArray& state,
 			const QByteArray& accessToken,
 			bool isSecondFactorEntered,
-			QByteArray& browserKey,
-			QString& message) const
+			QByteArray& browserKey) const
 {
 	const QByteArray previousBrowserKey = browserKey;
 	browserKey.clear();
@@ -396,9 +395,7 @@ bool CAccountLoginControllerComp::CompleteSignIn(
 	RemoveExpiredRecords();
 
 	if (!m_jwtSessionControllerCompPtr.IsValid()){
-		message = QStringLiteral("The sign-in in the browser is not configured.");
-
-		return false;
+		return SS_NOT_CONFIGURED;
 	}
 
 	const QByteArray sessionId = m_jwtSessionControllerCompPtr->GetSessionFromJwt(accessToken);
@@ -410,9 +407,7 @@ bool CAccountLoginControllerComp::CompleteSignIn(
 			m_jwtSessionControllerCompPtr->RemoveSession(sessionId);
 		}
 
-		message = QStringLiteral("The sign-in request is unknown or has expired. Please start the sign-in again.");
-
-		return false;
+		return SS_EXPIRED;
 	}
 
 	LoginResult result;
@@ -455,32 +450,24 @@ bool CAccountLoginControllerComp::CompleteSignIn(
 	}
 
 	if (!FinishLogin(record, result)){
-		message = QStringLiteral("The sign-in cannot be completed at the moment. Please start the sign-in again.");
-
-		return false;
+		return SS_FAILED;
 	}
 
-	message = QStringLiteral("You are signed in. Return to the application to continue.");
-
-	return true;
+	return SS_SIGNED_IN;
 }
 
 
-bool CAccountLoginControllerComp::ContinueSignIn(const QByteArray& state, const QByteArray& browserKey, QString& message) const
+IAccountSignInController::SignInStatus CAccountLoginControllerComp::ContinueSignIn(const QByteArray& state, const QByteArray& browserKey) const
 {
 	CExternalLoginRecord record;
 	if (!FindPendingLogin(state, record)){
-		message = QStringLiteral("The sign-in request is unknown or has expired. Please start the sign-in again.");
-
-		return false;
+		return SS_EXPIRED;
 	}
 
 	BrowserSession session;
 	BrowserAccount account;
 	if (!FindBrowserSession(browserKey, session, account)){
-		message = QStringLiteral("You are no longer signed in in this browser. Please start the sign-in again.");
-
-		return false;
+		return SS_BROWSER_NOT_SIGNED_IN;
 	}
 
 	LoginResult result;
@@ -489,14 +476,10 @@ bool CAccountLoginControllerComp::ContinueSignIn(const QByteArray& state, const 
 	result.isSecondFactorChecked = session.isSecondFactorChecked;
 	result.providerSessionId = QString::fromLatin1(s_browserPrefix + ToHash(browserKey));
 	if (!FinishLogin(record, result)){
-		message = QStringLiteral("The sign-in cannot be completed at the moment. Please start the sign-in again.");
-
-		return false;
+		return SS_FAILED;
 	}
 
-	message = QStringLiteral("You are signed in. Return to the application to continue.");
-
-	return true;
+	return SS_SIGNED_IN;
 }
 
 

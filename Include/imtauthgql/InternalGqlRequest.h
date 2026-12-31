@@ -34,6 +34,7 @@ namespace InternalGqlRequest
 	\param data				[out] payload of the command.
 	\param message			[out] first error of the handler, for the user.
 	\param errorMessage		[out] technical reason, for the log; empty if the handler refused the request.
+	\param languageId		[optional] language of the message, e.g. "de_DE"; empty: English.
 	\return false if the request failed.
 */
 bool Execute(
@@ -45,7 +46,8 @@ bool Execute(
 			const QByteArray& accessToken,
 			QJsonObject& data,
 			QString& message,
-			QString& errorMessage);
+			QString& errorMessage,
+			const QByteArray& languageId = QByteArray());
 
 
 } // namespace InternalGqlRequest

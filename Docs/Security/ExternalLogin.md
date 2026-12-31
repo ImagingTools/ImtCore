@@ -110,6 +110,9 @@ Application                    Server (Puma)                                 Bro
   of an organization, audit and system use notification (accepted at `BeginExternalLogin`) apply as in the client.
   The request limit counts the form as a sign-in by its action `AccountSignIn`, a form that hides the name is refused.
   An entered code counts for the sign-in of the application (`isSecondFactorChecked`), so it is asked for once.
+- **Language**: the page and the refusals of `Authorization` are in the language the browser prefers (`Accept-Language`)
+  when `TranslationManager` of the servlet is set and has that language: German, Russian and Swedish are translated,
+  everything else is English.
 - **The browser stays signed in** for `BrowserSessionLifetime` (default 8 h, 0 = sign in each time), but never longer
   than its session on the server: a new password, a disabled account, an administrator ending the sessions, the idle
   time of the sessions and a sign-out end it too. It also ends when the organization gets a required provider.
@@ -383,7 +386,8 @@ ProLife sets it in `ProLifeHandlers.acc` and `ProLifeApplicationSettings.acc`; L
   deactivation), the Graph directory itself (tenant of the subject, malformed subjects).
 - `Tests/AccountSignInTest`: the server as its own provider over a real HTTP server on the loopback address - safe URLs,
   headers and escaping, foreign and missing `Origin`, single-use state, refusals of `Authorization`, second factor,
-  confirmation instead of the password, another account, everything that ends the sign-in of the browser. The cookie
+  confirmation instead of the password, another account, the language of the browser, everything that ends the sign-in
+  of the browser. The cookie
   over HTTPS (`__Host-`, `Secure`) is not covered: the test server speaks HTTP.
 - `Tests/JsonWebSignatureTest`: all algorithms, refused algorithms and keys, RFC 7638 thumbprint, tokens of PyJWT.
 - `Tests/UserControllerTest` (`CAuthorizationControllerTest`): home realm discovery, the password refused where the

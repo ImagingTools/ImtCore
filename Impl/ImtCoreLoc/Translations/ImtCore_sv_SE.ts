@@ -7549,6 +7549,191 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>CAccountSignInServletComp</name>
+    <message>
+        <location filename="../../../Include/imtauthgql/CAccountSignInServletComp.cpp" line="+126"/>
+        <location line="+27"/>
+        <source>Not available</source>
+        <translation>Inte tillgänglig</translation>
+    </message>
+    <message>
+        <location line="-27"/>
+        <location line="+27"/>
+        <location line="+248"/>
+        <source>The sign-in in the browser is not configured on this server.</source>
+        <translation>Inloggning i webbläsaren är inte konfigurerad på den här servern.</translation>
+    </message>
+    <message>
+        <location line="-269"/>
+        <location line="+44"/>
+        <source>Sign-in expired</source>
+        <translation>Inloggningen har gått ut</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location line="+44"/>
+        <location line="+228"/>
+        <source>The sign-in took too long or was already finished. Start it again in the application.</source>
+        <translation>Inloggningen tog för lång tid eller är redan slutförd. Starta den på nytt i programmet.</translation>
+    </message>
+    <message>
+        <location line="-243"/>
+        <location line="+5"/>
+        <location line="+29"/>
+        <source>Invalid request</source>
+        <translation>Ogiltig begäran</translation>
+    </message>
+    <message>
+        <location line="-34"/>
+        <source>The form was not sent from this server.</source>
+        <translation>Formuläret skickades inte från den här servern.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The request is too large.</source>
+        <translation>Begäran är för stor.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Sign-in cancelled</source>
+        <translation>Inloggningen avbröts</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>You can close this page.</source>
+        <translation>Du kan stänga den här sidan.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>The form is not complete.</source>
+        <translation>Formuläret är inte fullständigt.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Enter your user name and password.</source>
+        <translation>Ange användarnamn och lösenord.</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <location line="+20"/>
+        <source>The sign-in could not be checked. Try again later.</source>
+        <translation>Inloggningen kunde inte kontrolleras. Försök igen senare.</translation>
+    </message>
+    <message>
+        <location line="-16"/>
+        <source>Your organization signs in with %1. Start the sign-in again in the application and choose it there.</source>
+        <translation>Din organisation loggar in med %1. Starta inloggningen på nytt i programmet och välj det där.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The account is disabled.</source>
+        <translation>Kontot är inaktiverat.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Your account needs a second factor. Sign in with your password in the application once to set it up.</source>
+        <translation>Ditt konto behöver en andra faktor. Logga in en gång med ditt lösenord i programmet för att konfigurera den.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Enter your password and the code from your authenticator app.</source>
+        <translation>Ange ditt lösenord och koden från din autentiseringsapp.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The password has expired. Change it in the application, then sign in again.</source>
+        <translation>Lösenordet har gått ut. Ändra det i programmet och logga sedan in igen.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <location line="+48"/>
+        <source>Sign in to %1</source>
+        <translation>Logga in på %1</translation>
+    </message>
+    <message>
+        <location line="-22"/>
+        <source>Sign in only if you started this in %1 yourself.</source>
+        <translation>Logga bara in om du själv startade detta i %1.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User name</source>
+        <translation>Användarnamn</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Password</source>
+        <translation>Lösenord</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code from your authenticator app, if two-factor authentication is on</source>
+        <translation>Kod från din autentiseringsapp, om tvåfaktorsautentisering är aktiverad</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign in</source>
+        <translation>Logga in</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+39"/>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <location line="-5"/>
+        <source>You are signed in as %1.</source>
+        <translation>Du är inloggad som %1.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Continue only if you started this in %1 yourself: the application gets access with your account.</source>
+        <translation>Fortsätt bara om du själv startade detta i %1: programmet får åtkomst med ditt konto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Continue</source>
+        <translation>Fortsätt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use another account</source>
+        <translation>Använd ett annat konto</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>You are signed in. Return to the application to continue.</source>
+        <translation>Du är inloggad. Gå tillbaka till programmet för att fortsätta.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>You are no longer signed in in this browser. Start the sign-in again in the application.</source>
+        <translation>Du är inte längre inloggad i den här webbläsaren. Starta inloggningen på nytt i programmet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The sign-in cannot be completed at the moment. Start it again in the application.</source>
+        <translation>Inloggningen kan inte slutföras just nu. Starta den på nytt i programmet.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Signed in</source>
+        <translation>Inloggad</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign-in failed</source>
+        <translation>Inloggningen misslyckades</translation>
+    </message>
+    <message>
+        <location line="+75"/>
+        <source>en</source>
+        <extracomment>Code of the language these texts are translated to, for the attribute &quot;lang&quot; of the page</extracomment>
+        <translation>sv</translation>
+    </message>
+</context>
+<context>
     <name>CAddressEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAddressEditorComp.ui" line="+14"/>

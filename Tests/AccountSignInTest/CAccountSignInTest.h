@@ -21,6 +21,9 @@ private Q_SLOTS:
 	void testProvider_OtherProvidersArePassedOn();
 	void testBegin_LinkIsRefused();
 	void testPage_HeadersAndEscaping();
+	void testPage_LanguageOfBrowser();
+	void testFindLanguage_data();
+	void testFindLanguage();
 	void testPage_UnknownStateAndSecondUse();
 	void testPage_SignInIsVisibleToRequestLimit_data();
 	void testPage_SignInIsVisibleToRequestLimit();

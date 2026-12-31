@@ -32,7 +32,8 @@ bool Execute(
 			const QByteArray& accessToken,
 			QJsonObject& data,
 			QString& message,
-			QString& errorMessage)
+			QString& errorMessage,
+			const QByteArray& languageId)
 {
 	data = QJsonObject();
 	message.clear();
@@ -68,6 +69,7 @@ bool Execute(
 		return false;
 	}
 
+	gqlContextPtr->SetLanguageId(languageId);
 	request.SetGqlContext(imtgql::IGqlContextSharedPtr(std::move(gqlContextPtr)));
 
 	const QByteArray commandId = request.GetCommandId();
