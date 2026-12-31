@@ -434,11 +434,18 @@ QtObject {
 
 				if (document.documentDataController){
 					document.isSaving = true;
+					document.sentState = "";
+					document.isChangedSinceSending = false;
 					if (isNew){
 						document.documentDataController.insertDocument();
 					}
 					else{
 						document.documentDataController.saveDocument();
+					}
+
+					// Taken after the request: the data controller completes the model before it sends it
+					if (document.isSaving && document.documentDataController.documentModel){
+						document.sentState = document.documentDataController.documentModel.toJson();
 					}
 				}
 			}
@@ -784,6 +791,10 @@ QtObject {
 			property bool viewRegistered: false;
 			// The data controller reports load and save errors alike; this tells which one failed.
 			property bool isSaving: false;
+			// The model as it was sent to be saved, empty when the answer came at once
+			property string sentState: "";
+			// The user has gone on editing before the server answered: these changes are not saved yet
+			property bool isChangedSinceSending: false;
 
 			Component.onDestruction: {
 				if (documentDataController){
@@ -878,15 +889,33 @@ QtObject {
 
 			property Connections dataControllerConnections: Connections {
 				target: singleDocumentData.documentDataController;
+				// A data controller of a product may have no saveAnswered()
+				ignoreUnknownSignals: true
+
+				// Asked here and not in onSaved(): the data controller may change the model in its own handler of saved()
+				function onSaveAnswered(){
+					let documentModel = singleDocumentData.documentDataController.documentModel;
+					singleDocumentData.isChangedSinceSending = singleDocumentData.sentState !== ""
+								&& documentModel.toJson() !== singleDocumentData.sentState;
+				}
 
 				function onSaved(documentId){
 					singleDocumentData.isSaving = false;
-					singleDocumentData.isDirty = false;
 
 					let documentModel = singleDocumentData.documentDataController.documentModel;
-					if (singleDocumentData.undoManager){
-						singleDocumentData.undoManager.setStandardModel(documentModel);
+					if (singleDocumentData.isChangedSinceSending){
+						singleDocumentData.undoManager.setStandardState(singleDocumentData.sentState);
+						singleDocumentData.checkDocumentModel();
 					}
+					else{
+						singleDocumentData.isDirty = false;
+						if (singleDocumentData.undoManager){
+							singleDocumentData.undoManager.setStandardModel(documentModel);
+						}
+					}
+
+					singleDocumentData.sentState = "";
+					singleDocumentData.isChangedSinceSending = false;
 
 					documentManager.onDocumentSaved(documentId);
 				}

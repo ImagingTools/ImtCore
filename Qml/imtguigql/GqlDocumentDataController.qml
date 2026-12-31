@@ -136,6 +136,7 @@ DocumentDataController {
             let documentId = dataModelLocal.getData("id");
             let documentName = dataModelLocal.getData("name");
 
+            container.saveAnswered();
             container.saved(documentId, documentName);
         }
     }
@@ -227,6 +228,7 @@ DocumentDataController {
                 documentName = dataModelLocal.getData("name");
             }
 
+            container.saveAnswered();
             container.saved(documentId, documentName);
         }
     }

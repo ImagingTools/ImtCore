@@ -40,6 +40,8 @@ QtObject {
 	signal beforeSaveModel();
 	signal beforeInsertModel();
 
+	// The server has stored what was sent. Emitted before saved(), while the model has the changes of the user only
+	signal saveAnswered();
 	signal saved(string id, string name);
 	// Shown by the workspace of the document (DocumentService: documentOpeningFailed, documentSavingFailed)
 	signal error(string message, string type);
@@ -303,6 +305,7 @@ QtObject {
 							documentId = dataObject["id"]
 						}
 
+						container.saveAnswered();
 						container.saved(documentId, "");
 					}
 				}
@@ -419,6 +422,7 @@ QtObject {
 					}
 
 					container.isInsertUnanswered = false
+					container.saveAnswered();
 					container.saved(documentId, "");
 				}
 			}

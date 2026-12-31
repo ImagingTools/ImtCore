@@ -400,9 +400,16 @@ Item {
 			return
 		}
 
+		setStandardState(model.toJson())
+	}
+
+
+	// The same for a state taken earlier: the one that was sent, when the model has been changed since
+	function setStandardState(stateJson)
+	{
 		flushSnapshot()
 
-		internal.m_standardStateModel = model.toJson()
+		internal.m_standardStateModel = stateJson
 	}
 
 
