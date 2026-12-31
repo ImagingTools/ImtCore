@@ -49,6 +49,49 @@ Item {
 
 	ListModel{id: localViewModel; dynamicRoles: true}
 
+	readonly property int dialogCount: container.dialogsModel ? container.dialogsModel.count : 0
+	property int previousDialogCount: 0
+
+	onDialogCountChanged: {
+		if (container.dialogCount < container.previousDialogCount){
+			secondClickTimer.restart()
+		}
+
+		container.previousDialogCount = container.dialogCount
+	}
+
+	// The second click of a double click on a button that has closed its dialog: it is not meant for what was behind the dialog
+	MouseArea {
+		id: secondClickArea
+
+		property real pressX: -1
+		property real pressY: -1
+		readonly property int clickDistance: 10
+
+		anchors.fill: parent
+		z: 1
+		enabled: container.dialogCount > 0 || secondClickTimer.running
+		acceptedButtons: Qt.AllButtons
+
+		function isSamePlace(x, y){
+			return Math.abs(x - secondClickArea.pressX) <= secondClickArea.clickDistance
+					&& Math.abs(y - secondClickArea.pressY) <= secondClickArea.clickDistance
+		}
+
+		// Every other press goes on to the dialogs and the page
+		onPressed: {
+			mouse.accepted = secondClickTimer.running && secondClickArea.isSamePlace(mouse.x, mouse.y)
+			secondClickArea.pressX = mouse.x
+			secondClickArea.pressY = mouse.y
+		}
+		onDoubleClicked: {}
+	}
+
+	Timer {
+		id: secondClickTimer
+		interval: Qt.styleHints.mouseDoubleClickInterval
+	}
+
 	// A dialog opened over an available one, such as its popup or its error message, is available too
 	function isAvailableWhileSuspended(index, dialog){
 		if (dialog.availableWhileSuspended === true){
