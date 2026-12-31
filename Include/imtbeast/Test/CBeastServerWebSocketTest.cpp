@@ -819,7 +819,8 @@ void CBeastServerWebSocketTest::ClientsLeaveWhileMessagesAreProcessedTest()
 			}
 			clientPtr->socket.flush();
 		}
-		isPassed = isPassed && QTest::qWaitFor([&server](){ return server.webSocketServlet->GetSubscriptionCount() > 0; }, s_timeoutMs);
+		// On a busy machine the publisher can start late: all clients of all rounds were gone before it sent anything
+		isPassed = isPassed && QTest::qWaitFor([&server, &sentCount](){ return (server.webSocketServlet->GetSubscriptionCount() > 0) && (sentCount > 0); }, s_timeoutMs);
 
 		for (const auto& clientPtr : clients){
 			clientPtr->socket.abort();

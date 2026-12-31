@@ -1188,15 +1188,15 @@ void CAuthorizationControllerTest::testCompleteExternalLogin_TrustsSecondFactorO
 
 void CAuthorizationControllerTest::testCompleteExternalLogin_SecondFactorOfOwnPageIsNotAskedAgain()
 {
-	CExternalSignInFixture fixture(false);
-	fixture.mfa->m_enrolledUserIds << "erin";
-
 	// The factors of a provider are not trusted here ...
-	fixture.externalLogin->m_result.isMultiFactorAuthenticated = true;
-	QCOMPARE(CExternalSignInFixture::GetStatus(fixture.Complete()), QByteArrayLiteral("MfaRequired"));
+	CExternalSignInFixture providerFixture(false);
+	providerFixture.mfa->m_enrolledUserIds << "erin";
+	providerFixture.externalLogin->m_result.isMultiFactorAuthenticated = true;
+	QCOMPARE(CExternalSignInFixture::GetStatus(providerFixture.Complete()), QByteArrayLiteral("MfaRequired"));
 
 	// ... but the code was checked by the sign-in page of this server
-	fixture.externalLogin->m_result.isMultiFactorAuthenticated = false;
+	CExternalSignInFixture fixture(false);
+	fixture.mfa->m_enrolledUserIds << "erin";
 	fixture.externalLogin->m_result.isSecondFactorChecked = true;
 	QCOMPARE(CExternalSignInFixture::GetStatus(fixture.Complete()), QByteArrayLiteral("SignedIn"));
 	QCOMPARE(fixture.mfa->m_verifyCount, 0);
