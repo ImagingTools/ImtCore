@@ -29,7 +29,7 @@ function stand(t){
     set('fetch', async () => {
         server.requests++
         if(server.mode === 'down') throw new TypeError('Failed to fetch')
-        return { ok: server.mode === 'up', status: server.mode === 'up' ? 200 : 404, blob: async () => ({ type: 'image/png' }) }
+        return { ok: server.mode === 'up', status: { up: 200, missing: 404, unreached: 503 }[server.mode], blob: async () => ({ type: 'image/png' }) }
     })
     set('addEventListener', (name, listener) => server.listeners.set(name, listener))
     t.after(() => { for(let name of Object.keys(saved)) saved[name] ? Object.defineProperty(globalThis, name, saved[name]) : delete globalThis[name] })
@@ -53,6 +53,18 @@ for(let [name, create] of runtimes){
         assert.equal(first.status, 1)
         assert.equal(second.status, 1)
         assert.equal(server.requests, 3)
+    })
+
+    test(name + ': the answer of a proxy that does not reach the server is not final', async (t) => {
+        let server = stand(t)
+        server.mode = 'unreached'
+        let [first] = createImages(create, 'Proxy')
+        await settle()
+        assert.equal(first.status, 3)
+        server.mode = 'up'
+        server.listeners.get('online')()
+        await settle()
+        assert.equal(first.status, 1)
     })
 
     test(name + ': a refused load is final', async (t) => {

@@ -64,8 +64,10 @@ function svgDataSize(url){
 }
 
 // The images of the page's own server stand for files Qt has at hand (qrc), so a load that got no answer is made again: after
-// a pause that doubles up to RETRY_LIMIT, and at once when the browser is online again. An answer such as 404 is final
+// a pause that doubles up to RETRY_LIMIT, and at once when the browser is online again. An answer such as 404 is final, one of a
+// proxy that does not reach the server is not
 const RETRY_FIRST = 2000, RETRY_LIMIT = 60000
+const UNREACHED = [502, 503, 504]
 const unanswered = new Set()        // the Images whose load got no answer
 let retryDelay = RETRY_FIRST
 let retryTimer = null
@@ -112,8 +114,8 @@ function readImage(url, loaded){
     if(!own) return decode(url, url, svgDataSize(url))
     let isRefused = false
     globalThis.fetch(own).then((response) => {
-        isRefused = !response.ok
-        if(isRefused) throw new TypeError(String(response.status))
+        isRefused = !response.ok && !UNREACHED.includes(response.status)
+        if(!response.ok) throw new TypeError(String(response.status))
         return response.blob()
     }).then((blob) => {
         retryDelay = RETRY_FIRST
