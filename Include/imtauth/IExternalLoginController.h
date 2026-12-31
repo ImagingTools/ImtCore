@@ -84,6 +84,12 @@ public:
 		bool isMultiFactorAuthenticated = false;
 
 		/**
+			This server has checked the local second factor during the login already (sign-in with an account of the server
+			itself, CAccountLoginControllerComp), so the code is not asked for again.
+		*/
+		bool isSecondFactorChecked = false;
+
+		/**
 			Times the login was given back to wait for the code of the local second factor (see ReturnLoginResult).
 		*/
 		int secondFactorAttempts = 0;

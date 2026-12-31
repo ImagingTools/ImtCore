@@ -151,6 +151,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	add_dependencies(OAuthTest imtbase imtauth imtcrypt)
 	add_tests(LABEL unit TARGETS OAuthTest)
 
+	add_subdirectory("${TESTS_DIR}/AccountSignInTest/CMake" "${AUX_INCLUDE_DIR}/AccountSignInTest")
+	add_dependencies(AccountSignInTest imtbase imtauth imtauthsdl imtauthgql imtgql imthttp imtrest imtcom)
+	add_tests(LABEL unit TARGETS AccountSignInTest)
+
 	add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
 	add_dependencies(ExternalLoginTest imtbase imtauth imtaccount imtcrypt ImtCorePck ImtAuthPck)
 	add_tests(LABEL unit TARGETS ExternalLoginTest)

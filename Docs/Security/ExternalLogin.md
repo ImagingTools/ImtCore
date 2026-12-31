@@ -82,6 +82,49 @@ another user cannot be linked. The last linked account of a user without passwor
   Another external provider is refused as well, for the e-mail of the account and of the user, also for an account
   linked before: the organization's own provider (its conditional access, its second factor) cannot be bypassed.
 
+## The server as its own provider (single sign-on)
+
+`AccountLoginController` (part of the composite `ExternalLoginController.acc`) adds the server itself as the first
+provider of the list, type `Account`. A desktop client then needs no password field: it opens the sign-in page of the
+server in the browser, and an application started later asks for a confirmation only, since the browser is signed in.
+The clients use the operations and the protocol of the external providers, nothing changes for them.
+
+```
+Application                    Server (Puma)                                 Browser
+   | BeginExternalLogin("account") ---> pending login (10 min)
+   | <-- loginId, page?state=...
+   | opens the page --------------------------------------------------------> form: user name, password, code
+   |                             Authorization, as from the client <--------- or "You are signed in as ...": Continue
+   |                             session of the browser + cookie -----------> "You are signed in"
+   | CompleteExternalLogin(loginId) -> own session of the application
+```
+
+- **Wiring**: the composite needs `AccountSignInUrlParam` (public URL of the page), `JwtSessionController`, and, where
+  the server has them, `MfaManager` and `ApplicationInfo` (its name is the name of the provider). The page is
+  `AccountSignInServlet` (ImtAuthGqlPck) with `CommandId`, `SignInController`, `GqlContextCreator` and the GraphQL
+  handler of `Authorization` as `RequestHandlers`; list it in `ExternalHttpRequestHandlers`.
+- **The provider is offered only with a safe URL**: HTTPS, or HTTP on the loopback address (development). Without the
+  URL nothing changes. The URL must be the one the browser sees: forms are accepted from its origin only, so a reverse
+  proxy has to be entered with its public address.
+- **The page signs in with `Authorization`**: password policy, account lockout, LDAP, second factor, required provider
+  of an organization, audit and system use notification (accepted at `BeginExternalLogin`) apply as in the client.
+  The request limit counts the form as a sign-in by its action `AccountSignIn`, a form that hides the name is refused.
+  An entered code counts for the sign-in of the application (`isSecondFactorChecked`), so it is asked for once.
+- **The browser stays signed in** for `BrowserSessionLifetime` (default 8 h, 0 = sign in each time), but never longer
+  than its session on the server: a new password, a disabled account, an administrator ending the sessions, the idle
+  time of the sessions and a sign-out end it too. It also ends when the organization gets a required provider.
+- **Cookie** `__Host-ImtAccount` (`Secure; HttpOnly; SameSite=Lax`, deleted with the browser window; `ImtAccount` on the
+  loopback address): a random key, the server stores only its hash, like the ones of `loginId` and `state`.
+- **Sign-out** in an application that was signed in this way ends the sign-in of the browser. Other applications keep
+  their sessions; they end at their own sign-out.
+- **Opening the page signs nobody in**: a signed-in user has to confirm the account and the application.
+  **Limit**: as with every sign-in that finishes on another channel, somebody who sends the user a link of a sign-in
+  started by himself gets the session when the user confirms it. The page therefore names the application and says to
+  go on only if the user started the sign-in; the link is valid for 10 minutes and once.
+- The accounts cannot be linked (`link: true` is refused); the profile page "Linked Accounts" and the sign-in page of
+  the OAuth server leave the provider out.
+- The page is in English only, like the page of the OAuth server. An expired password is changed in the application.
+
 ## Groups from the provider
 
 With `GroupsClaim` (generic provider, `groupsClaim` in the JSON list) the groups of the account are read from the ID
@@ -152,6 +195,8 @@ the memory of one process. `ExternalLoginController.acc` uses the table.
 | Component | Package | Role |
 |-----------|---------|------|
 | `ExternalLoginController` | ImtAuthPck | the flow, pending logins (10 min), external sessions, user resolution, groups |
+| `AccountLoginController` | ImtAuthPck | the server as its own provider, in front of `ExternalLoginController` |
+| `AccountSignInServlet` | ImtAuthGqlPck | sign-in page of the server in the browser |
 | `JsonOidcProviderList` | ImtAuthPck | further providers from the setting `OidcProviders` |
 | `ExternalLoginRecord`, `ExternalLoginRecordDatabaseDelegate` | ImtAuthPck, ImtAuthDbPck | table `ExternalLoginRecords` (pending logins, external sessions) shared by the instances; composite `ExternalLoginRecordRepository` |
 | `ExternalBackchannelLogoutServlet` | ImtAuthGqlPck | back-channel logout URI of the providers |
@@ -336,10 +381,14 @@ ProLife sets it in `ProLifeHandlers.acc` and `ProLifeApplicationSettings.acc`; L
   front-channel logout by browser key and by `sid`, the directory comparison (disable, enable again, administrator
   decision kept, no answer, a 404 without `Request_ResourceNotFound`, deleted, superuser, guard against mass
   deactivation), the Graph directory itself (tenant of the subject, malformed subjects).
+- `Tests/AccountSignInTest`: the server as its own provider over a real HTTP server on the loopback address - safe URLs,
+  headers and escaping, foreign and missing `Origin`, single-use state, refusals of `Authorization`, second factor,
+  confirmation instead of the password, another account, everything that ends the sign-in of the browser. The cookie
+  over HTTPS (`__Host-`, `Secure`) is not covered: the test server speaks HTTP.
 - `Tests/JsonWebSignatureTest`: all algorithms, refused algorithms and keys, RFC 7638 thumbprint, tokens of PyJWT.
 - `Tests/UserControllerTest` (`CAuthorizationControllerTest`): home realm discovery, the password refused where the
   organization requires its provider, the second factor after an external sign-in (asked, limited, trusted from the
-  provider, setup without password).
+  provider, checked on the own page, setup without password).
 - `Tests/QmlTest/imtauthgui/tst_AuthorizationExternalLogin.qml`: second factor after the provider, wrong code, setup
   required, required provider, provider sign-out after the logout.
 - `Puma/Tests/TenantApiPostman/ws/external-login.js` (19 cases, part of Run-CiTests.ps1): the whole flow

@@ -802,6 +802,8 @@ void COAuthAuthorizationServerTest::testAuthorize_ShowsEscapedPage()
 	QCOMPARE(page.headers.value("x-frame-options"), QByteArray("DENY"));
 	QVERIFY(page.headers.value("content-security-policy").contains("frame-ancestors 'none'"));
 	QCOMPARE(page.headers.value("cache-control"), QByteArray("no-store"));
+	// With "no-referrer" Chromium sends the form with "Origin: null", which the servlet refuses
+	QCOMPARE(page.headers.value("referrer-policy"), QByteArray("same-origin"));
 	QCOMPARE(fixture.authenticator.callCount, 0);
 }
 

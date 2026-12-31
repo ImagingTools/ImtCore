@@ -37,6 +37,7 @@ private slots:
 	void testCompleteExternalLogin_AsksForSecondFactor();
 	void testCompleteExternalLogin_SecondFactorTriesAreLimited();
 	void testCompleteExternalLogin_TrustsSecondFactorOfProvider();
+	void testCompleteExternalLogin_SecondFactorOfOwnPageIsNotAskedAgain();
 	void testCompleteExternalLogin_RequiredSecondFactorWithoutPassword();
 	void testCompleteExternalLogin_BrowserKeyIsChecked();
 	void testGetSpaceAccess_OwnerCreatorAndMember();

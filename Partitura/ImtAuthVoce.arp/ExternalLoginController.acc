@@ -10,6 +10,39 @@
     <Description>Sign-in with Google, Apple and Facebook accounts; a provider is offered once its client ID is set in the settings</Description>
     <Keywords>OIDC OAuth Google Apple Facebook</Keywords>
     <ElementsList>
+        <Element Id="AccountLoginController" PackageId="ImtAuthPck" ComponentId="AccountLoginController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="BrowserSessionLifetime" Type="Integer" ExportId="BrowserSessionLifetime">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ExternalLoginController" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ExternalLoginController"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="JwtSessionController" Type="Reference" ExportId="JwtSessionController">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MfaManager" Type="Reference" ExportId="MfaManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RecordCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="LoginRecords"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SignInUrlParam" Type="Reference" ExportId="AccountSignInUrlParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="AccountSync" PackageId="ImtAuthPck" ComponentId="ExternalAccountSync">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -381,8 +414,9 @@
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
-        <Interface InterfaceId="imtauth::IExternalLoginCallbackHandler" ComponentId="ExternalLoginController"/>
-        <Interface InterfaceId="imtauth::IExternalLoginController" ComponentId="ExternalLoginController"/>
+        <Interface InterfaceId="imtauth::IAccountSignInController" ComponentId="AccountLoginController"/>
+        <Interface InterfaceId="imtauth::IExternalLoginCallbackHandler" ComponentId="AccountLoginController"/>
+        <Interface InterfaceId="imtauth::IExternalLoginController" ComponentId="AccountLoginController"/>
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ExternalIdentityManager" ComponentId="ExternalIdentityManager"/>
