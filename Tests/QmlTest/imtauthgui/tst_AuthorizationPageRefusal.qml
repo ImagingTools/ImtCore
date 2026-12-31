@@ -112,6 +112,19 @@ TestCase {
 		tryCompare(pageScroll, "contentY", 0)
 	}
 
+	// The page stays until the application is loaded: a second sign-in would leave the organization chosen at the first one
+	function test_signInIsNotOfferedAgainAfterIt(){
+		let page = createTemporaryObject(pageComp, testCase.parent)
+		findChild(page, "LoginInput").text = "carol"
+		findChild(page, "PasswordInput").text = "secret"
+		let button = findChild(page, "LoginButton")
+		tryCompare(button, "enabled", true)
+
+		page.isAuthenticating = true
+		AuthorizationController.loggedIn()
+		verify(!button.enabled)
+	}
+
 	function test_refusalIsShownUntilTheNextAttempt(){
 		let page = createTemporaryObject(pageComp, testCase.parent)
 		verify(!testCase.isRefusalShown())
