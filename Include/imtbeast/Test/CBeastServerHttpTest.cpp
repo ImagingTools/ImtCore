@@ -2,6 +2,7 @@
 #include "CBeastServerHttpTest.h"
 #include "BeastTestCertificate.h"
 #include "BeastTestServer.h"
+#include "EndlessTestClient.h"
 #include "TlsTestClient.h"
 #include "WebSocketTestClient.h"
 
@@ -548,6 +549,38 @@ void CBeastServerHttpTest::TooBigBodyIsRefusedBeforeItIsSentTest()
 	const QByteArray answer = ReadAll(socket);
 	QVERIFY2(answer.startsWith("HTTP/1.1 413"), answer.constData());
 	QVERIFY(!answer.contains("100 Continue"));
+}
+
+
+// The server reads for a while what the client still sends, but not for ever
+void CBeastServerHttpTest::EndlessBodyAfterRefusalTest()
+{
+	BeastTestServer server([](BeastTestServer& self){ self.httpEngine->SetIntAttr("MaxBodySize", 1000); });
+
+	// The time can run out while a read is already done, so one client could be lucky
+	const int clientsCount = 8;
+	std::vector<std::thread> clients;
+	std::atomic<int> closedCount = 0;
+	std::atomic<int> endedCount = 0;
+	for (int i = 0; i < clientsCount; ++i){
+		clients.emplace_back([&](){
+			const int closedMs = EndlessTestClient::SendUntilClosed(
+						server.port, "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1000000000000\r\n\r\n", s_timeoutMs);
+			if (closedMs >= 0){
+				++closedCount;
+			}
+			++endedCount;
+		});
+	}
+	const auto clientsGuard = qScopeGuard([&clients](){
+		for (std::thread& client: clients){
+			client.join();
+		}
+	});
+
+	QTRY_COMPARE_WITH_TIMEOUT(endedCount.load(), clientsCount, 3 * s_timeoutMs);
+	QCOMPARE(closedCount.load(), clientsCount);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
 }
 
 

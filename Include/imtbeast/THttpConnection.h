@@ -157,6 +157,7 @@ private:
 
 	static constexpr std::chrono::seconds s_handshakeTimeout{10};
 	static constexpr std::chrono::seconds s_lingeringCloseTimeout{5};
+	static constexpr std::chrono::milliseconds s_cancelInterval{100};
 
 	// Most requests are answered sooner and are not watched
 	static constexpr std::chrono::seconds s_watchDelay{1};
@@ -217,7 +218,23 @@ private:
 			// It can expire while the read is already done
 			if (!error && (waitId == self->m_waitId)){
 				self->m_isWaitExpired = true;
-				self->GetSocketStream().cancel();
+				self->CancelReading();
+			}
+		});
+	}
+
+	/**
+		A read that has just ended is not cancelled: what follows it, the next part of a head or of a TLS message, would wait
+		without a limit. So the canceling is repeated until the end of the read is handled.
+	*/
+	void CancelReading()
+	{
+		GetSocketStream().cancel();
+
+		m_waitTimer.expires_after(s_cancelInterval);
+		m_waitTimer.async_wait([self = this->shared_from_this(), waitId = m_waitId](error_code error){
+			if (!error && (waitId == self->m_waitId)){
+				self->CancelReading();
 			}
 		});
 	}
@@ -908,7 +925,8 @@ private:
 	void Drain()
 	{
 		GetSocketStream().async_read_some(asio::buffer(m_bodyBuffer.data(), std::size_t(m_bodyBuffer.size())), [self = this->shared_from_this()](error_code error, std::size_t /*size*/){
-			if (error || self->m_isClosed){
+			// The client may go on sending without an end
+			if (error || self->m_isWaitExpired || self->m_isClosed){
 				self->Finish();
 			}
 			else{
