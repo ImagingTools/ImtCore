@@ -27,6 +27,7 @@ private slots:
 	void testSensitive_EscapedJson();
 	void testSensitive_HeadersAreNoOperation();
 	void testTooManyRequestsBody();
+	void testTooManyRequestsPage();
 };
 
 

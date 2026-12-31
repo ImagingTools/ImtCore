@@ -16,6 +16,7 @@ slows down password and code guessing across many accounts, and floods from one 
   and is not passed on. The body is a GraphQL error, so HTTP and WebSocket clients read it
   like other errors:
   `{"errors":[{"message":"Too many requests","extensions":{"type":"Error","code":"TOO_MANY_REQUESTS","status":429,"retryAfter":N}}]}`.
+  A browser that opens an address or sends a form (`Accept` names `text/html`) gets a short page instead.
 - A request is sensitive if its body names one of `SensitiveOperations` as a whole word.
   A JSON body is checked in its decoded string values (also JSON inside a string, as in
   WebSocket messages), so escapes such as `\u0041uthorization` do not hide an operation.
