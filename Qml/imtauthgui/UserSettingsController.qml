@@ -17,8 +17,34 @@ ParamsSetController {
 	
 	// The callback is called when the settings are applied, or when the request failed
 	function getSettings(callback){
-		getSettingsQuery.callback = callback
-		getSettingsQuery.send()
+		root.__startedCallback = callback ? callback : null
+		let requestId = getSettingsQuery.send()
+		// Still there unless the request has failed at once
+		if (root.__startedCallback){
+			root.__callbacks.push({"requestId": requestId, "callback": root.__startedCallback})
+			root.__startedCallback = null
+		}
+	}
+
+	// Requests may overlap, e.g. at a sign-in while the permissions change: every caller gets its answer
+	property var __callbacks: []
+	property var __startedCallback: null
+
+	function __finishRequest(requestId){
+		if (root.__startedCallback){
+			let startedCallback = root.__startedCallback
+			root.__startedCallback = null
+			startedCallback()
+
+			return
+		}
+
+		// The settings of an answer are good for the requests before it too
+		let index = root.__callbacks.findIndex(function(entry){ return entry.requestId === requestId })
+		let entries = root.__callbacks.splice(0, index >= 0 ? index + 1 : 0)
+		for (let i = 0; i < entries.length; i++){
+			entries[i].callback()
+		}
 	}
 	
 	function saveParam(){
@@ -59,15 +85,11 @@ ParamsSetController {
 	}
 
 	property GqlSdlRequestSender getSettingsQuery: GqlSdlRequestSender {
-		property var callback: null
-
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtbaseSettingsSdlCommandIds.s_getSettings
 
 		onFinished: {
-			if (callback){
-				callback()
-			}
+			root.__finishRequest(getSettingsQuery.responseRequestId)
 		}
 		inputObjectComp: Component {
 			GetSettingsInput {
