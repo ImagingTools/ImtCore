@@ -20193,6 +20193,11 @@ Fel: 0</translation>
         <translation>Http-port</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Port used for HTTP requests and WebSocket connections</source>
+        <translation>Port för HTTP-förfrågningar och WebSocket-anslutningar</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Port used for HTTP service requests</source>
         <translation>Port för HTTP-förfrågningar till tjänsten</translation>

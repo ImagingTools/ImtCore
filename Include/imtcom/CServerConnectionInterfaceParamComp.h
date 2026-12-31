@@ -54,6 +54,7 @@ namespace imtcom
 	|-----------|------|-------------|---------|
 	| DefaultHost | QString | Default server host name | "localhost" |
 	| DefaultWebSocketPort | int | Default WebSocket port | 9000 |
+	| IsSinglePort | bool | HTTP and WebSocket use the HTTP port, DefaultWebSocketPort is ignored | false |
 	| DefaultHttpPort | int | Default HTTP port | 9001 |
 	| DefaultgRPCPort | int | Default gRPC port | 50101 |
 	
@@ -212,6 +213,7 @@ public:
 		I_REGISTER_INTERFACE(iser::ISerializable);
 		I_ASSIGN(m_defaultHostAttrPtr, "DefaultHost", "Default host name", false, "localhost");
 		I_ASSIGN(m_defaulWebSocketPortAttrPtr, "DefaultWebSocketPort", "Default value for the WebSocket port", false, 9000);
+		I_ASSIGN(m_isSinglePortAttrPtr, "IsSinglePort", "HTTP and WebSocket use the HTTP port. The WebSocket port is no setting then, one of an older settings file is ignored", true, false);
 		I_ASSIGN(m_defaulHttpSocketPortAttrPtr, "DefaultHttpPort", "Default value for the HTTP port", false, 9001)
 		I_ASSIGN(m_defaulGrpcSocketPortAttrPtr, "DefaultgRPCPort", "Default value for the gRPC port", false, 50101);
 		I_ASSIGN(m_sslEnabledCompPtr, "ExternalEnableSSL", "External SSL configuration", false, "ExternalEnableSSL");
@@ -227,6 +229,7 @@ protected:
 private:
 	I_ATTR(int, m_defaulWebSocketPortAttrPtr);
 	I_ATTR(int, m_defaulHttpSocketPortAttrPtr);
+	I_ATTR(bool, m_isSinglePortAttrPtr);
 	I_ATTR(int, m_defaulGrpcSocketPortAttrPtr);
 	I_ATTR(QString, m_defaultHostAttrPtr);
 	I_REF(iprm::IEnableableParam, m_sslEnabledCompPtr);

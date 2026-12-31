@@ -78,6 +78,8 @@ type ServerConnectionParam
 	httpPort: Int
 	httpPath: String
 	wsPort: Int
+	# HTTP and WebSocket use httpPort, there is no wsPort then. Given by the server only.
+	isSinglePort: Boolean
 	isSecure: Boolean
 }
 

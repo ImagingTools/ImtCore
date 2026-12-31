@@ -20215,6 +20215,11 @@ Fehler: 0</translation>
         <translation>HTTP-Port</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Port used for HTTP requests and WebSocket connections</source>
+        <translation>Port für HTTP-Anfragen und WebSocket-Verbindungen</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Port used for HTTP service requests</source>
         <translation>Port für HTTP-Dienstanfragen</translation>

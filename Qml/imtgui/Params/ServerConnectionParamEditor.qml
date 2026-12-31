@@ -33,6 +33,7 @@ ParamEditorBase {
 				host: root.serverConnectionParam ? root.serverConnectionParam.m_host : ""
 				httpPort: root.serverConnectionParam ? root.serverConnectionParam.m_httpPort : -1
 				wsPort: root.serverConnectionParam ? root.serverConnectionParam.m_wsPort : -1
+				isSinglePort: root.serverConnectionParam ? root.serverConnectionParam.m_isSinglePort : false
 				isSecure: root.serverConnectionParam ? root.serverConnectionParam.m_isSecure : false
 
 				onHostChanged: {

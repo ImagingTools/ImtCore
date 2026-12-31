@@ -135,6 +135,15 @@ public:
 	*/
 	void RegisterProtocol(ProtocolType protocol);
 
+	/**
+		HTTP and WebSocket use one port, that of HTTP.
+
+		The WebSocket port follows the HTTP port then. It is no setting of its own: GetSupportedProtocols() does not have it, SetPort() ignores
+		it, and one that was stored by an older version is not read.
+	*/
+	bool IsSinglePort() const;
+	void SetSinglePort(bool isSinglePort);
+
 	// reimplemented (imtcom::IServerConnectionInterface)
 	virtual int GetConnectionFlags() const override;
 	virtual void SetConnectionFlags(int connectionFlags) override;
@@ -166,6 +175,13 @@ protected:
 
 	int m_connectionFlags = CF_DEFAULT;
 	QString m_host;
+
+private:
+	/** One that comes from an older file or from another object. */
+	void RemoveIgnoredPort();
+
+private:
+	bool m_isSinglePort = false;
 };
 
 

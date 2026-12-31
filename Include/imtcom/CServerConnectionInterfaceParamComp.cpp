@@ -22,6 +22,9 @@ int CServerConnectionInterfaceParamComp::GetConnectionFlags() const
 void CServerConnectionInterfaceParamComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
+
+	BaseClass2::SetSinglePort(*m_isSinglePortAttrPtr);
+
 	if (m_defaulHttpSocketPortAttrPtr.IsValid()){
 		BaseClass2::RegisterProtocol(PT_HTTP);
 

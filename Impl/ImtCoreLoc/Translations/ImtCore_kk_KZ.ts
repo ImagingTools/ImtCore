@@ -15385,6 +15385,11 @@ Errors: 0</source>
         <translation>Клиенттер қызметке қосылатын хост атауы немесе IP мекенжайы</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Port used for HTTP requests and WebSocket connections</source>
+        <translation>HTTP сұраулары мен WebSocket қосылымдарына арналған порт</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
         <source>Port used for HTTP service requests</source>
         <translation>Қызметке HTTP сұрауларына арналған порт</translation>

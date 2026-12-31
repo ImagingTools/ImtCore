@@ -21,6 +21,7 @@ libraries below it.
 |---|---|---|
 | `imtcom` | Connection parameters, SSL configuration, connection status, `IServer` and the server dispatcher, `CRequestSender` | `imtbase`, `imtcrypt` |
 | `imthttp` | Interfaces of the network protocols (`IRequest`, `IResponse`, `IProtocolEngine`, `IRequestServlet`, `ITransport`), HTTP, TCP, UDP and WebSocket servers, workers, parsing and streaming of HTTP, HTTP clients | `imtcom` |
+| `imtbeast` | Optional server for HTTP and WebSocket on one port, on Boost.Beast, see [BeastServer.md](BeastServer.md) | `imthttp` |
 | `imtrest` | REST API: servlets, routing, request limits, file upload and download, binary data for the servlets, SDL JSON | `imthttp` |
 | `imtgql` | GraphQL requests, responses and contexts | `imthttp`, `imtauth` |
 

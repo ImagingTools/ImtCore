@@ -9,6 +9,7 @@ GroupElementView {
 	property string host: ""
 	property int httpPort: -1
 	property int wsPort: -1
+	property bool isSinglePort: false
 	property bool isSecure: false
 	property bool readOnly: false
 	property int controlWidth: Style.sizeHintM
@@ -55,7 +56,7 @@ GroupElementView {
 		id: httpPortInput_
 		controlWidth: root.controlWidth
 		name: qsTr("Http Port")
-		description: qsTr("Port used for HTTP service requests")
+		description: root.isSinglePort ? qsTr("Port used for HTTP requests and WebSocket connections") : qsTr("Port used for HTTP service requests")
 		readOnly: root.readOnly
 		// also emitted while typing: an invalid text is not saved
 		onEditingFinished: {
@@ -71,6 +72,7 @@ GroupElementView {
 
 	IntegerInputElementView {
 		id: wsPortInput_
+		visible: !root.isSinglePort
 		controlWidth: root.controlWidth
 		name: qsTr("Web Socket Port")
 		description: qsTr("Port used for WebSocket connections and subscriptions")
