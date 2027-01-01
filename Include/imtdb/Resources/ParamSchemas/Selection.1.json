@@ -1,0 +1,11 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Selection of an option",
+	"description": "The option is stored by its ID, so the order of the options can be changed. The index is stored only for an option without ID; -1 means that no option is selected.",
+	"type": "object",
+	"properties": {
+		"optionId": {"type": "string", "minLength": 1},
+		"optionIndex": {"type": "integer", "minimum": -1}
+	},
+	"additionalProperties": false
+}

@@ -36,7 +36,7 @@
 #			  AcfSln::{iauth,icomm,iinsp,imeas} imtfile
 #	imtfile → Acf::{ifile,ilog,istd} AcfSln::ifileproc
 #	imtauth → imtcol imtdoc imtlic imtmail → imtbase imtcrypt
-#	imtdb	→ imtapp imtauth imtcol
+#	imtdb	→ imtapp imtauth imtcol imtcom
 #
 # Communication stack (see Docs/Architecture/CommunicationStack.md). It has no cycles, keep it so:
 #	imtrest	→ imthttp → imtcom → imtbase imtcrypt
@@ -101,7 +101,7 @@ declare_target_dependencies(imtclientgql			imtauthsdl imtbasesdl imtservergql Qt
 declare_target_dependencies(imtcol					imtbasesdl)
 declare_target_dependencies(imtcom					imtbase imtcrypt Qt${QT_VERSION_MAJOR}::Network)
 declare_target_dependencies(imtcrypt				Acf::ifile Acf::iprm Acf::ilog)
-declare_target_dependencies(imtdb					imtapp imtauth imtcol Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Sql)
+declare_target_dependencies(imtdb					imtapp imtauth imtcol imtcom Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtduckdb				imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtbeast				imthttp)
 declare_target_dependencies(imtcache				imtduckdb imtservergql Qt${QT_VERSION_MAJOR}::Concurrent)
