@@ -7541,6 +7541,191 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>CAccountSignInServletComp</name>
+    <message>
+        <location filename="../../../Include/imtauthgql/CAccountSignInServletComp.cpp" line="+126"/>
+        <location line="+27"/>
+        <source>Not available</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <location line="-27"/>
+        <location line="+27"/>
+        <location line="+248"/>
+        <source>The sign-in in the browser is not configured on this server.</source>
+        <translation>Die Anmeldung im Browser ist auf diesem Server nicht eingerichtet.</translation>
+    </message>
+    <message>
+        <location line="-269"/>
+        <location line="+44"/>
+        <source>Sign-in expired</source>
+        <translation>Anmeldung abgelaufen</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location line="+44"/>
+        <location line="+228"/>
+        <source>The sign-in took too long or was already finished. Start it again in the application.</source>
+        <translation>Die Anmeldung hat zu lange gedauert oder ist bereits abgeschlossen. Starten Sie sie in der Anwendung neu.</translation>
+    </message>
+    <message>
+        <location line="-243"/>
+        <location line="+5"/>
+        <location line="+29"/>
+        <source>Invalid request</source>
+        <translation>Ungültige Anfrage</translation>
+    </message>
+    <message>
+        <location line="-34"/>
+        <source>The form was not sent from this server.</source>
+        <translation>Das Formular wurde nicht von diesem Server gesendet.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The request is too large.</source>
+        <translation>Die Anfrage ist zu groß.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Sign-in cancelled</source>
+        <translation>Anmeldung abgebrochen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>You can close this page.</source>
+        <translation>Sie können diese Seite schließen.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>The form is not complete.</source>
+        <translation>Das Formular ist unvollständig.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Enter your user name and password.</source>
+        <translation>Geben Sie Benutzername und Passwort ein.</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <location line="+20"/>
+        <source>The sign-in could not be checked. Try again later.</source>
+        <translation>Die Anmeldung konnte nicht geprüft werden. Versuchen Sie es später erneut.</translation>
+    </message>
+    <message>
+        <location line="-16"/>
+        <source>Your organization signs in with %1. Start the sign-in again in the application and choose it there.</source>
+        <translation>Ihre Organisation meldet sich mit %1 an. Starten Sie die Anmeldung in der Anwendung neu und wählen Sie es dort aus.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The account is disabled.</source>
+        <translation>Das Konto ist deaktiviert.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Your account needs a second factor. Sign in with your password in the application once to set it up.</source>
+        <translation>Ihr Konto benötigt einen zweiten Faktor. Melden Sie sich einmal mit Ihrem Passwort in der Anwendung an, um ihn einzurichten.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Enter your password and the code from your authenticator app.</source>
+        <translation>Geben Sie Ihr Passwort und den Code aus Ihrer Authenticator-App ein.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The password has expired. Change it in the application, then sign in again.</source>
+        <translation>Das Passwort ist abgelaufen. Ändern Sie es in der Anwendung und melden Sie sich dann erneut an.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <location line="+48"/>
+        <source>Sign in to %1</source>
+        <translation>Bei %1 anmelden</translation>
+    </message>
+    <message>
+        <location line="-22"/>
+        <source>Sign in only if you started this in %1 yourself.</source>
+        <translation>Melden Sie sich nur an, wenn Sie dies selbst in %1 gestartet haben.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User name</source>
+        <translation>Benutzername</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Password</source>
+        <translation>Passwort</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code from your authenticator app, if two-factor authentication is on</source>
+        <translation>Code aus Ihrer Authenticator-App, falls die Zwei-Faktor-Authentifizierung aktiv ist</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign in</source>
+        <translation>Anmelden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+39"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="-5"/>
+        <source>You are signed in as %1.</source>
+        <translation>Sie sind als %1 angemeldet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Continue only if you started this in %1 yourself: the application gets access with your account.</source>
+        <translation>Fahren Sie nur fort, wenn Sie dies selbst in %1 gestartet haben: Die Anwendung erhält Zugriff mit Ihrem Konto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Continue</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use another account</source>
+        <translation>Anderes Konto verwenden</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>You are signed in. Return to the application to continue.</source>
+        <translation>Sie sind angemeldet. Kehren Sie zur Anwendung zurück, um fortzufahren.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>You are no longer signed in in this browser. Start the sign-in again in the application.</source>
+        <translation>Sie sind in diesem Browser nicht mehr angemeldet. Starten Sie die Anmeldung in der Anwendung neu.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The sign-in cannot be completed at the moment. Start it again in the application.</source>
+        <translation>Die Anmeldung kann derzeit nicht abgeschlossen werden. Starten Sie sie in der Anwendung neu.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Signed in</source>
+        <translation>Angemeldet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign-in failed</source>
+        <translation>Anmeldung fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location line="+75"/>
+        <source>en</source>
+        <extracomment>Code of the language these texts are translated to, for the attribute &quot;lang&quot; of the page</extracomment>
+        <translation>de</translation>
+    </message>
+</context>
+<context>
     <name>CAddressEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAddressEditorComp.ui" line="+14"/>

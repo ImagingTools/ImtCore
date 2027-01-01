@@ -2276,6 +2276,18 @@ QtObject {
 		root.__sendWithoutAccessToken(externalLoginProvidersGqlSender)
 	}
 
+	// The providers whose accounts can be linked to a user. An account of the server itself is the user, there is nothing to link.
+	function getLinkableLoginProviders(){
+		let result = []
+		for (let i = 0; i < root.externalLoginProviders.length; i++){
+			if (String(root.externalLoginProviders[i].type) !== "Account"){
+				result.push(root.externalLoginProviders[i])
+			}
+		}
+
+		return result
+	}
+
 	function loginWithExternalProvider(providerId){
 		root.__beginExternalLogin(providerId, false)
 	}
@@ -2294,8 +2306,9 @@ QtObject {
 	// Prepares a login for every offered provider: sign-in (isLink false) or linking to the signed-in user.
 	function prepareExternalLogins(isLink){
 		let queue = root.__prepareQueue.slice()
-		for (let i = 0; i < root.externalLoginProviders.length; i++){
-			let providerId = String(root.externalLoginProviders[i].id)
+		let providers = isLink ? root.getLinkableLoginProviders() : root.externalLoginProviders
+		for (let i = 0; i < providers.length; i++){
+			let providerId = String(providers[i].id)
 			if (!root.__isPrepareQueued(queue, providerId, isLink)){
 				queue.push({ "providerId": providerId, "isLink": isLink })
 			}

@@ -241,6 +241,11 @@ I_EXPORT_COMPONENT(
 			"Client Request Personal Access Token Manager");
 
 I_EXPORT_COMPONENT(
+			AccountSignInServlet,
+			"Page in the browser for the sign-in with the accounts of this server (single sign-on)",
+			"Account Sign-In Servlet Single Sign-On SSO Page");
+
+I_EXPORT_COMPONENT(
 			ExternalLoginCallbackServlet,
 			"Redirect URI of the external identity providers",
 			"External Login Callback Servlet OIDC");

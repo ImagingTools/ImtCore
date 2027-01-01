@@ -41,6 +41,9 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>Authorization</Value>
+                                <Value>AccountSignIn</Value>
+                                <Value>OAuthSignIn</Value>
+                                <Value>OAuthExternalSignIn</Value>
                                 <Value>UserToken</Value>
                                 <Value>BeginMfaEnrollment</Value>
                                 <Value>CompleteMfaEnrollment</Value>

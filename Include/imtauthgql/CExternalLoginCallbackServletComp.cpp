@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtauth/ExternalHttp.h>
+#include <imtauth/SignInPage.h>
 #include <imthttp/CHttpResponse.h>
 #include <imthttp/IProtocolEngine.h>
 #include <imthttp/IResponse.h>
@@ -89,21 +90,11 @@ imthttp::ConstResponsePtr CExternalLoginCallbackServletComp::CreatePageResponse(
 {
 	const QString title = isSuccessful ? QStringLiteral("Signed in") : QStringLiteral("Sign-in failed");
 
-	const QString page = QStringLiteral(
-				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-				"<title>%1</title>"
-				"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
-				"main{max-width:420px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;text-align:center}"
-				"h1{font-size:20px;margin:0 0 12px}p{margin:0;line-height:1.5}</style>"
-				"</head><body><main><h1>%1</h1><p>%2</p></main></body></html>")
-				.arg(title.toHtmlEscaped(), message.toHtmlEscaped());
-
 	imthttp::ConstResponsePtr retVal;
 	retVal.SetPtr(request.GetProtocolEngine().CreateResponse(
 				request,
 				imthttp::IProtocolEngine::SC_OK,
-				page.toUtf8(),
+				imtauth::SignInPage::CreateMessagePage(title, message).toUtf8(),
 				QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
 
 	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(retVal.GetPtr()));

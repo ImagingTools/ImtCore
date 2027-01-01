@@ -154,6 +154,9 @@ public:
 	static QByteArray HashSecret(const QByteArray& secret);
 	static QMap<QByteArray, QByteArray> ParseForm(const QByteArray& body);
 
+	/// Actions of the forms that check a password or a code. The request limit counts a sign-in by these names in the body
+	static const QByteArray s_signInAction;
+	static const QByteArray s_externalSignInAction;
 	static const QByteArray s_clientTypeId;
 	static const QByteArray s_grantTypeId;
 

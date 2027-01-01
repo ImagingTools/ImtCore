@@ -64,6 +64,7 @@ private Q_SLOTS:
 	void testExternalSignIn_ProviderButtonsAndFlow();
 	void testExternalSignIn_PendingSecondFactorAndRefusal();
 	void testExternalSignIn_BrowserCookieIsPassed();
+	void testSignIn_NeedsItsOwnAction();
 	void testPages_EnterConfirms();
 	void testOpenIdConnect_ShortRsaKeyIsRefused();
 };

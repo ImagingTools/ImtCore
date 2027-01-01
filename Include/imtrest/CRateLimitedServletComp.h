@@ -21,7 +21,8 @@ namespace imtrest
 
 /**
 	Puts a servlet behind a limit of requests per client address (IRequestRateLimiter). A refused request is answered with
-	429 Too Many Requests, a Retry-After header and a GraphQL error (CreateTooManyRequestsBody), the servlet does not see it.
+	429 Too Many Requests, a Retry-After header and a GraphQL error (CreateTooManyRequestsBody) or, for a browser that asks
+	for a page, a page (CreateTooManyRequestsPage), the servlet does not see it.
 
 	- The client is the remote address of the connection. Behind a reverse proxy listed in TrustedProxies, it is the last
 	  address of X-Forwarded-For that the proxy added.
@@ -70,6 +71,16 @@ public:
 		GraphQL error of a refused request: extensions with code TOO_MANY_REQUESTS, status 429 and retryAfter in seconds.
 	*/
 	static QByteArray CreateTooManyRequestsBody(qint64 retryAfterSecs);
+
+	/**
+		Whether the Accept header asks for a page, as browsers do for an address or a sent form. API clients do not.
+	*/
+	static bool IsPageRequested(const QByteArray& accept);
+
+	/**
+		Page of a refused request, shown to the user instead of the GraphQL error if the request came from a page.
+	*/
+	static QByteArray CreateTooManyRequestsPage(qint64 retryAfterSecs);
 
 	/**
 		Addresses of a list in a text: separated by line breaks, commas, semicolons or spaces. An entry that is no

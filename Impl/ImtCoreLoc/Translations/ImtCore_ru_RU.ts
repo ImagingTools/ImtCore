@@ -7685,6 +7685,191 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>CAccountSignInServletComp</name>
+    <message>
+        <location filename="../../../Include/imtauthgql/CAccountSignInServletComp.cpp" line="+126"/>
+        <location line="+27"/>
+        <source>Not available</source>
+        <translation>Недоступно</translation>
+    </message>
+    <message>
+        <location line="-27"/>
+        <location line="+27"/>
+        <location line="+248"/>
+        <source>The sign-in in the browser is not configured on this server.</source>
+        <translation>Вход через браузер на этом сервере не настроен.</translation>
+    </message>
+    <message>
+        <location line="-269"/>
+        <location line="+44"/>
+        <source>Sign-in expired</source>
+        <translation>Время входа истекло</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location line="+44"/>
+        <location line="+228"/>
+        <source>The sign-in took too long or was already finished. Start it again in the application.</source>
+        <translation>Вход занял слишком много времени или уже завершён. Начните его в приложении заново.</translation>
+    </message>
+    <message>
+        <location line="-243"/>
+        <location line="+5"/>
+        <location line="+29"/>
+        <source>Invalid request</source>
+        <translation>Неверный запрос</translation>
+    </message>
+    <message>
+        <location line="-34"/>
+        <source>The form was not sent from this server.</source>
+        <translation>Форма отправлена не с этого сервера.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The request is too large.</source>
+        <translation>Запрос слишком большой.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Sign-in cancelled</source>
+        <translation>Вход отменён</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>You can close this page.</source>
+        <translation>Эту страницу можно закрыть.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>The form is not complete.</source>
+        <translation>Форма заполнена не полностью.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Enter your user name and password.</source>
+        <translation>Введите имя пользователя и пароль.</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <location line="+20"/>
+        <source>The sign-in could not be checked. Try again later.</source>
+        <translation>Не удалось проверить вход. Попробуйте позже.</translation>
+    </message>
+    <message>
+        <location line="-16"/>
+        <source>Your organization signs in with %1. Start the sign-in again in the application and choose it there.</source>
+        <translation>Ваша организация входит через %1. Начните вход в приложении заново и выберите этот способ.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The account is disabled.</source>
+        <translation>Учётная запись отключена.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Your account needs a second factor. Sign in with your password in the application once to set it up.</source>
+        <translation>Для вашей учётной записи нужен второй фактор. Чтобы настроить его, один раз войдите в приложении по паролю.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Enter your password and the code from your authenticator app.</source>
+        <translation>Введите пароль и код из приложения-аутентификатора.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The password has expired. Change it in the application, then sign in again.</source>
+        <translation>Срок действия пароля истёк. Смените его в приложении и войдите снова.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <location line="+48"/>
+        <source>Sign in to %1</source>
+        <translation>Вход в %1</translation>
+    </message>
+    <message>
+        <location line="-22"/>
+        <source>Sign in only if you started this in %1 yourself.</source>
+        <translation>Входите, только если вы сами начали вход в %1.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User name</source>
+        <translation>Имя пользователя</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code from your authenticator app, if two-factor authentication is on</source>
+        <translation>Код из приложения-аутентификатора, если включена двухфакторная аутентификация</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign in</source>
+        <translation>Войти</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+39"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="-5"/>
+        <source>You are signed in as %1.</source>
+        <translation>Вы вошли как %1.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Continue only if you started this in %1 yourself: the application gets access with your account.</source>
+        <translation>Продолжайте, только если вы сами начали вход в %1: приложение получит доступ с вашей учётной записью.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use another account</source>
+        <translation>Другая учётная запись</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>You are signed in. Return to the application to continue.</source>
+        <translation>Вы вошли. Вернитесь в приложение, чтобы продолжить.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>You are no longer signed in in this browser. Start the sign-in again in the application.</source>
+        <translation>Вы больше не авторизованы в этом браузере. Начните вход в приложении заново.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The sign-in cannot be completed at the moment. Start it again in the application.</source>
+        <translation>Сейчас не удаётся завершить вход. Начните его в приложении заново.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Signed in</source>
+        <translation>Вход выполнен</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sign-in failed</source>
+        <translation>Не удалось войти</translation>
+    </message>
+    <message>
+        <location line="+75"/>
+        <source>en</source>
+        <extracomment>Code of the language these texts are translated to, for the attribute &quot;lang&quot; of the page</extracomment>
+        <translation>ru</translation>
+    </message>
+</context>
+<context>
     <name>CAddressEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAddressEditorComp.ui" line="+14"/>

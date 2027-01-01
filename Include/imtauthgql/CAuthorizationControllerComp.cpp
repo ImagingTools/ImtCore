@@ -830,6 +830,11 @@ bool CAuthorizationControllerComp::CheckExternalSecondFactor(
 		return true;
 	}
 
+	// The page of this server has asked for the code already
+	if (result.isSecondFactorChecked){
+		return true;
+	}
+
 	// The provider has checked several factors already
 	if (*m_trustExternalMultiFactorAttrPtr && result.isMultiFactorAuthenticated){
 		return true;

@@ -16,6 +16,7 @@
 // ImtCore includes
 #include <imtauth/COAuthRecord.h>
 #include <imtauth/ExternalHttp.h>
+#include <imtauth/SignInPage.h>
 #include <imtcrypt/CJsonWebSignature.h>
 
 
@@ -71,24 +72,6 @@ QStringList ToStringList(const QJsonValue& value)
 }
 
 
-QString GetOrigin(const QUrl& url)
-{
-	const QString scheme = url.scheme().toLower();
-	QString host = url.host().toLower();
-	if (host.contains(QLatin1Char(':'))){
-		host = QLatin1Char('[') + host + QLatin1Char(']');
-	}
-
-	QString retVal = scheme + QStringLiteral("://") + host;
-	if (url.port() != -1 && !(scheme == QStringLiteral("https") && url.port() == 443) &&
-				!(scheme == QStringLiteral("http") && url.port() == 80)){
-		retVal += QLatin1Char(':') + QString::number(url.port());
-	}
-
-	return retVal;
-}
-
-
 bool IsCanonicalUuid(const QByteArray& value)
 {
 	return QUuid::fromString(QString::fromLatin1(value)).toString(QUuid::WithoutBraces).toLatin1() == value;
@@ -111,24 +94,11 @@ QString GetOrganizationLabel(const IOAuthUserAuthenticator::Organization& organi
 }
 
 
-// The confirming button comes first in every form, so Enter submits it; the row is reversed to show Deny on the left
-const QString s_pageStyle = QStringLiteral(
-			"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
-			"main{width:100%;max-width:400px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}"
-			"h1{font-size:20px;margin:0 0 12px}p{margin:0 0 12px;line-height:1.5}.error{color:#b00020}"
-			"label{display:block;margin:12px 0 4px}input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box;border:1px solid #bbb;border-radius:4px}"
-			"label.choice{display:flex;gap:8px;align-items:center;margin:8px 0}"
-			".buttons{display:flex;flex-direction:row-reverse;gap:8px;margin-top:20px}button{flex:1;padding:10px;border-radius:4px;border:1px solid #888;background:#fff;cursor:pointer}"
-			"button.allow{background:#1a5fb4;border-color:#1a5fb4;color:#fff}"
-			".notice{max-height:200px;overflow:auto;white-space:pre-wrap;padding:8px;margin:12px 0 0;border:1px solid #bbb;border-radius:4px}"
-			".accept{display:flex;gap:8px;align-items:flex-start}"
-			".separator{text-align:center;color:#666;margin:16px 0 8px}button.provider{display:block;width:100%;margin-top:8px}"
-			"a.provider{display:block;padding:10px;margin:12px 0;text-align:center;border:1px solid #1a5fb4;border-radius:4px;color:#1a5fb4;text-decoration:none}</style>");
-
-
 } // anonymous namespace
 
 
+const QByteArray COAuthAuthorizationServer::s_signInAction = QByteArrayLiteral("OAuthSignIn");
+const QByteArray COAuthAuthorizationServer::s_externalSignInAction = QByteArrayLiteral("OAuthExternalSignIn");
 const QByteArray COAuthAuthorizationServer::s_clientTypeId = QByteArrayLiteral("OAuthClient");
 const QByteArray COAuthAuthorizationServer::s_grantTypeId = QByteArrayLiteral("OAuthGrant");
 
@@ -1011,7 +981,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 				"<label for=\"login\">User name</label><input type=\"text\" id=\"login\" name=\"login\" autocomplete=\"username\" required>"
 				"<label for=\"password\">Password</label><input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"allow\" class=\"allow\">Allow</button>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"%9\" class=\"allow\">Allow</button>"
 				"<button type=\"submit\" name=\"action\" value=\"deny\" formnovalidate>Deny</button></div>"
 				"%8"
 				"</form></main></body></html>")
@@ -1020,9 +990,10 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowAuthoriza
 					redirectHost.toHtmlEscaped(),
 					messageHtml,
 					QString::fromLatin1(requestId),
-					s_pageStyle,
+					SignInPage::GetStyle(),
 					notificationHtml,
-					providersHtml);
+					providersHtml,
+					QString::fromLatin1(s_signInAction));
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -1052,15 +1023,16 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowExternalS
 				"<form method=\"post\" autocomplete=\"off\">"
 				"<input type=\"hidden\" name=\"request_id\" value=\"%6\">"
 				"<label for=\"code\">Code from your authenticator app, if two-factor authentication is on</label><input type=\"text\" id=\"code\" name=\"code\" autocomplete=\"one-time-code\" inputmode=\"numeric\">"
-				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"external\" class=\"allow\">Continue</button>"
+				"<div class=\"buttons\"><button type=\"submit\" name=\"action\" value=\"%7\" class=\"allow\">Continue</button>"
 				"<button type=\"submit\" name=\"action\" value=\"deny\">Deny</button></div>"
 				"</form></main></body></html>")
 				.arg(productName.toHtmlEscaped(),
-					s_pageStyle,
+					SignInPage::GetStyle(),
 					pending.externalProviderName.toHtmlEscaped(),
 					messageHtml,
 					pending.externalAuthorizationUrl.toHtmlEscaped(),
-					QString::fromLatin1(requestId));
+					QString::fromLatin1(requestId),
+					QString::fromLatin1(s_externalSignInAction));
 
 	HttpResponse response;
 	response.status = HS_OK;
@@ -1106,7 +1078,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::ShowOrganizat
 					redirectHost.toHtmlEscaped(),
 					messageHtml,
 					QString::fromLatin1(requestId),
-					s_pageStyle,
+					SignInPage::GetStyle(),
 					choicesHtml);
 
 	HttpResponse response;
@@ -1127,7 +1099,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 	// The form is posted by the page of this server only
 	const QByteArray origin = request.headers.value("origin");
-	if (!origin.isEmpty() && QString::fromUtf8(origin).toLower() != GetOrigin(QUrl(m_settings.issuerUrl))){
+	if (!origin.isEmpty() && QString::fromUtf8(origin).toLower() != SignInPage::GetOrigin(QUrl(m_settings.issuerUrl))){
 		return CreatePageResponse(HS_FORBIDDEN, QStringLiteral("Invalid request"), QStringLiteral("The form was not sent from this server."));
 	}
 
@@ -1153,7 +1125,7 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 
 	const QByteArray action = params.value("action");
 	const QByteArray providerId = params.value("provider");
-	if (action != "allow" && action != "external" && providerId.isEmpty()){
+	if (action != "allow" && action != s_signInAction && action != s_externalSignInAction && providerId.isEmpty()){
 		{
 			QMutexLocker locker(&m_mutex);
 
@@ -1182,8 +1154,13 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CompleteAutho
 		return BeginExternalSignIn(requestId, pending, params);
 	}
 
-	if (action == "external"){
+	if (action == s_externalSignInAction){
 		return ContinueExternalSignIn(requestId, pending, params, ExternalHttp::ReadCookie(request.headers.value("cookie"), ExternalHttp::GetBrowserKeyCookieName()));
+	}
+
+	// "allow" is the choice of the organization: it checks no password, the request limit would not count it
+	if (action != s_signInAction){
+		return ShowAuthorizationPage(requestId, pending, QStringLiteral("Enter your user name and password."));
 	}
 
 	const QString login = QString::fromUtf8(params.value("login")).trimmed();
@@ -1867,20 +1844,10 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CreateErrorRe
 
 COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CreatePageResponse(HttpStatus status, const QString& title, const QString& message)
 {
-	const QString page = QStringLiteral(
-				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
-				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-				"<title>%1</title>"
-				"<style>body{font-family:'Segoe UI',sans-serif;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f5f5f5;color:#202020}"
-				"main{max-width:420px;padding:32px;background:#fff;border:1px solid #ddd;border-radius:8px;text-align:center}"
-				"h1{font-size:20px;margin:0 0 12px}p{margin:0;line-height:1.5}</style>"
-				"</head><body><main><h1>%1</h1><p>%2</p></main></body></html>")
-				.arg(title.toHtmlEscaped(), message.toHtmlEscaped());
-
 	HttpResponse response;
 	response.status = status;
 	response.contentType = QByteArrayLiteral("text/html; charset=utf-8");
-	response.body = page.toUtf8();
+	response.body = SignInPage::CreateMessagePage(title, message).toUtf8();
 	AddSecurityHeaders(response);
 
 	return response;
@@ -1910,20 +1877,10 @@ COAuthAuthorizationServer::HttpResponse COAuthAuthorizationServer::CreateRedirec
 
 void COAuthAuthorizationServer::AddSecurityHeaders(HttpResponse& response, const QString& callbackUri)
 {
-	response.headers.insert("cache-control", "no-store");
-	response.headers.insert("pragma", "no-cache");
-	response.headers.insert("x-frame-options", "DENY");
-	response.headers.insert("x-content-type-options", "nosniff");
-	response.headers.insert("referrer-policy", "no-referrer");
-
-	QByteArray contentSecurityPolicy = QByteArrayLiteral("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
-	const QUrl callbackUrlValue(callbackUri, QUrl::StrictMode);
-	if (!callbackUri.isEmpty() && callbackUrlValue.isValid() && !callbackUrlValue.host().isEmpty()){
-		contentSecurityPolicy.append(' ');
-		contentSecurityPolicy += GetOrigin(callbackUrlValue).toUtf8();
+	const QMap<QByteArray, QByteArray> headers = SignInPage::GetSecurityHeaders(callbackUri);
+	for (auto iterator = headers.cbegin(); iterator != headers.cend(); ++iterator){
+		response.headers.insert(iterator.key(), iterator.value());
 	}
-	contentSecurityPolicy += QByteArrayLiteral("; frame-ancestors 'none'; base-uri 'none'");
-	response.headers.insert("content-security-policy", contentSecurityPolicy);
 }
 
 

@@ -55,6 +55,7 @@
 #include <imtauth/CServerInstance.h>
 #include <imtauth/CMfaManagerComp.h>
 #include <imtauth/CExternalIdentityManagerComp.h>
+#include <imtauth/CAccountLoginControllerComp.h>
 #include <imtauth/CExternalLoginControllerComp.h>
 #include <imtauth/CGoogleOidcProviderComp.h>
 #include <imtauth/CAppleOidcProviderComp.h>
@@ -194,6 +195,7 @@ typedef icomp::TModelCompWrap<
 						iser::ISerializable,
 						istd::IChangeable>> ServerInstance;
 typedef imtauth::CMfaManagerComp MfaManager;
+typedef imtauth::CAccountLoginControllerComp AccountLoginController;
 typedef imtauth::CExternalLoginControllerComp ExternalLoginController;
 typedef imtauth::CGoogleOidcProviderComp GoogleOidcProvider;
 typedef imtauth::CAppleOidcProviderComp AppleOidcProvider;

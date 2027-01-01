@@ -344,6 +344,22 @@ void CRateLimitTest::testTooManyRequestsBody()
 }
 
 
+void CRateLimitTest::testTooManyRequestsPage()
+{
+	typedef imtrest::CRateLimitedServletComp Servlet;
+
+	QVERIFY(Servlet::IsPageRequested("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"));
+	QVERIFY(Servlet::IsPageRequested("application/xml, TEXT/HTML;q=0.5"));
+	QVERIFY(!Servlet::IsPageRequested(QByteArray()));
+	QVERIFY(!Servlet::IsPageRequested("*/*"));
+	QVERIFY(!Servlet::IsPageRequested("application/json"));
+
+	const QByteArray page = Servlet::CreateTooManyRequestsPage(42);
+	QVERIFY(page.startsWith("<!DOCTYPE html>"));
+	QVERIFY(page.contains("Wait 42 seconds"));
+}
+
+
 I_ADD_TEST(CRateLimitTest);
 
 

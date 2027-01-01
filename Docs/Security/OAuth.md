@@ -124,6 +124,9 @@ outside of any organization and, after `SelectTenant`, in each organization the 
 (`GetMembershipsByUser`, `GetMembership`), each on its own, with the name of the organization (`GetTenant`; its ID
 when the name cannot be read); a read of the permissions that fails refuses the sign-in. The last session of the
 sign-in is closed right away (`Logout`). Five wrong attempts end the pending sign-in.
+The request limit ([RequestRateLimiting.md](RequestRateLimiting.md)) counts the forms that check a password or a code as
+sign-ins by their actions `OAuthSignIn` and `OAuthExternalSignIn`; a form that hides the name is refused, and a password
+sent under another action is not checked.
 
 **External accounts** (`ExternalSignInEnabled` of the servlet, default off): the page offers the providers of the
 application (`GetExternalLoginProviders`, see [ExternalLogin.md](ExternalLogin.md)) as buttons of the same form, so
@@ -146,7 +149,7 @@ the code is issued right away.
 
 Protection of the page: the pending sign-in has a random ID bound to client, redirect URI, PKCE challenge, state and
 resource; forms with a foreign `Origin` header are refused; `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`,
-`Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+`Cache-Control: no-store`, `Referrer-Policy: same-origin`.
 
 ## Resources and products
 
