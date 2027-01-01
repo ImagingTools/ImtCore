@@ -330,8 +330,18 @@ function escapeHtml(text){
     return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 }
 
+// Shown until the application takes the page: on a slow connection its script needs a minute and more. Without a text, the
+// language of the user is not known yet; only a script that did not arrive is told, with a link that loads the page again
+const START_STYLE = `#jqml-start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 14px 'Segoe UI', sans-serif; color: #616161; }
+#jqml-start i { width: 32px; height: 32px; box-sizing: border-box; border: 3px solid #c8c8c8; border-top-color: #0066cc; border-radius: 50%; animation: jqml-start 1s linear infinite; }
+#jqml-start p, #jqml-start.failed i { display: none; }
+#jqml-start.failed p { display: block; }
+@keyframes jqml-start { to { transform: rotate(360deg); } }`
+const START_ITEM = '<div id="jqml-start" role="progressbar"><i></i><p role="alert">The application could not be loaded. <a href="">Try again</a></p></div>'
+const START_FAILED = `onerror="document.getElementById('jqml-start').className = 'failed'"`
+
 function html(options){
-    const shared = options.sharedRuntime ? '<script src="' + sharedName(fullRuntime()) + '"></script>\n' : ''
+    const shared = options.sharedRuntime ? '<script src="' + sharedName(fullRuntime()) + '" defer ' + START_FAILED + '></script>\n' : ''
     let icon = options.icon ? `<link rel="icon" href="${options.icon}">` : ''
     return `<!DOCTYPE html>
 <html lang="en">
@@ -342,10 +352,11 @@ function html(options){
 ${icon}
 <style>
 ${fontFaces()}
+${START_STYLE}
 </style>
-${shared}<script src="${options.name}.js"></script>
+${shared}<script src="${options.name}.js" defer ${START_FAILED}></script>
 </head>
-<body></body>
+<body>${START_ITEM}</body>
 </html>
 `
 }
@@ -423,6 +434,7 @@ window.addEventListener('load', () => {
     })
     fit()
     window.addEventListener('resize', fit)
+    window.document?.getElementById('jqml-start')?.remove()
     content.$mount(document.body)
     ${iconTheme ? 'JQ.iconTheme = ' + JSON.stringify(iconTheme) : ''}
     ${Object.entries(contextProperties).map(([name, [module, type]]) => 'JQ.setContextProperty(' + [name, module, type].map(text => JSON.stringify(text)).join(',') + ')').join('\n    ')}

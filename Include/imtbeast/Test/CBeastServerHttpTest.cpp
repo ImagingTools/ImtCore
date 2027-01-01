@@ -2,6 +2,7 @@
 #include "CBeastServerHttpTest.h"
 #include "BeastTestCertificate.h"
 #include "BeastTestServer.h"
+#include "EndlessTestClient.h"
 #include "TlsTestClient.h"
 #include "WebSocketTestClient.h"
 
@@ -76,6 +77,32 @@ bool Connect(QTcpSocket& socket, int port)
 	socket.connectToHost(QHostAddress::LocalHost, quint16(port));
 
 	return socket.waitForConnected(s_timeoutMs);
+}
+
+
+/** Send the request and read until the server closes the connection, not faster than given. It waits in its calls. */
+QByteArray ReadSlowly(int port, const QByteArray& requestData, int bytesPerSecond)
+{
+	QTcpSocket socket;
+	socket.setReadBufferSize(4096);
+	socket.connectToHost(QHostAddress::LocalHost, quint16(port));
+	if (!socket.waitForConnected(s_timeoutMs)){
+		return {};
+	}
+	socket.write(requestData);
+
+	QByteArray retVal;
+	QElapsedTimer timer;
+	timer.start();
+	while ((socket.bytesAvailable() > 0) || socket.waitForReadyRead(s_timeoutMs)){
+		retVal += socket.readAll();
+		const qint64 pause = qint64(retVal.size()) * 1000 / bytesPerSecond - timer.elapsed();
+		if (pause > 0){
+			QThread::msleep(ulong(pause));
+		}
+	}
+
+	return retVal;
 }
 
 
@@ -525,6 +552,38 @@ void CBeastServerHttpTest::TooBigBodyIsRefusedBeforeItIsSentTest()
 }
 
 
+// The server reads for a while what the client still sends, but not for ever
+void CBeastServerHttpTest::EndlessBodyAfterRefusalTest()
+{
+	BeastTestServer server([](BeastTestServer& self){ self.httpEngine->SetIntAttr("MaxBodySize", 1000); });
+
+	// The time can run out while a read is already done, so one client could be lucky
+	const int clientsCount = 8;
+	std::vector<std::thread> clients;
+	std::atomic<int> closedCount = 0;
+	std::atomic<int> endedCount = 0;
+	for (int i = 0; i < clientsCount; ++i){
+		clients.emplace_back([&](){
+			const int closedMs = EndlessTestClient::SendUntilClosed(
+						server.port, "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 1000000000000\r\n\r\n", s_timeoutMs);
+			if (closedMs >= 0){
+				++closedCount;
+			}
+			++endedCount;
+		});
+	}
+	const auto clientsGuard = qScopeGuard([&clients](){
+		for (std::thread& client: clients){
+			client.join();
+		}
+	});
+
+	QTRY_COMPARE_WITH_TIMEOUT(endedCount.load(), clientsCount, 3 * s_timeoutMs);
+	QCOMPARE(closedCount.load(), clientsCount);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
+}
+
+
 void CBeastServerHttpTest::ContinueTest()
 {
 	BeastTestServer server;
@@ -552,6 +611,59 @@ void CBeastServerHttpTest::UnfinishedHeadTest()
 		QTest::qWait(50);
 	}
 	QVERIFY2(timer.elapsed() < 5000, qPrintable(QString::number(timer.elapsed())));
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
+}
+
+
+void CBeastServerHttpTest::SlowClientTest_data()
+{
+	QTest::addColumn<bool>("isSecure");
+	QTest::addColumn<QByteArray>("connectionHeader");
+
+	QTest::newRow("kept connection") << false << QByteArray();
+	QTest::newRow("closed connection") << false << QByteArrayLiteral("Connection: close\r\n");
+	QTest::newRow("kept connection, TLS") << true << QByteArray();
+	QTest::newRow("closed connection, TLS") << true << QByteArrayLiteral("Connection: close\r\n");
+}
+
+
+// The system takes a big response at once and the client reads it for longer than the server waits for the next request
+void CBeastServerHttpTest::SlowClientTest()
+{
+	QFETCH(bool, isSecure);
+	QFETCH(QByteArray, connectionHeader);
+
+	TestEncryption encryption;
+	const auto encryptionSetup = isSecure ? encryption.GetSetup() : BeastTestServer::Setup();
+	BeastTestServer server([encryptionSetup](BeastTestServer& self){
+		if (encryptionSetup){
+			encryptionSetup(self);
+		}
+		self.GetServer().SetIntAttr("KeepAliveTimeoutMs", 500);
+	});
+
+	// 7 s: also longer than the server waits for the client at the end of a connection
+	const int bodySize = 3500000;
+	const int bytesPerSecond = bodySize / 7;
+	const QByteArray requestData = "GET /taken HTTP/1.1\r\nHost: a\r\n" + connectionHeader + "\r\n";
+	QByteArray answer;
+	std::atomic<bool> isFinished = false;
+	std::thread client([&](){
+		// The clients of Qt read ahead or lose the rest of a closed connection
+		answer = isSecure
+					? TlsTestClient(false, true).Exchange(server.port, requestData, bytesPerSecond)
+					: ReadSlowly(server.port, requestData, bytesPerSecond);
+		isFinished = true;
+	});
+	const auto clientGuard = qScopeGuard([&client](){ client.join(); });
+
+	QTRY_COMPARE_WITH_TIMEOUT(server.httpServlet->GetTakenRequests().size(), 1, s_timeoutMs);
+	const imthttp::IRequest& request = *server.httpServlet->GetTakenRequests().first();
+	imthttp::ConstResponsePtr responsePtr = CHttpTestServletComp::CreateResponse(request, QByteArray(bodySize, 'b'));
+	QVERIFY(server.GetServer().SendResponse(request.GetRequestId(), responsePtr));
+
+	QTRY_VERIFY_WITH_TIMEOUT(isFinished, 30000);
+	QVERIFY2(answer.size() > bodySize, qPrintable(QStringLiteral("Only %1 bytes have come").arg(answer.size())));
 	QTRY_COMPARE_WITH_TIMEOUT(server.GetServer().GetConnectionCount(), 0, s_timeoutMs);
 }
 

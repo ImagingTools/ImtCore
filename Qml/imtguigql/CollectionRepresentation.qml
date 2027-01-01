@@ -44,6 +44,9 @@ Item {
 	signal elementsDuplicated()
 	signal elementsDuplicateFailed(string message)
 
+	// A request for the headers or the elements is under way. A view that is connected later has missed beginUpdate()
+	property bool isUpdating: false
+
 	signal beginUpdate();
 	signal endUpdate();
 	// The headers or the elements could not be loaded, with the reason
@@ -116,7 +119,12 @@ Item {
 		updateModel();
 	}
 	
+	onBeginUpdate: {
+		root.isUpdating = true
+	}
+
 	onEndUpdate: {
+		root.isUpdating = false
 		internal.elementsUpdatingBlock = false;
 	}
 	

@@ -63,13 +63,42 @@ function svgDataSize(url){
     }
 }
 
-// loads url into an image element and reads its size; the blob of an own url is read first and the element shows it
+// The images of the page's own server stand for files Qt has at hand (qrc), so a load that got no answer is made again: after
+// a pause that doubles up to RETRY_LIMIT, and at once when the browser is online again. An answer such as 404 is final, one of a
+// proxy that does not reach the server is not
+const RETRY_FIRST = 2000, RETRY_LIMIT = 60000
+const UNREACHED = [502, 503, 504]
+const unanswered = new Set()        // the Images whose load got no answer
+let retryDelay = RETRY_FIRST
+let retryTimer = null
+
+function retryLoads(){
+    clearTimeout(retryTimer)
+    retryTimer = null
+    let images = [...unanswered]
+    unanswered.clear()
+    engine.batch(() => {
+        for(let image of images) if(!(image.$f & engine.DESTROYED) && image.$v[Image.STATUS] === Error) image.$load()
+    })
+}
+
+function retryLater(image){
+    if(!unanswered.size && typeof globalThis.addEventListener === 'function') globalThis.addEventListener('online', retryLoads, { once: true })
+    unanswered.add(image)
+    if(retryTimer !== null) return
+    retryTimer = setTimeout(retryLoads, retryDelay)
+    if(typeof retryTimer.unref === 'function') retryTimer.unref()
+    retryDelay = Math.min(retryDelay * 2, RETRY_LIMIT)
+}
+
+// loads url into an image element and reads its size; the blob of an own url is read first and the element shows it.
+// loaded(size, paint, isUnanswered): without a size the load has failed, isUnanswered when the server did not answer
 function readImage(url, loaded){
     let token = {}
     activity.loading.add(token)
-    let done = (size, paint) => {
+    let done = (size, paint, isUnanswered = false) => {
         activity.loading.delete(token)
-        loaded(size, paint)
+        loaded(size, paint, isUnanswered)
     }
     let Native = nativeImage()
     let decode = (src, paint, intrinsic = null) => {
@@ -83,15 +112,18 @@ function readImage(url, loaded){
     }
     let own = ownUrl(url)
     if(!own) return decode(url, url, svgDataSize(url))
+    let isRefused = false
     globalThis.fetch(own).then((response) => {
-        if(!response.ok) throw new Error(String(response.status))
+        isRefused = !response.ok && !UNREACHED.includes(response.status)
+        if(!response.ok) throw new TypeError(String(response.status))
         return response.blob()
     }).then((blob) => {
+        retryDelay = RETRY_FIRST
         let paint = globalThis.URL.createObjectURL(blob)
         if(typeof blob.text === 'function' && (/\.svgz?($|[?#])/i.test(url) || /image\/svg\+xml/i.test(blob.type))){
             blob.text().then(text => decode(paint, paint, svgSize(text)), () => decode(paint, paint))
         } else decode(paint, paint)
-    }, () => done(null, url))
+    }, () => done(null, url, !isRefused))
 }
 
 function loadPixmap(url, image){
@@ -102,11 +134,12 @@ function loadPixmap(url, image){
     }
     entry = { size: null, paint: url, waiters: new Set([image]) }
     pixmaps.set(url, entry)
-    readImage(url, (size, paint) => engine.batch(() => {
+    readImage(url, (size, paint, isUnanswered) => engine.batch(() => {
         let waiters = entry.waiters
         entry.waiters = null
         entry.size = size
         entry.paint = paint
+        entry.isUnanswered = isUnanswered
         if(!size) pixmaps.delete(url)       // a failed load is tried again by the next Image of the url
         for(let waiting of waiters) waiting.$loaded(url, entry)
     }))
@@ -175,6 +208,7 @@ class Image extends Item {
         super(parent)
         this.$pixmap = null       // the pixmap entry this Image waits for (not $pending: the engine counts pending bindings there)
         this.$natural = null      // { width, height } of the loaded image
+        this.$reportedUrl = ''    // the url whose failed load was told already
         this.$paintUrl = ''       // what the element draws: the blob of an own url, or the url
         this.$oldSourceSize = null    // sourceSize at the end of the last load (QQuickImageBasePrivate::oldSourceSize)
         engine.scheduleComponentComplete(this)
@@ -254,10 +288,11 @@ class Image extends Item {
         }
         let entry = { size: null, paint: url, waiters: new Set([this]) }
         this.$pixmap = entry
-        readImage(url, (size, paint) => engine.batch(() => {
+        readImage(url, (size, paint, isUnanswered) => engine.batch(() => {
             entry.waiters = null
             entry.size = size
             entry.paint = paint
+            entry.isUnanswered = isUnanswered
             this.$loaded(url, entry)
         }))
     }
@@ -267,16 +302,20 @@ class Image extends Item {
         if(this.$pixmap !== entry) return
         this.$pixmap = null
         if(entry.size){
+            this.$reportedUrl = ''
             this.$ready(url, entry.size, entry.paint)
             return
         }
-        engine.reportError('Cannot open: ' + this.$v[Image.SOURCE], 'Image')
+        // told once, not after every further attempt
+        if(this.$reportedUrl !== url) engine.reportError('Cannot open: ' + this.$v[Image.SOURCE], 'Image')
+        this.$reportedUrl = url
         this.$natural = null
         this.$url = url
         this.$paintUrl = ''
         this.$updateSize()
         this.$write(Image.STATUS, Error)
         this.$loadFinished()
+        if(entry.isUnanswered) retryLater(this)
     }
 
     $ready(url, size, paint){

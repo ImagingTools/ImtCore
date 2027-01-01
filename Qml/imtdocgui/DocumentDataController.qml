@@ -16,6 +16,10 @@ QtObject {
 	
 	property Component documentModelComp;
 	
+	// What the model holds now is on its way to the server
+	signal saveSent();
+	// The server has stored what was sent. Emitted before saved(), while the model has the changes of the user only
+	signal saveAnswered();
 	signal saved(string id, string name);
 	signal error(string message, string type);
 	signal modelChanged();

@@ -19,6 +19,7 @@ TestCase {
 
 			property int errorCount: 0
 			property int savedCount: 0
+			property var steps: []
 
 			documentId: "d1"
 			typeId: "Text"
@@ -31,7 +32,12 @@ TestCase {
 			}
 
 			onError: controller.errorCount++
-			onSaved: controller.savedCount++
+			onSaveSent: controller.steps.push("sent")
+			onSaveAnswered: controller.steps.push("answered")
+			onSaved: {
+				controller.steps.push("saved")
+				controller.savedCount++
+			}
 		}
 	}
 
@@ -65,6 +71,19 @@ TestCase {
 		controller.insertDocument()
 		tryCompare(controller, "savedCount", 1)
 		compare(commandCount("TextAdd"), 1)
+	}
+
+	// The sending is told when it happens: not while the server is asked
+	function test_theStepsOfASaveAreTold(){
+		let controller = newController()
+		controller.steps = []
+
+		GqlTestTransport.queueResponse("TextItem", '{"data":{"TextItem":{"text":"mine"}}}')
+		GqlTestTransport.queueResponse("TextUpdate", '{"data":{"TextUpdate":{"id":"d1"}}}')
+		controller.insertDocument()
+		compare(controller.steps, [])
+		tryCompare(controller, "savedCount", 1)
+		compare(controller.steps, ["sent", "answered", "saved"])
 	}
 
 	function test_aFailedQuestionIsAskedAgain(){

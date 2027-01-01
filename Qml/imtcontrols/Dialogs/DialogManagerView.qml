@@ -49,6 +49,44 @@ Item {
 
 	ListModel{id: localViewModel; dynamicRoles: true}
 
+	// The second click of a double click on a button that has closed its dialog: it is not meant for what was behind the dialog
+	MouseArea {
+		id: secondClickArea
+
+		property real pressX: -1
+		property real pressY: -1
+		readonly property int clickDistance: 10
+
+		anchors.fill: parent
+		z: 1
+		enabled: modalDialogs.count > 0 || secondClickTimer.running
+		acceptedButtons: Qt.AllButtons
+		// It lies over all pages, also while it is disabled: they show their own cursors
+		cursorShape: undefined
+
+		function isSamePlace(x, y){
+			return Math.abs(x - secondClickArea.pressX) <= secondClickArea.clickDistance
+					&& Math.abs(y - secondClickArea.pressY) <= secondClickArea.clickDistance
+		}
+
+		// Every other press goes on to the dialogs and the page
+		onPressed: {
+			mouse.accepted = secondClickTimer.running && secondClickArea.isSamePlace(mouse.x, mouse.y)
+			secondClickArea.pressX = mouse.x
+			secondClickArea.pressY = mouse.y
+
+			for (let i = 0; i < modalDialogs.count; i++){
+				modalDialogs.itemAt(i).markPress()
+			}
+		}
+		onDoubleClicked: {}
+	}
+
+	Timer {
+		id: secondClickTimer
+		interval: Qt.styleHints.mouseDoubleClickInterval
+	}
+
 	// A dialog opened over an available one, such as its popup or its error message, is available too
 	function isAvailableWhileSuspended(index, dialog){
 		if (dialog.availableWhileSuspended === true){
@@ -68,6 +106,12 @@ Item {
 		visible: container.dialogsModel && container.dialogsModel.count > 0;
 		
 		model: container.completed ? container.dialogsModel : null;
+
+		onItemRemoved: {
+			if (item.isPressTaken){
+				secondClickTimer.restart()
+			}
+		}
 		
 		delegate: Item {
 			id: dialogDelegate;
@@ -82,6 +126,12 @@ Item {
 			property Item previousFocusItem: null;
 			// A popup such as the list of a combo box leaves the focus where it is
 			property bool takesFocus: false;
+			// The last press was for this dialog. A tooltip lets the presses through to the page: closing it is no answer
+			property bool isPressTaken: false;
+
+			function markPress(){
+				dialogDelegate.isPressTaken = backgroundArea.visible;
+			}
 
 			Component.onCompleted: {
 				dialogDelegate.dialogIndex = model.index;

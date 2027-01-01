@@ -434,6 +434,8 @@ QtObject {
 
 				if (document.documentDataController){
 					document.isSaving = true;
+					document.sentState = "";
+					document.isChangedSinceSending = false;
 					if (isNew){
 						document.documentDataController.insertDocument();
 					}
@@ -448,7 +450,10 @@ QtObject {
 
 	function onDocumentSaved(documentId)
 	{
-		if (internal.m_closingDocuments.includes(documentId)){
+		// Taken out first: changed since it was sent, the document asks again, and "Cancel" ends the closing
+		let closingIndex = internal.m_closingDocuments.indexOf(documentId);
+		if (closingIndex !== -1){
+			internal.m_closingDocuments.splice(closingIndex, 1);
 			closeDocument(documentId);
 		}
 
@@ -784,6 +789,10 @@ QtObject {
 			property bool viewRegistered: false;
 			// The data controller reports load and save errors alike; this tells which one failed.
 			property bool isSaving: false;
+			// The model as it was sent to be saved, empty while it is not known
+			property string sentState: "";
+			// The user has gone on editing before the server answered: these changes are not saved yet
+			property bool isChangedSinceSending: false;
 
 			Component.onDestruction: {
 				if (documentDataController){
@@ -878,15 +887,40 @@ QtObject {
 
 			property Connections dataControllerConnections: Connections {
 				target: singleDocumentData.documentDataController;
+				// A data controller of a product may have no saveSent() and saveAnswered()
+				ignoreUnknownSignals: true
+
+				// Not taken in saveDocument(): after a lost answer the data controller asks the server before it sends
+				function onSaveSent(){
+					if (singleDocumentData.isSaving){
+						singleDocumentData.sentState = singleDocumentData.documentDataController.documentModel.toJson();
+					}
+				}
+
+				// Asked here and not in onSaved(): the data controller may change the model in its own handler of saved()
+				function onSaveAnswered(){
+					let documentModel = singleDocumentData.documentDataController.documentModel;
+					singleDocumentData.isChangedSinceSending = singleDocumentData.sentState !== ""
+								&& documentModel.toJson() !== singleDocumentData.sentState;
+				}
 
 				function onSaved(documentId){
 					singleDocumentData.isSaving = false;
-					singleDocumentData.isDirty = false;
 
 					let documentModel = singleDocumentData.documentDataController.documentModel;
-					if (singleDocumentData.undoManager){
-						singleDocumentData.undoManager.setStandardModel(documentModel);
+					if (singleDocumentData.isChangedSinceSending){
+						singleDocumentData.undoManager.setStandardState(singleDocumentData.sentState);
+						singleDocumentData.checkDocumentModel();
 					}
+					else{
+						singleDocumentData.isDirty = false;
+						if (singleDocumentData.undoManager){
+							singleDocumentData.undoManager.setStandardModel(documentModel);
+						}
+					}
+
+					singleDocumentData.sentState = "";
+					singleDocumentData.isChangedSinceSending = false;
 
 					documentManager.onDocumentSaved(documentId);
 				}

@@ -271,6 +271,47 @@ TestCase {
 		compare(context.client.refreshCount, 1)
 	}
 
+	function countReceived(type){
+		return server.receivedTypes.filter(function(received){ return received === type }).length
+	}
+
+	function sendKeepAlive(){
+		server.connection.sendTextMessage(JSON.stringify({"type": "ka"}))
+	}
+
+	function test_keepAliveMessagesKeepTheConnection(){
+		let context = connect()
+		context.manager.silenceCheckInterval = 50
+		for (let i = 0; i < 12; i++){
+			sendKeepAlive()
+			wait(100)
+		}
+		compare(context.manager.isKeptAlive, true)
+		compare(countReceived("connection_init"), 1)
+		compare(context.manager.status, WebSocket.Open)
+	}
+
+	// A server that never sends "ka" is not dead when it is silent
+	function test_silenceOfAServerWithoutKeepAliveIsNoLoss(){
+		let context = connect()
+		context.manager.silenceCheckInterval = 20
+		wait(20 * (context.manager.maxSilentChecks + 10))
+		compare(countReceived("connection_init"), 1)
+		compare(context.manager.status, WebSocket.Open)
+	}
+
+	// The socket does not tell that the connection is dead: it is made again, and the client reads what it has missed
+	function test_silentConnectionIsMadeAgain(){
+		let context = connect()
+		sendKeepAlive()
+		tryCompare(context.manager, "isKeptAlive", true)
+		context.manager.silenceCheckInterval = 50
+		tryVerify(function(){ return countReceived("connection_init") === 2 }, 10000)
+		waitStarted(context, 2)
+		compare(context.manager.isKeptAlive, false)
+		compare(context.client.refreshCount, 1)
+	}
+
 	function test_everyReconnectResumes(){
 		let context = connect()
 

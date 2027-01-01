@@ -195,7 +195,8 @@ Rectangle {
 
 		function onLoggedIn(){
 			PopupManager.closeMessage("LoginFailed");
-			authPageContainer.isAuthenticating = false;
+			// The sign-in goes on until the application replaces this page: a second one would leave the chosen organization
+			authPageContainer.isAuthenticating = true;
 			authPageContainer.isMfaStep = false;
 			authPageContainer.isExternalMfaStep = false;
 			mfaCodeInput.text = "";

@@ -3,6 +3,7 @@ import QtQuick 2.15
 import QtTest 1.15
 import Acf 1.0
 import imtcontrols 1.0
+import imtqmltest 1.0
 
 /// The keyboard focus and the dialogs: a dialog takes it from the page, Tab stays inside, a closed dialog gives it back
 Item {
@@ -31,8 +32,10 @@ Item {
 	MouseArea {
 		id: areaBelow
 		property int doubleClicks: 0
+		property int clicks: 0
 		anchors.fill: parent
 		z: -1
+		onClicked: areaBelow.clicks++
 		onDoubleClicked: areaBelow.doubleClicks++
 	}
 
@@ -85,6 +88,37 @@ Item {
 	}
 
 	Component {
+		id: answerComp
+
+		Item {
+			property Item root: null
+			property string uuid: ""
+			property bool centered: true
+			width: 200
+			height: 100
+
+			MouseArea {
+				anchors.fill: parent
+				onClicked: ModalDialogManager.closeDialog()
+			}
+		}
+	}
+
+	// As CustomTooltip: it takes no presses, and the background is hidden after it is opened
+	Component {
+		id: tooltipComp
+
+		Item {
+			property Item root: null
+			property string uuid: ""
+			property bool centered: false
+			property bool forceFocus: false
+			width: 50
+			height: 20
+		}
+	}
+
+	Component {
 		id: popupComp
 
 		Item {
@@ -111,6 +145,11 @@ Item {
 			while (ModalDialogManager.count > 0) {
 				ModalDialogManager.closeDialog()
 			}
+		}
+
+		// The dialogs of the test before were closed at the same place a moment ago
+		function waitForNextClick() {
+			wait(Qt.styleHints.mouseDoubleClickInterval + 50)
 		}
 
 		function open(comp) {
@@ -141,6 +180,55 @@ Item {
 			tryVerify(function() { return dialog.mapToItem(root, 0, 0).x > 0 })
 			mouseDoubleClickSequence(dialog, 50, 50)
 			compare(areaBelow.doubleClicks, 0)
+		}
+
+		// "Yes" clicked twice: the second click must not reach the row behind the dialog
+		function test_theSecondClickDoesNotReachThePage() {
+			waitForNextClick()
+			areaBelow.doubleClicks = 0
+			areaBelow.clicks = 0
+			let dialog = open(answerComp)
+			tryVerify(function() { return dialog.mapToItem(root, 0, 0).x > 0 })
+			let point = dialog.mapToItem(root, 50, 50)
+			mouseDoubleClickSequence(root, point.x, point.y)
+			compare(ModalDialogManager.count, 0)
+			compare(areaBelow.doubleClicks, 0)
+			compare(areaBelow.clicks, 0)
+		}
+
+		function test_aClickElsewhereReachesThePageAtOnce() {
+			waitForNextClick()
+			let dialog = open(answerComp)
+			tryVerify(function() { return dialog.mapToItem(root, 0, 0).x > 0 })
+			let point = dialog.mapToItem(root, 50, 50)
+			areaBelow.clicks = 0
+			mouseClick(root, point.x, point.y)
+			compare(ModalDialogManager.count, 0)
+			mouseClick(root, point.x + 100, point.y + 100)
+			compare(areaBelow.clicks, 1)
+		}
+
+		// The first click on a button closes its tooltip: the second one is for the button too
+		function test_aClosedTooltipKeepsNoClickAway() {
+			waitForNextClick()
+			open(tooltipComp)
+			ModalDialogManager.backgroundItem.visible = false
+			areaBelow.clicks = 0
+			mouseClick(root, 400, 400)
+			compare(areaBelow.clicks, 1)
+			ModalDialogManager.closeByComp(tooltipComp)
+			compare(ModalDialogManager.count, 0)
+			mouseClick(root, 400, 400)
+			compare(areaBelow.clicks + areaBelow.doubleClicks, 2)
+		}
+
+		// The view of the dialogs lies over all pages
+		function test_thePageShowsItsCursors() {
+			waitForNextClick()
+			mouseMove(root, 700, 500)
+			compare(WindowInspector.cursorShape(root), Qt.ArrowCursor)
+			mouseMove(opener, opener.width / 2, opener.height / 2)
+			tryVerify(function() { return WindowInspector.cursorShape(root) === Qt.IBeamCursor })
 		}
 
 		function test_aClosedDialogGivesTheFocusBack() {

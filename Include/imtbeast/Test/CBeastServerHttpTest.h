@@ -22,8 +22,11 @@ private slots:
 	void InvalidRequestTest_data();
 	void InvalidRequestTest();
 	void TooBigBodyIsRefusedBeforeItIsSentTest();
+	void EndlessBodyAfterRefusalTest();
 	void ContinueTest();
 	void UnfinishedHeadTest();
+	void SlowClientTest_data();
+	void SlowClientTest();
 	void AnswerOfAnotherThreadTest();
 	void HandlerIsCalledInMainThreadTest();
 	void RequestDuringCreationTest();

@@ -2,6 +2,10 @@
 // First: the keywords of Qt are macros
 #include <imtbeast/NetworkTypes.h>
 
+// STL includes
+#include <chrono>
+#include <thread>
+
 #include "TlsTestClient.h"
 #include "BeastTestCertificate.h"
 
@@ -39,7 +43,7 @@ TlsTestClient::~TlsTestClient()
 }
 
 
-QByteArray TlsTestClient::Exchange(int port, const QByteArray& data)
+QByteArray TlsTestClient::Exchange(int port, const QByteArray& data, int bytesPerSecond)
 {
 	ssl::stream<tcp::socket> stream(m_implPtr->ioContext, m_implPtr->tlsContext);
 	SSL* const sslPtr = stream.native_handle();
@@ -60,7 +64,12 @@ QByteArray TlsTestClient::Exchange(int port, const QByteArray& data)
 	asio::write(stream, asio::buffer(data.constData(), std::size_t(data.size())), error);
 
 	QByteArray retVal;
+	const auto startTime = std::chrono::steady_clock::now();
 	while (!error){
+		if (bytesPerSecond > 0){
+			std::this_thread::sleep_until(startTime + std::chrono::milliseconds(qint64(retVal.size()) * 1000 / bytesPerSecond));
+		}
+
 		char buffer[4096];
 		const std::size_t size = stream.read_some(asio::buffer(buffer), error);
 		retVal.append(buffer, qsizetype(size));

@@ -41,7 +41,35 @@ WebSocket {
 		console.log("WebSocket onUrlChanged", url)
 	}
 
+	// A connection can die without a word, for example behind a router: the socket stays open and nothing arrives any more.
+	// The server sends "ka" every 5 seconds. On a slow connection it waits behind a big answer, so the limit is far above that.
+	// Checks are counted and not the time: after a pause of the computer the messages have to arrive first
+	property int silenceCheckInterval: 5000
+	property int maxSilentChecks: 6
+	property int silentChecks: 0
+	// Set by the first "ka" of a connection: the silence of a server that sends none means nothing
+	property bool isKeptAlive: false
+
+	property Timer silenceTimer: Timer{
+		interval: container.silenceCheckInterval
+		repeat: true
+		running: container.isKeptAlive && container.status === WebSocket.Open
+		onTriggered: {
+			container.silentChecks++
+			if (container.silentChecks > container.maxSilentChecks){
+				console.warn("SubscriptionManager: the server is silent, the connection is made again")
+				// Opened again when it is closed: the closing may take seconds without an answer of the server
+				container.active = false
+			}
+		}
+	}
+
 	onStatusChanged: {
+		container.silentChecks = 0
+		if (status != WebSocket.Open){
+			container.isKeptAlive = false
+		}
+
 		if (status == WebSocket.Error){
 			container.scheduleReconnect()
 			console.error("SubscriptionManager ERROR", errorString)
@@ -54,9 +82,12 @@ WebSocket {
 
 			registerSubscriptionToServer();
 		}
-		else if (status == WebSocket.Closed){
-			container.scheduleReconnect()
+		else if (status == WebSocket.Closing || status == WebSocket.Closed){
+			if (status == WebSocket.Closed){
+				container.scheduleReconnect()
+			}
 
+			// Nothing arrives from the closing on. Without a Closed in between a new connection would not start them again
 			for (let index = 0; index < subscriptionModel.length; index++){
 				container.markInterrupted(index)
 				container.__setSubscriptionStatus(index, "unregistered")
@@ -126,9 +157,13 @@ WebSocket {
 	}
 
 	onTextMessageReceived:{
+		container.silentChecks = 0
 		socketModel.createFromJson(message)
 
-		if (socketModel.getData("type") === "connection_ack"){
+		if (socketModel.getData("type") === "ka"){
+			container.isKeptAlive = true
+		}
+		else if (socketModel.getData("type") === "connection_ack"){
 			registerSubscriptionToServer()
 		}
 		else if (socketModel.getData("type") === "start_ack"){
