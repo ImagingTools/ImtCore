@@ -35,10 +35,12 @@ public:
 	bool isReachable = true;
 	bool areTokensEnabled = true;
 	mutable int requestCount = 0;
+	mutable QByteArray lastQuery;
 
 	QFuture<GqlResult> SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam*) const override
 	{
 		++requestCount;
+		lastQuery = requestPtr->GetQuery();
 		if (!isReachable){
 			return QtFuture::makeReadyValueFuture(GqlResult{{}, EC_NETWORK, QStringLiteral("Connection refused")});
 		}
@@ -150,7 +152,7 @@ struct CFixture
 	icomp::TSimSharedComponentPtr<CObservableProviderComp> provider;
 	icomp::TSimSharedComponentPtr<CStatusPublisherComp> publisher;
 
-	CFixture(const QString& status, int pollInterval, bool areTokensEnabled = true, bool isReachable = true)
+	CFixture(const QString& status, int pollInterval, bool areTokensEnabled = true, bool isReachable = true, const QString& productName = QString())
 	{
 		client->status = status;
 		client->areTokensEnabled = areTokensEnabled;
@@ -161,6 +163,9 @@ struct CFixture
 		provider->SetIdAttr("ServerProductId", "Remote");
 		provider->SetIdAttr("ProductId", "Product");
 		provider->SetIntAttr("PollInterval", pollInterval);
+		if (!productName.isEmpty()){
+			provider->SetStringAttr("ProductName", productName);
+		}
 		provider->SetRef("SecretStore", store);
 		provider->SetRef("AsyncClient", client);
 		provider->InitComponent();
@@ -230,6 +235,16 @@ void CServerAuthorizationTest::ServerThatDoesNotAnswerChangesNothing()
 	QTest::qWait(50);
 	QCOMPARE(fixture.provider->GetAuthorizationStatus(), Provider::AS_AUTHORIZED);
 	QCOMPARE(fixture.provider->GetServerToken(), QByteArray("imt_srv_token"));
+}
+
+
+void CServerAuthorizationTest::AdministratorSeesTheNameOfTheProduct()
+{
+	// Users know the product by another name than by its ID
+	CFixture fixture(QStringLiteral("Pending"), 60000, true, true, QStringLiteral("Impresono Studio"));
+
+	QTRY_VERIFY(fixture.client->requestCount > 0);
+	QVERIFY2(fixture.client->lastQuery.contains("Impresono Studio"), fixture.client->lastQuery.constData());
 }
 
 

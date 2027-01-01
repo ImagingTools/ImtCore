@@ -17,4 +17,5 @@ private slots:
 	void ServerWithoutTokensNeedsNoAuthorization();
 	void RefusalIsCheckedAtOnce();
 	void ServerThatDoesNotAnswerChangesNothing();
+	void AdministratorSeesTheNameOfTheProduct();
 };

@@ -685,7 +685,7 @@ void CExternalLoginTest::testAuthorizationRequest()
 	QByteArray loginId;
 	QString authorizationUrl;
 	QString errorMessage;
-	QVERIFY(m_controllerPtr->BeginLogin(s_providerId, "product", QByteArray(), loginId, authorizationUrl, errorMessage));
+	QVERIFY(m_controllerPtr->BeginLogin(s_providerId, "product", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
 
 	const QUrl url(authorizationUrl);
 	QCOMPARE(url.toString(QUrl::RemoveQuery), QStringLiteral("http://127.0.0.1:18931/authorize"));
@@ -712,12 +712,12 @@ void CExternalLoginTest::testUnknownProviderIsRejected()
 	QString authorizationUrl;
 	QString errorMessage;
 
-	QVERIFY(!m_controllerPtr->BeginLogin("unknown", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
+	QVERIFY(!m_controllerPtr->BeginLogin("unknown", QByteArray(), QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
 	QVERIFY(!errorMessage.isEmpty());
 
 	// A provider without client ID is not usable either.
 	errorMessage.clear();
-	QVERIFY(!m_controllerPtr->BeginLogin("google", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
+	QVERIFY(!m_controllerPtr->BeginLogin("google", QByteArray(), QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
 	QVERIFY(!errorMessage.isEmpty());
 }
 
@@ -1103,7 +1103,7 @@ void CExternalLoginTest::testProviderWithoutIssuerIsNotOffered()
 	QByteArray loginId;
 	QString authorizationUrl;
 	QString errorMessage;
-	QVERIFY(!m_controllerPtr->BeginLogin("noissuer", "product", QByteArray(), loginId, authorizationUrl, errorMessage));
+	QVERIFY(!m_controllerPtr->BeginLogin("noissuer", "product", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
 	QVERIFY(authorizationUrl.isEmpty());
 
 	// The broken entry of the run-time list is left out, the valid ones are offered
@@ -1492,7 +1492,7 @@ void CExternalLoginTest::testMicrosoftProviderIsOffered()
 	QByteArray loginId;
 	QString authorizationUrl;
 	QString errorMessage;
-	QVERIFY(!m_entraControllerPtr->BeginLogin("entra-any", "product", QByteArray(), loginId, authorizationUrl, errorMessage));
+	QVERIFY(!m_entraControllerPtr->BeginLogin("entra-any", "product", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage));
 
 	const StartedLogin login = StartLogin(QByteArray(), m_entraControllerPtr, s_entraProviderId);
 	QCOMPARE(QUrl(login.authorizationUrl).toString(QUrl::RemoveQuery), QStringLiteral("http://127.0.0.1:18931/organizations/oauth2/v2.0/authorize"));
@@ -1927,7 +1927,7 @@ void CExternalLoginTest::testFailedDiscoveryIsRemembered()
 		QByteArray loginId;
 		QString authorizationUrl;
 		QString errorMessage;
-		QVERIFY2(m_firstInstancePtr->BeginLogin("corp3", "product", QByteArray(), loginId, authorizationUrl, errorMessage), qPrintable(errorMessage));
+		QVERIFY2(m_firstInstancePtr->BeginLogin("corp3", "product", QByteArray(), QByteArray(), loginId, authorizationUrl, errorMessage), qPrintable(errorMessage));
 		QVERIFY(authorizationUrl.startsWith(QStringLiteral("http://127.0.0.1:18931/oauth2/authorize")));
 	}
 
@@ -2004,7 +2004,7 @@ CExternalLoginTest::StartedLogin CExternalLoginTest::StartLogin(const QByteArray
 	StartedLogin retVal;
 
 	QString errorMessage;
-	if (!controllerPtr->BeginLogin(providerId.isEmpty() ? s_providerId : providerId, "product", linkUserId, retVal.loginId, retVal.authorizationUrl, errorMessage)){
+	if (!controllerPtr->BeginLogin(providerId.isEmpty() ? s_providerId : providerId, "product", linkUserId, QByteArray(), retVal.loginId, retVal.authorizationUrl, errorMessage)){
 		qWarning() << "BeginLogin failed:" << errorMessage;
 	}
 

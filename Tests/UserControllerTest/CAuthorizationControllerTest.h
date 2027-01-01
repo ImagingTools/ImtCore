@@ -29,6 +29,7 @@ private slots:
 
 	// Sign-in with an external account
 	void testBeginExternalLogin_RefusedWithoutAcceptance();
+	void testBeginExternalLogin_LanguageOfApplication();
 	void testBeginExternalLogin_LinkNeedsNoAcceptance();
 
 	// GetSpaceAccess

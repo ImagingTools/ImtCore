@@ -27,6 +27,17 @@ class IAccountSignInController: virtual public istd::IPolymorphic
 {
 public:
 	/**
+		Sign-in an application has started.
+	*/
+	struct PendingSignIn
+	{
+		/// Product the user signs in to, empty for this server itself.
+		QByteArray productId;
+		/// Language of the application, e.g. "de_DE"; empty if it named none.
+		QByteArray languageId;
+	};
+
+	/**
 		Account a browser is signed in with.
 	*/
 	struct BrowserAccount
@@ -58,11 +69,10 @@ public:
 
 	/**
 		Find a sign-in that waits for the user.
-		\param state		value from the URL of the page.
-		\param productId	[out] product the user signs in to, empty for this server itself.
+		\param state	value from the URL of the page.
 		\return false if there is none, it has expired or was finished already.
 	*/
-	virtual bool FindSignIn(const QByteArray& state, QByteArray& productId) const = 0;
+	virtual bool FindSignIn(const QByteArray& state, PendingSignIn& signIn) const = 0;
 
 	/**
 		Find the account the browser is signed in with. The account must still be open: the session of its sign-in exists,

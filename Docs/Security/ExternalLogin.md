@@ -110,9 +110,16 @@ Application                    Server (Puma)                                 Bro
   of an organization, audit and system use notification (accepted at `BeginExternalLogin`) apply as in the client.
   The request limit counts the form as a sign-in by its action `AccountSignIn`, a form that hides the name is refused.
   An entered code counts for the sign-in of the application (`isSecondFactorChecked`), so it is asked for once.
-- **Language**: the page and the refusals of `Authorization` are in the language the browser prefers (`Accept-Language`)
-  when `TranslationManager` of the servlet is set and has that language: German, Russian and Swedish are translated,
-  everything else is English.
+- **Language**: the page and the refusals of `Authorization` are in the language of the application that started the
+  sign-in: `BeginExternalLogin` keeps the one of its request (header `languageid`). Without one, or with one the server
+  has no texts for, the language the browser prefers counts (`Accept-Language`). German, Russian and Swedish are
+  translated when `TranslationManager` of the servlet is set, everything else is English. When the user changes the
+  language, `AuthorizationController.qml` prepares its sign-ins anew.
+- **Name of the application**: the page shows the name the product has in the catalog of connected products
+  (`ClientProductCatalog` of the servlet, exported by `ConnectedProductCatalog.acc`), and the product ID without an
+  entry. The entry gets its name when the administrator authorizes the server of the product (`ProductName` of
+  `ServerEnrollment`, else the product name of its `ApplicationInfo`) and is changed there only. The application cannot
+  send a name with the sign-in: the user decides by it whether to go on.
 - **The browser stays signed in** for `BrowserSessionLifetime` (default 8 h, 0 = sign in each time), but never longer
   than its session on the server: a new password, a disabled account, an administrator ending the sessions, the idle
   time of the sessions and a sign-out end it too. It also ends when the organization gets a required provider.
@@ -126,7 +133,7 @@ Application                    Server (Puma)                                 Bro
   go on only if the user started the sign-in; the link is valid for 10 minutes and once.
 - The accounts cannot be linked (`link: true` is refused); the profile page "Linked Accounts" and the sign-in page of
   the OAuth server leave the provider out.
-- The page is in English only, like the page of the OAuth server. An expired password is changed in the application.
+- An expired password is changed in the application, not on the page.
 
 ## Groups from the provider
 

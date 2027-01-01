@@ -637,5 +637,7 @@
         <Interface InterfaceId="imtservergql::IServerTokenReceiver" ComponentId="Receiver"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="Demultiplexer"/>
     </ExportedInterfaces>
-    <ExportedComponents/>
+    <ExportedComponents>
+        <Component ExportedId="ClientProductCatalog" ComponentId="Receiver/ClientProductCatalog"/>
+    </ExportedComponents>
 </Acf>

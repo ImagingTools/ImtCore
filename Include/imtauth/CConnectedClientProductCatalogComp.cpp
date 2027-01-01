@@ -9,6 +9,7 @@
 // ImtCore includes
 #include <imtauth/CConnectedProduct.h>
 #include <imtauth/CConnectedProductDocumentValidatorComp.h>
+#include <imtauth/CollectionSelection.h>
 
 
 namespace imtauth
@@ -30,6 +31,32 @@ bool CConnectedClientProductCatalogComp::IsClientProduct(const QByteArray& produ
 	}
 
 	return CConnectedProductDocumentValidatorComp::HasProduct(*m_productCollectionCompPtr, productId, isReadPtr);
+}
+
+
+QString CConnectedClientProductCatalogComp::GetClientProductName(const QByteArray& productId) const
+{
+	if (productId.isEmpty() || !m_productCollectionCompPtr.IsValid()){
+		return QString();
+	}
+
+	const QByteArrayList ids = CollectionSelection::SelectIds(
+				*m_productCollectionCompPtr,
+				CollectionSelection::ColumnEquals("ProductId", productId),
+				{"ProductId"});
+	for (const QByteArray& id : ids){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!m_productCollectionCompPtr->GetObjectData(id, dataPtr)){
+			continue;
+		}
+
+		const IConnectedProduct* productPtr = dynamic_cast<const IConnectedProduct*>(dataPtr.GetPtr());
+		if (productPtr != nullptr && productPtr->GetProductId() == productId){
+			return productPtr->GetProductName();
+		}
+	}
+
+	return QString();
 }
 
 

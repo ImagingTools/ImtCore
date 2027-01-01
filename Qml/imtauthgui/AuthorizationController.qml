@@ -168,6 +168,9 @@ QtObject {
 	// Prepared logins: [{ "providerId", "isLink", "loginId", "authorizationUrl", "preparedAt" }]
 	property var __preparedLogins: []
 	property var __prepareQueue: []
+	// The server shows its sign-in page in the language the login was prepared with
+	property string interfaceLanguage: context ? context.language : ""
+	onInterfaceLanguageChanged: root.__renewPreparedLogins()
 	property var __preparingProvider: null
 	readonly property string authenticationTokenHeaderId: "x-authentication-token"
 
@@ -2336,6 +2339,7 @@ QtObject {
 		let queue = root.__prepareQueue.slice()
 		let next = queue.shift()
 		root.__prepareQueue = queue
+		next.language = root.interfaceLanguage
 		root.__preparingProvider = next
 
 		prepareExternalLoginInput.m_providerId = next.providerId
@@ -2355,7 +2359,10 @@ QtObject {
 		let prepared = root.__preparingProvider
 		root.__preparingProvider = null
 
-		if (prepared && loginId !== "" && authorizationUrl !== ""){
+		if (prepared && prepared.language !== root.interfaceLanguage){
+			root.__queueLogin(prepared.providerId, prepared.isLink)
+		}
+		else if (prepared && loginId !== "" && authorizationUrl !== ""){
 			let logins = root.__preparedLogins.slice()
 			logins.push({
 				"providerId": prepared.providerId,
@@ -2389,6 +2396,24 @@ QtObject {
 		return found
 	}
 
+	function __queueLogin(providerId, isLink){
+		if (!root.__isPrepareQueued(root.__prepareQueue, providerId, isLink)){
+			let queue = root.__prepareQueue.slice()
+			queue.push({ "providerId": providerId, "isLink": isLink })
+			root.__prepareQueue = queue
+		}
+	}
+
+	function __renewPreparedLogins(){
+		let logins = root.__preparedLogins
+		root.__preparedLogins = []
+		for (let i = 0; i < logins.length; i++){
+			root.__queueLogin(logins[i].providerId, logins[i].isLink)
+		}
+
+		root.__prepareNextExternalLogin()
+	}
+
 	function __clearPreparedLogins(){
 		root.__preparedLogins = []
 		root.__prepareQueue = []
@@ -2408,9 +2433,7 @@ QtObject {
 			root.__startExternalLogin(prepared.loginId, prepared.authorizationUrl)
 
 			// A prepared login is single-use, the next attempt gets a new one.
-			let queue = root.__prepareQueue.slice()
-			queue.push({ "providerId": providerId, "isLink": isLink })
-			root.__prepareQueue = queue
+			root.__queueLogin(providerId, isLink)
 			root.__prepareNextExternalLogin()
 
 			return
@@ -2679,15 +2702,7 @@ QtObject {
 		repeat: true
 		running: root.__preparedLogins.length > 0
 
-		onTriggered: {
-			let queue = []
-			for (let i = 0; i < root.__preparedLogins.length; i++){
-				queue.push({ "providerId": root.__preparedLogins[i].providerId, "isLink": root.__preparedLogins[i].isLink })
-			}
-			root.__preparedLogins = []
-			root.__prepareQueue = queue
-			root.__prepareNextExternalLogin()
-		}
+		onTriggered: root.__renewPreparedLogins()
 	}
 
 	property ExternalLoginInput completeExternalLoginInput: ExternalLoginInput {}

@@ -22,6 +22,8 @@ private Q_SLOTS:
 	void testBegin_LinkIsRefused();
 	void testPage_HeadersAndEscaping();
 	void testPage_LanguageOfBrowser();
+	void testPage_LanguageOfApplication();
+	void testPage_NameOfApplication();
 	void testFindLanguage_data();
 	void testFindLanguage();
 	void testPage_UnknownStateAndSecondUse();

@@ -122,23 +122,23 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::OnGet(
 			const HeadersMap& headers,
 			const imthttp::CHttpRequest& request) const
 {
+	PageContext context = {request, QByteArray(), FindPageLanguage(QByteArray(), request)};
 	if (m_signInControllerCompPtr->GetSignInUrl().isEmpty()){
-		return ShowMessage(imthttp::IProtocolEngine::SC_NOT_FOUND, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Not available"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in in the browser is not configured on this server."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_NOT_FOUND, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Not available"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in in the browser is not configured on this server."), context);
 	}
 
 	const QByteArray state = commandParams.value(QByteArrayLiteral("state"));
-	QByteArray productId;
-	if (!m_signInControllerCompPtr->FindSignIn(state, productId)){
-		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in expired"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in took too long or was already finished. Start it again in the application."), request);
+	if (!FindSignIn(state, context)){
+		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in expired"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in took too long or was already finished. Start it again in the application."), context);
 	}
 
 	imtauth::IAccountSignInController::BrowserAccount account;
 	const QByteArray browserKey = imtauth::ExternalHttp::ReadCookie(GetHeader(headers, "cookie"), GetCookieName(IsSecure()));
 	if (m_signInControllerCompPtr->FindBrowserAccount(browserKey, account)){
-		return ShowConfirmation(state, productId, account, request);
+		return ShowConfirmation(state, account, context);
 	}
 
-	return ShowSignInForm(state, productId, QString(), QString(), request);
+	return ShowSignInForm(state, QString(), QString(), context);
 }
 
 
@@ -148,9 +148,10 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::OnPost(
 			const HeadersMap& headers,
 			const imthttp::CHttpRequest& request) const
 {
+	PageContext context = {request, QByteArray(), FindPageLanguage(QByteArray(), request)};
 	const QString signInUrl = m_signInControllerCompPtr->GetSignInUrl();
 	if (signInUrl.isEmpty()){
-		return ShowMessage(imthttp::IProtocolEngine::SC_NOT_FOUND, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Not available"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in in the browser is not configured on this server."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_NOT_FOUND, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Not available"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in in the browser is not configured on this server."), context);
 	}
 
 	// Every browser names the origin of a form: another site can neither sign this browser in nor confirm a sign-in with it
@@ -158,12 +159,12 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::OnPost(
 	if (origin != imtauth::SignInPage::GetOrigin(QUrl(signInUrl))){
 		SendWarningMessage(0, QStringLiteral("A form from '%1' was refused, the sign-in page is '%2'").arg(origin.left(200), signInUrl), s_logCategory);
 
-		return ShowMessage(imthttp::IProtocolEngine::SC_FORBIDDEN, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The form was not sent from this server."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_FORBIDDEN, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The form was not sent from this server."), context);
 	}
 
 	const QByteArray body = request.GetBody();
 	if (body.size() > s_maxBodySize){
-		return ShowMessage(imthttp::IProtocolEngine::SC_PAYLOAD_TOO_LARGE, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The request is too large."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_PAYLOAD_TOO_LARGE, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The request is too large."), context);
 	}
 
 	const QMap<QByteArray, QByteArray> form = imtauth::COAuthAuthorizationServer::ParseForm(body);
@@ -171,31 +172,30 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::OnPost(
 	const QByteArray action = form.value("action");
 	const QByteArray browserKey = imtauth::ExternalHttp::ReadCookie(GetHeader(headers, "cookie"), GetCookieName(IsSecure()));
 
-	QByteArray productId;
-	if (!m_signInControllerCompPtr->FindSignIn(state, productId)){
-		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in expired"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in took too long or was already finished. Start it again in the application."), request);
+	if (!FindSignIn(state, context)){
+		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in expired"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in took too long or was already finished. Start it again in the application."), context);
 	}
 
 	if (action == "cancel"){
 		m_signInControllerCompPtr->CancelSignIn(state);
 
-		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in cancelled"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "You can close this page."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_OK, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in cancelled"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "You can close this page."), context);
 	}
 
 	if (action == "other"){
-		return ShowSignInForm(state, productId, QString(), QString(), request);
+		return ShowSignInForm(state, QString(), QString(), context);
 	}
 
 	if (action == "continue"){
-		return ShowResult(m_signInControllerCompPtr->ContinueSignIn(state, browserKey), request);
+		return ShowResult(m_signInControllerCompPtr->ContinueSignIn(state, browserKey), context);
 	}
 
 	// The body as the request limit reads it: a hidden name would let a client guess passwords with the general limit only
 	if (action != s_signInAction || !imtrest::CRateLimitedServletComp::IsSensitive(body, {s_signInAction})){
-		return ShowMessage(imthttp::IProtocolEngine::SC_BAD_REQUEST, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The form is not complete."), request);
+		return ShowMessage(imthttp::IProtocolEngine::SC_BAD_REQUEST, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Invalid request"), QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The form is not complete."), context);
 	}
 
-	return SignIn(form, browserKey, request);
+	return SignIn(form, browserKey, context);
 }
 
 
@@ -204,24 +204,21 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::OnPost(
 imthttp::ConstResponsePtr CAccountSignInServletComp::SignIn(
 			const QMap<QByteArray, QByteArray>& form,
 			const QByteArray& browserKey,
-			const imthttp::CHttpRequest& request) const
+			const PageContext& context) const
 {
 	const QByteArray state = form.value("state");
 	const QString login = QString::fromUtf8(form.value("login")).trimmed();
 	const QString password = QString::fromUtf8(form.value("password"));
 	const QString code = QString::fromUtf8(form.value("code")).trimmed();
 
-	QByteArray productId;
-	m_signInControllerCompPtr->FindSignIn(state, productId);
-
 	if (login.isEmpty() || password.isEmpty()){
-		return ShowSignInForm(state, productId, login, Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Enter your user name and password.")), request);
+		return ShowSignInForm(state, login, Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Enter your user name and password.")), context);
 	}
 
 	QJsonObject input;
 	input["login"] = login;
 	input["password"] = password;
-	input["productId"] = QString::fromUtf8(productId);
+	input["productId"] = QString::fromUtf8(context.productId);
 	input["systemUseNotificationAccepted"] = true;
 	if (!code.isEmpty()){
 		input["mfaCode"] = code;
@@ -252,7 +249,7 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::SignIn(
 				authorization,
 				message,
 				errorMessage,
-				GetLanguageId(request));
+				context.languageId);
 	if (!errorMessage.isEmpty()){
 		SendErrorMessage(0, QStringLiteral("The sign-in could not be checked: %1").arg(errorMessage), s_logCategory);
 	}
@@ -262,49 +259,48 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::SignIn(
 	if (!isAnswered){
 		// The message of the handler is the one the client shows (wrong password, locked account, ...)
 		if (message.isEmpty()){
-			message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in could not be checked. Try again later."));
+			message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in could not be checked. Try again later."));
 		}
 	}
 	else if (!requiredProvider.isEmpty()){
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Your organization signs in with %1. Start the sign-in again in the application and choose it there.")).arg(requiredProvider);
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Your organization signs in with %1. Start the sign-in again in the application and choose it there.")).arg(requiredProvider);
 	}
 	else if (authorization.value("accountDisabled").toBool()){
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The account is disabled."));
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The account is disabled."));
 	}
 	else if (authorization.value("mfaSetupRequired").toBool()){
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Your account needs a second factor. Sign in with your password in the application once to set it up."));
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Your account needs a second factor. Sign in with your password in the application once to set it up."));
 	}
 	else if (authorization.value("mfaRequired").toBool()){
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Enter your password and the code from your authenticator app."));
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Enter your password and the code from your authenticator app."));
 	}
 	else if (authorization.value("passwordExpired").toBool()){
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The password has expired. Change it in the application, then sign in again."));
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The password has expired. Change it in the application, then sign in again."));
 	}
 	else if (accessToken.isEmpty()){
 		SendErrorMessage(0, QStringLiteral("The sign-in gave no session"), s_logCategory);
-		message = Translate(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in could not be checked. Try again later."));
+		message = Translate(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "The sign-in could not be checked. Try again later."));
 	}
 
 	if (!message.isEmpty()){
-		return ShowSignInForm(state, productId, login, message, request);
+		return ShowSignInForm(state, login, message, context);
 	}
 
 	QByteArray newBrowserKey = browserKey;
 	const imtauth::IAccountSignInController::SignInStatus status = m_signInControllerCompPtr->CompleteSignIn(state, accessToken, !code.isEmpty(), newBrowserKey);
 
-	return ShowResult(status, request, &newBrowserKey);
+	return ShowResult(status, context, &newBrowserKey);
 }
 
 
 imthttp::ConstResponsePtr CAccountSignInServletComp::ShowSignInForm(
 			const QByteArray& state,
-			const QByteArray& productId,
 			const QString& login,
 			const QString& message,
-			const imthttp::CHttpRequest& request) const
+			const PageContext& context) const
 {
-	const QString productName = GetProductName(productId).toHtmlEscaped();
-	const QString title = TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in to %1")).arg(productName);
+	const QString productName = GetProductName(context.productId).toHtmlEscaped();
+	const QString title = TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in to %1")).arg(productName);
 	const QString messageHtml = message.isEmpty() ? QString() : QStringLiteral("<p class=\"error\">%1</p>").arg(message.toHtmlEscaped());
 
 	const QString page = QStringLiteral(
@@ -329,30 +325,29 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::ShowSignInForm(
 					QString::fromUtf8(state).toHtmlEscaped(),
 					login.toHtmlEscaped(),
 					QString::fromUtf8(s_signInAction),
-					GetHtmlLanguage(request),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in only if you started this in %1 yourself.")).arg(productName),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "User name")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Password")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Code from your authenticator app, if two-factor authentication is on")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Cancel")));
+					GetHtmlLanguage(context),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in only if you started this in %1 yourself.")).arg(productName),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "User name")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Password")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Code from your authenticator app, if two-factor authentication is on")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Cancel")));
 
-	return CreatePage(imthttp::IProtocolEngine::SC_OK, page, request);
+	return CreatePage(imthttp::IProtocolEngine::SC_OK, page, context);
 }
 
 
 imthttp::ConstResponsePtr CAccountSignInServletComp::ShowConfirmation(
 			const QByteArray& state,
-			const QByteArray& productId,
 			const imtauth::IAccountSignInController::BrowserAccount& account,
-			const imthttp::CHttpRequest& request) const
+			const PageContext& context) const
 {
 	const QString accountName = account.name.isEmpty() || account.name == account.login
 				? account.login
 				: QStringLiteral("%1 (%2)").arg(account.name, account.login);
 
-	const QString productName = GetProductName(productId).toHtmlEscaped();
-	const QString title = TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in to %1")).arg(productName);
+	const QString productName = GetProductName(context.productId).toHtmlEscaped();
+	const QString title = TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign in to %1")).arg(productName);
 	const QString page = QStringLiteral(
 				"<!DOCTYPE html><html lang=\"%5\"><head><meta charset=\"utf-8\">"
 				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -369,27 +364,27 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::ShowConfirmation(
 				"</form></main></body></html>")
 				.arg(title,
 					imtauth::SignInPage::GetStyle(),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "You are signed in as %1.")).arg(QStringLiteral("<b>%1</b>").arg(accountName.toHtmlEscaped())),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "You are signed in as %1.")).arg(QStringLiteral("<b>%1</b>").arg(accountName.toHtmlEscaped())),
 					QString::fromUtf8(state).toHtmlEscaped(),
-					GetHtmlLanguage(request),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Continue only if you started this in %1 yourself: the application gets access with your account.")).arg(productName),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Continue")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Cancel")),
-					TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Use another account")));
+					GetHtmlLanguage(context),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Continue only if you started this in %1 yourself: the application gets access with your account.")).arg(productName),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Continue")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Cancel")),
+					TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Use another account")));
 
-	return CreatePage(imthttp::IProtocolEngine::SC_OK, page, request);
+	return CreatePage(imthttp::IProtocolEngine::SC_OK, page, context);
 }
 
 
-imthttp::ConstResponsePtr CAccountSignInServletComp::ShowMessage(int status, const char* title, const char* message, const imthttp::CHttpRequest& request) const
+imthttp::ConstResponsePtr CAccountSignInServletComp::ShowMessage(int status, const char* title, const char* message, const PageContext& context) const
 {
-	return CreatePage(status, imtauth::SignInPage::CreateMessagePage(Translate(request, title), Translate(request, message)), request);
+	return CreatePage(status, imtauth::SignInPage::CreateMessagePage(Translate(context, title), Translate(context, message)), context);
 }
 
 
 imthttp::ConstResponsePtr CAccountSignInServletComp::ShowResult(
 			imtauth::IAccountSignInController::SignInStatus status,
-			const imthttp::CHttpRequest& request,
+			const PageContext& context,
 			const QByteArray* browserKeyPtr) const
 {
 	const char* message = nullptr;
@@ -415,18 +410,18 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::ShowResult(
 				? QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Signed in")
 				: QT_TRANSLATE_NOOP("CAccountSignInServletComp", "Sign-in failed");
 
-	return CreatePage(imthttp::IProtocolEngine::SC_OK, imtauth::SignInPage::CreateMessagePage(Translate(request, title), Translate(request, message)), request, browserKeyPtr);
+	return CreatePage(imthttp::IProtocolEngine::SC_OK, imtauth::SignInPage::CreateMessagePage(Translate(context, title), Translate(context, message)), context, browserKeyPtr);
 }
 
 
 imthttp::ConstResponsePtr CAccountSignInServletComp::CreatePage(
 			int status,
 			const QString& page,
-			const imthttp::CHttpRequest& request,
+			const PageContext& context,
 			const QByteArray* browserKeyPtr) const
 {
 	imthttp::ConstResponsePtr retVal;
-	retVal.SetPtr(request.GetProtocolEngine().CreateResponse(request, status, page.toUtf8(), s_contentType).PopInterfacePtr());
+	retVal.SetPtr(context.request.GetProtocolEngine().CreateResponse(context.request, status, page.toUtf8(), s_contentType).PopInterfacePtr());
 
 	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(retVal.GetPtr()));
 	if (httpResponsePtr == nullptr){
@@ -466,7 +461,10 @@ imthttp::ConstResponsePtr CAccountSignInServletComp::CreatePage(
 QString CAccountSignInServletComp::GetProductName(const QByteArray& productId) const
 {
 	if (!productId.isEmpty()){
-		return QString::fromUtf8(productId);
+		// The name comes from the catalog of the administrator and not from the application: the user decides by it
+		const QString productName = m_clientProductCatalogCompPtr.IsValid() ? m_clientProductCatalogCompPtr->GetClientProductName(productId).trimmed() : QString();
+
+		return productName.isEmpty() ? QString::fromUtf8(productId) : productName;
 	}
 
 	return m_applicationInfoCompPtr.IsValid()
@@ -475,38 +473,60 @@ QString CAccountSignInServletComp::GetProductName(const QByteArray& productId) c
 }
 
 
-QByteArray CAccountSignInServletComp::GetLanguageId(const imthttp::CHttpRequest& request) const
+bool CAccountSignInServletComp::FindSignIn(const QByteArray& state, PageContext& context) const
+{
+	imtauth::IAccountSignInController::PendingSignIn signIn;
+	if (!m_signInControllerCompPtr->FindSignIn(state, signIn)){
+		return false;
+	}
+
+	context.productId = signIn.productId;
+	context.languageId = FindPageLanguage(signIn.languageId, context.request);
+
+	return true;
+}
+
+
+QByteArray CAccountSignInServletComp::FindPageLanguage(const QByteArray& applicationLanguageId, const imthttp::CHttpRequest& request) const
 {
 	if (!m_translationManagerCompPtr.IsValid()){
 		return QByteArray();
 	}
 
-	return FindLanguage(request.GetHeaderValue("accept-language"), m_translationManagerCompPtr->GetLanguagesInfo());
+	const iprm::IOptionsList& languages = m_translationManagerCompPtr->GetLanguagesInfo();
+	if (!applicationLanguageId.isEmpty()){
+		const QByteArray languageId = FindLanguage(applicationLanguageId, languages);
+		// The texts are English themselves, so the list may have no entry for it
+		if (!languageId.isEmpty() || applicationLanguageId.toLower().replace('-', '_').split('_').first() == "en"){
+			return languageId;
+		}
+	}
+
+	return FindLanguage(request.GetHeaderValue("accept-language"), languages);
 }
 
 
-QString CAccountSignInServletComp::GetHtmlLanguage(const imthttp::CHttpRequest& request) const
+QString CAccountSignInServletComp::GetHtmlLanguage(const PageContext& context) const
 {
 	//: Code of the language these texts are translated to, for the attribute "lang" of the page
-	return TranslateToHtml(request, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "en"));
+	return TranslateToHtml(context, QT_TRANSLATE_NOOP("CAccountSignInServletComp", "en"));
 }
 
 
-QString CAccountSignInServletComp::Translate(const imthttp::CHttpRequest& request, const char* text) const
+QString CAccountSignInServletComp::Translate(const PageContext& context, const char* text) const
 {
-	// Without a known language of the browser the text stays English, not the language of the server
-	const QByteArray languageId = GetLanguageId(request);
-	if (languageId.isEmpty()){
+	// Without a known language the text stays English, not the language of the server
+	if (context.languageId.isEmpty()){
 		return QString::fromUtf8(text);
 	}
 
-	return QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), text, languageId, "CAccountSignInServletComp"));
+	return QString::fromUtf8(iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), text, context.languageId, "CAccountSignInServletComp"));
 }
 
 
-QString CAccountSignInServletComp::TranslateToHtml(const imthttp::CHttpRequest& request, const char* text) const
+QString CAccountSignInServletComp::TranslateToHtml(const PageContext& context, const char* text) const
 {
-	return Translate(request, text).toHtmlEscaped();
+	return Translate(context, text).toHtmlEscaped();
 }
 
 

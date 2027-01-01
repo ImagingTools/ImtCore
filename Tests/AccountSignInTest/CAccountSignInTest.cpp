@@ -340,6 +340,7 @@ public:
 				const QByteArray& providerId,
 				const QByteArray& /*productId*/,
 				const QByteArray& /*linkUserId*/,
+				const QByteArray& /*languageId*/,
 				QByteArray& loginId,
 				QString& authorizationUrl,
 				QString& /*errorMessage*/) const override
@@ -567,6 +568,44 @@ public:
 
 
 /**
+	Names of the connected applications, as the administrator sees them.
+*/
+class CTestClientProductCatalogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IClientProductCatalog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestClientProductCatalogComp);
+		I_REGISTER_INTERFACE(imtauth::IClientProductCatalog);
+	I_END_COMPONENT;
+
+	QMap<QByteArray, QString> m_names;
+
+	// reimplemented (imtauth::IClientProductCatalog)
+	virtual bool IsClientProduct(const QByteArray& productId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return m_names.contains(productId);
+	}
+
+	virtual QString GetClientProductName(const QByteArray& productId) const override
+	{
+		return m_names.value(productId);
+	}
+
+	virtual bool AddClientProduct(const QByteArray& /*productId*/, const QString& /*name*/, QString& /*errorMessage*/, bool* /*isAddedPtr*/ = nullptr) override
+	{
+		return false;
+	}
+};
+
+
+/**
 	The controller and the sign-in page behind a real HTTP server on the loopback address.
 */
 class CSignInFixture
@@ -591,6 +630,7 @@ public:
 		externalLogin->InitComponent();
 		contexts->InitComponent();
 		translations->InitComponent();
+		products->InitComponent();
 		signInUrl->InitComponent();
 		SetSignInUrl(QString::fromLatin1(origin) + QStringLiteral("/Puma/SignIn"));
 
@@ -610,6 +650,7 @@ public:
 		servlet->SetRef("SignInController", controller);
 		servlet->SetRef("GqlContextCreator", contexts);
 		servlet->SetRef("TranslationManager", translations);
+		servlet->SetRef("ClientProductCatalog", products);
 		servlet->InsertMultiRef("RequestHandlers", authorization);
 		servlet->InitComponent();
 
@@ -652,11 +693,11 @@ public:
 		Start a sign-in as an application does.
 		\return URL of the page.
 	*/
-	QUrl Begin(QByteArray& loginId)
+	QUrl Begin(QByteArray& loginId, const QByteArray& languageId = QByteArray())
 	{
 		QString url;
 		QString errorMessage;
-		const bool isStarted = controller->BeginLogin("account", s_product, QByteArray(), loginId, url, errorMessage);
+		const bool isStarted = controller->BeginLogin("account", s_product, QByteArray(), languageId, loginId, url, errorMessage);
 
 		return isStarted ? QUrl(url) : QUrl();
 	}
@@ -733,6 +774,7 @@ public:
 	icomp::TSimSharedComponentPtr<CTestExternalLoginControllerComp> externalLogin;
 	icomp::TSimSharedComponentPtr<CTestGqlContextCreatorComp> contexts;
 	icomp::TSimSharedComponentPtr<CTestTranslationManagerComp> translations;
+	icomp::TSimSharedComponentPtr<CTestClientProductCatalogComp> products;
 	icomp::TSimSharedComponentPtr<CTestAuthorizationHandlerComp> authorization;
 	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> signInUrl;
 	icomp::TSimSharedComponentPtr<imtauth::CAccountLoginControllerComp> controller;
@@ -836,7 +878,7 @@ void CAccountSignInTest::testProvider_OtherProvidersArePassedOn()
 	QByteArray loginId;
 	QString url;
 	QString message;
-	QVERIFY(fixture.controller->BeginLogin("corp", s_product, "alice", loginId, url, message));
+	QVERIFY(fixture.controller->BeginLogin("corp", s_product, "alice", QByteArray(), loginId, url, message));
 	QCOMPARE(url, QStringLiteral("https://corp.example/authorize"));
 
 	const Login::LoginResult result = fixture.controller->TakeLoginResult(loginId);
@@ -859,7 +901,7 @@ void CAccountSignInTest::testBegin_LinkIsRefused()
 	QByteArray loginId;
 	QString url;
 	QString message;
-	QVERIFY(!fixture.controller->BeginLogin("account", s_product, "alice", loginId, url, message));
+	QVERIFY(!fixture.controller->BeginLogin("account", s_product, "alice", QByteArray(), loginId, url, message));
 	QVERIFY(loginId.isEmpty());
 	QVERIFY(url.isEmpty());
 	QVERIFY(!message.isEmpty());
@@ -921,6 +963,64 @@ void CAccountSignInTest::testPage_LanguageOfBrowser()
 	QVERIFY(confirmation.text.contains(QStringLiteral("ru:You are signed in as <b>Alice Adams (alice)</b>.")));
 	QVERIFY(confirmation.text.contains(QStringLiteral(">ru:Use another account</button>")));
 	QVERIFY(!confirmation.text.contains(placeholder));
+}
+
+
+void CAccountSignInTest::testPage_LanguageOfApplication()
+{
+	CSignInFixture fixture;
+	fixture.acceptLanguage = "ru";
+
+	// The user goes on in the language of the application, whatever the browser prefers
+	QByteArray loginId;
+	const QUrl url = fixture.Begin(loginId, "de_DE");
+	QVERIFY(fixture.Get(url).text.contains(QStringLiteral("<h1>de:Sign in to Prismatik</h1>")));
+
+	const CSignInFixture::Page refused = fixture.Post(url, {{"login", "alice"}, {"password", "wrong"}});
+	QVERIFY(refused.text.contains(QStringLiteral(">de:Password</label>")));
+	QCOMPARE(fixture.authorization->m_languageId, QByteArrayLiteral("de_DE"));
+
+	// The sign-in is finished then, the last page knows its language still
+	const CSignInFixture::Page signedIn = fixture.Post(url, {{"login", "alice"}, {"password", s_password}});
+	QVERIFY(signedIn.text.contains(QStringLiteral("<h1>de:Signed in</h1>")));
+	const QByteArray cookie = signedIn.cookie.split(';').value(0);
+	QVERIFY(fixture.Get(fixture.Begin(loginId, "de_DE"), cookie).text.contains(QStringLiteral("de:You are signed in as")));
+
+	// English needs no translation and is a choice too
+	QVERIFY(fixture.Get(fixture.Begin(loginId, "en_US")).text.contains(QStringLiteral("<h1>Sign in to Prismatik</h1>")));
+
+	// Without a language the server knows, that of the browser counts
+	const QByteArrayList unknownIds = {QByteArray(), "fr_FR", QByteArray(10000, 'x'), "\"><script>"};
+	for (const QByteArray& languageId : unknownIds){
+		const CSignInFixture::Page page = fixture.Get(fixture.Begin(loginId, languageId));
+		QVERIFY2(page.text.contains(QStringLiteral("<h1>ru:Sign in to Prismatik</h1>")), languageId.left(20).constData());
+		QVERIFY(!page.text.contains(QStringLiteral("<script>")));
+	}
+}
+
+
+void CAccountSignInTest::testPage_NameOfApplication()
+{
+	CSignInFixture fixture;
+	fixture.products->m_names.insert(s_product, QStringLiteral("Impresono <Studio>"));
+
+	QByteArray loginId;
+	const QUrl url = fixture.Begin(loginId);
+	const CSignInFixture::Page form = fixture.Get(url);
+	QVERIFY(form.text.contains(QStringLiteral("<h1>Sign in to Impresono &lt;Studio&gt;</h1>")));
+	QVERIFY(form.text.contains(QStringLiteral("Sign in only if you started this in Impresono &lt;Studio&gt; yourself.")));
+	QVERIFY(!form.text.contains(QStringLiteral("Prismatik")));
+
+	// The account is still checked for the product, not for its name
+	const CSignInFixture::Page signedIn = fixture.Post(url, {{"login", "alice"}, {"password", s_password}});
+	QCOMPARE(fixture.authorization->m_productId, s_product);
+	const CSignInFixture::Page confirmation = fixture.Get(fixture.Begin(loginId), signedIn.cookie.split(';').value(0));
+	QVERIFY(confirmation.text.contains(QStringLiteral("<h1>Sign in to Impresono &lt;Studio&gt;</h1>")));
+	QVERIFY(confirmation.text.contains(QStringLiteral("Continue only if you started this in Impresono &lt;Studio&gt; yourself")));
+
+	// An entry without a name
+	fixture.products->m_names.insert(s_product, QStringLiteral(" "));
+	QVERIFY(fixture.Get(fixture.Begin(loginId)).text.contains(QStringLiteral("<h1>Sign in to Prismatik</h1>")));
 }
 
 

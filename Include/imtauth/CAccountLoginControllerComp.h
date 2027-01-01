@@ -72,6 +72,7 @@ public:
 				const QByteArray& providerId,
 				const QByteArray& productId,
 				const QByteArray& linkUserId,
+				const QByteArray& languageId,
 				QByteArray& loginId,
 				QString& authorizationUrl,
 				QString& errorMessage) const override;
@@ -102,7 +103,7 @@ public:
 
 	// reimplemented (imtauth::IAccountSignInController)
 	virtual QString GetSignInUrl() const override;
-	virtual bool FindSignIn(const QByteArray& state, QByteArray& productId) const override;
+	virtual bool FindSignIn(const QByteArray& state, PendingSignIn& signIn) const override;
 	virtual bool FindBrowserAccount(const QByteArray& browserKey, BrowserAccount& account) const override;
 	virtual SignInStatus CompleteSignIn(
 				const QByteArray& state,

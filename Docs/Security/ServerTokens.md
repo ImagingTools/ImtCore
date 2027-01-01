@@ -579,7 +579,7 @@ to a repository with the same factory; Claire does so for its installed products
 
 `AuthorizableServerFramework` registers the server at Puma by itself (`PumaClientEngine` holds `ImtClientVoce/ServerEnrollment`).
 The product gives it a secret store in `SecretStore`: an `ImtCoreVoce/ServerSecretStore` element, which keeps its file in the data
-folder of the application, so servers on one machine do not share an identity. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name) and `PumaEnrollmentPollInterval`
+folder of the application, so servers on one machine do not share an identity. Without it the server does not register and sends no token (see below). Optional: `InstanceNameParam` (the name shown at Puma, else the host name), `ProductName` (the name users know the product by, if it is not the product name of `ApplicationInfo`; Puma shows it in its lists and on its sign-in page) and `PumaEnrollmentPollInterval`
 (milliseconds, shorter in test servers). A product that calls another receiver adds an `ImtClientVoce/ServerEnrollment` element
 with `ServerProductId` and `ServerPrefix` of that receiver to its client engine.
 

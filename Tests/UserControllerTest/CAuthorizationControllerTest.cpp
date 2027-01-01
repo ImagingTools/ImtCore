@@ -134,11 +134,13 @@ public:
 				const QByteArray& /*providerId*/,
 				const QByteArray& /*productId*/,
 				const QByteArray& /*linkUserId*/,
+				const QByteArray& languageId,
 				QByteArray& loginId,
 				QString& authorizationUrl,
 				QString& /*errorMessage*/) const override
 	{
 		++m_beginCount;
+		m_beginLanguageId = languageId;
 
 		loginId = QByteArrayLiteral("login-1");
 		authorizationUrl = QStringLiteral("https://provider.example.com/authorize");
@@ -232,6 +234,7 @@ public:
 	}
 
 	mutable int m_beginCount = 0;
+	mutable QByteArray m_beginLanguageId;
 	LoginResult m_result;
 	mutable QMap<QByteArray, LoginResult> m_returnedResults;
 	mutable QByteArrayList m_registeredSessionIds;
@@ -757,7 +760,7 @@ public:
 	/**
 		\return the message of the answer, empty if the login was started
 	*/
-	QString BeginExternalLogin(bool isLink, bool isAccepted)
+	QString BeginExternalLogin(bool isLink, bool isAccepted, const QByteArray& languageId = QByteArray())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("providerId", QVariant(QStringLiteral("google")));
@@ -768,6 +771,10 @@ public:
 		imtgql::CGqlRequest request;
 		request.SetCommandId(sdl::V1_0::imtauth::CBeginExternalLoginGqlRequest::GetCommandId());
 		request.AddParam("input", input);
+
+		imtgql::CGqlContext* gqlContextPtr = new imtgql::CGqlContext();
+		gqlContextPtr->SetLanguageId(languageId);
+		request.SetGqlContext(imtgql::IGqlContextSharedPtr(gqlContextPtr));
 
 		QString errorMessage;
 		const sdl::V1_0::imtauth::CBeginExternalLoginGqlRequest beginRequest(request, false);
@@ -1038,6 +1045,15 @@ void CAuthorizationControllerTest::testBeginExternalLogin_RefusedWithoutAcceptan
 
 	QCOMPARE(fixture.BeginExternalLogin(false, true), QString());
 	QCOMPARE(fixture.GetBeginCount(), 1);
+}
+
+
+void CAuthorizationControllerTest::testBeginExternalLogin_LanguageOfApplication()
+{
+	CFixture fixture;
+
+	QCOMPARE(fixture.BeginExternalLogin(false, true, "de_DE"), QString());
+	QCOMPARE(fixture.externalLogin->m_beginLanguageId, QByteArrayLiteral("de_DE"));
 }
 
 

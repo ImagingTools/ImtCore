@@ -298,6 +298,11 @@ public:
 		return m_products.contains(productId);
 	}
 
+	virtual QString GetClientProductName(const QByteArray& productId) const override
+	{
+		return m_products.value(productId);
+	}
+
 	virtual bool AddClientProduct(const QByteArray& productId, const QString& name, QString& /*errorMessage*/, bool* isAddedPtr = nullptr) override
 	{
 		const bool isAdded = !m_products.contains(productId);
