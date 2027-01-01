@@ -61,7 +61,8 @@ TestCase {
 		queueServices()
 
 		let page = createTemporaryObject(pageComp, testCase.parent, properties ? properties : {})
-		tryCompare(page.provider.services, "length", 3, 5000)
+		// The provider replaces its list, the property has to be read again
+		tryVerify(function(){ return page.provider.services.length === 3 }, 5000)
 
 		return page
 	}
