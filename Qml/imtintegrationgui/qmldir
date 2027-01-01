@@ -1,0 +1,6 @@
+module imtintegrationgui
+
+ExternalServiceEditor 1.0 ExternalServiceEditor.qml
+ExternalServiceListItem 1.0 ExternalServiceListItem.qml
+ExternalServicesPage 1.0 ExternalServicesPage.qml
+ExternalServicesProvider 1.0 ExternalServicesProvider.qml

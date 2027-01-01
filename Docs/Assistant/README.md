@@ -411,7 +411,7 @@ Steps for a server (Puma is the template; ProLife, Agentino, Dogma and Claire fo
    handlers of the servlet. Call `Init::InitAssistantServer()` (or `Q_INIT_RESOURCE(imtassistdb)` and
    `Q_INIT_RESOURCE(imtassistgql)`).
    On Linux and macOS `ImtCryptPck/SystemSecretProtector` does not protect the key (see
-   `Docs/Security/SecretStore.md`); use `ImtCryptPck/AesGcmSecretProtector` there.
+   `Docs/Security/SecretStore.md`); use `ImtCryptPck/AesGcmSecretProtector` with the `SecretStore` of the server there.
 2. Rollback and plans of changes (needed by plans that change existing objects): add
    `ImtDatabasePck/DocumentActionJournal` with the database engine of the document
    tables and the JSON extractor of the database (`PostgresXPathExtractor` or `SqliteXPathExtractor`) and set

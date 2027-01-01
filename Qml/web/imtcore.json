@@ -9,6 +9,7 @@
         "${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtdesksdl/SDL/1.0/QML/generation_info.json",
         "${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imttagsdl/SDL/1.0/QML/generation_info.json",
         "${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtnotifysdl/SDL/1.0/QML/generation_info.json",
+        "${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtintegrationsdl/SDL/1.0/QML/generation_info.json",
         "${IMTCOREDIR_BUILD}/AuxInclude/${TARGETNAME}/GeneratedFiles/imtchatsdl/SDL/1.0/QML/generation_info.json"
     ],
     "dirs": [
@@ -27,7 +28,8 @@
         "${IMTCOREDIR}/Qml/imttaggui",
         "${IMTCOREDIR}/Qml/imtnotifygui",
         "${IMTCOREDIR}/Qml/imtchatgui",
-        "${IMTCOREDIR}/Qml/imtassistgui"
+        "${IMTCOREDIR}/Qml/imtassistgui",
+        "${IMTCOREDIR}/Qml/imtintegrationgui"
     ],
     "typeDirs": [
         "${IMTCOREDIR}/Qml/imtqml"

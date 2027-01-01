@@ -22,6 +22,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtcolorsdl
 	imt2dsdl
 	imttagsdl
+	imtintegrationsdl
 	imtstylecontrolsqml
 	imtcontrolsqml
 	imtguiqml
@@ -32,6 +33,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtnotifyguiqml
 	imtlicguiqml
 	imtassistguiqml
+	imtintegrationguiqml
 	imtstyle
 	imtqml
 	imtgql

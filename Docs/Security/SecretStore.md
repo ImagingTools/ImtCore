@@ -172,7 +172,9 @@ used only on Windows, nothing changes.
 
 Migration:
 
-1. Replace it by `ImtCryptPck/AesGcmSecretProtector`. Its key is 32 bytes, Base64, in the environment variable
+1. Replace it by `ImtCryptPck/AesGcmSecretProtector` and set `SecretStore` to the store of the server: the key is
+   then created with the first secret (`StoredKeyName`, default `protector/key`) and nothing has to be configured.
+   Without a store, or to keep an existing key, set the key yourself; it has precedence. It is 32 bytes, Base64, in the environment variable
    named by `KeyEnvironmentVariable` (default `IMT_SECRET_KEY`), e.g. `openssl rand -base64 32`. Keep the key
    outside the data it protects and back it up: without it the secrets cannot be read.
 2. Set every secret again after the update (e.g. on the settings page). Values stored before are clear text and

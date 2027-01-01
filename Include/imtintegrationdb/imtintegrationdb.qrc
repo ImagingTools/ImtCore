@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/SQL/Postgres">
+        <file alias="CreateExternalServiceConfigurationsTable.sql">Resources/SQL/Postgres/CreateExternalServiceConfigurationsTable.sql</file>
+    </qresource>
+    <qresource prefix="/SQL/Duck">
+        <file alias="CreateExternalServiceConfigurationsTable.sql">Resources/SQL/Postgres/CreateExternalServiceConfigurationsTable.sql</file>
+    </qresource>
+    <qresource prefix="/SQL/SQLite">
+        <file alias="CreateExternalServiceConfigurationsTable.sql">Resources/SQL/Postgres/CreateExternalServiceConfigurationsTable.sql</file>
+    </qresource>
+</RCC>

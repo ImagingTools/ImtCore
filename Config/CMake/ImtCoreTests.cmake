@@ -245,6 +245,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/AssistantTest/CMake" "${AUX_INCLUDE_DIR}/AssistantTest")
 		add_dependencies(AssistantTest imtassist imtassistgql imtrest imtcrypt)
 		add_tests(LABEL unit TARGETS AssistantTest)
+
+		add_subdirectory("${TESTS_DIR}/ExternalServiceTest/CMake" "${AUX_INCLUDE_DIR}/ExternalServiceTest")
+		add_dependencies(ExternalServiceTest imtintegration imtintegrationgql)
+		add_tests(LABEL unit TARGETS ExternalServiceTest)
 	endif()
 
 	add_subdirectory("${TESTS_DIR}/UserAccountStateTest/CMake" "${AUX_INCLUDE_DIR}/UserAccountStateTest")
@@ -285,8 +289,8 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	if(USE_QTQML)
 		add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
 		add_dependencies(ImtCoreQmlTest
-			imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imttagsdl imtnotifysdl
-			imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml imtassistguiqml
+			imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imttagsdl imtnotifysdl imtintegrationsdl
+			imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml imtassistguiqml imtintegrationguiqml
 			imtstyle imtqml imtgql
 		)
 		imt_chain_windeploy_target(ImtCoreQmlTest)
