@@ -125,6 +125,7 @@ bool CExternalLoginControllerComp::BeginLogin(
 			const QByteArray& providerId,
 			const QByteArray& productId,
 			const QByteArray& linkUserId,
+			const QByteArray& /*languageId*/,
 			QByteArray& loginId,
 			QString& authorizationUrl,
 			QString& errorMessage) const

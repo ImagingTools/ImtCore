@@ -220,6 +220,10 @@ void CEnrollingServerCredentialProviderComp::SendRequest()
 		arguments.input->productVersion = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_MAIN_VERSION);
 	}
 
+	if (m_productNameAttrPtr.IsValid() && !(*m_productNameAttrPtr).isEmpty()){
+		arguments.input->productName = *m_productNameAttrPtr;
+	}
+
 	imtgql::CGqlRequest request;
 	if (!sdl::V1_0::imtauth::CRequestServerEnrollmentGqlRequest::SetupGqlRequest(request, arguments)){
 		ScheduleRequest();

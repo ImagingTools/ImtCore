@@ -55,6 +55,9 @@
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ProductName" Type="String" ExportId="ProductName">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

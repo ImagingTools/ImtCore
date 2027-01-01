@@ -27,6 +27,7 @@ namespace
 constexpr int		s_maxPendingLogins			= 10000;
 constexpr qint64	s_cleanupIntervalSecs		= 60;
 constexpr int		s_maxSecondFactorAttempts	= 5;
+constexpr qsizetype	s_maxLanguageIdSize			= 35;
 constexpr qint64	s_secondFactorTimeoutSecs	= 300;
 
 // Kinds of their own: the records may share a table with those of the external providers
@@ -85,6 +86,7 @@ bool CAccountLoginControllerComp::BeginLogin(
 			const QByteArray& providerId,
 			const QByteArray& productId,
 			const QByteArray& linkUserId,
+			const QByteArray& languageId,
 			QByteArray& loginId,
 			QString& authorizationUrl,
 			QString& errorMessage) const
@@ -96,7 +98,7 @@ bool CAccountLoginControllerComp::BeginLogin(
 			return false;
 		}
 
-		return m_externalLoginControllerCompPtr->BeginLogin(providerId, productId, linkUserId, loginId, authorizationUrl, errorMessage);
+		return m_externalLoginControllerCompPtr->BeginLogin(providerId, productId, linkUserId, languageId, loginId, authorizationUrl, errorMessage);
 	}
 
 	QUrl url(GetSignInUrl());
@@ -126,6 +128,7 @@ bool CAccountLoginControllerComp::BeginLogin(
 	LoginResult result;
 	result.status = LS_PENDING;
 	result.productId = productId;
+	result.languageId = languageId.left(s_maxLanguageIdSize);
 	result.providerId = providerId;
 
 	const QByteArray state = CreateRandomString();
@@ -361,7 +364,7 @@ QString CAccountLoginControllerComp::GetSignInUrl() const
 }
 
 
-bool CAccountLoginControllerComp::FindSignIn(const QByteArray& state, QByteArray& productId) const
+bool CAccountLoginControllerComp::FindSignIn(const QByteArray& state, PendingSignIn& signIn) const
 {
 	CExternalLoginRecord record;
 	LoginResult result;
@@ -369,7 +372,8 @@ bool CAccountLoginControllerComp::FindSignIn(const QByteArray& state, QByteArray
 		return false;
 	}
 
-	productId = result.productId;
+	signIn.productId = result.productId;
+	signIn.languageId = result.languageId;
 
 	return true;
 }
@@ -647,6 +651,7 @@ QByteArray CAccountLoginControllerComp::SerializeResult(const LoginResult& resul
 	data.insert(QStringLiteral("status"), int(result.status));
 	data.insert(QStringLiteral("userId"), QString::fromUtf8(result.userId));
 	data.insert(QStringLiteral("productId"), QString::fromUtf8(result.productId));
+	data.insert(QStringLiteral("languageId"), QString::fromUtf8(result.languageId));
 	data.insert(QStringLiteral("message"), result.message);
 	data.insert(QStringLiteral("providerId"), QString::fromUtf8(result.providerId));
 	data.insert(QStringLiteral("providerSessionId"), result.providerSessionId);
@@ -674,6 +679,7 @@ bool CAccountLoginControllerComp::DeserializeResult(const QByteArray& data, Logi
 	result.status = LoginStatus(status);
 	result.userId = object.value(QStringLiteral("userId")).toString().toUtf8();
 	result.productId = object.value(QStringLiteral("productId")).toString().toUtf8();
+	result.languageId = object.value(QStringLiteral("languageId")).toString().toUtf8();
 	result.message = object.value(QStringLiteral("message")).toString();
 	result.providerId = object.value(QStringLiteral("providerId")).toString().toUtf8();
 	result.providerSessionId = object.value(QStringLiteral("providerSessionId")).toString();

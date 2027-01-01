@@ -1429,7 +1429,7 @@ sdl::V1_0::imtauth::CBeginExternalLoginPayload CAuthorizationControllerComp::OnB
 	QByteArray loginId;
 	QString authorizationUrl;
 	QString beginErrorMessage;
-	if (!m_externalLoginControllerCompPtr->BeginLogin(*input->providerId, productId, linkUserId, loginId, authorizationUrl, beginErrorMessage)){
+	if (!m_externalLoginControllerCompPtr->BeginLogin(*input->providerId, productId, linkUserId, languageId, loginId, authorizationUrl, beginErrorMessage)){
 		response.message = beginErrorMessage;
 
 		return response;

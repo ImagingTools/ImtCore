@@ -164,6 +164,35 @@ TestCase {
 		compare(GqlTestTransport.openedUrls().length, 0)
 	}
 
+	// The server shows its page in the language of the application: a page prepared before the change is not opened
+	function test_changedLanguagePreparesTheLoginAnew(){
+		let providers = AuthorizationController.externalLoginProviders
+		AuthorizationController.interfaceLanguage = "en_US"
+		AuthorizationController.externalLoginProviders = [{"id": "account", "name": "Puma", "type": "Account"}]
+		for (let number = 1; number <= 3; number++){
+			GqlTestTransport.queueResponse("BeginExternalLogin", JSON.stringify({"data": {"BeginExternalLogin": {"loginId": "login-" + number, "authorizationUrl": "https://puma.example.com/SignIn?state=" + number}}}))
+		}
+
+		AuthorizationController.prepareExternalLogins(false)
+		tryVerify(function(){ return requestsOf("BeginExternalLogin").length === 1 }, 3000)
+		// The answer may still be on its way: it is for the old language then
+		AuthorizationController.interfaceLanguage = "de_DE"
+		tryVerify(function(){ return requestsOf("BeginExternalLogin").length === 2 }, 3000)
+		wait(300)
+		compare(requestsOf("BeginExternalLogin").length, 2, "One login per provider")
+
+		AuthorizationController.interfaceLanguage = "ru_RU"
+		tryVerify(function(){ return requestsOf("BeginExternalLogin").length === 3 }, 3000)
+		wait(300)
+
+		AuthorizationController.loginWithExternalProvider("account")
+		compare(GqlTestTransport.openedUrls()[0], "https://puma.example.com/SignIn?state=3")
+
+		AuthorizationController.cancelExternalLogin()
+		AuthorizationController.externalLoginProviders = providers
+		AuthorizationController.interfaceLanguage = ""
+	}
+
 	// The account of the server is offered for the sign-in, but there is nothing to link
 	function test_ownAccountIsNotLinkable(){
 		let providers = AuthorizationController.externalLoginProviders

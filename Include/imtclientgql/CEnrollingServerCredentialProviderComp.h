@@ -47,6 +47,7 @@ public:
 		I_ASSIGN(m_serverProductIdAttrPtr, "ServerProductId", "Product of the remote server; it names the secrets of this server for it", true, "");
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product of this server", true, "");
 		I_ASSIGN(m_applicationInfoCompPtr, "ApplicationInfo", "Name and version of this product shown to the administrator of the remote server", false, "ApplicationInfo");
+		I_ASSIGN(m_productNameAttrPtr, "ProductName", "Name of this product for its users, shown by the remote server; the product name of ApplicationInfo when it is empty", false, "");
 		I_ASSIGN(m_instanceNameCompPtr, "InstanceNameParam", "Name of this server shown there, a setting; the host name when it is empty. A catalog of installations takes it as the client ID", false, "InstanceNameParam");
 		I_ASSIGN(m_secretStoreCompPtr, "SecretStore", "Secret store of this server: instance ID, secret and token; without it this server does not register and has no token", false, "SecretStore");
 		I_ASSIGN(m_asyncClientCompPtr, "AsyncClient", "Client of the remote server sending no token", true, "AsyncClient");
@@ -84,6 +85,7 @@ private:
 	I_ATTR(QByteArray, m_serverProductIdAttrPtr);
 	I_ATTR(QByteArray, m_productIdAttrPtr);
 	I_REF(ibase::IApplicationInfo, m_applicationInfoCompPtr);
+	I_ATTR(QString, m_productNameAttrPtr);
 	I_REF(iprm::ITextParam, m_instanceNameCompPtr);
 	I_REF(imtcrypt::ISecretStore, m_secretStoreCompPtr);
 	I_REF(IAsyncGqlClient, m_asyncClientCompPtr);

@@ -26,6 +26,11 @@ public:
 	virtual bool IsClientProduct(const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
+		Name of the product as the administrator of this server sees it; empty if the product is no client or cannot be read.
+	*/
+	virtual QString GetClientProductName(const QByteArray& productId) const = 0;
+
+	/**
 		Make the product a client of this server; nothing changes when it is one already.
 		\param isAddedPtr set to true when the product has been added by this call.
 	*/

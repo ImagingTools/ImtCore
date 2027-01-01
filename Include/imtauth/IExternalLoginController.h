@@ -74,6 +74,8 @@ public:
 		LoginStatus status = LS_UNKNOWN;
 		QByteArray userId;
 		QByteArray productId;
+		/// Language of the application that started the login, e.g. "de_DE"; empty if it named none.
+		QByteArray languageId;
 		QString message;
 
 		QByteArray providerId;
@@ -144,6 +146,7 @@ public:
 	/**
 		Start a login with the provider.
 		\param linkUserId	empty to sign in, otherwise the user the external account is linked to.
+		\param languageId	language of the application, in which a page of this server is shown; empty for the language of the browser.
 		\param loginId		[out] secret ID of the login, used to take the result.
 		\param authorizationUrl	[out] URL of the provider the user has to open.
 	*/
@@ -151,6 +154,7 @@ public:
 				const QByteArray& providerId,
 				const QByteArray& productId,
 				const QByteArray& linkUserId,
+				const QByteArray& languageId,
 				QByteArray& loginId,
 				QString& authorizationUrl,
 				QString& errorMessage) const = 0;
