@@ -7,6 +7,8 @@
 
 // Qt includes
 #include <QtCore/QEventLoop>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
 #include <QtCore/QRegularExpression>
@@ -17,6 +19,7 @@
 #include <QtNetwork/QTcpServer>
 
 // ACF includes
+#include <ibase/CApplicationInfoComp.h>
 #include <icomp/TSimComponentWrap.h>
 #include <iprm/COptionsManager.h>
 #include <iprm/CTextParamComp.h>
@@ -25,6 +28,8 @@
 
 // ImtCore includes
 #include <imtauth/CAccountLoginControllerComp.h>
+#include <imtauth/COAuthRecord.h>
+#include <imtauth/CPersonalAccessTokenManagerComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/CAccountSignInServletComp.h>
 #include <imtauthgql/COAuthServletComp.h>
@@ -823,6 +828,90 @@ private:
 };
 
 
+/**
+	Clients and grants of the OAuth authorization server.
+*/
+class CTestOAuthCollectionComp: public imtbase::CObjectCollectionComp
+{
+public:
+	typedef imtbase::CObjectCollectionComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestOAuthCollectionComp);
+	I_END_COMPONENT;
+
+protected:
+	// reimplemented (imtbase::CObjectCollectionBase)
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	{
+		return istd::IChangeableUniquePtr(new imtauth::CIdentifiableOAuthRecord);
+	}
+};
+
+
+/**
+	The server of CSignInFixture with the OAuth pages instead of its own sign-in page.
+*/
+class COAuthFixture: public CSignInFixture
+{
+public:
+	COAuthFixture()
+	{
+		applicationInfo->SetIdAttr("ApplicationId", "Puma");
+		applicationInfo->InitComponent();
+		tokenManager->InitComponent();
+		clients->InitComponent();
+		grants->InitComponent();
+
+		oauthServlet->SetStringAttr("IssuerUrl", QString::fromLatin1(origin));
+		oauthServlet->SetBoolAttr("OpenIdConnectEnabled", false);
+		oauthServlet->SetRef("ApplicationInfo", applicationInfo);
+		oauthServlet->SetRef("PersonalAccessTokenManager", tokenManager);
+		oauthServlet->SetRef("ClientCollection", clients);
+		oauthServlet->SetRef("GrantCollection", grants);
+		oauthServlet->SetRef("GqlContextCreator", contexts);
+		oauthServlet->InsertMultiRef("RequestHandlers", authorization);
+		oauthServlet->InitComponent();
+
+		handler->m_servletPtr = &*oauthServlet;
+	}
+
+	QUrl GetEndpointUrl(const QString& name) const
+	{
+		return QUrl(QString::fromLatin1(origin) + QStringLiteral("/Puma/oauth/") + name);
+	}
+
+	/**
+		Register a client and open the sign-in page for it.
+	*/
+	Page OpenSignInPage()
+	{
+		const QString redirectUri = QStringLiteral("http://localhost:1234/callback");
+
+		QJsonObject metadata;
+		metadata["redirect_uris"] = QJsonArray{redirectUri};
+		const Page client = PostBody(QByteArray(), GetEndpointUrl(QStringLiteral("register")), QJsonDocument(metadata).toJson());
+
+		QUrlQuery query;
+		query.addQueryItem(QStringLiteral("client_id"), QJsonDocument::fromJson(client.text.toUtf8()).object().value("client_id").toString());
+		query.addQueryItem(QStringLiteral("redirect_uri"), redirectUri);
+		query.addQueryItem(QStringLiteral("response_type"), QStringLiteral("code"));
+		query.addQueryItem(QStringLiteral("code_challenge"), QString::fromLatin1(imtauth::COAuthAuthorizationServer::CreateCodeChallenge("verifier")));
+		query.addQueryItem(QStringLiteral("code_challenge_method"), QStringLiteral("S256"));
+
+		QUrl url = GetEndpointUrl(QStringLiteral("authorize"));
+		url.setQuery(query);
+
+		return Get(url);
+	}
+
+	icomp::TSimSharedComponentPtr<ibase::CApplicationInfoComp> applicationInfo;
+	icomp::TSimSharedComponentPtr<imtauth::CPersonalAccessTokenManagerComp> tokenManager;
+	icomp::TSimSharedComponentPtr<CTestOAuthCollectionComp> clients;
+	icomp::TSimSharedComponentPtr<CTestOAuthCollectionComp> grants;
+	icomp::TSimSharedComponentPtr<imtauthgql::COAuthServletComp> oauthServlet;
+};
+
+
 typedef imtauth::IExternalLoginController Login;
 
 
@@ -1133,6 +1222,46 @@ void CAccountSignInTest::testOAuthForm_SignInIsVisibleToRequestLimit()
 	QFETCH(bool, isHidden);
 
 	QCOMPARE(imtauthgql::COAuthServletComp::IsSignInHidden(body), isHidden);
+}
+
+
+void CAccountSignInTest::testOAuthPage_HiddenSignInIsRefused_data()
+{
+	QTest::addColumn<QByteArray>("body");
+	QTest::addColumn<int>("status");
+	QTest::addColumn<bool>("isPasswordChecked");
+
+	QTest::newRow("form of the page") << QByteArrayLiteral("login=alice&password=wrong&action=OAuthSignIn&request_id=%1") << 200 << true;
+	QTest::newRow("without the name") << QByteArrayLiteral("login=alice&password=wrong&action=allow&request_id=%1") << 200 << false;
+	QTest::newRow("encoded") << QByteArrayLiteral("login=alice&password=wrong&action=%4FAuthSignIn&request_id=%1") << 400 << false;
+	QTest::newRow("key of an object") << QByteArrayLiteral("{\"&login=alice&password=wrong&action=OAuthSignIn&a=\":1,\"&request_id=%1&b=\":1}") << 400 << false;
+	QTest::newRow("encoded external account") << QByteArrayLiteral("code=123456&action=%4FAuthExternalSignIn&request_id=%1") << 400 << false;
+}
+
+
+// The servlet checks a password only if the request limit counts the form as a sign-in
+void CAccountSignInTest::testOAuthPage_HiddenSignInIsRefused()
+{
+	QFETCH(QByteArray, body);
+	QFETCH(int, status);
+	QFETCH(bool, isPasswordChecked);
+
+	COAuthFixture fixture;
+
+	const CSignInFixture::Page signInPage = fixture.OpenSignInPage();
+	QCOMPARE(signInPage.status, 200);
+	QVERIFY(signInPage.text.contains(QStringLiteral("value=\"OAuthSignIn\"")));
+
+	const QRegularExpressionMatch requestId = QRegularExpression(QStringLiteral("name=\"request_id\" value=\"([^\"]+)\"")).match(signInPage.text);
+	QVERIFY(requestId.hasMatch());
+	body.replace("%1", requestId.captured(1).toLatin1());
+
+	const CSignInFixture::Page page = fixture.PostBody(fixture.origin, fixture.GetEndpointUrl(QStringLiteral("authorize")), body);
+	QCOMPARE(page.status, status);
+	QCOMPARE(page.text.contains(QStringLiteral("Wrong &lt;password&gt;")), isPasswordChecked);
+	// The product arrives with every password that is checked
+	QCOMPARE(fixture.authorization->m_productId, isPasswordChecked ? QByteArrayLiteral("Puma") : QByteArray());
+	QCOMPARE(imtrest::CRateLimitedServletComp::IsSensitive(body, {"OAuthSignIn", "OAuthExternalSignIn"}), isPasswordChecked);
 }
 
 
