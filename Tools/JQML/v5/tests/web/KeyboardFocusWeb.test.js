@@ -70,6 +70,45 @@ Item {
     }
 })
 
+// the application selects itself, for example after a long press: the browser must not do it a second time
+test('the browser does not see a press in a text that is not selected by the mouse', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    width: 400; height: 300
+    property alias area: words
+    property int presses: 0
+    TextEdit {
+        id: words
+        width: 200; height: 60
+        readOnly: true
+        selectByMouse: false
+        textFormat: TextEdit.RichText
+        text: "<p>some words</p>"
+    }
+    MouseArea {
+        y: 30; width: 200; height: 30
+        onPressed: parent.presses++
+    }
+}`, { mobile: true })
+        const target = () => page.evaluate(() => document.elementFromPoint(20, 10).tagName)
+        assert.equal(await target(), 'BODY')
+        await page.touchscreen.tap(20, 10)
+        assert.equal(await page.evaluate(() => window.__root.area.activeFocus), true)
+        await page.touchscreen.tap(20, 40)
+        assert.equal(await page.evaluate(() => window.__root.presses), 1)
+        await page.evaluate(() => { window.__root.area.selectByMouse = true })
+        await page.waitForFunction(() => document.elementFromPoint(20, 10).tagName === 'TEXTAREA')
+        await page.evaluate(() => { window.__root.area.selectByMouse = false; window.__root.area.readOnly = false })
+        await page.waitForTimeout(50)
+        assert.equal(await target(), 'TEXTAREA')
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
 test('only Safari on a phone is kept from zooming into a field', { skip: !playwright() }, async () => {
     const client = await browser()
     const qml = `import QtQuick

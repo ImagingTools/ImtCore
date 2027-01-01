@@ -515,6 +515,11 @@ class TextField extends Item {
         this.$updateImplicitSize()
     }
 
+    $passive(){
+        let C = this.constructor
+        return !!this.$v[C.READONLY] && !this.$v[C.SELECTBYMOUSE]
+    }
+
     // QQuickTextInput::mousePressEvent: no focus by a press unless activeFocusOnPress; no selection by the mouse
     // unless selectByMouse (a double click does not select a word, a drag does not select). Called by PointerDelivery
     // when no item above the field has taken the press
@@ -527,6 +532,12 @@ class TextField extends Item {
             return
         }
         if(!this.$v[C.SELECTBYMOUSE]){
+            if(this.$passive()){
+                // the browser does not see this press in the control
+                event.preventDefault()
+                if(!this.$v[Item.ACTIVEFOCUS]) this.forceActiveFocus()
+                return
+            }
             pressedNoSelect = this
             if(event.detail > 1) event.preventDefault()
             return
@@ -1140,6 +1151,9 @@ class TextField extends Item {
             s.letterSpacing = font.letterSpacing ? font.letterSpacing + 'px' : ''
             s.wordSpacing = font.wordSpacing ? font.wordSpacing + 'px' : ''
             input.readOnly = !!this.$v[C.READONLY]
+            // text that can neither be edited nor selected by a press: the press goes past the control, or a long
+            // press on a phone selects in the browser and opens its menu over the application's own selection
+            s.pointerEvents = this.$passive() ? 'none' : 'auto'
             if(C.ECHOMODE !== undefined){
                 let echo = this.$v[C.ECHOMODE]
                 let hidden = echo === PASSWORD || echo === NO_ECHO || (echo === PASSWORD_ECHO_ON_EDIT && !this.$v[Item.ACTIVEFOCUS])
@@ -1445,7 +1459,7 @@ const common = {
     bottomPadding: { kind: 'real', effect: relayout },
     padding: { kind: 'real', effect: relayout },
     inputMethodHints: { kind: 'int', effect: text },
-    selectByMouse: { kind: 'bool', initial: true },
+    selectByMouse: { kind: 'bool', initial: true, effect: text },
     activeFocusOnPress: { kind: 'bool', initial: true },
     horizontalAlignment: {
         kind: 'int',
