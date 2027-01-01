@@ -183,13 +183,26 @@ Rectangle {
 		anchors.bottomMargin: thumbnailDecoratorContainer.mainMargin;
 	}
 	
+	// The pages at the bottom of a narrow window, in the place of the menu panel
+	MenuPanelTabBar {
+		id: menuTabBar;
+		z: 9;
+
+		anchors.left: parent.left;
+		anchors.right: parent.right;
+		anchors.bottom: parent.bottom;
+
+		menuPanel: menuPanel;
+		color: menuPanel.color;
+	}
+	
 	PagesManager {
 		id: pagesManager;
 		
 		anchors.left: menuPanel.visible ? menuPanel.right : parent.left;
 		anchors.right: assistantDrawerLoader.visible ? assistantDrawerLoader.left : thumbnailDecoratorContainer.right;
 		anchors.top: topPanelLoader_.bottom;
-		anchors.bottom: thumbnailDecoratorContainer.bottom;
+		anchors.bottom: menuTabBar.top;
 		
 		anchors.topMargin: thumbnailDecoratorContainer.pageMargin;
 		anchors.bottomMargin: thumbnailDecoratorContainer.pageMargin;
@@ -207,7 +220,7 @@ Rectangle {
 
 		anchors.right: parent.right;
 		anchors.top: topPanelLoader_.bottom;
-		anchors.bottom: parent.bottom;
+		anchors.bottom: menuTabBar.top;
 
 		width: Math.min(Math.round(parent.width * 0.4), Style.sizeHintXXL * 0.6);
 		visible: active && panelVisible;
@@ -322,6 +335,7 @@ Rectangle {
 		id: assistantLoader;
 
 		anchors.fill: parent;
+		anchors.bottomMargin: menuTabBar.height;
 		z: topPanelLoader_.z + 1;
 
 		active: thumbnailDecoratorContainer.assistantComp !== null;
@@ -405,7 +419,7 @@ Rectangle {
 		z: 10000
 		x: ModalDialogManager.count > 0 ? (parent.width - width) / 2 : parent.width - width - Style.marginM;
 		anchors.bottom: parent.bottom;
-		anchors.bottomMargin: ModalDialogManager.count > 0 ? Math.max(Style.marginM, parent.height - popupContainer.messagesHeight - Style.marginM) : Style.marginM;
+		anchors.bottomMargin: ModalDialogManager.count > 0 ? Math.max(Style.marginM, parent.height - popupContainer.messagesHeight - Style.marginM) : menuTabBar.height + Style.marginM;
 	}
 	
 	Loader {

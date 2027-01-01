@@ -258,6 +258,10 @@ StyleComponents {
 	// room than the plain list of pages next to a TopPanel.
 	property int menuPanelRailWidth: 264;
 	property int menuPanelAutoCollapseWidth: sizeHintXXL;
+	// In a narrower window the pages of the rail are shown in a bar at the bottom, as on a phone.
+	// 0 keeps the rail at any width: only an application whose pages fit a phone sets it.
+	property int menuPanelTabsWidth: 0;
+	property int menuPanelTabsHeight: controlHeightL + marginL;
 	//Upper bound for centered, readability-limited page content (lists, forms).
 	property int contentWidthMax: 1000;
 

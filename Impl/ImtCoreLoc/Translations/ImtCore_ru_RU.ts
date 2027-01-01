@@ -16695,6 +16695,24 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>MenuPanelTabBar</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanelTabBar.qml" line="+132"/>
+        <source>More</source>
+        <translation>Ещё</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Settings</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Profile</source>
+        <translation>Профиль</translation>
+    </message>
+</context>
+<context>
     <name>MessageCollectionFilterDecorator</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+121"/>
