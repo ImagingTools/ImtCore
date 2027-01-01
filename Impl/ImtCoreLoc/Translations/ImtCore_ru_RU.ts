@@ -30355,6 +30355,10 @@ boris</translation>
         <translation>Не удалось сохранить настройки.</translation>
     </message>
     <message>
+        <source>Choose an organization first. Every organization has its own services.</source>
+        <translation>Сначала выберите организацию. У каждой организации свои сервисы.</translation>
+    </message>
+    <message>
         <source>The external services could not be read.</source>
         <translation>Не удалось загрузить внешние сервисы.</translation>
     </message>

@@ -30245,6 +30245,10 @@ boris</translation>
         <translation>Die Einstellungen konnten nicht gespeichert werden.</translation>
     </message>
     <message>
+        <source>Choose an organization first. Every organization has its own services.</source>
+        <translation>Wählen Sie zuerst eine Organisation. Jede Organisation hat ihre eigenen Dienste.</translation>
+    </message>
+    <message>
         <source>The external services could not be read.</source>
         <translation>Die externen Dienste konnten nicht geladen werden.</translation>
     </message>

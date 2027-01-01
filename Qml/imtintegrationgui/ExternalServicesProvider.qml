@@ -217,7 +217,9 @@ Item {
 		onFinished: {
 			if (status < 0){
 				provider.loading = false
-				provider.errorText = qsTr("The external services could not be read.")
+				provider.errorText = provider.tenantId === ""
+							? qsTr("Choose an organization first. Every organization has its own services.")
+							: qsTr("The external services could not be read.")
 			}
 		}
 	}
