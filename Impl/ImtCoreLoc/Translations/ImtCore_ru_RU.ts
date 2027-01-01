@@ -30087,4 +30087,276 @@ boris</translation>
         <translation>Закрыть</translation>
     </message>
 </context>
+<context>
+    <name>ExternalServiceEditor</name>
+    <message>
+        <source>Connected to the server</source>
+        <translation>Подключён к серверу</translation>
+    </message>
+    <message>
+        <source>On the user&apos;s computer</source>
+        <translation>На компьютере пользователя</translation>
+    </message>
+    <message>
+        <source>By hand</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>The server calls the service itself, with the API key of the organization.</source>
+        <translation>Сервер сам обращается к сервису с ключом API организации.</translation>
+    </message>
+    <message>
+        <source>The program on the user&apos;s computer works with the service, with the account of the user.</source>
+        <translation>С сервисом работает программа на компьютере пользователя, под его учётной записью.</translation>
+    </message>
+    <message>
+        <source>The user works on the page of the service and transfers the files.</source>
+        <translation>Пользователь работает на сайте сервиса и сам переносит файлы.</translation>
+    </message>
+    <message>
+        <source>The connection works.</source>
+        <translation>Соединение работает.</translation>
+    </message>
+    <message>
+        <source>This service offers no check. The first task shows whether the connection works.</source>
+        <translation>Этот сервис нельзя проверить заранее. Работает ли соединение, покажет первая задача.</translation>
+    </message>
+    <message>
+        <source>Enter a public address that begins with https://</source>
+        <translation>Введите публичный адрес, начинающийся с https://</translation>
+    </message>
+    <message>
+        <source>Enter the API key first.</source>
+        <translation>Сначала введите ключ API.</translation>
+    </message>
+    <message>
+        <source>The service refused the API key.</source>
+        <translation>Сервис не принял ключ API.</translation>
+    </message>
+    <message>
+        <source>Other connections are being checked. Try again in a moment.</source>
+        <translation>Сейчас проверяются другие соединения. Повторите чуть позже.</translation>
+    </message>
+    <message>
+        <source>The service did not answer as expected. Check the address or try again later.</source>
+        <translation>Сервис не ответил как ожидалось. Проверьте адрес или повторите позже.</translation>
+    </message>
+    <message>
+        <source>The connection could not be checked.</source>
+        <translation>Не удалось проверить соединение.</translation>
+    </message>
+    <message>
+        <source>All services</source>
+        <translation>Все сервисы</translation>
+    </message>
+    <message>
+        <source>New service</source>
+        <translation>Новый сервис</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Use this service</source>
+        <translation>Использовать сервис</translation>
+    </message>
+    <message>
+        <source>The members of the organization can choose it for their work</source>
+        <translation>Участники организации смогут выбирать его для работы</translation>
+    </message>
+    <message>
+        <source>First choice</source>
+        <translation>Основной</translation>
+    </message>
+    <message>
+        <source>Already chosen in a new task of this kind</source>
+        <translation>Уже выбран в каждой новой задаче такого вида</translation>
+    </message>
+    <message>
+        <source>How it is used</source>
+        <translation>Как используется</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Адрес</translation>
+    </message>
+    <message>
+        <source>Address of the requests. A changed address needs the API key again.</source>
+        <translation>Адрес для запросов. После смены адреса ключ API нужно ввести снова.</translation>
+    </message>
+    <message>
+        <source>Page of the service</source>
+        <translation>Страница сервиса</translation>
+    </message>
+    <message>
+        <source>API key</source>
+        <translation>Ключ API</translation>
+    </message>
+    <message>
+        <source>A key is stored. Leave the field empty to keep it.</source>
+        <translation>Ключ сохранён. Чтобы его не менять, оставьте поле пустым.</translation>
+    </message>
+    <message>
+        <source>No key is stored.</source>
+        <translation>Ключ не сохранён.</translation>
+    </message>
+    <message>
+        <source>Enter the key</source>
+        <translation>Введите ключ</translation>
+    </message>
+    <message>
+        <source>Stored API key</source>
+        <translation>Сохранённый ключ API</translation>
+    </message>
+    <message>
+        <source>Removed when the settings are saved</source>
+        <translation>Удаляется при сохранении настроек</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Модель</translation>
+    </message>
+    <message>
+        <source>The check of the connection loads the list of the models</source>
+        <translation>Список моделей загружается при проверке соединения</translation>
+    </message>
+    <message>
+        <source>Name of the model</source>
+        <translation>Название модели</translation>
+    </message>
+    <message>
+        <source>Models of the service</source>
+        <translation>Модели сервиса</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Соединение</translation>
+    </message>
+    <message>
+        <source>The check costs nothing</source>
+        <translation>Проверка бесплатна</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Проверяется…</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Проверить</translation>
+    </message>
+    <message>
+        <source>Saving...</source>
+        <translation>Сохраняется…</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Delete service</source>
+        <translation>Удалить сервис</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServiceListItem</name>
+    <message>
+        <source>Not used</source>
+        <translation>Не используется</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключён</translation>
+    </message>
+    <message>
+        <source>On the user&apos;s computer</source>
+        <translation>На компьютере пользователя</translation>
+    </message>
+    <message>
+        <source>By hand</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>First choice</source>
+        <translation>Основной</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServicesPage</name>
+    <message>
+        <source>The settings were saved.</source>
+        <translation>Настройки сохранены.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>Delete the service &apos;%1&apos; and its settings?</source>
+        <translation>Удалить сервис «%1» и его настройки?</translation>
+    </message>
+    <message>
+        <source>Settings not saved</source>
+        <translation>Настройки не сохранены</translation>
+    </message>
+    <message>
+        <source>Discard the changes of this service?</source>
+        <translation>Отменить изменения этого сервиса?</translation>
+    </message>
+    <message>
+        <source>Delete service</source>
+        <translation>Удалить сервис</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServicesProvider</name>
+    <message>
+        <source>This service does not exist anymore.</source>
+        <translation>Такого сервиса больше нет.</translation>
+    </message>
+    <message>
+        <source>Enter a name of at most 60 characters.</source>
+        <translation>Введите название не длиннее 60 символов.</translation>
+    </message>
+    <message>
+        <source>There is already a service with this name.</source>
+        <translation>Сервис с таким названием уже есть.</translation>
+    </message>
+    <message>
+        <source>The organization has too many own services. Remove one first.</source>
+        <translation>У организации слишком много своих сервисов. Сначала удалите один.</translation>
+    </message>
+    <message>
+        <source>The service cannot be used in this way.</source>
+        <translation>Этот сервис так использовать нельзя.</translation>
+    </message>
+    <message>
+        <source>Enter a public address that begins with https://</source>
+        <translation>Введите публичный адрес, начинающийся с https://</translation>
+    </message>
+    <message>
+        <source>Choose a model.</source>
+        <translation>Выберите модель.</translation>
+    </message>
+    <message>
+        <source>The API key is not valid. Copy it again without spaces.</source>
+        <translation>Ключ API неверный. Скопируйте его ещё раз без пробелов.</translation>
+    </message>
+    <message>
+        <source>Enter the API key. Without it the server cannot call the service.</source>
+        <translation>Введите ключ API. Без него сервер не сможет обращаться к сервису.</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved.</source>
+        <translation>Не удалось сохранить настройки.</translation>
+    </message>
+    <message>
+        <source>The external services could not be read.</source>
+        <translation>Не удалось загрузить внешние сервисы.</translation>
+    </message>
+</context>
 </TS>

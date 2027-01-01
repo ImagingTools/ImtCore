@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/qml">
+        <file alias="imtintegrationgui/qmldir">qmldir</file>
+        <file alias="imtintegrationgui/ExternalServiceEditor.qml">ExternalServiceEditor.qml</file>
+        <file alias="imtintegrationgui/ExternalServiceListItem.qml">ExternalServiceListItem.qml</file>
+        <file alias="imtintegrationgui/ExternalServicesPage.qml">ExternalServicesPage.qml</file>
+        <file alias="imtintegrationgui/ExternalServicesProvider.qml">ExternalServicesProvider.qml</file>
+    </qresource>
+</RCC>

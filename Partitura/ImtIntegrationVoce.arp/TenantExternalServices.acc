@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6637" Description="ACF"/>
+            <Version Id="1" Number="2463" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <Description>External services of the organizations: settings with protected API keys, connection check and GraphQL API of the page imtintegrationgui/ExternalServicesPage. Needs the Catalog with the services of the product, DatabaseEngine and SecretProtector. Set ViewPermission and EditPermission to the permissions of the product. Call ImtCoreInitIntegrationSqlResources() in the server.</Description>
+    <Keywords>External Service Integration Tenant API Key Server</Keywords>
+    <ElementsList>
+        <Element Id="Configuration" PackageId="ImtIntegrationPck" ComponentId="ExternalServiceConfiguration">
+            <Data IsEnabled="true" Flags="2">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
+        <Element Id="ConfigurationRepository" PackageId="ImtIntegrationVoce" ComponentId="ExternalServiceConfigurationSqlRepository">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="Controller" PackageId="ImtIntegrationPck" ComponentId="ExternalServiceController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>ExternalServicesGet</Value>
+                                <Value>ExternalServiceSave</Value>
+                                <Value>ExternalServiceRemove</Value>
+                                <Value>ExternalServiceCheck</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="EditPermission" Type="Id" ExportId="EditPermission">
+                        <Data IsEnabled="true" Value="/ExternalServices/Edit"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServiceRegistry" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ServiceRegistry"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ViewPermission" Type="Id" ExportId="ViewPermission">
+                        <Data IsEnabled="true" Value="/ExternalServices/View"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ServiceRegistry" PackageId="ImtIntegrationPck" ComponentId="ExternalServiceRegistry">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="AllowCustomEndpoints" Type="Boolean" ExportId="AllowCustomEndpoints">
+                        <Data IsEnabled="true" Value="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Catalog" Type="Reference" ExportId="Catalog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ConfigurationCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ConfigurationRepository"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ConfigurationFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="Configuration"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretProtector" Type="Reference" ExportId="SecretProtector">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+    </ElementsList>
+    <EmbeddedRegistriesList/>
+    <ExportedInterfaces>
+        <Interface InterfaceId="imtgql::IGqlRequestHandler" ComponentId="Controller"/>
+        <Interface InterfaceId="imtintegration::IExternalServiceRegistry" ComponentId="ServiceRegistry"/>
+    </ExportedInterfaces>
+    <ExportedComponents>
+        <Component ExportedId="ExternalServiceController" ComponentId="Controller"/>
+        <Component ExportedId="ExternalServiceRegistry" ComponentId="ServiceRegistry"/>
+    </ExportedComponents>
+</Acf>

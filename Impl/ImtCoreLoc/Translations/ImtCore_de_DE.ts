@@ -29977,4 +29977,276 @@ boris</translation>
         <translation>Schließen</translation>
     </message>
 </context>
+<context>
+    <name>ExternalServiceEditor</name>
+    <message>
+        <source>Connected to the server</source>
+        <translation>Mit dem Server verbunden</translation>
+    </message>
+    <message>
+        <source>On the user&apos;s computer</source>
+        <translation>Auf dem Computer des Benutzers</translation>
+    </message>
+    <message>
+        <source>By hand</source>
+        <translation>Von Hand</translation>
+    </message>
+    <message>
+        <source>The server calls the service itself, with the API key of the organization.</source>
+        <translation>Der Server ruft den Dienst selbst auf, mit dem API-Schlüssel der Organisation.</translation>
+    </message>
+    <message>
+        <source>The program on the user&apos;s computer works with the service, with the account of the user.</source>
+        <translation>Das Programm auf dem Computer des Benutzers arbeitet mit dem Dienst, mit dem Konto des Benutzers.</translation>
+    </message>
+    <message>
+        <source>The user works on the page of the service and transfers the files.</source>
+        <translation>Der Benutzer arbeitet auf der Seite des Dienstes und überträgt die Dateien.</translation>
+    </message>
+    <message>
+        <source>The connection works.</source>
+        <translation>Die Verbindung funktioniert.</translation>
+    </message>
+    <message>
+        <source>This service offers no check. The first task shows whether the connection works.</source>
+        <translation>Dieser Dienst bietet keine Prüfung. Die erste Aufgabe zeigt, ob die Verbindung funktioniert.</translation>
+    </message>
+    <message>
+        <source>Enter a public address that begins with https://</source>
+        <translation>Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt</translation>
+    </message>
+    <message>
+        <source>Enter the API key first.</source>
+        <translation>Geben Sie zuerst den API-Schlüssel ein.</translation>
+    </message>
+    <message>
+        <source>The service refused the API key.</source>
+        <translation>Der Dienst hat den API-Schlüssel abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Other connections are being checked. Try again in a moment.</source>
+        <translation>Gerade werden andere Verbindungen geprüft. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <source>The service did not answer as expected. Check the address or try again later.</source>
+        <translation>Der Dienst hat nicht wie erwartet geantwortet. Prüfen Sie die Adresse oder versuchen Sie es später noch einmal.</translation>
+    </message>
+    <message>
+        <source>The connection could not be checked.</source>
+        <translation>Die Verbindung konnte nicht geprüft werden.</translation>
+    </message>
+    <message>
+        <source>All services</source>
+        <translation>Alle Dienste</translation>
+    </message>
+    <message>
+        <source>New service</source>
+        <translation>Neuer Dienst</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Use this service</source>
+        <translation>Diesen Dienst verwenden</translation>
+    </message>
+    <message>
+        <source>The members of the organization can choose it for their work</source>
+        <translation>Die Mitglieder der Organisation können ihn für ihre Arbeit auswählen</translation>
+    </message>
+    <message>
+        <source>First choice</source>
+        <translation>Erste Wahl</translation>
+    </message>
+    <message>
+        <source>Already chosen in a new task of this kind</source>
+        <translation>In einer neuen Aufgabe dieser Art bereits ausgewählt</translation>
+    </message>
+    <message>
+        <source>How it is used</source>
+        <translation>Art der Nutzung</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresse</translation>
+    </message>
+    <message>
+        <source>Address of the requests. A changed address needs the API key again.</source>
+        <translation>Adresse der Anfragen. Nach einer Änderung ist der API-Schlüssel erneut nötig.</translation>
+    </message>
+    <message>
+        <source>Page of the service</source>
+        <translation>Seite des Dienstes</translation>
+    </message>
+    <message>
+        <source>API key</source>
+        <translation>API-Schlüssel</translation>
+    </message>
+    <message>
+        <source>A key is stored. Leave the field empty to keep it.</source>
+        <translation>Ein Schlüssel ist gespeichert. Lassen Sie das Feld leer, um ihn zu behalten.</translation>
+    </message>
+    <message>
+        <source>No key is stored.</source>
+        <translation>Es ist kein Schlüssel gespeichert.</translation>
+    </message>
+    <message>
+        <source>Enter the key</source>
+        <translation>Schlüssel eingeben</translation>
+    </message>
+    <message>
+        <source>Stored API key</source>
+        <translation>Gespeicherter API-Schlüssel</translation>
+    </message>
+    <message>
+        <source>Removed when the settings are saved</source>
+        <translation>Wird beim Speichern der Einstellungen entfernt</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Modell</translation>
+    </message>
+    <message>
+        <source>The check of the connection loads the list of the models</source>
+        <translation>Die Prüfung der Verbindung lädt die Liste der Modelle</translation>
+    </message>
+    <message>
+        <source>Name of the model</source>
+        <translation>Name des Modells</translation>
+    </message>
+    <message>
+        <source>Models of the service</source>
+        <translation>Modelle des Dienstes</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Verbindung</translation>
+    </message>
+    <message>
+        <source>The check costs nothing</source>
+        <translation>Die Prüfung ist kostenlos</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Prüfen</translation>
+    </message>
+    <message>
+        <source>Saving...</source>
+        <translation>Wird gespeichert…</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Delete service</source>
+        <translation>Dienst löschen</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServiceListItem</name>
+    <message>
+        <source>Not used</source>
+        <translation>Nicht verwendet</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>On the user&apos;s computer</source>
+        <translation>Auf dem Computer des Benutzers</translation>
+    </message>
+    <message>
+        <source>By hand</source>
+        <translation>Von Hand</translation>
+    </message>
+    <message>
+        <source>First choice</source>
+        <translation>Erste Wahl</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServicesPage</name>
+    <message>
+        <source>The settings were saved.</source>
+        <translation>Die Einstellungen wurden gespeichert.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Delete the service &apos;%1&apos; and its settings?</source>
+        <translation>Den Dienst „%1“ und seine Einstellungen löschen?</translation>
+    </message>
+    <message>
+        <source>Settings not saved</source>
+        <translation>Einstellungen nicht gespeichert</translation>
+    </message>
+    <message>
+        <source>Discard the changes of this service?</source>
+        <translation>Die Änderungen dieses Dienstes verwerfen?</translation>
+    </message>
+    <message>
+        <source>Delete service</source>
+        <translation>Dienst löschen</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalServicesProvider</name>
+    <message>
+        <source>This service does not exist anymore.</source>
+        <translation>Diesen Dienst gibt es nicht mehr.</translation>
+    </message>
+    <message>
+        <source>Enter a name of at most 60 characters.</source>
+        <translation>Geben Sie einen Namen mit höchstens 60 Zeichen ein.</translation>
+    </message>
+    <message>
+        <source>There is already a service with this name.</source>
+        <translation>Es gibt bereits einen Dienst mit diesem Namen.</translation>
+    </message>
+    <message>
+        <source>The organization has too many own services. Remove one first.</source>
+        <translation>Die Organisation hat zu viele eigene Dienste. Löschen Sie zuerst einen.</translation>
+    </message>
+    <message>
+        <source>The service cannot be used in this way.</source>
+        <translation>Der Dienst kann so nicht verwendet werden.</translation>
+    </message>
+    <message>
+        <source>Enter a public address that begins with https://</source>
+        <translation>Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt</translation>
+    </message>
+    <message>
+        <source>Choose a model.</source>
+        <translation>Wählen Sie ein Modell.</translation>
+    </message>
+    <message>
+        <source>The API key is not valid. Copy it again without spaces.</source>
+        <translation>Der API-Schlüssel ist ungültig. Kopieren Sie ihn noch einmal ohne Leerzeichen.</translation>
+    </message>
+    <message>
+        <source>Enter the API key. Without it the server cannot call the service.</source>
+        <translation>Geben Sie den API-Schlüssel ein. Ohne ihn kann der Server den Dienst nicht aufrufen.</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved.</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>The external services could not be read.</source>
+        <translation>Die externen Dienste konnten nicht geladen werden.</translation>
+    </message>
+</context>
 </TS>

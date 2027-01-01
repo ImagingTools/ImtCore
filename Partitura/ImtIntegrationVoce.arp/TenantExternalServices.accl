@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6637" Description="ACF"/>
+            <Version Id="1" Number="2463" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="Configuration" X="100" Y="100" Note=""/>
+        <Element ComponentName="ConfigurationRepository" X="350" Y="100" Note=""/>
+        <Element ComponentName="Controller" X="600" Y="100" Note=""/>
+        <Element ComponentName="ServiceRegistry" X="850" Y="100" Note=""/>
+    </PositionMap>
+</Acf>

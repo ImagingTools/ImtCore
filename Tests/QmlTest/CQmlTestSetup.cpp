@@ -13,6 +13,7 @@
 // ImtCore includes
 #include <imtbase/CTreeItemModel.h>
 #include <imtbase/Init.h>
+#include <imtcore/CImtCoreIntegrationInitializer.h>
 #include <imtqml/CDataModelController.h>
 #include <imtqml/CDocumentServiceController.h>
 #include <imtqml/CFileIO.h>
@@ -33,6 +34,7 @@ static void InitQmlResources()
 	DefaultImtCoreQmlInitializer::InitImtCoreSdl();
 	DefaultImtCoreQmlInitializer::InitQml();
 	DefaultImtCoreQmlInitializer::InitAssistantQml();
+	ImtCoreInitIntegrationQmlResources();
 }
 
 

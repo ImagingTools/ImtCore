@@ -1,0 +1,90 @@
+schema {
+	query: Query
+	mutation: Mutation
+	namespace: imtintegration
+	version: 1.0
+}
+
+# The organization is always the one of the session. An API key is accepted, but never returned.
+
+type ExternalServiceCategory {
+	id: ID!
+	name: String!
+	# The services are language models; the organization may add its own compatible server.
+	isModelCategory: Boolean!
+	# Ways to work of a service the organization adds to the category
+	workModes: [ID]
+}
+
+type ExternalServiceData {
+	id: ID!
+	name: String!
+	description: String
+	categoryId: ID!
+	website: String
+	# manual, local or direct
+	workModes: [ID]
+	workMode: ID
+	isCustom: Boolean!
+	isEnabled: Boolean!
+	isDefault: Boolean!
+	isModelService: Boolean!
+	isEndpointEditable: Boolean!
+	endpoint: String
+	modelId: String
+	hasApiKey: Boolean!
+	credentialHint: String
+	updatedAt: String
+}
+
+type ExternalServicesPayload {
+	categories: [ExternalServiceCategory]
+	services: [ExternalServiceData]
+}
+
+input ExternalServicesInput {
+	# Only the services the users can work with now.
+	onlyEnabled: Boolean
+}
+
+input ExternalServiceInput {
+	# Empty for a new service of the organization, which needs name and category.
+	id: ID
+	name: String
+	categoryId: ID
+	workMode: ID
+	isEnabled: Boolean
+	isDefault: Boolean
+	endpoint: String
+	modelId: String
+	# keep, set or clear
+	apiKeyChange: ID
+	apiKey: String
+}
+
+input ExternalServiceIdInput {
+	id: ID!
+}
+
+type ExternalServiceChangedPayload {
+	success: Boolean!
+	# Reason of a refusal, see IExternalServiceRegistry::SaveResult
+	errorId: ID
+	id: ID
+}
+
+type ExternalServiceCheckPayload {
+	# See IExternalServiceRegistry::CheckResult
+	resultId: ID!
+	models: [String]
+}
+
+type Query {
+	ExternalServicesGet (input: ExternalServicesInput!): ExternalServicesPayload!
+}
+
+type Mutation {
+	ExternalServiceSave (input: ExternalServiceInput!): ExternalServiceChangedPayload!
+	ExternalServiceRemove (input: ExternalServiceIdInput!): ExternalServiceChangedPayload!
+	ExternalServiceCheck (input: ExternalServiceInput!): ExternalServiceCheckPayload!
+}
