@@ -44,15 +44,18 @@ ControlBase {
     signal textEdited();
     signal editingFinished();
 
-    onDecoratorChanged: {
+    function decoratorChangedFunc(){
+        decoratorChangedFuncBase();
+
         bindText.target = decorator_
 
         textEdit.setHeight();
 
         // Without a decorator the edit draws itself
         if(!decorator_ || decorator_.z < 0){
+            // Not forceActiveFocus: another field may have got the active focus before this control was complete
             if(focus){
-                textEdit.forceActiveFocus()
+                textEdit.focus = true;
             }
         }
         else {

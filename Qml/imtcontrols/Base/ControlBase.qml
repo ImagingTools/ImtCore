@@ -12,6 +12,8 @@ FocusScope {
     property var decorator_ : null;
     // The decorator that follows the size of the control, see bindWidth
     property var sizedDecorator_ : null;
+    // No decorator is created before the control is complete, see onDecoratorChanged
+    property bool isCompleted_: false;
 
     property alias bindWidthAlias: bindWidth;
     property alias bindHeightAlias: bindHeight;
@@ -19,7 +21,17 @@ FocusScope {
     property bool widthFromDecorator: false;
     property bool heightFromDecorator: false;
 
+    // While a delegate of a Repeater with an array or a number as its model is being created, Qt makes every name looked
+    // up in its context (Math, Style, ids) an undefined property of the model data. So the first decorator waits for
+    // Component.onCompleted
     onDecoratorChanged: {
+        if (controlBase.isCompleted_){
+            decoratorChangedFunc();
+        }
+    }
+
+    Component.onCompleted: {
+        controlBase.isCompleted_ = true;
         decoratorChangedFunc();
     }
 
@@ -29,6 +41,8 @@ FocusScope {
         }
     }
 
+    // Called when the control is complete and on each later change of the decorator. A control that sets up its decorator
+    // overrides it and calls decoratorChangedFuncBase first: in its onDecoratorChanged decorator_ may not exist yet
     function decoratorChangedFunc(){
         decoratorChangedFuncBase();
     }

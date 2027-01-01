@@ -68,8 +68,12 @@ ControlBase {
 		setSizeParams();
 	}
 
-	onDecoratorChanged: {
+	function decoratorChangedFunc(){
 		decoratorChangedFuncBase();
+
+		if(!decorator_){
+			return;
+		}
 
 		if(decorator_.to !== undefined){
 			decorator_.to = to;
@@ -106,9 +110,6 @@ ControlBase {
 	}
 	onIndicatorPositionChanged: {
 		correctPositionParams();
-	}
-
-	function decoratorChangedFunc(){
 	}
 
 	function correctPositionParams(){

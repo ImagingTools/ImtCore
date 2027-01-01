@@ -47,14 +47,17 @@ ControlBase {
     signal textEdited();
     signal editingFinished();
 
-    onDecoratorChanged: {
+    function decoratorChangedFunc(){
+        decoratorChangedFuncBase();
+
         bindText.target = decorator_
 
         textArea.setHeight();
 
-        if(decorator_.z < 0){
+        if(!decorator_ || decorator_.z < 0){
+            // Not forceActiveFocus: another field may have got the active focus before this control was complete
             if(focus){
-                textArea.forceActiveFocus()
+                textArea.focus = true;
             }
         }
         else {
@@ -80,7 +83,7 @@ ControlBase {
     function setFocus(value){
         //textArea.focus = value;
         focus = value;
-        if(decorator_.z < 0){
+        if(!decorator_ || decorator_.z < 0){
             textArea.focus = value;
             if(value){
                 textArea.forceActiveFocus()
@@ -210,7 +213,7 @@ ControlBase {
             selectByMouse: true;
             wrapMode: TextEdit.WordWrap;
             clip: true;
-            visible: containerTextArea.decorator_.z < 0;
+            visible: !containerTextArea.decorator_ || containerTextArea.decorator_.z < 0;
             activeFocusOnTab: !textArea.readOnly;
 
             // In a form Tab moves to the next field instead of typing a tab character.
