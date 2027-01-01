@@ -16611,6 +16611,24 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>MenuPanelTabBar</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanelTabBar.qml" line="+132"/>
+        <source>More</source>
+        <translation>Mehr</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+</context>
+<context>
     <name>MessageCollectionFilterDecorator</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+121"/>

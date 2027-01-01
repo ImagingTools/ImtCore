@@ -111,6 +111,25 @@ MenuPanel {
 }
 ```
 
+#### Leiste am unteren Rand (Telefon)
+
+In einem schmalen Fenster kann `ThumbnailDecorator` die Seiten statt in der Seitenleiste in einer Leiste am unteren Rand
+zeigen (`MenuPanelTabBar`). Das ist ausgeschaltet, bis die Anwendung die Breite festlegt, unter der die Leiste gilt:
+
+```qml
+Component.onCompleted: {
+    Style.enableTopPanel = false
+    Style.menuPanelTabsWidth = 721
+}
+```
+
+- Die Leiste gibt es nur ohne `TopPanel` (`Style.enableTopPanel: false`).
+- Seiten, für die kein Platz ist, stehen unter „Mehr“. Der letzte Eintrag öffnet das Menü des Kontos; dort stehen auch
+  der Arbeitsbereich und die Einstellungen.
+- `MenuPanel` bleibt Besitzer der Seiten und der gewählten Seite. Beim Wechsel der Breite bleibt die Seite offen.
+- Eine Anwendung, die eigene Inhalte über die Seiten legt, erhält die Größen mit den Ereignissen `MenuWidthChanged`
+  (mit der Leiste `0`) und `MenuTabsHeightChanged`.
+
 ## 4. Basis-Komponenten (imtcontrols)
 
 ### 4.1 Buttons

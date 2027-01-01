@@ -79,6 +79,22 @@ Rectangle {
 	// always had.
 	readonly property bool railMode: Style.enableTopPanel !== undefined ? !Style.enableTopPanel : false;
 
+	// In a window narrower than Style.menuPanelTabsWidth the pages are at the bottom, in a MenuPanelTabBar. The panel
+	// is hidden then and keeps the pages, the selected page and the account for it.
+	readonly property bool tabsMode: menuPanel.railMode && Style.menuPanelTabsWidth > 0 && menuPanel.parent !== null
+		&& menuPanel.parent.width > 0 && menuPanel.parent.width < Style.menuPanelTabsWidth;
+
+	// Signed in the navigation stays even without pages: it holds the account, the only way to sign out.
+	readonly property bool hasContent: allPages.count > 0 || menuPanel.loggedIn;
+
+	// For the MenuPanelTabBar
+	property alias pagesModel: allPages.model;
+	property alias pagesCount: allPages.count;
+	readonly property Item accountPanel: footerLoader.item ? footerLoader.item.accountPanel : null;
+
+	// The item of the MenuPanelTabBar the menu of the account opens at
+	property Item accountAnchor: null;
+
 	property bool loggedIn: false;
 
 	// Without user management there are no accounts to show, exactly as
@@ -97,9 +113,8 @@ Rectangle {
 	width: Style.enableMenuPanelCollapse ? menuPanel.collapsedWidth : menuPanel.rowWidth;
 
 	// Logged out the page list is cleared, and a rail with nothing in it is just a
-	// white stripe beside the sign-in page. Signed in it stays even without pages:
-	// it holds the account, the only way to sign out.
-	visible: !menuPanel.railMode || allPages.count > 0 || menuPanel.loggedIn;
+	// white stripe beside the sign-in page.
+	visible: !menuPanel.railMode || (menuPanel.hasContent && !menuPanel.tabsMode);
 
 	// Folded or open is the user's choice, so it outlives a page reload. Read and
 	// written by key like AuthorizationController does - declared properties on
@@ -126,6 +141,10 @@ Rectangle {
 		Events.subscribeEvent("ExpandMenu", menuPanel.setCollapsed);
 
 		menuPanel.updateAutoCollapse();
+
+		if (menuPanel.tabsMode){
+			menuPanel.sendWidth();
+		}
 
 		menuPanel.setUserMode(AuthorizationController.getUserMode());
 	}
@@ -201,7 +220,17 @@ Rectangle {
 	}
 
 	onWidthChanged: {
-		Events.sendEvent("MenuWidthChanged", width)
+		menuPanel.sendWidth();
+	}
+
+	onTabsModeChanged: {
+		menuPanel.hideHint();
+		menuPanel.sendWidth();
+	}
+
+	// The width the panel takes beside the pages
+	function sendWidth(){
+		Events.sendEvent("MenuWidthChanged", menuPanel.tabsMode ? 0 : menuPanel.width);
 	}
 
 	Keys.onPressed: {
@@ -494,6 +523,16 @@ Rectangle {
 		menuPanel.storage.setValue("collapsedGroups", menuPanel.collapsedGroups);
 	}
 
+	function choosePage(pageId, isSelected){
+		// The page that is open already goes back to its list
+		if (isSelected){
+			NavigationController.navigate(pageId, {})
+			return
+		}
+
+		menuPanel.setActivePage(pageId)
+	}
+
 	function setActivePage(pageId){
 		for (let i = 0; i < menuPanel.model.getItemsCount(); i++){
 			let id = menuPanel.model.getData("id", i);
@@ -573,13 +612,7 @@ Rectangle {
 				property string pageId: model["id"];
 
 				onClicked: {
-					// The page that is open already goes back to its list
-					if (pageButton.selected){
-						NavigationController.navigate(pageButton.pageId, {})
-						return
-					}
-
-					menuPanel.setActivePage(model.id)
+					menuPanel.choosePage(pageButton.pageId, pageButton.selected)
 				}
 
 				onWidthChanged: {
@@ -901,7 +934,7 @@ Rectangle {
 			visible: menuPanel.railMode && menuPanel.loggedIn && menuPanel.userManagementAvailable
 				&& AuthorizationController.tenantsEnabled && workspaceSwitcher.userPanel !== null;
 
-			userPanel: footerLoader.item ? footerLoader.item.accountPanel : null;
+			userPanel: menuPanel.accountPanel;
 			collapsed: menuPanel.collapsed;
 			menuPanelRef: menuPanel;
 		}
@@ -1230,8 +1263,11 @@ anchors.topMargin: menuPanel.railMode ? Style.marginXS
 				id: userPanel;
 
 				// The rail shows the spaces in its WorkspaceSwitcher: the menu of the account keeps the account
-				spacesInMenu: false;
-				spacesSwitcher: workspaceSwitcher;
+				// With the pages at the bottom there is no switcher, and the menu is the only place for the spaces and the settings
+				spacesInMenu: menuPanel.tabsMode;
+				spacesSwitcher: menuPanel.tabsMode ? null : workspaceSwitcher;
+				settingsInMenu: menuPanel.tabsMode && menuPanel.settingsAvailable;
+				menuAnchor: menuPanel.tabsMode ? menuPanel.accountAnchor : null;
 
 				width: parent.width;
 				height: menuPanel.userManagementAvailable ? menuPanel.rowHeight : 0;

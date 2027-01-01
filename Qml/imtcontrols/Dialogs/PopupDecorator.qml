@@ -102,6 +102,8 @@ DecoratorBase {
 		MouseArea{
 			anchors.fill: parent;
 			hoverEnabled: true;
+			// It holds back the hover only: a finger does not move over the menu before it taps a row
+			acceptedButtons: Qt.NoButton;
 			visible: root.baseElement ? root.baseElement.hoverBlocked : true;
 
 			onPositionChanged: {

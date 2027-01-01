@@ -38,6 +38,8 @@ function injectStyle(){
     let style = document.createElement('style')
     style.textContent = `
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+        /* clips what stands out of the window: a phone browser widens its viewport for it, and window.innerWidth with it */
+        body { position: relative }
         .jq2 { position: absolute; left: 0; top: 0; z-index: 0; box-sizing: border-box; overflow: visible; pointer-events: none; user-select: none; }
         .jq2-input { user-select: text; appearance: none; -webkit-appearance: none; }
         .jq2-input::-ms-reveal { display: none; }

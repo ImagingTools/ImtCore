@@ -82,6 +82,12 @@ Item {
 	// and the menu keeps the account alone
 	property bool spacesInMenu: true;
 
+	// The settings of the application are opened from the menu of the account; off where a button stands for them
+	property bool settingsInMenu: false;
+
+	// The item the menu of the account opens at, if it is not this panel
+	property Item menuAnchor: null;
+
 	// The WorkspaceSwitcher that shows the spaces, if there is one: a list opened by a link hangs under it too
 	property Item spacesSwitcher: null;
 
@@ -1037,6 +1043,9 @@ Item {
 			}
 
 			contextMenuModel.appendRow("action", "Profile", qsTr("Profile"), "Icons/Account", true, false, false, "");
+			if (userPanel.settingsInMenu){
+				contextMenuModel.appendRow("action", "Preferences", qsTr("Settings"), "Icons/Settings", true, false, false, "");
+			}
 			contextMenuModel.appendRow("action", "Logout", qsTr("Logout"), "Icons/Exit", true, false, false, "");
 
 			if (userPanel.spacesOpen)
@@ -1438,17 +1447,18 @@ Item {
 					return;
 				}
 
-				let point = userPanel.mapToItem(null, Style.marginS, 0);
+				let owner = userPanel.menuAnchor ? userPanel.menuAnchor : userPanel;
+				let point = owner.mapToItem(null, Style.marginS, 0);
 
-				popupMenuDialog.x = point.x;
+				popupMenuDialog.x = Math.max(Style.marginXS, Math.min(point.x, ModalDialogManager.activeView.width - popupMenuDialog.width - Style.marginXS));
 
-				if (point.y + userPanel.height + popupMenuDialog.height > ModalDialogManager.activeView.height){
+				if (point.y + owner.height + popupMenuDialog.height > ModalDialogManager.activeView.height){
 					// Never above the window: a menu taller than the room above the panel covers the panel
 					popupMenuDialog.y = Math.max(Style.marginXS, point.y - popupMenuDialog.height - Style.marginXS);
 					popupMenuDialog.isUpwards = true;
 				}
 				else {
-					popupMenuDialog.y = point.y + userPanel.height + Style.marginXS;
+					popupMenuDialog.y = point.y + owner.height + Style.marginXS;
 					popupMenuDialog.isUpwards = false;
 				}
 
@@ -1758,6 +1768,9 @@ Item {
 				}
 				else if (commandId == "Profile"){
 					userPanel.openProfile("");
+				}
+				else if (commandId == "Preferences"){
+					userPanel.settingsClicked();
 				}
 				else if (commandId == "PersonalSpaceSettings"){
 					userPanel.openPersonalSpace("", "");

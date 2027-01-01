@@ -363,6 +363,8 @@ Baut auf `imtcontrols` auf und bietet das komplette Applikations-Framework.
 | `MenuPanelButton` | Button im Menü-Panel |
 | `MenuPanelButtonDecorator` | Dekorator für Menü-Panel-Buttons |
 | `SubMenuPanelButtonDecorator` | Dekorator für Untermenü-Buttons |
+| `MenuPanelTabBar` | Seiten des `MenuPanel` als Leiste am unteren Rand eines schmalen Fensters |
+| `MenuPanelTabDecorator` | Dekorator für einen Eintrag der `MenuPanelTabBar` |
 | `TabPanel` | Tab-basiertes Panel |
 | `TabPanelDecorator` | Dekorator für Tab-Panel |
 | `TabDelegate` | Delegate für Tabs |
