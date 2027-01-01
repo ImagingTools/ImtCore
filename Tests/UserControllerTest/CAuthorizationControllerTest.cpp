@@ -831,7 +831,7 @@ public:
 		externalLogin->m_result.subject = QStringLiteral("erin-sub");
 	}
 
-	sdl::V1_0::imtauth::CExternalLoginPayload Complete(const QString& mfaCode = QString(), const QVariant& browserKey = QVariant())
+	sdl::V1_0::imtauth::CExternalLoginPayload Complete(const QString& mfaCode = QString(), const QVariant& browserKey = QVariant(), bool isBrowserKeyRequired = false)
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("loginId", QVariant(QStringLiteral("login-1")));
@@ -841,6 +841,7 @@ public:
 
 		if (browserKey.isValid()){
 			input.InsertParam("browserKey", browserKey);
+			input.InsertParam("browserKeyRequired", QVariant(isBrowserKeyRequired));
 		}
 
 		imtgql::CGqlRequest request;
@@ -1113,22 +1114,31 @@ void CAuthorizationControllerTest::testCompleteExternalLogin_BrowserKeyIsChecked
 	fixture.externalLogin->m_result.browserKeyHash = imtauth::ExternalHttp::HashBrowserKey("browser-key-1");
 
 	// The OAuth page sends the cookie of its browser: another browser does not finish the sign-in
-	sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-2")));
+	sdl::V1_0::imtauth::CExternalLoginPayload payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-2")), true);
 	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
 	QVERIFY(!payload.authorization.HasValue());
 
 	// Neither does a browser without the cookie
-	payload = fixture.Complete(QString(), QVariant(QString()));
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("")), true);
 	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
 	QVERIFY(fixture.externalLogin->m_registeredSessionIds.isEmpty());
 
-	payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-1")));
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-1")), true);
 	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
 	QVERIFY(payload.authorization.HasValue());
+
+	// A wrong key is refused also when the caller does not require it
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("browser-key-2")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("Failed"));
 
 	// The application polls without a browser key: its login ID is the secret
 	payload = fixture.Complete();
 	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+
+	// The QML model of an application sends the key it does not know as an empty text
+	payload = fixture.Complete(QString(), QVariant(QStringLiteral("")));
+	QCOMPARE(CExternalSignInFixture::GetStatus(payload), QByteArrayLiteral("SignedIn"));
+	QVERIFY(payload.authorization.HasValue());
 }
 
 

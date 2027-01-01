@@ -1460,9 +1460,12 @@ sdl::V1_0::imtauth::CExternalLoginPayload CAuthorizationControllerComp::OnComple
 	const imtauth::IExternalLoginController::LoginResult result = m_externalLoginControllerCompPtr->TakeLoginResult(*input->loginId);
 
 	// The OAuth sign-in page sends the cookie of its browser: someone who only knows the page of the request must not
-	// finish the sign-in another person made at the provider
-	if (input->browserKey.HasValue() && result.status == imtauth::IExternalLoginController::LS_SIGNED_IN &&
-				!imtauth::ExternalHttp::IsBrowserKeyOf(input->browserKey->toUtf8(), result.browserKeyHash)){
+	// finish the sign-in another person made at the provider. An application sends an empty key: the QML model of the
+	// input has no unset text
+	const QByteArray browserKey = input->browserKey.HasValue() ? input->browserKey->toUtf8() : QByteArray();
+	const bool isBrowserChecked = !browserKey.isEmpty() || (input->browserKeyRequired.HasValue() && *input->browserKeyRequired);
+	if (isBrowserChecked && result.status == imtauth::IExternalLoginController::LS_SIGNED_IN &&
+				!imtauth::ExternalHttp::IsBrowserKeyOf(browserKey, result.browserKeyHash)){
 		imtauth::ReportSecurityEvent(
 					m_securityAuditLogCompPtr.GetPtr(),
 					imtauth::SecurityAuditEvents::s_signInDenied,
