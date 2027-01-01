@@ -94,6 +94,7 @@ ExternalServicesProvider {
 - Reading needs `ViewPermission`. Saving, removing and checking need `EditPermission`.
 - An API key is stored in protected form (`imtcrypt::ISecretProtector`) and never returned or logged; clients only see whether
   there is one. Without a `SecretProtector` no key can be stored.
+  Use `ImtCryptPck/AesGcmSecretProtector` with the `SecretStore` of the server.
 - A key belongs to the address it was entered for. Another address drops it, and a check never sends it there.
 - An address given by an organization makes the server send requests to it. This is off (`AllowCustomEndpoints`); with it the
   address must be `https`, without credentials and query, and neither the address nor the addresses its name leads to may be

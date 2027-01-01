@@ -53,5 +53,6 @@ private slots:
 	void testPlatformSource_SystemdCredential();
 	void testPlatformSource_StoreAndReplace();
 	void testSystemProtector_NoClearText();
+	void testAesProtector_KeyFromTheStore();
 };
 

@@ -35,6 +35,7 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtcrypt/CAesGcmSecretProtectorComp.h>
 #include <imtcrypt/CFileSecretStoreComp.h>
 #include <imtcrypt/CMasterKeyRecovery.h>
 #include <imtcrypt/CMasterKeyWrapperComp.h>
@@ -2332,6 +2333,63 @@ void CSecretStoreTest::testSystemProtector_NoClearText()
 	QVERIFY(!protector->Unprotect(secret, unprotectedSecret));
 	QVERIFY(unprotectedSecret.isEmpty());
 #endif
+}
+
+
+void CSecretStoreTest::testAesProtector_KeyFromTheStore()
+{
+	QTemporaryDir dir;
+	QVERIFY(dir.isValid());
+	CStoreFixture fixture(dir.filePath("store.json"));
+
+	const auto createProtector = [&fixture](const QByteArray& key, icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp>& protector){
+		protector->SetIdAttr("Key", key);
+		protector->SetIdAttr("KeyEnvironmentVariable", QByteArray("IMT_TEST_UNSET_KEY"));
+		protector->SetRef("SecretStore", fixture.store);
+		protector->InitComponent();
+	};
+
+	const QByteArray secret("sk-secret-123");
+	QByteArray protectedSecret;
+	QByteArray unprotectedSecret;
+	QByteArray storedKey;
+
+	// Reading creates no key
+	icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp> first;
+	createProtector(QByteArray(), first);
+	QVERIFY(!first->Unprotect(QByteArray(40, 'x'), unprotectedSecret));
+	QCOMPARE(fixture.store->GetSecret("protector/key", storedKey), Store::RR_NOT_FOUND);
+
+	// The first protected secret does
+	QVERIFY(first->Protect(secret, protectedSecret));
+	QVERIFY(!protectedSecret.contains(secret));
+	QCOMPARE(fixture.store->GetSecret("protector/key", storedKey), Store::RR_FOUND);
+	QCOMPARE(QByteArray::fromBase64(storedKey).size(), 32);
+
+	// A later start reads the same key
+	icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp> second;
+	createProtector(QByteArray(), second);
+	QVERIFY(second->Unprotect(protectedSecret, unprotectedSecret));
+	QCOMPARE(unprotectedSecret, secret);
+
+	// A configured key has precedence, and a damaged one is not replaced silently
+	icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp> configured;
+	createProtector(QByteArray(32, 'k').toBase64(), configured);
+	QVERIFY(!configured->Unprotect(protectedSecret, unprotectedSecret));
+	icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp> damaged;
+	createProtector("too short", damaged);
+	QVERIFY(!damaged->Protect(secret, protectedSecret));
+
+	// Without the master key nothing is stored and no second key is made
+	CStoreFixture broken(dir.filePath("store.json"));
+	icomp::TSimSharedComponentPtr<imtcrypt::CAesGcmSecretProtectorComp> unavailable;
+	unavailable->SetIdAttr("KeyEnvironmentVariable", QByteArray("IMT_TEST_UNSET_KEY"));
+	unavailable->SetRef("SecretStore", broken.store);
+	unavailable->InitComponent();
+	QVERIFY(!unavailable->Protect(secret, protectedSecret));
+	QByteArray keptKey;
+	QCOMPARE(fixture.store->GetSecret("protector/key", keptKey), Store::RR_FOUND);
+	QCOMPARE(keptKey, storedKey);
 }
 
 

@@ -13,6 +13,9 @@
 #include <openssl/rand.h>
 #include <openssl/crypto.h>
 
+// ImtCore includes
+#include <imtcrypt/CAuthenticatedEncryption.h>
+
 
 namespace imtcrypt
 {
@@ -51,7 +54,8 @@ bool CAesGcmSecretProtectorComp::Protect(const QByteArray& secret, QByteArray& p
 {
 	protectedSecret.clear();
 
-	if (m_key.size() != s_keySize){
+	const QByteArray key = GetKey(true);
+	if (key.size() != s_keySize){
 		return false;
 	}
 
@@ -71,7 +75,7 @@ bool CAesGcmSecretProtectorComp::Protect(const QByteArray& secret, QByteArray& p
 							contextPtr.get(),
 							nullptr,
 							nullptr,
-							reinterpret_cast<const unsigned char*>(m_key.constData()),
+							reinterpret_cast<const unsigned char*>(key.constData()),
 							reinterpret_cast<const unsigned char*>(nonce.constData())) != 1){
 		return false;
 	}
@@ -113,7 +117,8 @@ bool CAesGcmSecretProtectorComp::Unprotect(const QByteArray& protectedSecret, QB
 {
 	secret.clear();
 
-	if (m_key.size() != s_keySize){
+	const QByteArray key = GetKey(false);
+	if (key.size() != s_keySize){
 		return false;
 	}
 
@@ -136,7 +141,7 @@ bool CAesGcmSecretProtectorComp::Unprotect(const QByteArray& protectedSecret, QB
 							contextPtr.get(),
 							nullptr,
 							nullptr,
-							reinterpret_cast<const unsigned char*>(m_key.constData()),
+							reinterpret_cast<const unsigned char*>(key.constData()),
 							reinterpret_cast<const unsigned char*>(nonce.constData())) != 1){
 		return false;
 	}
@@ -186,13 +191,56 @@ void CAesGcmSecretProtectorComp::OnComponentCreated()
 		encodedKey = qgetenv(environmentVariable.constData());
 	}
 
+	// A configured but damaged key is an error and is not replaced by the one of the store
+	m_isKeyConfigured = !encodedKey.trimmed().isEmpty();
+	if (!m_isKeyConfigured && m_secretStoreCompPtr.IsValid()){
+		return;
+	}
+
 	m_key = QByteArray::fromBase64(encodedKey.trimmed());
 	if (m_key.size() != s_keySize){
 		m_key.clear();
 
 		qCritical() << "Secret protection key is missing or invalid; set the Key attribute or"
-					<< environmentVariable << "to a Base64-encoded 32-byte value";
+					<< environmentVariable << "to a Base64-encoded 32-byte value, or connect a secret store";
 	}
+}
+
+
+// private methods
+
+QByteArray CAesGcmSecretProtectorComp::GetKey(bool isCreationAllowed) const
+{
+	QMutexLocker locker(&m_keyMutex);
+
+	if (!m_key.isEmpty() || m_isKeyConfigured || !m_secretStoreCompPtr.IsValid()){
+		return m_key;
+	}
+
+	const QByteArray keyName = *m_storedKeyNameAttrPtr;
+	QByteArray storedKey;
+	ISecretStore::ReadResult readResult = m_secretStoreCompPtr->GetSecret(keyName, storedKey);
+	if (readResult == ISecretStore::RR_NOT_FOUND && isCreationAllowed){
+		// Added only if no other server made one meanwhile; the key of the store is read back in any case
+		const QByteArray newKey = CAuthenticatedEncryption::GenerateKey();
+		if (!newKey.isEmpty()){
+			m_secretStoreCompPtr->AddSecret(keyName, newKey.toBase64());
+			readResult = m_secretStoreCompPtr->GetSecret(keyName, storedKey);
+		}
+	}
+
+	if (readResult == ISecretStore::RR_FOUND){
+		const QByteArray key = QByteArray::fromBase64(storedKey);
+		if (key.size() == s_keySize){
+			m_key = key;
+		}
+	}
+
+	if (m_key.isEmpty() && (isCreationAllowed || readResult != ISecretStore::RR_NOT_FOUND)){
+		qCritical() << "Secret protection key" << keyName << "cannot be read from the secret store";
+	}
+
+	return m_key;
 }
 
 
