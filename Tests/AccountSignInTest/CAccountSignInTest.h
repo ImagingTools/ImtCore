@@ -31,6 +31,8 @@ private Q_SLOTS:
 	void testPage_SignInIsVisibleToRequestLimit();
 	void testOAuthForm_SignInIsVisibleToRequestLimit_data();
 	void testOAuthForm_SignInIsVisibleToRequestLimit();
+	void testOAuthPage_HiddenSignInIsRefused_data();
+	void testOAuthPage_HiddenSignInIsRefused();
 	void testPage_ForeignOriginIsRefused_data();
 	void testPage_ForeignOriginIsRefused();
 	void testSignIn_GivesUserAndProductOnce();
