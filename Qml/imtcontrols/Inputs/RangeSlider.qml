@@ -84,8 +84,12 @@ ControlBase {
 	}
 
 
-	onDecoratorChanged: {
+	function decoratorChangedFunc(){
 		decoratorChangedFuncBase();
+
+		if(!decorator_){
+			return;
+		}
 
 		if(decorator_.to !== undefined){
 			decorator_.to = to;
@@ -131,9 +135,6 @@ ControlBase {
 	onValueSecondChanged: {
 		positionSecond = (valueSecond - from)/(to - from)
 		controlRecXSecond = positionSecond * (mainSize - controlWidth)
-	}
-
-	function decoratorChangedFunc(){
 	}
 
 	function correctPositionParams(){

@@ -87,7 +87,7 @@ ControlBase {
 	Loader {
 		id: contentWithoutDecorator
 
-		active: !dialogContainer.decorator_
+		active: !dialogContainer.decorator
 		sourceComponent: dialogContainer.contentComp
 
 		onLoaded: {
@@ -226,16 +226,18 @@ ControlBase {
 		finished(Enums.cancel)
 	}
 
-	onDecoratorChanged: {
+	function decoratorChangedFunc(){
+		decoratorChangedFuncBase();
+
 		if(decorator_){
 			if(decorator_.accepted !==undefined){
-				decorator_.accepted.connect(this.accepted);
+				decorator_.accepted.connect(dialogContainer.accepted);
 			}
 			if(decorator_.rejected !==undefined){
-				decorator_.rejected.connect(this.canceled);
+				decorator_.rejected.connect(dialogContainer.canceled);
 			}
 			if(decorator_.applied !==undefined){
-				decorator_.applied.connect(this.applied);
+				decorator_.applied.connect(dialogContainer.applied);
 			}
 
 		}

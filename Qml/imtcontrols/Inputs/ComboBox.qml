@@ -186,7 +186,9 @@ ControlBase {
 		}
 	}
 
-	onDecoratorChanged: {
+	function decoratorChangedFunc(){
+		decoratorChangedFuncBase();
+
 		bindCurrentIndex.target = decorator_
 	}
 

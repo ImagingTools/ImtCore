@@ -42,14 +42,17 @@ ControlBase {
     signal textEdited();
     signal editingFinished();
 
-    onDecoratorChanged: {
+    function decoratorChangedFunc(){
+        decoratorChangedFuncBase();
+
         if (!decorator_) return;
 
         bindText.target = decorator_
 
         if(decorator_.z < 0){
+            // Not forceActiveFocus: another field may have got the active focus before this control was complete
             if(focus){
-                textField.forceActiveFocus()
+                textField.focus = true;
             }
         }
         else {
@@ -70,7 +73,7 @@ ControlBase {
 
         //textField.focus = value;
         focus = value;
-        if(decorator_.z < 0){
+        if(!decorator_ || decorator_.z < 0){
             textField.focus = value;
             if(value){
                 textField.forceActiveFocus()
@@ -170,7 +173,7 @@ ControlBase {
         selectionColor: Style.textSelectedColor;
         selectByMouse: true;
         clip: true;
-        visible: containerTextField.decorator_.z < 0;
+        visible: !containerTextField.decorator_ || containerTextField.decorator_.z < 0;
         activeFocusOnTab: !textField.readOnly;
 
         onAccepted: {

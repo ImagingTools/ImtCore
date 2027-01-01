@@ -2,6 +2,7 @@
 // The QML of ImtCore that the runtime once had its own JavaScript copies of. The TestCase files are those of the desktop
 // (Tests/QmlTest, ImtCoreQmlTest): the same cases pass in Qt with the types of C++ and here with Qml/imtqml.
 // - BaseClass, BaseModel (Qml/imtcontrols/Base) with objects of the SDL generator;
+// - ControlBase and the controls with a decorator, with the style of the applications;
 // - TreeItemModel, GqlModel, GqlRequest, RemoteFileController, FileIO, Process, ClientUserContext (Qml/imtqml).
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -13,6 +14,7 @@ const { compileQml, load, disposeAll } = require('../bench/lib')
 
 const TYPES = path.join(IMTCORE, 'Qml/imtqml')
 const CONTROLS = path.join(IMTCORE, 'Qml/imtcontrols')
+const STYLE = [path.join(IMTCORE, 'Include/imtstylecontrolsqml/Qml/Acf'), path.join(IMTCORE, 'Qml/imtguigql')]
 const SDL = path.join(IMTCORE, 'Include/imtsdlgenqml/Test/TestData/ReferenceData/ComplexCollectionFilter')
 const CONFIG = JSON.stringify({ dirs: [], typeDirs: [TYPES.replace(/\\/g, '/')], contextProperties: { context: 'com.imtcore.imtqml/ClientUserContext' } })
 
@@ -21,6 +23,7 @@ test.after(disposeAll)
 for(const [file, options] of [
     ['imtqml/tst_TreeItemModel.qml', { typeDirs: [TYPES] }],
     ['imtcontrols/tst_BaseClass.qml', { dirs: [CONTROLS, SDL], quiet: true }],
+    ['imtcontrols/tst_ControlBaseDecorator.qml', { dirs: [CONTROLS, ...STYLE], typeDirs: [TYPES], quiet: true }],
 ]){
     test(file + ' passes as in Qt', async () => {
         const result = await runTestCase(path.join(IMTCORE, 'Tests/QmlTest', file), options)

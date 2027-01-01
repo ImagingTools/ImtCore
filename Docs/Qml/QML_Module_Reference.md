@@ -41,6 +41,12 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `Icon` | JS | Icon-Konstanten und -Pfade |
 | `ButtonType` | JS | Button-Typ-Konstanten |
 
+**Dekorator eines `ControlBase`:** Der erste Dekorator wird erst in `Component.onCompleted` des Steuerelements erzeugt, jeder
+spätere Wechsel von `decorator` wirkt sofort. Bis dahin ist `decorator_` `null` und die vom Dekorator abgeleitete Größe 0:
+Bindungen prüfen `decorator_` daher vor dem Zugriff. Abgeleitete Steuerelemente richten ihren Dekorator in
+`decoratorChangedFunc()` ein und rufen dort zuerst `decoratorChangedFuncBase()` auf. In `onDecoratorChanged` ist `decorator_`
+beim ersten Mal noch leer.
+
 **Web-spezifisch** (`Base/web/`):
 
 | Komponente | Beschreibung |

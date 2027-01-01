@@ -37,7 +37,9 @@ ControlBase {
         Events.unSubscribeEvent("RadioButtonUnchecked", customRadioButton.onRadioButtonUnchecked)
     }
 
-    onDecoratorChanged: {
+    function decoratorChangedFunc(){
+        decoratorChangedFuncBase();
+
         if(customRadioButton.decorator_ && customRadioButton.decorator_.checked !== undefined){
             customRadioButton.decorator_.checked = checked;
         }
