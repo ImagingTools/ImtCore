@@ -299,8 +299,9 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Comple
 		input["mfaCode"] = secondFactorCode;
 	}
 
-	// Always sent, also empty: the sign-in is finished only for the browser that went through the provider
+	// The sign-in is finished only for the browser that went through the provider, and for none without its cookie
 	input["browserKey"] = QString::fromLatin1(browserKey);
+	input["browserKeyRequired"] = true;
 
 	QJsonObject variables;
 	variables["input"] = input;

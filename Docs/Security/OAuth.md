@@ -137,9 +137,10 @@ the server, the page only holds the ID of the pending sign-in. A login the provi
 again; a refused login counts as a failed attempt like a wrong password. The rest (permissions, organization, code)
 is the same as after a password. An organization that signs in with its provider only gets a hint to use that button.
 "Continue" finishes only a login made in the same browser: the callback page of the provider sets the cookie
-`__Host-ImtExternalLogin` (HTTPS only), and the page sends it with `CompleteExternalLogin` (`browserKey`). Someone
-who sends the provider link to another person cannot finish that person's sign-in. The callback URL must therefore
-be on the host of the OAuth pages.
+`__Host-ImtExternalLogin` (HTTPS only), and the page sends it with `CompleteExternalLogin` (`browserKey`) and
+requires it (`browserKeyRequired`). An application polls without a key; its login ID is the secret. Someone who sends
+the provider link to another person cannot finish that person's sign-in. The callback URL must therefore be on the
+host of the OAuth pages.
 The confirming button (Allow, Continue) comes first in every form, so Enter in a field never denies the request.
 
 Where the user holds permissions in the product in more than one place, a second page lets the user choose one:
