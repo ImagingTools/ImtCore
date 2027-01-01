@@ -933,12 +933,16 @@ class TextEdit extends TextField {
     }
 
     // the browser is about to edit the control: the edit is the document's (the typed text in the cursor's format, a
-    // paste of HTML as rich text unless the format is PlainText); an input method's composition is the control's
+    // paste of HTML as rich text unless the format is PlainText); an input method's composition is the control's, and so is
+    // a word replaced by a suggestion, autocorrection or the spelling menu: only the browser knows its range
     $beforeInput(event){
         let type = event.inputType || ''
-        if(type === 'historyUndo' || type === 'historyRedo' || event.isComposing || type === 'insertCompositionText') return super.$beforeInput(event)
+        if(type === 'historyUndo' || type === 'historyRedo' || event.isComposing || type === 'insertCompositionText' || type === 'insertReplacementText') return super.$beforeInput(event)
         event.preventDefault()
         if(this.$v[TextEdit.READONLY]) return
+        // the keyboard of a phone selects and edits at once, the selectionchange comes after the edit
+        let input = this.$input
+        if(input.value === this.$content() && (input.selectionStart !== this.$v[TextEdit.SELECTIONSTART] || input.selectionEnd !== this.$v[TextEdit.SELECTIONEND])) this.$syncSelection()
         let start = this.$v[TextEdit.SELECTIONSTART], end = this.$v[TextEdit.SELECTIONEND]
         if((type === 'insertFromPaste' || type === 'insertFromDrop') && event.dataTransfer){
             let html = event.dataTransfer.getData('text/html')
@@ -965,7 +969,8 @@ class TextEdit extends TextField {
         this.$commitEdit(this.$doc, cursor.position, cursor.position)
     }
 
-    // an input method composed into the control: the change of its text is the document's edit
+    // an input method composed into the control, or the browser replaced a word: the change of its text is the
+    // document's edit, the cursor is where the browser left it (the changed letters may end inside the word)
     $nativeInput(){
         let input = this.$input
         this.$pending = null
@@ -979,7 +984,8 @@ class TextEdit extends TextField {
         this.$beginEdit()
         let inserted = value.slice(head, value.length - tail)
         let format = this.$cursorCharFormat(head)
-        let cursor = RT.replaceText(this.$doc, head, old.length - tail, inserted, format)
+        let cursor = input.selectionEnd
+        RT.replaceText(this.$doc, head, old.length - tail, inserted, format)
         this.$commitEdit(this.$doc, cursor, cursor)
     }
 
