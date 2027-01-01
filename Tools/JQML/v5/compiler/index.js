@@ -423,6 +423,12 @@ window.addEventListener('load', () => {
     })
     fit()
     window.addEventListener('resize', fit)
+    // Safari on a phone or tablet zooms the page into a focused field with a font below 16 px and leaves it zoomed: the
+    // bottom of the window is then behind its toolbar. maximum-scale stops that zoom there, a pinch still zooms; other
+    // browsers would take the zoom from the user, so they keep the page as it is
+    const viewport = typeof document !== 'undefined' && document.querySelector ? document.querySelector('meta[name=viewport]') : null
+    const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+    if(viewport && !/maximum-scale/.test(viewport.content) && apple()) viewport.content += ', maximum-scale=1'
     content.$mount(document.body)
     ${iconTheme ? 'JQ.iconTheme = ' + JSON.stringify(iconTheme) : ''}
     ${Object.entries(contextProperties).map(([name, [module, type]]) => 'JQ.setContextProperty(' + [name, module, type].map(text => JSON.stringify(text)).join(',') + ')').join('\n    ')}

@@ -33,3 +33,55 @@ Item {
         await client.close()
     }
 })
+
+// iOS shows the keyboard for a focus() during the touch only, also when the input has the focus already
+test('a press focuses the input again when it got the focus without a press', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    width: 400; height: 300
+    property alias field: input
+    TextInput {
+        id: input
+        width: 200; height: 30
+        Component.onCompleted: forceActiveFocus()
+    }
+}`, { mobile: true })
+        await page.evaluate(() => {
+            const input = window.__root.field.$input
+            const focus = input.focus
+            window.calls = []
+            window.blurs = 0
+            input.addEventListener('blur', () => window.blurs++)
+            input.focus = function(options){
+                window.calls.push([document.activeElement === input, window.event && window.event.type])
+                return focus.call(this, options)
+            }
+        })
+        await page.tap('input')
+        await page.waitForTimeout(50)
+        assert.deepEqual(await page.evaluate(() => window.calls), [[true, 'mousedown']])
+        await page.keyboard.type('abc')
+        assert.deepEqual(await page.evaluate(() => [window.__root.field.text, window.__root.field.activeFocus, window.blurs]), ['abc', true, 0])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('only Safari on a phone is kept from zooming into a field', { skip: !playwright() }, async () => {
+    const client = await browser()
+    const qml = `import QtQuick
+TextInput { width: 200; height: 30; font.pixelSize: 14 }`
+    const scale = page => page.evaluate(() => document.querySelector('meta[name=viewport]').content)
+    try {
+        const phone = await client.open(qml, { mobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' })
+        assert.equal(await scale(phone), 'width=device-width, initial-scale=1.0, maximum-scale=1')
+        assert.deepEqual(phone.errors, [])
+        const other = await client.open(qml, { mobile: true })
+        assert.equal(await scale(other), 'width=device-width, initial-scale=1.0')
+    } finally {
+        await client.close()
+    }
+})

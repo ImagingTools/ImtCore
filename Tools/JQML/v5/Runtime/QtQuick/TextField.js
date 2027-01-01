@@ -538,10 +538,10 @@ class TextField extends Item {
         // cursor there, keeping the anchor with Shift (moveCursor(pos, mark))
         event.preventDefault()
         let input = this.$input
-        if(typeof document === 'undefined' || document.activeElement !== input){
-            if(input.focus) input.focus({ preventScroll: true })
-            if(!this.$v[Item.ACTIVEFOCUS]) this.forceActiveFocus()
-        }
+        // also when the input has the focus already: a phone shows no keyboard for a focus set without a touch
+        // (forceActiveFocus when a page opens), only for focus() called again while the field is pressed
+        if(input.focus) input.focus({ preventScroll: true })
+        if(!this.$v[Item.ACTIVEFOCUS]) this.forceActiveFocus()
         let position = this.$positionAtClient(event.clientX, event.clientY)
         if(event.detail > 1 && this.$multiClick){
             engine.batch(() => this.$multiClick(position, event.detail))
