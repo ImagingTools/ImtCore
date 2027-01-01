@@ -95,6 +95,49 @@ test('an input method composes into the text', { skip: SKIP }, async () => {
     assert.deepEqual([s.text, s.cursor], ['abcñ def', 4])
 })
 
+// A word replaced by the browser (a suggestion of the phone's keyboard, autocorrection, the spelling menu). Safari selects
+// the word and edits in the same task, before its selectionchange (selects); Firefox keeps the range to itself until after
+// beforeinput. A textarea has no getTargetRanges, and no automation replaces a word: the events are the browser's
+const replaceWord = (p, start, end, data, selects, inputType = 'insertReplacementText') => p.evaluate(([start, end, data, selects, inputType]) => {
+    let input = document.querySelector('textarea')
+    if(selects) input.setSelectionRange(start, end)
+    let init = { bubbles: true, cancelable: true, inputType, data }
+    if(!input.dispatchEvent(new InputEvent('beforeinput', init))) return
+    input.setRangeText(data, start, end, 'end')
+    input.dispatchEvent(new InputEvent('input', { ...init, cancelable: false }))
+}, [start, end, data, selects, inputType])
+
+for(let selects of [true, false]){
+    test('a suggestion replaces the word it completes, ' + (selects ? 'selected right before the edit' : 'its range not known before the edit'), { skip: SKIP }, async () => {
+        let p = await b.open(page('', ''))
+        await focusAt(p, 0)
+        await p.keyboard.type('исправить инто')
+        await replaceWord(p, 10, 14, 'интонацию', selects)
+        await p.keyboard.type(' ')
+        let s = await state(p)
+        assert.deepEqual([s.text, s.value, s.cursor], ['исправить интонацию ', 'исправить интонацию ', 20])
+        assert.deepEqual(p.errors, [])
+    })
+
+    test('a correction inside the text leaves the cursor after the word, ' + (selects ? 'selected right before the edit' : 'its range not known before the edit'), { skip: SKIP }, async () => {
+        let p = await b.open(page('', 'I recieve it'))
+        await focusAt(p, 9)
+        await replaceWord(p, 2, 9, 'receive', selects)
+        let s = await state(p)
+        assert.deepEqual([s.text, s.value, s.cursor], ['I receive it', 'I receive it', 9])
+        await p.keyboard.press('ControlOrMeta+z')
+        assert.equal((await state(p)).text, 'I recieve it')
+    })
+}
+
+test('typing replaces what the browser selected right before the edit', { skip: SKIP }, async () => {
+    let p = await b.open(page())
+    await focusAt(p, 7)
+    await replaceWord(p, 4, 7, 'xyz', true, 'insertText')
+    let s = await state(p)
+    assert.deepEqual([s.text, s.value, s.cursor], ['abc xyz', 'abc xyz', 7])
+})
+
 test('a paste replaces the selection with the plain text of the clipboard', { skip: SKIP }, async () => {
     let p = await b.open(page(), { clipboard: true })
     await focusAt(p, 0)
