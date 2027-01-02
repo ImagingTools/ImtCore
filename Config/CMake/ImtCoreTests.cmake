@@ -73,6 +73,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		imt_chain_windeploy_target(imtrestTest)
 		add_tests(LABEL unit TARGETS imtrestTest)
 
+		add_subdirectory("${INCLUDE_DIR}/imtmqtt/Test/CMake" "${AUX_INCLUDE_DIR}/imtmqtt/Test")
+		add_dependencies(imtmqttTest imtmqtt)
+		imt_chain_windeploy_target(imtmqttTest)
+		add_tests(LABEL unit TARGETS imtmqttTest)
+
 		add_subdirectory("${INCLUDE_DIR}/imtauthdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtauthdb/Test")
 		add_dependencies(imtauthdbTest imtbase imtcol imtauth imtlic imtaccount imtdb imtauthdb)
 		imt_chain_windeploy_target(imtauthdbTest)
